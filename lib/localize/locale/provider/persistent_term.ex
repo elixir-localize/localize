@@ -275,8 +275,10 @@ defmodule Localize.Locale.Provider.PersistentTerm do
 
   # ── Helpers ──────────────────────────────────────────────────
 
+  # A CLDR locale id names its own data; see
+  # `Localize.Locale.data_load_locale_id/1`.
   defp cldr_locale_id_from(locale) do
-    Localize.Locale.cldr_locale_id_from(locale)
+    Localize.Locale.data_load_locale_id(locale)
   end
 
   defp locale_key(locale_id) do

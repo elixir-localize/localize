@@ -124,7 +124,7 @@ defmodule Localize.Language do
     with {:ok, style} <- LocaleDisplay.preference_from_options(options, @preferences),
          {:ok, fallback} <- validate_fallback(Keyword.get(options, :fallback, false)),
          {:ok, language_tag} <- Localize.validate_locale(language),
-         {:ok, display_tag} <- Localize.validate_locale(locale) do
+         {:ok, display_tag} <- Localize.Locale.display_locale(locale) do
       result =
         case lookup_language(language_tag, display_tag, style) do
           {:ok, _} = result -> result
@@ -224,7 +224,7 @@ defmodule Localize.Language do
   def languages_for(options) when is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale),
          {:ok, languages} <- Localize.Locale.get(language_tag, [:languages]) do
       {:ok, languages |> Map.keys() |> Enum.sort()}
     end
@@ -270,7 +270,7 @@ defmodule Localize.Language do
   def language_names_for(options) when is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale) do
       Localize.Locale.get(language_tag, [:languages])
     end
   end

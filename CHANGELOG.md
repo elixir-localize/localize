@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+* The inflection functions validate their locale, so a locale that does not validate is an `InvalidLocaleError` rather than `InflectionNotSupportedError`; `PronounConcept`'s `table_locale` is a `{language, script, territory}` tuple.
+
 * `Localize.Gettext.Migration`'s `:locale` and `:source_locale`, and `mix localize.gettext.mf2 --source-locale`, are Gettext locale names (`pt_BR`), passed to Gettext as given rather than rewritten from `pt-BR`.
 
 ### Deprecated
@@ -21,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
 
 ### Fixed
+
+* A CLDR locale id loads its own data: `Localize.Locale.load_and_store(:fa)`, with `fa` not a supported locale, stored English under `:fa`. Display names in `LocaleDisplay`, `Language`, `Script` and `Territory` are written in such a loaded locale when it is asked for.
+
+* Inflection chooses its language rules by language and territory, not by locale text: `zh-Hant-HK` takes the Cantonese conjunction and numeral rules and `iw` Hebrew's, and `mix localize.download_inflection` fetches `en` for a configured `en-GB`.
 
 * The date and time parsers key their caches by the validated locale, so a caller's spellings of a locale share one entry and locales that do not validate no longer grow them; an invalid locale is an `InvalidLocaleError`.
 

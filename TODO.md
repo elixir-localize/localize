@@ -4,7 +4,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Name a locale in its own language when it is not a supported locale** — `Localize.Locale.LocaleDisplay.display_name("fa", locale: "fa")` returns "Persian", not "فارسی", where `fa` is not in `:supported_locales`, even after `Localize.Locale.load_and_store(:fa)` and with a `LanguageTag.new/1` tag whose `cldr_locale_id` is `:fa`: the display locale is negotiated against the supported list. A language switcher lists languages a site publishes in (kept as data) and must name each in itself, so `localize_web`'s `LanguageSwitcher` names them in the default language. Found from localize_web (Mishka gap 30), 2026-11-28.
+* [ ] **`Localize.Locale.get/3` raises on an empty key list** — `Localize.Locale.get(:en, [])` raises `FunctionClauseError` from `get_in/2` in the persistent-term provider; it should return the whole data or an error. Found 2026-11-29.
 
 * [ ] **Canonicalize a `-t-` extension's language when it is parsed** — `Localize.LanguageTag.T` keeps its tlang tokenized, with lowercased string subtags and a numeric region as an integer, so `LocaleDisplay.T` recases script and region by hand and `LanguageTag.canonicalize/1` refuses it. Found 2026-11-28 fixing locale display names.
 
@@ -75,6 +75,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Name a locale in its own language when it is not a supported locale** — display names use a CLDR locale whose data the app has loaded when negotiation would pick another language, and a CLDR locale id now loads its own data rather than English stored under its name. 2026-11-29.
 
 * [x] **Arabic-script separators that mix with Latin ones** — a decimal and group separator of one lenient family (`pa`, `pa-Guru`, `az`: `٫` and `,`; `ur`, `ur-IN`: `،` and `,`) no longer share a set, as TR35 asks. 0 of 7326 round trips across 657 locales fail. 2026-11-28, unreleased.
 

@@ -504,6 +504,37 @@ defmodule Localize.LanguageTag do
     end)
   end
 
+  @doc false
+  # Whether an atom is a CLDR locale id, one of `all_locale_ids/0`.
+  @spec cldr_locale_id?(term()) :: boolean()
+  def cldr_locale_id?(locale_id) when is_atom(locale_id) do
+    Map.has_key?(locale_id_languages(), locale_id)
+  end
+
+  def cldr_locale_id?(_locale_id) do
+    false
+  end
+
+  @doc false
+  # The language of a CLDR locale id, read from its subtags: `:zh` for
+  # `:"zh-Hant-HK"` and `:und` for the root; `nil` for anything else.
+  @spec locale_id_language(term()) :: atom() | nil
+  def locale_id_language(locale_id) when is_atom(locale_id) do
+    Map.get(locale_id_languages(), locale_id)
+  end
+
+  def locale_id_language(_locale_id) do
+    nil
+  end
+
+  defp locale_id_languages do
+    cached(:locale_id_languages, fn ->
+      Map.new(locale_id_index(), fn {{language, _script, _territory, _variants}, locale_id} ->
+        {locale_id, language}
+      end)
+    end)
+  end
+
   defp locale_id_subtags(locale_id) do
     locale_id
     |> Atom.to_string()

@@ -76,7 +76,7 @@ defmodule Localize.Locale.Loader do
     provider = Keyword.get(options, :provider, Localize.Locale.default_provider())
 
     with :ok <- Localize.Locale.validate_provider(provider),
-         {:ok, locale_id} <- Localize.Locale.cldr_locale_id_from(locale) do
+         {:ok, locale_id} <- Localize.Locale.data_load_locale_id(locale) do
       load_and_store_resolved(locale_id, provider)
     end
   end

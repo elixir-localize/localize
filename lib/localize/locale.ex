@@ -575,6 +575,63 @@ defmodule Localize.Locale do
     end
   end
 
+  @doc false
+  # The CLDR locale whose data a provider loads, stores and reads for a
+  # locale. A CLDR locale id names its own data, supported or not, so
+  # `load_and_store(:fa)` loads Persian; anything else is resolved by
+  # `cldr_locale_id_from/1` to the locale that serves it. Resolving `:fa`
+  # that way, when `fa` was not a supported locale, loaded the default
+  # locale's data and stored it as `:fa`'s.
+  @spec data_load_locale_id(term()) :: {:ok, atom()} | {:error, Exception.t()}
+  def data_load_locale_id(locale) do
+    if LanguageTag.cldr_locale_id?(locale) do
+      {:ok, locale}
+    else
+      cldr_locale_id_from(locale)
+    end
+  end
+
+  @doc false
+  # The locale names are written in. It is validated, and where negotiation
+  # chose another language's locale because the language asked for is not a
+  # supported locale, the CLDR locale it names is used instead if its data
+  # has been loaded (`load_and_store/2`), so a language switcher can name
+  # each language in itself. Nothing is loaded here: a locale chosen by a
+  # caller never brings new data into memory. The check costs a map lookup;
+  # resolving the CLDR locale (some 40 µs) happens only when the languages
+  # differ.
+  @spec display_locale(term()) :: {:ok, LanguageTag.t()} | {:error, Exception.t()}
+  def display_locale(locale) do
+    with {:ok, validated} <- Localize.validate_locale(locale) do
+      {:ok, served_display_locale(validated)}
+    end
+  end
+
+  defp served_display_locale(%LanguageTag{} = validated) do
+    negotiated_language = LanguageTag.locale_id_language(validated.cldr_locale_id)
+
+    if negotiated_language == validated.language do
+      validated
+    else
+      loaded_cldr_tag(validated)
+    end
+  end
+
+  defp loaded_cldr_tag(validated) do
+    case cldr_tag(validated) do
+      {:ok, language_tag} -> loaded_or_validated(language_tag, validated)
+      {:error, _exception} -> validated
+    end
+  end
+
+  defp loaded_or_validated(language_tag, validated) do
+    if loaded?(language_tag) do
+      language_tag
+    else
+      validated
+    end
+  end
+
   # The tag of a locale with the CLDR locale it names, resolved against
   # every CLDR locale rather than the ones Localize is configured for, so a
   # chain and its keys are the same whatever `supported_locales` holds.
@@ -582,28 +639,30 @@ defmodule Localize.Locale do
   # serve a request, which may be another language's (`pt-BR` is `en` with
   # only `en` and `fr` configured), so it is not used here. A validated tag
   # is resolved again from the locale it was asked for.
-  defp cldr_tag(%LanguageTag{canonical_locale_id: canonical}) when is_binary(canonical) do
+  @doc false
+  @spec cldr_tag(term()) :: {:ok, LanguageTag.t()} | {:error, Exception.t()}
+  def cldr_tag(%LanguageTag{canonical_locale_id: canonical}) when is_binary(canonical) do
     new_cldr_tag(canonical)
   end
 
-  defp cldr_tag(%LanguageTag{} = tag) do
+  def cldr_tag(%LanguageTag{} = tag) do
     tag
     |> Map.put(:cldr_locale_id, nil)
     |> LanguageTag.to_string()
     |> new_cldr_tag()
   end
 
-  defp cldr_tag(locale) when is_atom(locale) and not is_nil(locale) do
+  def cldr_tag(locale) when is_atom(locale) and not is_nil(locale) do
     locale
     |> Atom.to_string()
     |> new_cldr_tag()
   end
 
-  defp cldr_tag(locale) when is_binary(locale) do
+  def cldr_tag(locale) when is_binary(locale) do
     new_cldr_tag(locale)
   end
 
-  defp cldr_tag(locale) do
+  def cldr_tag(locale) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(locale))}
   end
 
@@ -1314,7 +1373,7 @@ defmodule Localize.Locale do
   @spec try_default_locale(Provider.locale(), atom(), list(), module(), Keyword.t()) ::
           {:ok, term()} | {:error, term()}
   defp try_default_locale(original_locale, fallback_id, keys, provider, options) do
-    with {:ok, original_id} <- cldr_locale_id_from(original_locale) do
+    with {:ok, original_id} <- data_load_locale_id(original_locale) do
       if fallback_id == original_id do
         {:error, Localize.ItemNotFoundError.exception(locale: original_id, keys: keys)}
       else
@@ -1348,7 +1407,7 @@ defmodule Localize.Locale do
   @spec fallback_through_parents(Provider.locale(), list(), module(), Keyword.t()) ::
           {:ok, term()} | {:error, term()}
   defp fallback_through_parents(original_locale, keys, provider, options) do
-    with {:ok, original_id} <- cldr_locale_id_from(original_locale) do
+    with {:ok, original_id} <- data_load_locale_id(original_locale) do
       original_id
       |> data_parents()
       |> find_in_parents(original_id, keys, provider, options)

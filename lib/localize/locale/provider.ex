@@ -229,7 +229,7 @@ defmodule Localize.Locale.Provider do
   @spec load_with_fallback(module(), locale()) ::
           {:ok, map(), locale_id()} | {:error, Exception.t()}
   def load_with_fallback(provider, locale) do
-    with {:ok, locale_id} <- Localize.Locale.cldr_locale_id_from(locale) do
+    with {:ok, locale_id} <- Localize.Locale.data_load_locale_id(locale) do
       case provider.load(locale) do
         {:ok, locale_data} ->
           {:ok, locale_data, locale_id}

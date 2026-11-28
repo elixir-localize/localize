@@ -290,7 +290,7 @@ defmodule Localize.Locale.LocaleDisplay do
 
     keys = [:locale_display_names, :type_values, value]
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale),
          {:ok, display_names} <- Localize.Locale.get(language_tag, [:locale_display_names]),
          {:ok, type_values} <- found_map(Map.get(display_names, :type_values), locale, keys) do
       found_name(Map.get(type_values, value), locale, keys)
@@ -352,7 +352,7 @@ defmodule Localize.Locale.LocaleDisplay do
 
     keys = [:locale_display_names, :keys, key]
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale),
          {:ok, display_names} <- Localize.Locale.get(language_tag, [:locale_display_names]),
          {:ok, display_key} <- found_key(key, locale, keys) do
       found_name(get_in(display_names, [:keys, display_key]), locale, keys)
@@ -416,7 +416,7 @@ defmodule Localize.Locale.LocaleDisplay do
     keys = [:locale_display_names, :types, key, value]
 
     with {:ok, prefer} <- preference_from_options(options, [:standard, :menu]),
-         {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, language_tag} <- Localize.Locale.display_locale(locale),
          {:ok, display_names} <- Localize.Locale.get(language_tag, [:locale_display_names]),
          {:ok, display_key} <- found_key(key, locale, keys),
          {:ok, type_value} <- found_value(display_key, value, locale, keys) do
@@ -839,17 +839,15 @@ defmodule Localize.Locale.LocaleDisplay do
      )}
   end
 
-  # Route through the canonical CLDR locale resolver so user-supplied
-  # binary or atom locales are validated against CLDR before any
-  # atomisation. Returns the validated tag, so every display-name read below
-  # costs no further locale resolution, and falls back to `:en` if the locale
-  # is unresolvable so that display formatting itself never raises on bad
+  # The display locale as a tag, so every display-name read below costs no
+  # further locale resolution, falling back to `:en` if the locale is
+  # unresolvable so that display formatting itself never raises on bad
   # input. The fallback is the bare id: the reads take a locale in any form,
   # and an input that did not resolve is not worth a second resolution.
   defp resolve_display_locale(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    case Localize.validate_locale(locale) do
+    case Localize.Locale.display_locale(locale) do
       {:ok, language_tag} -> language_tag
       {:error, _unresolvable} -> :en
     end

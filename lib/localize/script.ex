@@ -103,7 +103,7 @@ defmodule Localize.Script do
     with {:ok, style} <- LocaleDisplay.preference_from_options(options, @preferences),
          {:ok, fallback} <- validate_fallback(Keyword.get(options, :fallback, false)),
          {:ok, script_atom} <- normalize_script_code(script),
-         {:ok, language_tag} <- Localize.validate_locale(locale) do
+         {:ok, language_tag} <- Localize.Locale.display_locale(locale) do
       result =
         case lookup_script(script_atom, language_tag, style) do
           {:ok, _} = result ->
@@ -201,7 +201,7 @@ defmodule Localize.Script do
   def scripts_for(options) when is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale),
          {:ok, scripts} <- load_scripts(language_tag) do
       {:ok, scripts |> Map.keys() |> Enum.sort()}
     end
@@ -243,7 +243,7 @@ defmodule Localize.Script do
   def script_names_for(options) when is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale) do
       load_scripts(language_tag)
     end
   end
