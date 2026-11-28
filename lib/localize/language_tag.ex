@@ -618,6 +618,36 @@ defmodule Localize.LanguageTag do
     %{with_extensions | canonical_locale_id: requested_name(with_extensions)}
   end
 
+  @doc false
+  # A tag with one of its `-u-` keywords set, as an MF2 option chooses a
+  # calendar (`:ca`) or an hour cycle (`:hc`). Its canonical id names the
+  # keyword; its subtags and locale ids are unchanged. A key that is no
+  # `-u-` keyword is an error.
+  @spec put_locale_keyword(t(), atom(), term()) :: {:ok, t()} | {:error, Exception.t()}
+  def put_locale_keyword(%__MODULE__{} = language_tag, key, value)
+      when is_atom(key) and key != :__struct__ do
+    keywords = locale_keywords(language_tag.locale)
+
+    if Map.has_key?(keywords, key) do
+      updated = %{language_tag | locale: Map.replace!(keywords, key, value)}
+      {:ok, %{updated | canonical_locale_id: requested_name(updated)}}
+    else
+      {:error, Localize.InvalidValueError.exception(value: key, expected: "a -u- keyword")}
+    end
+  end
+
+  def put_locale_keyword(%__MODULE__{}, key, _value) do
+    {:error, Localize.InvalidValueError.exception(value: key, expected: "a -u- keyword")}
+  end
+
+  defp locale_keywords(%U{} = keywords) do
+    keywords
+  end
+
+  defp locale_keywords(_no_keywords) do
+    struct!(U, [])
+  end
+
   # The canonical name of a tag's requested subtags and its extensions.
   defp requested_name(%__MODULE__{} = language_tag) do
     case requested_subtags(language_tag) do

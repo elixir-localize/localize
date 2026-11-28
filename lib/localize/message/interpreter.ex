@@ -2318,22 +2318,20 @@ defmodule Localize.Message.Interpreter do
   defp locale_with_calendar(options, calendar_type) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
+    # The formatter resolves the locale itself and reports what is wrong
+    # with it, so one it cannot use is passed on as it was given.
     case Localize.validate_locale(locale) do
-      {:ok, language_tag} ->
-        %{language_tag | locale: keywords_with_calendar(language_tag.locale, calendar_type)}
-
-      # The formatter resolves the locale itself and reports what is wrong
-      # with it, so one it cannot use is passed on as it was given.
-      {:error, _exception} ->
-        locale
+      {:ok, language_tag} -> tag_with_calendar(language_tag, calendar_type, locale)
+      {:error, _exception} -> locale
     end
   end
 
-  defp keywords_with_calendar(%Localize.LanguageTag.U{} = keywords, calendar_type),
-    do: %{keywords | ca: calendar_type}
-
-  defp keywords_with_calendar(_keywords, calendar_type),
-    do: struct(Localize.LanguageTag.U, ca: calendar_type)
+  defp tag_with_calendar(language_tag, calendar_type, locale) do
+    case Localize.LanguageTag.put_locale_keyword(language_tag, :ca, calendar_type) do
+      {:ok, with_calendar} -> with_calendar
+      {:error, _exception} -> locale
+    end
+  end
 
   # `hour12` asks for a 12- or 24-hour clock in the locale's own style,
   # TR35's Clock12 and Clock24.
@@ -2449,17 +2447,23 @@ defmodule Localize.Message.Interpreter do
   defp put_hour_cycle(localize_options, nil), do: {:ok, localize_options}
 
   defp put_hour_cycle(localize_options, hour_cycle) do
-    hc = if hour_cycle == :clock12, do: :h12, else: :h23
-
-    with {:ok, language_tag} <- Localize.validate_locale(Keyword.get(localize_options, :locale)) do
-      extensions =
-        case language_tag.locale do
-          %Localize.LanguageTag.U{} = extensions -> %{extensions | hc: hc}
-          _none -> %Localize.LanguageTag.U{hc: hc}
-        end
-
-      {:ok, Keyword.put(localize_options, :locale, %{language_tag | locale: extensions})}
+    with {:ok, language_tag} <- Localize.validate_locale(Keyword.get(localize_options, :locale)),
+         {:ok, with_hour_cycle} <-
+           Localize.LanguageTag.put_locale_keyword(
+             language_tag,
+             :hc,
+             hour_cycle_keyword(hour_cycle)
+           ) do
+      {:ok, Keyword.put(localize_options, :locale, with_hour_cycle)}
     end
+  end
+
+  defp hour_cycle_keyword(:clock12) do
+    :h12
+  end
+
+  defp hour_cycle_keyword(_clock24) do
+    :h23
   end
 
   defp map_date_options(localize_opts, func_opts, format_key) do

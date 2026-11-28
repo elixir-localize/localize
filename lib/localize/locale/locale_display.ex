@@ -110,44 +110,49 @@ defmodule Localize.Locale.LocaleDisplay do
     # rendering identically and prevents likely-subtags from leaking into
     # the output — bare `"en"` is "English", not "English (United States)".
     with {:ok, validated} <- Localize.validate_locale(locale) do
-      validated
-      |> canonical_display_tag()
-      |> do_display_name(options)
+      do_display_name(display_parts(validated), validated, options)
     end
   end
 
   def display_name(_locale, options),
     do: {:error, Localize.Utils.Helpers.invalid_options(options)}
 
-  # Reduce the maximized subtag fields to the canonical-syntax form held
-  # in `canonical_locale_id` (the caller's explicit request), keeping the
-  # validated tag's resolved `-u-`/`-t-` extensions and private use.
-  defp canonical_display_tag(%Localize.LanguageTag{canonical_locale_id: id} = validated)
-       when is_binary(id) do
-    case Localize.LanguageTag.parse(id) do
-      {:ok,
-       %Localize.LanguageTag{
-         language: language,
-         script: script,
-         territory: territory,
-         language_variants: variants
-       }} ->
-        %{
-          validated
-          | language: language,
-            script: script,
-            territory: territory,
-            language_variants: variants
-        }
+  # The parts a display name is written from, as a plain map: the subtags
+  # as the caller asked for them rather than the maximized ones the tag
+  # holds, its `-u-` and `-t-` extensions, and its other extensions with
+  # its private use among them under "x". The tag itself is not changed.
+  defp display_parts(%Localize.LanguageTag{} = validated) do
+    {language, script, territory, variants} = requested_subtags(validated)
 
-      _ ->
-        validated
+    %{
+      language: language,
+      script: script,
+      territory: territory,
+      language_variants: variants,
+      locale: validated.locale,
+      transform: validated.transform,
+      extensions: extensions_with_private_use(validated)
+    }
+  end
+
+  defp requested_subtags(%Localize.LanguageTag{} = validated) do
+    case Localize.LanguageTag.requested_subtags(validated) do
+      {:ok, subtags} -> subtags
+      {:error, _exception} -> Localize.LanguageTag.subtags_key(validated)
     end
   end
 
-  defp canonical_display_tag(%Localize.LanguageTag{} = validated), do: validated
+  defp extensions_with_private_use(
+         %Localize.LanguageTag{private_use: [_ | _] = private_use} = tag
+       ) do
+    Map.put_new(tag.extensions, "x", private_use)
+  end
 
-  defp do_display_name(%Localize.LanguageTag{} = language_tag, options) do
+  defp extensions_with_private_use(%Localize.LanguageTag{extensions: extensions}) do
+    extensions
+  end
+
+  defp do_display_name(parts, %Localize.LanguageTag{} = language_tag, options) do
     display_locale = resolve_display_locale(options)
     standard_or_dialect = Keyword.get(options, :language_display, :standard)
 
@@ -156,18 +161,16 @@ defmodule Localize.Locale.LocaleDisplay do
          :ok <- validate_key_value_display(Keyword.get(options, :key_value_display, :whole)),
          {:ok, display_names} <- load_display_names(display_locale),
          {:ok, matched_tags, language_name} <-
-           language_name(language_tag, display_names, prefer, standard_or_dialect) do
-      language_tag = merge_extensions_and_private_use(language_tag)
-
+           language_name(parts, language_tag, display_names, prefer, standard_or_dialect) do
       subtag_names =
-        language_tag
+        parts
         |> subtag_names(@basic_tag_order -- matched_tags, prefer, display_names)
         |> List.flatten()
         |> Enum.map(&replace_nested_brackets(&1, display_names))
         |> join_subtags(display_names)
 
       extension_names =
-        language_tag
+        parts
         |> extension_display_names(display_locale, display_names, options)
         |> join_subtags(display_names)
 
@@ -484,15 +487,15 @@ defmodule Localize.Locale.LocaleDisplay do
 
   # ── Language Name Resolution ─────────────────────────────────
 
-  defp language_name(language_tag, display_names, prefer, standard_or_dialect) do
+  defp language_name(parts, language_tag, display_names, prefer, standard_or_dialect) do
     match_fun = &language_match_fun(&1, &2, :language_by_subtags, prefer, display_names)
 
-    case first_match(language_tag, match_fun, standard_or_dialect) do
+    case first_match(parts, match_fun, standard_or_dialect) do
       {matched_tags, name} ->
         {:ok, matched_tags, name}
 
       nil ->
-        code_fallback(language_tag)
+        code_fallback(parts, language_tag)
     end
   end
 
@@ -507,11 +510,11 @@ defmodule Localize.Locale.LocaleDisplay do
   # that `nl-BE` displays there as "nl (BE)". Only `:language` is reported as
   # matched, so every other subtag falls through to be rendered separately —
   # which is what puts `(BE)` in the parentheses rather than losing it.
-  defp code_fallback(%{language: language}) when not is_nil(language) do
+  defp code_fallback(%{language: language}, _language_tag) when not is_nil(language) do
     {:ok, [:language], to_string(language)}
   end
 
-  defp code_fallback(language_tag) do
+  defp code_fallback(_parts, language_tag) do
     {:error, Localize.LocaleDisplayError.exception(locale: language_tag)}
   end
 
@@ -535,20 +538,21 @@ defmodule Localize.Locale.LocaleDisplay do
   # Per TR35 the two-subtag tie is broken toward the subtag matching
   # earlier in the identifier, so lang-script precedes lang-territory.
 
-  defp first_match(language_tag, match_fun, :dialect) do
-    do_first_match(language_tag, match_fun)
+  # `parts` is the plain map `display_parts/1` builds, never a tag.
+  defp first_match(parts, match_fun, :dialect) do
+    do_first_match(parts, match_fun)
   end
 
-  defp first_match(language_tag, match_fun, :standard) do
+  defp first_match(parts, match_fun, :standard) do
     # Standard mode: temporarily remove territory and script so
     # they're not consumed in the language name and instead appear
     # as subtags (e.g., "English (United States)" not "American English")
-    stripped_tag =
-      Enum.reduce(@reinstate_subtags, language_tag, fn key, tag ->
-        Map.put(tag, key, nil)
+    stripped_parts =
+      Enum.reduce(@reinstate_subtags, parts, fn key, stripped ->
+        Map.put(stripped, key, nil)
       end)
 
-    case do_first_match(stripped_tag, match_fun) do
+    case do_first_match(stripped_parts, match_fun) do
       {matched_tags, name} ->
         {matched_tags -- @reinstate_subtags, name}
 
@@ -557,9 +561,9 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  defp do_first_match(language_tag, match_fun) do
-    %{language: language, script: script, territory: territory} = language_tag
-    variants = Map.get(language_tag, :language_variants, [])
+  defp do_first_match(parts, match_fun) do
+    %{language: language, script: script, territory: territory} = parts
+    variants = Map.get(parts, :language_variants, [])
 
     # Try with variants first if present
     if variants != [] do
@@ -631,11 +635,11 @@ defmodule Localize.Locale.LocaleDisplay do
 
   # ── Extension Display Names ──────────────────────────────────
 
-  defp extension_display_names(language_tag, locale_id, display_names, options) do
+  defp extension_display_names(parts, locale_id, display_names, options) do
     results = []
 
     # U extension (locale) — CLDR 48.2: -u- items appear before -t- items
-    locale_ext = Map.get(language_tag, :locale, %{})
+    locale_ext = Map.get(parts, :locale, %{})
 
     results =
       if locale_ext != %{} and not is_nil(locale_ext) do
@@ -653,7 +657,7 @@ defmodule Localize.Locale.LocaleDisplay do
       end
 
     # T extension (transform)
-    transform = Map.get(language_tag, :transform, %{})
+    transform = Map.get(parts, :transform, %{})
 
     results =
       if transform != %{} and not is_nil(transform) do
@@ -671,7 +675,7 @@ defmodule Localize.Locale.LocaleDisplay do
       end
 
     # Other extensions
-    extensions = Map.get(language_tag, :extensions, %{})
+    extensions = Map.get(parts, :extensions, %{})
 
     results =
       if extensions != %{} do
@@ -724,16 +728,6 @@ defmodule Localize.Locale.LocaleDisplay do
   end
 
   # ── Helpers ──────────────────────────────────────────────────
-
-  defp merge_extensions_and_private_use(%{private_use: []} = tag), do: tag
-
-  defp merge_extensions_and_private_use(%{private_use: private_use} = tag)
-       when is_list(private_use) and private_use != [] do
-    extensions = Map.put_new(Map.get(tag, :extensions, %{}), "x", private_use)
-    Map.put(tag, :extensions, extensions)
-  end
-
-  defp merge_extensions_and_private_use(tag), do: tag
 
   @doc false
   def known_preferences, do: @known_preferences
