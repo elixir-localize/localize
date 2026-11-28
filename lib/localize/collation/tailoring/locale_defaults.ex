@@ -7,15 +7,16 @@ defmodule Localize.Collation.Tailoring.LocaleDefaults do
   #
   @moduledoc false
 
-  # Known defect, plans/locale-as-text-audit.md: Collation locale defaults.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
+  # Keyed by language subtag, which is also the `cldr_locale_id` of each of
+  # these languages' CLDR locale, so a tag's language and the locales of its
+  # collation chain are looked up alike.
   @locale_defaults %{
-    "cu" => [case_first: :upper],
-    "da" => [case_first: :upper],
-    "mt" => [case_first: :upper],
-    "nb" => [case_first: :upper],
-    "nn" => [case_first: :upper],
-    "no" => [case_first: :upper]
+    cu: [case_first: :upper],
+    da: [case_first: :upper],
+    mt: [case_first: :upper],
+    nb: [case_first: :upper],
+    nn: [case_first: :upper],
+    no: [case_first: :upper]
   }
 
   @doc """
@@ -60,8 +61,8 @@ defmodule Localize.Collation.Tailoring.LocaleDefaults do
   # locale, such as `cu`, still finds its own defaults; the root has none.
   defp collation_locales(language_tag) do
     case Localize.Locale.fallback_chain(language_tag, component: :collations) do
-      {:ok, chain} -> [language_of(language_tag) | Enum.map(chain, &Atom.to_string/1)]
-      {:error, _reason} -> [language_of(language_tag)]
+      {:ok, chain} -> [language_tag.language | chain]
+      {:error, _reason} -> [language_tag.language]
     end
   end
 
@@ -102,11 +103,5 @@ defmodule Localize.Collation.Tailoring.LocaleDefaults do
       {:ok, language_tag} -> default_type(language_tag)
       {:error, _reason} -> :standard
     end
-  end
-
-  # The defaults are keyed by the language subtag's text, which a validated
-  # tag carries as an atom.
-  defp language_of(%Localize.LanguageTag{language: language}) do
-    Atom.to_string(language)
   end
 end

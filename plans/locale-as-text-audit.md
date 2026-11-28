@@ -170,7 +170,7 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Locale display names** — `Localize.Language`, `LocaleDisplay` and its `-t-` names look language names up by subtags (`Localize.Language.names_by_subtags/1`, cached in `Localize.FormatCache`); `locale_id_from/4` is deprecated. 2026-11-28.
 
-* [ ] **Collation locale defaults** — keyed by atoms.
+* [x] **Collation locale defaults** — keyed by language atoms, looked up by the tag's language and its collation chain's ids. 2026-11-28.
 
 * [ ] **Inflection** — validate at entry, thread the tag, key data by language atom; and `mix localize.download_inflection`.
 

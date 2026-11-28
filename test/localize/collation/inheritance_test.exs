@@ -81,7 +81,7 @@ defmodule Localize.Collation.InheritanceTest do
 
   describe "the collation option defaults" do
     test "are found along the collation chain" do
-      for locale <- ["da", "da-GL", "nb", "nb-SJ", "nn", "no", "mt", "cu"] do
+      for locale <- ["da", "da-GL", "nb", "nb-SJ", "nn", "no", "mt", "cu", "nb_NO", "DA", :da] do
         assert {locale, LocaleDefaults.options_for(locale)} == {locale, [case_first: :upper]}
       end
     end
