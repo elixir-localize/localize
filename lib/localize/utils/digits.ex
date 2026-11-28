@@ -635,7 +635,7 @@ defmodule Localize.Utils.Digits do
 
   """
   def to_decimal({digits, place, sign}) do
-    %Decimal{coef: Integer.undigits(digits), exp: place - length(digits), sign: sign}
+    Decimal.new(sign, Integer.undigits(digits), place - length(digits))
   end
 
   ############################################################################

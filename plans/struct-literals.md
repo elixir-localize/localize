@@ -10,7 +10,7 @@ Rule 15 of the system `CLAUDE.md`: a struct is built with `struct/2`, `struct!/2
 
 * [x] **`lib` inflection, 44 sites** — the synthesizers and displays build with `DisplayValue.new/2`, whose own two literals and those of `Concept`, `ConceptList`, `PronounConcept` and `Lexicon` are `struct!/2`; the check finds none left in inflection. 2026-11-29.
 
-* [ ] **`lib` number, 8 sites** — `Decimal.new/3` for the four `%Decimal{}` in the plural rules and `Utils.Digits`, `struct!/2` for `Meta`, `Lexicon` and `Rbnf.Processor`'s `Rule`.
+* [x] **`lib` number, 8 sites** — `Decimal.new/3` for the plural rules' and `Utils.Digits`'s decimals (whose signs come from existing decimals), `struct!/2` for `Meta`, the number `Lexicon` and RBNF's `Rule`; the check finds none left in number or utils. 2026-11-29.
 
 * [ ] **`lib` the rest, 19 sites** — `Unit`, `Duration`, `List.Pattern`, `Collation`, `DateTime`, `Message`, `Gettext.Migration` and `Utils`; `NaiveDateTime.new/7` where it is the standard library's.
 

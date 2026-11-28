@@ -5,7 +5,7 @@ defmodule Localize.Number.LexerTest do
 
   doctest Lexer
 
-  defp tokens(string, locale \\ :en, number_system \\ :latn, options \\ []) do
+  defp tokens(string, locale, number_system \\ :latn, options \\ []) do
     {:ok, language_tag} = Localize.validate_locale(locale)
     {:ok, lexicon} = Lexicon.fetch(language_tag, number_system, options)
     Lexer.tokens(string, lexicon)

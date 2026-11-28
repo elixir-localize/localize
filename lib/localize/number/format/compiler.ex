@@ -338,25 +338,26 @@ defmodule Localize.Number.Format.Compiler do
     min_int = required_integer_digits(format_parts)
     max_int = max_integer_digits(format_parts)
 
-    meta = %Meta{
-      integer_digits: %{min: min_int, max: max_int},
-      fractional_digits: %{
-        min: required_fraction_digits(format_parts),
-        max: optional_fraction_digits(format_parts) + required_fraction_digits(format_parts)
-      },
-      significant_digits: significant_digits(format_parts),
-      exponent_digits: exponent_digits(format_parts),
-      exponent_sign: exponent_sign(format_parts),
-      engineering_grouping: engineering_grouping(format_parts, min_int, max_int),
-      scientific_rounding: scientific_rounding(format_parts),
-      grouping: grouping(format_parts),
-      round_nearest: round_nearest(format_parts),
-      padding_length: padding_length(format[:positive][:pad], format),
-      padding_char: padding_char(format),
-      multiplier: multiplier(format),
-      currency: currency_location(format[:positive]),
-      format: format
-    }
+    meta =
+      struct!(Meta,
+        integer_digits: %{min: min_int, max: max_int},
+        fractional_digits: %{
+          min: required_fraction_digits(format_parts),
+          max: optional_fraction_digits(format_parts) + required_fraction_digits(format_parts)
+        },
+        significant_digits: significant_digits(format_parts),
+        exponent_digits: exponent_digits(format_parts),
+        exponent_sign: exponent_sign(format_parts),
+        engineering_grouping: engineering_grouping(format_parts, min_int, max_int),
+        scientific_rounding: scientific_rounding(format_parts),
+        grouping: grouping(format_parts),
+        round_nearest: round_nearest(format_parts),
+        padding_length: padding_length(format[:positive][:pad], format),
+        padding_char: padding_char(format),
+        multiplier: multiplier(format),
+        currency: currency_location(format[:positive]),
+        format: format
+      )
 
     reconcile_significant_and_scientific_digits(meta)
   end

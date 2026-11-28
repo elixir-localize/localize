@@ -758,7 +758,7 @@ defmodule Localize.Number.Lexicon do
       period = MapSet.new(family(".", sets))
 
       {:ok,
-       %__MODULE__{
+       struct!(__MODULE__,
          locale: language_tag,
          number_system: number_system,
          digits: digits(number_system),
@@ -770,7 +770,7 @@ defmodule Localize.Number.Lexicon do
          marks: marks(readings, period),
          period_separator?: Enum.any?(readings, & &1.period?),
          readings: readings
-       }}
+       )}
     end
   end
 

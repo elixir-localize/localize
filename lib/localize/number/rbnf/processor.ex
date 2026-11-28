@@ -942,12 +942,12 @@ defmodule Localize.Number.Rbnf.Processor do
   defp to_rule_struct(%Rule{} = rule), do: rule
 
   defp to_rule_struct(rule) when is_map(rule) do
-    %Rule{
+    struct!(Rule,
       base_value: rule[:base_value],
       radix: rule[:radix] || 10,
       definition: rule[:definition],
       range: rule[:range],
       divisor: rule[:divisor] || 1
-    }
+    )
   end
 end

@@ -74,7 +74,7 @@ defmodule Localize.Number.Format.Meta do
   """
   @spec new() :: t()
   def new do
-    %__MODULE__{}
+    struct!(__MODULE__)
   end
 
   @doc false

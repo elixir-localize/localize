@@ -151,13 +151,13 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   def pluralize(%Decimal{sign: sign, coef: coef, exp: exp}, locale, substitutions)
       when is_integer(coef) and exp > 0 do
-    number = %Decimal{sign: sign, coef: coef * 10, exp: exp - 1}
+    number = Decimal.new(sign, coef * 10, exp - 1)
     pluralize(number, locale, substitutions)
   end
 
   def pluralize(%Decimal{sign: sign, coef: coef, exp: exp}, locale, substitutions)
       when is_integer(coef) and exp < 0 and rem(coef, 10) == 0 do
-    number = %Decimal{sign: sign, coef: Kernel.div(coef, 10), exp: exp + 1}
+    number = Decimal.new(sign, Kernel.div(coef, 10), exp + 1)
     pluralize(number, locale, substitutions)
   end
 
