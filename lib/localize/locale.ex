@@ -1454,13 +1454,15 @@ defmodule Localize.Locale do
   # `cldr_locale_id_from(:und)` returned `:und` — the same locale resolving two
   # ways depending on whether the caller happened to hold an atom. Anything
   # asking for root explicitly wants root's own (empty) data, not English.
-  # Known defect, plans/locale-as-text-audit.md: Root checks.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  def cldr_locale_id_from(root) when root in [:und, :root, "und", "root"] do
-    {:ok, :und}
+  def cldr_locale_id_from(input) do
+    if LanguageTag.root_locale?(input) do
+      {:ok, :und}
+    else
+      validated_cldr_locale_id(input)
+    end
   end
 
-  def cldr_locale_id_from(input) do
+  defp validated_cldr_locale_id(input) do
     case Localize.validate_locale(input) do
       {:ok, %LanguageTag{cldr_locale_id: resolved}} when not is_nil(resolved) ->
         {:ok, resolved}

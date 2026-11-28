@@ -162,7 +162,7 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Locale identity checks** — `available_locale_id?/1`, `put_supported_locales/1` and `:supported` resolve through `Localize.Locale.exact_cldr_locale_id/1`; the matcher's paradigm locales are compared as maximized subtags. 2026-11-28.
 
-* [ ] **Root checks** — `cldr_locale_id_from/1`, `LanguageTag.root?/1`, `resolve_for_matching`, `requests_root?/1`.
+* [x] **Root checks** — the root is a parsed tag of language `und` with no script, region or variant (`LanguageTag.root_locale?/1`), in the matcher, `cldr_locale_id_from/1` and the plural rules. 2026-11-28.
 
 * [ ] **POSIX names** — `locale_from_env_var/1` through `validate_locale/1`; deprecate `locale_id_from_posix/1`.
 

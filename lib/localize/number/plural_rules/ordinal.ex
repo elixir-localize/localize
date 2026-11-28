@@ -243,14 +243,10 @@ defmodule Localize.Number.PluralRule.Ordinal do
     end
   end
 
-  defp requests_root?(%LanguageTag{canonical_locale_id: "und"}) do
-    true
-  end
-
-  # Known defect, plans/locale-as-text-audit.md: Root checks.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  defp requests_root?(%LanguageTag{canonical_locale_id: "und-" <> _extensions}) do
-    true
+  # A validated tag carries the likely subtags of the root, `en-Latn-US`;
+  # its canonical id is what was asked for, "und" or "und-u-nu-latn".
+  defp requests_root?(%LanguageTag{canonical_locale_id: canonical}) when is_binary(canonical) do
+    LanguageTag.root_locale?(canonical)
   end
 
   defp requests_root?(%LanguageTag{}) do

@@ -1201,12 +1201,10 @@ defmodule Localize.LanguageTag do
   # Testing one form only lets the others through to be matched as
   # `en-Latn-US`, which is how `:und` in the supported locales took `en`
   # from `en-GB` (#71).
-  # Known defect, plans/locale-as-text-audit.md: Root checks.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  defp root?(locale) when locale in [:und, :root, "und", "root"] do
-    true
-  end
-
+  # A text or an atom other than a CLDR locale id is parsed, and the parser
+  # reads "root", "ROOT" and "und-u-nu-latn" as the language `und` alone:
+  # extensions choose preferences, not the locale. A CLDR locale id is the
+  # root only as `:und`.
   defp root?(%__MODULE__{cldr_locale_id: :und}) do
     true
   end
@@ -1215,22 +1213,39 @@ defmodule Localize.LanguageTag do
     true
   end
 
-  # The root with extensions, `und-u-nu-latn`, which choose preferences,
-  # not the locale: its subtags before the first singleton are `und` alone.
-  defp root?(locale) when is_binary(locale) do
-    base =
-      locale
-      # Known defect, plans/locale-as-text-audit.md: Root checks.
-      # credo:disable-for-next-line Localize.Credo.LocaleAsText
-      |> String.downcase()
-      |> String.split(["-", "_"])
-      |> Enum.take_while(&(String.length(&1) > 1))
+  defp root?(%__MODULE__{}) do
+    false
+  end
 
-    base in [["und"], ["root"]]
+  defp root?(locale) when is_atom(locale) and not is_nil(locale) do
+    if Map.has_key?(supported_tag_index(), locale) do
+      locale == :und
+    else
+      written_root?(Atom.to_string(locale))
+    end
+  end
+
+  defp root?(locale) when is_binary(locale) do
+    written_root?(locale)
   end
 
   defp root?(_locale) do
     false
+  end
+
+  defp written_root?(locale_id) do
+    case parse(locale_id) do
+      {:ok, parsed} -> root?(%{parsed | cldr_locale_id: nil})
+      {:error, _reason} -> false
+    end
+  end
+
+  @doc false
+  # Whether a locale is the root, however it is written: `:und`, "und",
+  # "root" or "und-u-nu-latn", or a tag of one.
+  @spec root_locale?(term()) :: boolean()
+  def root_locale?(locale) do
+    root?(locale)
   end
 
   @doc """
@@ -1272,20 +1287,12 @@ defmodule Localize.LanguageTag do
   defp resolve_for_matching(%__MODULE__{} = tag, _role), do: {:ok, ensure_maximized(tag)}
 
   defp resolve_for_matching(locale, :desired) when is_binary(locale) do
-    # Bare "und" should not be maximized (it would become en-Latn-US).
-    # But "und-TW", "und-Cyrl" etc. should be maximized normally since
-    # the "und" language means "fill in from likely subtags".
-    # Known defect, plans/locale-as-text-audit.md: Root checks.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    if locale == "und" do
-      with {:ok, parsed} <- parse(locale) do
-        canonicalize(parsed)
-      end
-    else
-      with {:ok, parsed} <- parse(locale),
-           {:ok, canonical} <- canonicalize(parsed) do
-        add_likely_subtags(canonical)
-      end
+    # The bare root is not maximized (it would become en-Latn-US), but
+    # "und-TW" and "und-Cyrl" are, since there `und` means "fill in from
+    # likely subtags".
+    with {:ok, parsed} <- parse(locale),
+         {:ok, canonical} <- canonicalize(parsed) do
+      maximized_unless_root(canonical)
     end
   end
 
@@ -1302,6 +1309,14 @@ defmodule Localize.LanguageTag do
 
   defp resolve_for_matching(locale, _role),
     do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+
+  defp maximized_unless_root(canonical) do
+    if root?(canonical) do
+      {:ok, canonical}
+    else
+      add_likely_subtags(canonical)
+    end
+  end
 
   # The maximized tag of a supported locale. Every CLDR locale id is resolved
   # once, when first needed, and kept: `best_match/3` against all of them would
