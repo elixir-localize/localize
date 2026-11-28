@@ -18,6 +18,8 @@ defmodule Localize.Inflection.Locale do
   # supported-locales groups). Inflection data is optional, so a
   # supported language whose data has not been downloaded is a
   # distinct condition from an unsupported language.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @supported ~w(ar bg bn ca cs da de el en es fi fr gu he hi hr hu id is it
                 ja kk kn ko lt ml mr ms nb nl or pa pl pt ro ru sk sr sv ta
                 te th tr uk ur vi yue zh)

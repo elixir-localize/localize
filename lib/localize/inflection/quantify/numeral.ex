@@ -31,6 +31,8 @@ defmodule Localize.Inflection.Quantify.Numeral do
   # genders they agree in, as upstream's
   # `LocalizedCommonConceptFactoryProvider` sets them up. A noun of
   # another gender takes digits.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @gender_agreement %{
     "ar" => @masculine_feminine,
     "bg" => @masculine_feminine_neuter,
@@ -50,10 +52,14 @@ defmodule Localize.Inflection.Quantify.Numeral do
   # Finnish numbers take the rule set of the noun's case.
   @finnish_cases ~w(ablative adessive allative elative essive genitive illative inessive partitive translative)
 
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @slavic ~w(cs hr pl ru sk sr uk)
 
   # The Slavic languages with an animate form of the masculine
   # accusative numeral.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @animate_accusative ~w(cs hr sk sr uk)
 
   def formatted(language, locale, number, %Concept{} = concept) do

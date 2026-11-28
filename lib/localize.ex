@@ -127,6 +127,8 @@ defmodule Localize do
 
   defp all_locale_id_strings do
     cached(:all_locale_id_strings, fn ->
+      # Known defect, plans/locale-as-text-audit.md: Locale identity checks.
+      # credo:disable-for-next-line Localize.Credo.LocaleAsText
       MapSet.new(Localize.SupplementalData.all_locale_ids(), &Atom.to_string/1)
     end)
   end
@@ -557,6 +559,8 @@ defmodule Localize do
     raw
     |> String.split(".")
     |> hd()
+    # Known defect, plans/locale-as-text-audit.md: POSIX names.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     |> Localize.Locale.locale_id_from_posix()
   end
 
@@ -1173,6 +1177,8 @@ defmodule Localize do
   def available_locale_id?(locale_name) when is_binary(locale_name) do
     # Use a runtime-cached MapSet of stringified locale ids so a
     # caller-supplied unknown string never interns a new atom.
+    # Known defect, plans/locale-as-text-audit.md: Locale identity checks.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     MapSet.member?(all_locale_id_strings(), locale_name)
   end
 
@@ -2123,6 +2129,8 @@ defmodule Localize do
 
   defp locale_cache_key(locale_id) do
     locale_id
+    # Known defect, plans/locale-as-text-audit.md: validate_locale input cache.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     |> String.replace("_", "-")
     |> String.downcase()
   end

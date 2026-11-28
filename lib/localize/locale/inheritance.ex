@@ -181,6 +181,8 @@ defmodule Localize.Locale.Inheritance do
   end
 
   defp name(%LanguageTag{} = tag) do
+    # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     Localize.Locale.locale_id_from(
       tag.language,
       tag.script,

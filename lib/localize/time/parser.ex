@@ -441,6 +441,8 @@ defmodule Localize.Time.Parser do
   defp day_period_rules(locale) do
     case Localize.Locale.cldr_locale_id_from(locale) do
       {:ok, locale_id} ->
+        # Known defect, plans/locale-as-text-audit.md: Date and time parsing and day periods.
+        # credo:disable-for-next-line Localize.Credo.LocaleAsText
         language = locale_id |> Kernel.to_string() |> String.split("-") |> hd()
         Map.get(Localize.SupplementalData.day_periods().format, language)
 

@@ -216,6 +216,8 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
     present = MapSet.new(results, fn {_status, name, _path} -> name end)
 
     Enum.count(hashes, fn {locale_id, _hash} ->
+      # Locale data files are named by their CLDR locale id; this compares file names.
+      # credo:disable-for-next-line Localize.Credo.LocaleAsText
       not MapSet.member?(present, Atom.to_string(locale_id))
     end)
   end

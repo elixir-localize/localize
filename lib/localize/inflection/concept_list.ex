@@ -42,6 +42,8 @@ defmodule Localize.Inflection.ConceptList do
   # before-last); keyword entries overwrite separators with static
   # strings. zh_HK routes to the Cantonese configuration, as in
   # the upstream provider.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @factories %{
     "ar" => %{
       and: [before_last: "، و", item_delimiter: "، و"],
@@ -289,6 +291,8 @@ defmodule Localize.Inflection.ConceptList do
   end
 
   defp list_pattern_locale(locale) do
+    # Known defect, plans/locale-as-text-audit.md: Inflection.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     locale |> to_string() |> String.replace("_", "-")
   end
 

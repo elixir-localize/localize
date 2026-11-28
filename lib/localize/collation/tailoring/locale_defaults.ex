@@ -7,6 +7,8 @@ defmodule Localize.Collation.Tailoring.LocaleDefaults do
   #
   @moduledoc false
 
+  # Known defect, plans/locale-as-text-audit.md: Collation locale defaults.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @locale_defaults %{
     "cu" => [case_first: :upper],
     "da" => [case_first: :upper],

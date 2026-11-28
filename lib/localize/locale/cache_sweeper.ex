@@ -9,6 +9,8 @@ defmodule Localize.Locale.CacheSweeper do
   # Top 50 languages by native speaker population (lowercase
   # canonical form matching the ETS cache key format). These
   # entries are never evicted during cache sweeps.
+  # Known defect, plans/locale-as-text-audit.md: validate_locale input cache.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @never_evict MapSet.new([
                  "zh",
                  "es",

@@ -26,6 +26,8 @@ defmodule Localize.Inflection.Quantify do
   # Locale (internal form) to quantify implementation. Languages
   # not listed use the base implementation, as upstream. The zh_HK
   # routing to the Cantonese factory mirrors the upstream provider.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @factories %{
     "ar" => {Arabic, nil},
     "ru" =>
@@ -66,6 +68,8 @@ defmodule Localize.Inflection.Quantify do
   # (CLDR: only "other"); the base entry point then renders the
   # noun unconstrained. Derived from the CLDR cardinal keyword
   # sets for the supported languages.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @single_category_locales ~w(id ja ko ms th vi yue zh zh_HK)
 
   @categories [:zero, :one, :two, :few, :many, :other]

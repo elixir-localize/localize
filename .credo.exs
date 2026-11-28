@@ -77,7 +77,8 @@
       requires: [
         "credo/checks/no_try_rescue.ex",
         "credo/checks/error_tuple.ex",
-        "credo/checks/existing_atom.ex"
+        "credo/checks/existing_atom.ex",
+        "credo/checks/locale_as_text.ex"
       ],
       checks: %{
         disabled: [
@@ -87,7 +88,8 @@
           [
             {Localize.Credo.NoTryRescue, allowed_try_after: [{Localize, :with_locale, 2}]},
             {Localize.Credo.ErrorTuple, files: %{included: ["lib/"]}},
-            {Localize.Credo.ExistingAtom, files: %{included: ["lib/"]}}
+            {Localize.Credo.ExistingAtom, files: %{included: ["lib/"]}},
+            {Localize.Credo.LocaleAsText, files: %{included: ["lib/"]}}
           ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []})
       }
     }

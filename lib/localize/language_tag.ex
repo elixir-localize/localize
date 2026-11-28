@@ -500,6 +500,8 @@ defmodule Localize.LanguageTag do
   # `und-u-nu-latn` is the root, as `und` is.
   defp locale_id_index do
     cached(:locale_id_index, fn ->
+      # The resolver's index of CLDR locale ids by their text, which a parsed id is looked up in.
+      # credo:disable-for-next-line Localize.Credo.LocaleAsText
       Map.new(SupplementalData.all_locale_ids(), &{Atom.to_string(&1), &1})
     end)
   end
@@ -1100,6 +1102,8 @@ defmodule Localize.LanguageTag do
   defp territory_language(%__MODULE__{territory: nil}), do: nil
 
   defp territory_language(%__MODULE__{territory: territory}) do
+    # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     case resolve_for_matching("und-#{territory}", :desired) do
       {:ok, %__MODULE__{language: language}} -> language
       _other -> nil
@@ -1185,6 +1189,8 @@ defmodule Localize.LanguageTag do
   # Testing one form only lets the others through to be matched as
   # `en-Latn-US`, which is how `:und` in the supported locales took `en`
   # from `en-GB` (#71).
+  # Known defect, plans/locale-as-text-audit.md: Root checks.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   defp root?(locale) when locale in [:und, :root, "und", "root"] do
     true
   end
@@ -1202,6 +1208,8 @@ defmodule Localize.LanguageTag do
   defp root?(locale) when is_binary(locale) do
     base =
       locale
+      # Known defect, plans/locale-as-text-audit.md: Root checks.
+      # credo:disable-for-next-line Localize.Credo.LocaleAsText
       |> String.downcase()
       |> String.split(["-", "_"])
       |> Enum.take_while(&(String.length(&1) > 1))
@@ -1255,6 +1263,8 @@ defmodule Localize.LanguageTag do
     # Bare "und" should not be maximized (it would become en-Latn-US).
     # But "und-TW", "und-Cyrl" etc. should be maximized normally since
     # the "und" language means "fill in from likely subtags".
+    # Known defect, plans/locale-as-text-audit.md: Root checks.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     if locale == "und" do
       with {:ok, parsed} <- parse(locale) do
         canonicalize(parsed)
@@ -1903,6 +1913,8 @@ defmodule Localize.LanguageTag do
     replacement_variants = replacement[:language_variants] || []
 
     # Replace language (unless replacement is "und", meaning keep original)
+    # The canonicaliser compares CLDR alias data, whose replacement language is text.
+    # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
     map =
       if replacement_lang != nil and replacement_lang != "und" do
         %{map | language: replacement_lang}
@@ -2212,6 +2224,8 @@ defmodule Localize.LanguageTag do
 
   defimpl Inspect do
     def inspect(%Localize.LanguageTag{requested_locale_id: nil} = l, _opts) do
+      # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+      # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
       locale_id =
         Localize.Locale.locale_id_from(l.language, l.script, l.territory, l.language_variants)
 

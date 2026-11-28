@@ -60,6 +60,8 @@ defmodule Localize.Inflection.PhraseProperties do
 
     # Turkish uses the plain vowel set; other languages also count
     # a final y as vocalic.
+    # Known defect, plans/locale-as-text-audit.md: Inflection.
+    # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
     vowels =
       case Atom.to_string(locale) do
         "tr" <> _rest -> @default_vowels
@@ -130,6 +132,8 @@ defmodule Localize.Inflection.PhraseProperties do
   defp sound_of(_mask, _vowel, _consonant), do: :unknown
 
   defp vowels(locale) do
+    # Known defect, plans/locale-as-text-audit.md: Inflection.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     case Atom.to_string(locale) do
       "fr" <> _rest -> [?h | @default_vowels]
       _other -> @default_vowels

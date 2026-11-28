@@ -1711,6 +1711,8 @@ defmodule Localize.DateTime.Formatter do
     language =
       locale_id
       |> Kernel.to_string()
+      # Known defect, plans/locale-as-text-audit.md: Date and time parsing and day periods.
+      # credo:disable-for-next-line Localize.Credo.LocaleAsText
       |> String.split("-")
       |> hd()
 

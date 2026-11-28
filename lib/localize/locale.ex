@@ -511,6 +511,8 @@ defmodule Localize.Locale do
   end
 
   defp parent_ids(%LanguageTag{} = parent, component, by_name) do
+    # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+    # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
     name =
       locale_id_from(parent.language, parent.script, parent.territory, parent.language_variants)
 
@@ -712,6 +714,8 @@ defmodule Localize.Locale do
   """
   @spec locale_id_from_posix(String.t()) :: String.t() | {:error, Exception.t()}
   def locale_id_from_posix(locale_id) when is_binary(locale_id) do
+    # Known defect, plans/locale-as-text-audit.md: POSIX names.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     String.replace(locale_id, "_", "-")
   end
 
@@ -1454,6 +1458,8 @@ defmodule Localize.Locale do
   # `cldr_locale_id_from(:und)` returned `:und` — the same locale resolving two
   # ways depending on whether the caller happened to hold an atom. Anything
   # asking for root explicitly wants root's own (empty) data, not English.
+  # Known defect, plans/locale-as-text-audit.md: Root checks.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   def cldr_locale_id_from(root) when root in [:und, :root, "und", "root"] do
     {:ok, :und}
   end

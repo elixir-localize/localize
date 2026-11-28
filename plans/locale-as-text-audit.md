@@ -154,6 +154,26 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 ## Tasks
 
-* [ ] **localize core** — the sites under `localize` above, starting with `gettext_locale_id/2`, `expand_locale_list/2` and `available_locale_id?/1`.
+* [x] **A mechanical check** — `Localize.Credo.LocaleAsText` (`credo/checks/locale_as_text.ex`, run by `mix credo --strict`) reports locales put through text operations, compared with string literals, built from parts as text, or used as string keys. Each known site carries `# Known defect, plans/locale-as-text-audit.md: <item>.` above a disable, which fixing the item removes; six tag-machinery sites carry their reason instead. Sites it cannot see, because they are wrong in meaning, not in shape: `expand_locale_list/2`'s `entry`, `put_supported_locales/1` and `supported_locale_id/1` taking atoms unvalidated, and the date parser's raw-keyed caches. 2026-11-28.
+
+* [x] **`gettext_locale_id/2`** — validated tags, matched within the default distance. 2026-11-28.
+
+* [ ] **`expand_locale_list/2`** — validate each entry; expand a wildcard by tag fields.
+
+* [ ] **Locale identity checks** — `available_locale_id?/1`, `put_supported_locales/1`, `supported_locale_id/1`, `paradigm_locale?/1`.
+
+* [ ] **Root checks** — `cldr_locale_id_from/1`, `LanguageTag.root?/1`, `resolve_for_matching`, `requests_root?/1`.
+
+* [ ] **POSIX names** — `locale_from_env_var/1` through `validate_locale/1`; deprecate `locale_id_from_posix/1`.
+
+* [ ] **Locale ids from parts** — `locale_id_from/4`, the locale chains, `Localize.Language`, `LocaleDisplay` and its `-t-` names.
+
+* [ ] **Collation locale defaults** — keyed by atoms.
+
+* [ ] **Inflection** — validate at entry, thread the tag, key data by language atom; and `mix localize.download_inflection`.
+
+* [ ] **Date and time parsing and day periods** — the time parser and the datetime formatter look day-period rules up by splitting a locale's text; the date and time parsers validate at entry and key caches by the tag.
+
+* [ ] **validate_locale input cache** — `validate_locale/1`'s cache is keyed by the caller's text, downcased with `_` read as `-`, and `Localize.Locale.CacheSweeper` pins its never-evicted entries as locale strings. Whether a memo of unvalidated input counts as data keyed by locale strings is a design call.
 
 * [ ] **Sibling libraries** — each repository's sites, recorded in its own `TODO.md` by the session that fixes it.

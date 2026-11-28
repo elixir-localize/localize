@@ -175,6 +175,8 @@ defmodule Mix.Tasks.Localize.DownloadInflection do
         supported
 
       true ->
+        # Known defect, plans/locale-as-text-audit.md: Inflection.
+        # credo:disable-for-next-line Localize.Credo.LocaleAsText
         configured = Enum.map(Localize.supported_locales(), &to_string/1)
 
         case Enum.filter(supported, &(&1 in configured)) do

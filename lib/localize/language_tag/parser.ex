@@ -87,7 +87,11 @@ defmodule Localize.LanguageTag.Parser do
 
   defp normalize_locale_id(locale_id) do
     locale_id
+    # The parser reads a locale's text, which is case-insensitive.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     |> String.downcase()
+    # The parser reads a POSIX name's `_` as `-`.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     |> Locale.locale_id_from_posix()
   end
 

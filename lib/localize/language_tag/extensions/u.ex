@@ -74,6 +74,8 @@ defmodule Localize.LanguageTag.U do
       |> String.trim_leading("-")
       |> String.replace_prefix("u-", "")
 
+    # The parser reads `-u-` subtags by parsing them under the root.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     with {:ok, language_tag} <- Localize.LanguageTag.parse("und-u-" <> subtags),
          {:ok, canonical} <- Localize.LanguageTag.canonicalize(language_tag) do
       case canonical.locale do

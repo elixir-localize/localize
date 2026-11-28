@@ -266,6 +266,8 @@ defmodule Localize.Number.PluralRule.Cardinal do
     true
   end
 
+  # Known defect, plans/locale-as-text-audit.md: Root checks.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   defp requests_root?(%LanguageTag{canonical_locale_id: "und-" <> _extensions}) do
     true
   end

@@ -56,6 +56,8 @@ defmodule Localize.Inflection.PronounConcept do
   @speak "speak"
 
   # Regional locales whose pronoun tables live under another name.
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @locale_fallbacks %{
     "wuu_CN" => "zh",
     "yue_HK" => "yue_Hant",
@@ -256,6 +258,8 @@ defmodule Localize.Inflection.PronounConcept do
   end
 
   defp script_table(table_locale) do
+    # Known defect, plans/locale-as-text-audit.md: Inflection.
+    # credo:disable-for-next-line Localize.Credo.LocaleAsText
     [language | _subtags] = String.split(table_locale, "_")
 
     case supported_artifact(language) do

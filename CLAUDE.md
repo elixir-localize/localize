@@ -87,6 +87,8 @@ A public function takes a locale as a string, an atom or a `%Localize.LanguageTa
 
 * **A string is never made into an atom with `String.to_atom/1`.** `Localize.validate_locale/1` is the only route from a caller's string to a `cldr_locale_id`.
 
+* **`mix credo --strict` enforces this** with `Localize.Credo.LocaleAsText` (`credo/checks/locale_as_text.ex`). A site marked `# Known defect, plans/locale-as-text-audit.md: <item>.` is work listed in that plan: fix it and remove the marker, never copy the pattern. Never add a disable for a new site; only the tag parser, canonicaliser and serialiser may carry one, with the reason above it.
+
 ## Locale parsing
 
 * When we need to parse or resolve a locale identifier, prefer `Localize.validate_locale/1` over `Localize.LanguageTag.parse/1`. Validation canonicalizes the tag, populates the `LanguageTag.U` struct for `-u-` extensions, resolves likely subtags, and caches the result.

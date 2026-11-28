@@ -295,9 +295,15 @@ defmodule Localize.Locale.LocaleDisplay.T do
     candidates =
       [
         if(script_str && territory_str,
+          # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+          # credo:disable-for-next-line Localize.Credo.LocaleAsText
           do: {"#{lang}-#{script_str}-#{territory_str}", [:script, :territory]}
         ),
+        # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+        # credo:disable-for-next-line Localize.Credo.LocaleAsText
         if(territory_str, do: {"#{lang}-#{territory_str}", [:territory]}),
+        # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
+        # credo:disable-for-next-line Localize.Credo.LocaleAsText
         if(script_str, do: {"#{lang}-#{script_str}", [:script]}),
         {lang, []}
       ]

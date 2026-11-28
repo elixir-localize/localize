@@ -52,6 +52,8 @@ defmodule Localize.Unit.Inflection do
   # directly.
   @sentinel "\uE000"
 
+  # Known defect, plans/locale-as-text-audit.md: Inflection.
+  # credo:disable-for-next-line Localize.Credo.LocaleAsText
   @singular_after_numeral ~w(az hu kk tr)
 
   @doc """
