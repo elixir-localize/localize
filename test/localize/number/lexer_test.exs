@@ -66,7 +66,7 @@ defmodule Localize.Number.LexerTest do
            ]
 
     assert kinds("U­SD") == [{:text, "U"}, {:format, "­"}, {:text, "SD"}]
-    assert kinds("؜-٥", :en) == [{:bidi, "؜"}, {:minus, "-"}, {:other_digits, "٥"}]
+    assert kinds("؜-٥", :en) == [{:bidi, "؜"}, {:minus, "-"}, {:digits, "5"}]
   end
 
   test "digits of the lexicon's number system carry their Latin value and their source" do
@@ -82,10 +82,24 @@ defmodule Localize.Number.LexerTest do
     assert tokens("1٢", :"ar-EG", :arab) == [{:digits, "12", "1٢"}]
   end
 
-  test "digits of another number system are other digits" do
-    assert kinds("١٢", :en) == [{:other_digits, "١٢"}]
-    assert kinds("５", :en) == [{:other_digits, "５"}]
-    assert kinds("1٥", :en) == [{:digits, "1"}, {:other_digits, "٥"}]
+  # TR35 Parsing Numbers: "Any character with the decimal digit property
+  # is unambiguous and should be accepted."
+  test "a decimal digit of another number system reads as a digit with its Latin value" do
+    assert tokens("١٢", :en) == [{:digits, "12", "١٢"}]
+    assert tokens("５", :en) == [{:digits, "5", "５"}]
+    assert tokens("1٥", :en) == [{:digits, "15", "1٥"}]
+    assert tokens("۱۲٣", :fa, :arabext) == [{:digits, "123", "۱۲٣"}]
+    # hanidec's digits are ideographs, not decimal digits.
+    assert kinds("一", :zh) == [{:text, "一"}]
+  end
+
+  test "a caller who names the number system reads its digits and Latin ones alone" do
+    assert tokens("1٥", :en, :latn, number_system: :latn) ==
+             [{:digits, "1", "1"}, {:other_digits, "٥", "٥"}]
+
+    assert tokens("١٢", :en, :latn, number_system: :latn) ==
+             [{:other_digits, "١٢", "١٢"}]
+
     # A superscript is no digit.
     assert kinds("5²", :en) == [{:digits, "5"}, {:text, "²"}]
   end

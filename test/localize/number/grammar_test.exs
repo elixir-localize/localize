@@ -164,12 +164,13 @@ defmodule Localize.Number.GrammarTest do
       assert {:ok, 1.5e-2} = read("1.5E-2", :en)
     end
 
-    test "the locale's digits and Latin digits" do
+    test "the locale's digits, Latin digits and any other decimal digits" do
       assert {:ok, 1234.56} = read("١٬٢٣٤٫٥٦", :"ar-EG")
       assert {:ok, 1234.56} = read("1,234.56", :"ar-EG")
       assert {:ok, 1234.56} = read("१,२३४.५६", :"hi-IN", number_system: :deva)
-      assert {:error, _} = read("١٢", :en)
-      assert {:error, _} = read("５", :en)
+      assert {:ok, 12} = read("١٢", :en)
+      assert {:ok, 5} = read("５", :en)
+      assert {:error, _} = read("١٢", :en, number_system: :latn)
       assert {:error, _} = read("5²", :en)
     end
 

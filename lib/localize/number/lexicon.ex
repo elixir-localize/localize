@@ -25,6 +25,7 @@ defmodule Localize.Number.Lexicon do
     :locale,
     :number_system,
     :digits,
+    :any_digit?,
     :minus,
     :plus,
     :dashes,
@@ -73,6 +74,11 @@ defmodule Localize.Number.Lexicon do
   * `:digits` maps each digit character to its Latin digit, the map
     `Localize.Number.Transliterate.transliterate_digits/2` reads.
 
+  * `:any_digit?` is `true` when a decimal digit of any number system
+    reads as a digit too, as TR35's Parsing Numbers asks, and `false`
+    when the caller named the number system, which restricts the digits
+    to its own and Latin.
+
   * `:minus` and `:plus` are the characters that read as a sign.
 
   * `:dashes` are the characters that may stand for a zero fraction
@@ -95,6 +101,7 @@ defmodule Localize.Number.Lexicon do
           locale: Localize.LanguageTag.t(),
           number_system: atom(),
           digits: %{String.t() => String.t()},
+          any_digit?: boolean(),
           minus: MapSet.t(String.t()),
           plus: MapSet.t(String.t()),
           dashes: MapSet.t(String.t()),
@@ -206,7 +213,10 @@ defmodule Localize.Number.Lexicon do
     options = Keyword.put(options, :separators, separators)
 
     if is_nil(currency) or is_atom(currency) do
-      key = {language_tag.cldr_locale_id, number_system, currency, separators, root?}
+      key =
+        {language_tag.cldr_locale_id, number_system, currency, separators, root?,
+         any_digit?(options)}
+
       cached({:lexicon, key}, fn -> build(language_tag, number_system, options) end)
     else
       build(language_tag, number_system, options)
@@ -261,7 +271,11 @@ defmodule Localize.Number.Lexicon do
   @doc """
   Chooses the number system a string's digits are read in.
 
-  The locale's own number system, unless the string is written in
+  The system of the string's first digit that is not Latin, where the
+  locale has number symbols for it, so that its separators are read:
+  every locale has `arab` and `arabext`, so `ar`, whose own system is
+  Latin, reads "١٢٣٤٫٥" with the Arabic decimal separator. Otherwise
+  the locale's own number system, unless the string is written in
   Latin digits alone, in which case Latin, with the locale's Latin
   separators. Latin digits written with a separator of the locale's
   own system that its Latin set does not use (`ar-EG` "1٬234٫5") are
@@ -295,6 +309,10 @@ defmodule Localize.Number.Lexicon do
 
       iex> {:ok, ar_eg} = Localize.validate_locale(:"ar-EG")
       iex> Localize.Number.Lexicon.number_system(ar_eg, "1٬234٫5", [])
+      {:ok, :arab}
+
+      iex> {:ok, ar} = Localize.validate_locale(:ar)
+      iex> Localize.Number.Lexicon.number_system(ar, "١٢٣٤٫٥", [])
       {:ok, :arab}
 
   """
@@ -386,6 +404,40 @@ defmodule Localize.Number.Lexicon do
     |> Enum.zip(@latin_digits)
     |> Map.new()
     |> Map.merge(Map.new(Enum.zip(@latin_digits, @latin_digits)))
+  end
+
+  @doc false
+  # The Latin digit of a decimal digit of any number system, or `nil`.
+  # TR35's Parsing Numbers: "Any character with the decimal digit property
+  # is unambiguous and should be accepted."
+  @spec decimal_digit(String.t()) :: String.t() | nil
+  def decimal_digit(character) do
+    case Map.get(decimal_digits(), character) do
+      {latin, _number_system} -> latin
+      nil -> nil
+    end
+  end
+
+  # Every decimal digit (`Nd`) of CLDR's numeric number systems, mapped to
+  # its Latin digit and its system; CLDR's systems cover every `Nd`
+  # character. `hanidec`'s digits are ideographs, not `Nd`, so they read as
+  # digits only in that system: "一" in text is not a 1.
+  defp decimal_digits do
+    cached(:decimal_digits, fn ->
+      for {number_system, %{digits: digits}} <- System.numeric_systems(),
+          {character, latin} <- Enum.zip(String.graphemes(digits), @latin_digits),
+          <<codepoint::utf8>> = character,
+          Localize.Number.Lexer.Categories.digit?(codepoint),
+          into: %{} do
+        {character, {latin, number_system}}
+      end
+    end)
+  end
+
+  # A caller who names the number system reads its digits and Latin ones
+  # alone, the restriction TR35 leaves to applications (UTR #36).
+  defp any_digit?(options) do
+    not Keyword.has_key?(options, :number_system)
   end
 
   @doc false
@@ -710,6 +762,7 @@ defmodule Localize.Number.Lexicon do
          locale: language_tag,
          number_system: number_system,
          digits: digits(number_system),
+         any_digit?: any_digit?(options),
          minus: minus,
          plus: plus,
          dashes: MapSet.difference(MapSet.new(@zero_fraction_dashes), minus),
@@ -881,10 +934,51 @@ defmodule Localize.Number.Lexicon do
   # text is written with. Latin digits written with the locale's own
   # separators, "1٬234٫5", as a field that writes only Latin digits types
   # them, are read in its own system, whose digits include the Latin ones.
+  # The system of the text's first digit that is not Latin, where the
+  # locale has symbols for it, so its separators are read: every locale has
+  # `arab` and `arabext`, so `ar`, whose own system is Latin, reads
+  # "١٢٣٤٫٥" with the Arabic decimal separator. Otherwise the locale's own.
   defp written_number_system(language_tag, string) do
+    system = first_digit_system(string, decimal_digits())
+
+    if not is_nil(system) and symbols_for_system?(language_tag, system) do
+      system
+    else
+      locale_number_system(language_tag, string)
+    end
+  end
+
+  defp locale_number_system(language_tag, string) do
     case own_number_system(language_tag) do
       {system, nil} -> system
       {system, markers} -> native_or_latin(system, markers, string)
+    end
+  end
+
+  defp first_digit_system(<<>>, _decimal_digits) do
+    nil
+  end
+
+  defp first_digit_system(<<codepoint::utf8, rest::binary>>, decimal_digits)
+       when codepoint < 128 do
+    first_digit_system(rest, decimal_digits)
+  end
+
+  defp first_digit_system(<<codepoint::utf8, rest::binary>>, decimal_digits) do
+    case Map.get(decimal_digits, <<codepoint::utf8>>) do
+      {_latin, number_system} -> number_system
+      nil -> first_digit_system(rest, decimal_digits)
+    end
+  end
+
+  defp first_digit_system(<<_byte, rest::binary>>, decimal_digits) do
+    first_digit_system(rest, decimal_digits)
+  end
+
+  defp symbols_for_system?(language_tag, number_system) do
+    case Symbol.number_symbols_for(language_tag) do
+      {:ok, symbols} -> Map.has_key?(symbols, number_system)
+      {:error, _reason} -> false
     end
   end
 

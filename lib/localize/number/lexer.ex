@@ -163,8 +163,21 @@ defmodule Localize.Number.Lexer do
       MapSet.member?(lexicon.dashes, character) -> {:dash, character}
       Categories.space?(codepoint) -> {:space, character}
       MapSet.member?(lexicon.marks, character) -> {:mark, character}
-      true -> {category_kind(codepoint), character}
+      true -> other_kind(codepoint, character, lexicon)
     end
+  end
+
+  # A decimal digit of another number system reads as a digit, with its
+  # Latin value, unless the caller named the number system.
+  defp other_kind(codepoint, character, %Lexicon{any_digit?: true}) do
+    case Lexicon.decimal_digit(character) do
+      nil -> {category_kind(codepoint), character}
+      digit -> {:digits, digit}
+    end
+  end
+
+  defp other_kind(codepoint, character, _lexicon) do
+    {category_kind(codepoint), character}
   end
 
   defp ascii_kind(codepoint) when codepoint in ?0..?9 do

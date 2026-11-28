@@ -665,4 +665,54 @@ defmodule Localize.Number.ParserTest do
       assert {:ok, _} = Parser.parse("1e#{max}", number: :decimal)
     end
   end
+
+  # TR35 Parsing Numbers: "Any character with the decimal digit property is
+  # unambiguous and should be accepted." Each digit has its Unicode decimal
+  # value; ٫ (U+066B) is the Arabic decimal separator and ٬ (U+066C) the
+  # Arabic thousands separator.
+  describe "decimal digits of any number system" do
+    test "Persian reads Arabic-Indic digits as well as its own" do
+      assert {:ok, 1234} = Parser.parse("۱۲۳۴", locale: :fa)
+      assert {:ok, 1234} = Parser.parse("١٢٣٤", locale: :fa)
+      assert {:ok, 1234.5} = Parser.parse("١٬٢٣٤٫٥", locale: :fa)
+    end
+
+    test "Arabic, whose own system is Latin, reads both Arabic systems with Arabic separators" do
+      assert {:ok, 1234.5} = Parser.parse("١٢٣٤٫٥", locale: :ar)
+      assert {:ok, 1234.5} = Parser.parse("۱۲۳۴٫۵", locale: :ar)
+      assert {:ok, 1234.5} = Parser.parse("١٬٢٣٤٫٥", locale: :ar)
+      assert {:ok, 1234.5} = Parser.parse("1,234.5", locale: :ar)
+    end
+
+    test "Egyptian Arabic reads both Arabic systems" do
+      assert {:ok, 1234.5} = Parser.parse("١٢٣٤٫٥", locale: :"ar-EG")
+      assert {:ok, 1234.5} = Parser.parse("۱۲۳۴٫۵", locale: :"ar-EG")
+      assert {:ok, 1234.5} = Parser.parse("1,234.5", locale: :"ar-EG")
+    end
+
+    test "digits of two systems mixed in one number" do
+      # Persian and Arabic keyboards differ at 4, 5 and 6.
+      assert {:ok, 12_345} = Parser.parse("۱۲۳٤٥", locale: :fa)
+      assert {:ok, 1234.56} = Parser.parse("۱٬۲۳٤٫٥۶", locale: :fa)
+      assert {:ok, 1234.5} = Parser.parse("١٢٣۴٫۵", locale: :ar)
+      assert {:ok, 15} = Parser.parse("1٥", locale: :en)
+    end
+
+    test "digits of other scripts read in any locale" do
+      assert {:ok, 12} = Parser.parse("１２", locale: :en)
+      assert {:ok, 1234.5} = Parser.parse("१,२३४.५", locale: :en)
+      assert {:ok, 1234.5} = Parser.parse("१,२३४.५", locale: :hi)
+      assert {:ok, 789} = Parser.parse("๗๘๙", locale: :de)
+    end
+
+    test "an ideograph that is no decimal digit is not read as one" do
+      assert {:error, _} = Parser.parse("一", locale: :zh)
+    end
+
+    test "a caller who names the number system reads its digits and Latin ones alone" do
+      assert {:error, _} = Parser.parse("١٢", locale: :en, number_system: :latn)
+      assert {:ok, 12} = Parser.parse("١٢", locale: :en, number_system: :arab)
+      assert {:error, _} = Parser.parse("۱۲۳٤", locale: :fa, number_system: :arabext)
+    end
+  end
 end

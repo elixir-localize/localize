@@ -7,6 +7,12 @@ defmodule Localize.Number.Parser do
   grouping separators, and decimal separators to convert
   localized number strings back into Elixir numeric values.
 
+  As TR35's Parsing Numbers asks, a decimal digit of any number system
+  is read, mixed systems included, and the system of the first digit
+  that is not Latin chooses the separators where the locale has symbols
+  for it: `ar` reads "١٢٣٤٫٥" as 1234.5. Naming `:number_system`
+  restricts the digits to that system's and Latin ones.
+
   Parsing reads with a locale's own data or not at all. When the
   locale is not installed and `:allow_runtime_locale_download` is
   `false`, formatting falls back to a parent locale's data or to
@@ -102,7 +108,9 @@ defmodule Localize.Number.Parser do
 
   * `:locale` is a locale identifier. The default is `:en`.
 
-  * `:number_system` is a number system name or type.
+  * `:number_system` is a number system name or type. Named, only its
+    digits and Latin digits are read; by default a decimal digit of any
+    system is.
 
   * `:lenient` governs how strictly grouping separators must be
     positioned. `true`, the default, requires each group to be at
@@ -238,7 +246,9 @@ defmodule Localize.Number.Parser do
 
   * `:locale` is a locale identifier. The default is `:en`.
 
-  * `:number_system` is a number system name or type.
+  * `:number_system` is a number system name or type. Named, only its
+    digits and Latin digits are read; by default a decimal digit of any
+    system is.
 
   * `:lenient` governs how strictly grouping separators must be
     positioned. `true`, the default, requires each group to be at

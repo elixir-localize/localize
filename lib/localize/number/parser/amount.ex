@@ -388,7 +388,7 @@ defmodule Localize.Number.Parser.Amount do
 
     lexicon_options =
       options
-      |> Keyword.take([:separators])
+      |> Keyword.take([:separators, :number_system])
       |> put_separators_currency(separators_of)
 
     with {:ok, number_system} <- Lexicon.number_system(language_tag, number, options),
@@ -520,7 +520,7 @@ defmodule Localize.Number.Parser.Amount do
 
     lexicon_options =
       options
-      |> Keyword.take([:separators])
+      |> Keyword.take([:separators, :number_system])
       |> put_separators_currency(separators_of)
 
     read =
