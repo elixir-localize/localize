@@ -33,7 +33,7 @@ defmodule Localize.DateTime.FormatterSymbolTest do
     end
 
     test "abbreviated, wide and narrow widths for BC dates" do
-      bc_date = %Date{year: -100, month: 3, day: 15, calendar: Calendar.ISO}
+      bc_date = struct!(Date, year: -100, month: 3, day: 15, calendar: Calendar.ISO)
 
       assert date_format(bc_date, "G") == "BC"
       assert date_format(bc_date, "GGGG") == "Before Christ"
@@ -55,7 +55,7 @@ defmodule Localize.DateTime.FormatterSymbolTest do
     end
 
     test "yy renders the era-relative year modulo 100 for BC dates" do
-      bc_date = %Date{year: -100, month: 3, day: 15, calendar: Calendar.ISO}
+      bc_date = struct!(Date, year: -100, month: 3, day: 15, calendar: Calendar.ISO)
 
       assert date_format(bc_date, "y") == "101"
       assert date_format(bc_date, "yy") == "01"
@@ -73,7 +73,7 @@ defmodule Localize.DateTime.FormatterSymbolTest do
     end
 
     test "u renders the extended (signed proleptic) year" do
-      bc_date = %Date{year: -100, month: 3, day: 15, calendar: Calendar.ISO}
+      bc_date = struct!(Date, year: -100, month: 3, day: 15, calendar: Calendar.ISO)
 
       assert date_format(@date, "u") == "2024"
       assert date_format(bc_date, "u") == "-100"

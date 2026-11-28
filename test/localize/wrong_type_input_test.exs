@@ -44,7 +44,7 @@ defmodule Localize.WrongTypeInputTest do
 
   test "options that are not a keyword list are an InvalidValueError" do
     unit = Localize.Unit.new!(1, "meter")
-    duration = %Localize.Duration{hour: 1}
+    duration = struct!(Localize.Duration, hour: 1)
     tag = Localize.LanguageTag.parse!("en-Latn-US")
     {:ok, ast} = Localize.Message.Parser.parse("Hello")
     {:ok, tokens} = Localize.Message.to_tokens("Hello")
@@ -265,7 +265,7 @@ defmodule Localize.WrongTypeInputTest do
 
   test "option values of the wrong type are a Localize error" do
     unit = Localize.Unit.new!(1, "meter")
-    duration = %Localize.Duration{hour: 1}
+    duration = struct!(Localize.Duration, hour: 1)
     not_digit_counts = [:bogus, "x", %{}, 1.5]
 
     cases = [

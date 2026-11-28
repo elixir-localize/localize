@@ -449,8 +449,8 @@ defmodule Localize.DurationTest do
     end
 
     test "a date its calendar does not have, or fields that are not integers, is an error" do
-      no_day = %Date{year: 2023, month: 2, day: 30, calendar: Calendar.ISO}
-      no_year = %Date{year: nil, month: 2, day: 1, calendar: Calendar.ISO}
+      no_day = struct!(Date, year: 2023, month: 2, day: 30, calendar: Calendar.ISO)
+      no_year = struct!(Date, year: nil, month: 2, day: 1, calendar: Calendar.ISO)
       no_hour = %{~N[2023-02-01 10:00:00] | hour: nil}
 
       assert {:error, %Localize.InvalidValueError{}} =
@@ -882,7 +882,7 @@ defmodule Localize.DurationTest do
   describe "to_string/2 per-unit options" do
     test "display :always renders zero-valued units" do
       assert {:ok, "2 hours, 0 minutes"} =
-               Localize.Duration.to_string(%Localize.Duration{hour: 2},
+               Localize.Duration.to_string(struct!(Localize.Duration, hour: 2),
                  locale: :en,
                  display: [minute: :always]
                )
@@ -890,7 +890,7 @@ defmodule Localize.DurationTest do
 
     test "display :always applies to an all-zero duration" do
       assert {:ok, "0 hours"} =
-               Localize.Duration.to_string(%Localize.Duration{},
+               Localize.Duration.to_string(struct!(Localize.Duration),
                  locale: :en,
                  display: [hour: :always]
                )
@@ -898,7 +898,7 @@ defmodule Localize.DurationTest do
 
     test "per-unit formats override the format" do
       assert {:ok, "2h, 30 minutes"} =
-               Localize.Duration.to_string(%Localize.Duration{hour: 2, minute: 30},
+               Localize.Duration.to_string(struct!(Localize.Duration, hour: 2, minute: 30),
                  locale: :en,
                  formats: [hour: :narrow]
                )
@@ -906,13 +906,13 @@ defmodule Localize.DurationTest do
 
     test "invalid per-unit values are errors" do
       assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Duration.to_string(%Localize.Duration{hour: 2},
+               Localize.Duration.to_string(struct!(Localize.Duration, hour: 2),
                  locale: :en,
                  display: [minute: :sometimes]
                )
 
       assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Duration.to_string(%Localize.Duration{hour: 2},
+               Localize.Duration.to_string(struct!(Localize.Duration, hour: 2),
                  locale: :en,
                  formats: [hour: :digital]
                )

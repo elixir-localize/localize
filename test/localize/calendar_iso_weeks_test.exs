@@ -208,12 +208,13 @@ defmodule Localize.CalendarISOWeeksTest do
     test "are errors for what is no week, no day of one or no date, never raises" do
       assert ISO.date_from_week_date(2026, 54, 1) == {:error, :invalid_date}
 
-      assert ISO.date_from_week_date(2026, 53, 1) == %Date{
-               year: 2026,
-               month: 12,
-               day: 28,
-               calendar: ISO
-             }
+      assert ISO.date_from_week_date(2026, 53, 1) ==
+               struct!(Date,
+                 year: 2026,
+                 month: 12,
+                 day: 28,
+                 calendar: ISO
+               )
 
       assert ISO.date_from_week_date(2025, 53, 1) == {:error, :invalid_date}
 

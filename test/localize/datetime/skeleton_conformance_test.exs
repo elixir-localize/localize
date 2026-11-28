@@ -36,20 +36,20 @@ defmodule Localize.DateTime.SkeletonConformanceTest do
 
   # A datetime that distinguishes as many fields as possible: a Saturday, a
   # two-digit day and month, a PM hour, and a zone observing daylight time.
-  @datetime %DateTime{
-    year: 2024,
-    month: 7,
-    day: 6,
-    hour: 14,
-    minute: 30,
-    second: 45,
-    microsecond: {123_000, 3},
-    time_zone: "America/New_York",
-    zone_abbr: "EDT",
-    utc_offset: -18_000,
-    std_offset: 3600,
-    calendar: Calendar.ISO
-  }
+  @datetime struct!(DateTime,
+              year: 2024,
+              month: 7,
+              day: 6,
+              hour: 14,
+              minute: 30,
+              second: 45,
+              microsecond: {123_000, 3},
+              time_zone: "America/New_York",
+              zone_abbr: "EDT",
+              utc_offset: -18_000,
+              std_offset: 3600,
+              calendar: Calendar.ISO
+            )
 
   # Every skeleton the files use, written here so the atoms come from source
   # code rather than being minted from the files. A skeleton missing from

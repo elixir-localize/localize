@@ -33,7 +33,7 @@ defmodule Localize.Locale.DirectionTest do
   end
 
   test "returns an error for a value that is not a locale" do
-    for locale <- ["!!!", "", 1, %{}, ["ar"], %Localize.LanguageTag{language: 1}] do
+    for locale <- ["!!!", "", 1, %{}, ["ar"], struct!(Localize.LanguageTag, language: 1)] do
       assert {:error, %{__exception__: true}} = Localize.Locale.direction(locale)
     end
   end

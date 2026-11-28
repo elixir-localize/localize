@@ -672,19 +672,19 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
     end
 
     @hand_built [
-      %Skeleton{fields: [:year, :day]},
-      %Skeleton{fields: [:year, :month, :time]},
-      %Skeleton{fields: [:year, :year, :month, :day]},
-      %Skeleton{fields: []},
-      %Skeleton{fields: "YMD"},
-      %Skeleton{fields: [:quarter]},
-      %Skeleton{fields: [:month], length: :long_ish},
-      %Skeleton{fields: [:year, :month, :day], year_style: :short},
-      %Skeleton{fields: [:time], time_precision: :millisecond},
-      %Skeleton{fields: [:time], hour_cycle: :h25},
-      %Skeleton{fields: [:time, :zone], zone_style: :daylight},
-      %Skeleton{fields: [:time, :zone], zone_length: :medium},
-      %Skeleton{fields: [:year, :month, :day], alignment: :right}
+      struct!(Skeleton, fields: [:year, :day]),
+      struct!(Skeleton, fields: [:year, :month, :time]),
+      struct!(Skeleton, fields: [:year, :year, :month, :day]),
+      struct!(Skeleton, fields: []),
+      struct!(Skeleton, fields: "YMD"),
+      struct!(Skeleton, fields: [:quarter]),
+      struct!(Skeleton, fields: [:month], length: :long_ish),
+      struct!(Skeleton, fields: [:year, :month, :day], year_style: :short),
+      struct!(Skeleton, fields: [:time], time_precision: :millisecond),
+      struct!(Skeleton, fields: [:time], hour_cycle: :h25),
+      struct!(Skeleton, fields: [:time, :zone], zone_style: :daylight),
+      struct!(Skeleton, fields: [:time, :zone], zone_length: :medium),
+      struct!(Skeleton, fields: [:year, :month, :day], alignment: :right)
     ]
 
     test "a struct built by hand is checked when it formats, and never raises" do
@@ -709,7 +709,7 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
     end
 
     test "a struct built by hand in another order formats as new/2's does" do
-      hand_built = %Skeleton{fields: [:zone, :time, :day, :month, :year], length: :short}
+      hand_built = struct!(Skeleton, fields: [:zone, :time, :day, :month, :year], length: :short)
       built = Skeleton.semantic("YMDTZ", length: :short)
       instant = ~U[2025-01-05 09:05:07Z]
 
@@ -832,7 +832,7 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
                Skeleton.to_classical_skeleton(skeleton, :gregorian)
 
       assert {:error, %Localize.InvalidValueError{}} =
-               Skeleton.to_classical_skeleton(%Skeleton{fields: []}, locale: :en)
+               Skeleton.to_classical_skeleton(struct!(Skeleton, fields: []), locale: :en)
     end
   end
 

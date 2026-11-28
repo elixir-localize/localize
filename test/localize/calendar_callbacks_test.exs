@@ -169,8 +169,8 @@ defmodule Localize.CalendarCallbacksTest do
 
     def year(year) do
       Date.range(
-        %Date{year: year, month: 1, day: 1, calendar: __MODULE__},
-        %Date{year: year, month: 12, day: 28, calendar: __MODULE__}
+        struct!(Date, year: year, month: 1, day: 1, calendar: __MODULE__),
+        struct!(Date, year: year, month: 12, day: 28, calendar: __MODULE__)
       )
     end
   end
@@ -345,7 +345,7 @@ defmodule Localize.CalendarCallbacksTest do
 
   # A date's day at a time, in the date's calendar.
   defp at(%Date{} = date, hour, minute) do
-    %NaiveDateTime{
+    struct!(NaiveDateTime,
       year: date.year,
       month: date.month,
       day: date.day,
@@ -354,7 +354,7 @@ defmodule Localize.CalendarCallbacksTest do
       second: 0,
       microsecond: {0, 0},
       calendar: date.calendar
-    }
+    )
   end
 
   describe "a year beginning in July" do
@@ -387,7 +387,7 @@ defmodule Localize.CalendarCallbacksTest do
 
       assert Localize.Message.format(
                "{$d :date}",
-               %{"d" => %Date{year: 2026, month: 1, day: 1, calendar: FiscalJuly}},
+               %{"d" => struct!(Date, year: 2026, month: 1, day: 1, calendar: FiscalJuly)},
                locale: :en
              ) ==
                {:ok, "Jul 1, 2026"}
@@ -431,7 +431,7 @@ defmodule Localize.CalendarCallbacksTest do
 
       dates =
         for {year, month, day} <- [{2026, 1, 1}, {2026, 6, 25}, {2026, 7, 4}, {2026, 12, 30}],
-            do: %Date{year: year, month: month, day: day, calendar: FiscalJuly}
+            do: struct!(Date, year: year, month: month, day: day, calendar: FiscalJuly)
 
       failures =
         for locale <- [:en, :de, :fr, :ja, :zh],
@@ -793,12 +793,12 @@ defmodule Localize.CalendarCallbacksTest do
                reference_date: midyear
              ) ==
                {:error,
-                %Localize.DateRangeParseError{
+                struct!(Localize.DateRangeParseError,
                   input: {midyear, monday},
                   reason: :inverted,
                   from: midyear,
                   to: monday
-                }}
+                )}
 
       # ISO 8601's 2025 has 52 weeks and its 2026 has 53: a week 53 after
       # week 2 of 2025 is no week of that year, and the one of the year
@@ -923,8 +923,10 @@ defmodule Localize.CalendarCallbacksTest do
 
     test "is refused by relative time, time formats and the parser" do
       unknown = {:error, Localize.UnknownCalendarError.exception(calendar: Unanswered)}
-      value = %Date{year: 2026, month: 1, day: 1, calendar: Unanswered}
-      time = %Time{hour: 10, minute: 0, second: 0, microsecond: {0, 0}, calendar: Unanswered}
+      value = struct!(Date, year: 2026, month: 1, day: 1, calendar: Unanswered)
+
+      time =
+        struct!(Time, hour: 10, minute: 0, second: 0, microsecond: {0, 0}, calendar: Unanswered)
 
       assert Localize.DateTime.Relative.to_string(value, relative_to: ~D[2026-02-01]) == unknown
       assert Localize.DateTime.Relative.to_string(~D[2026-02-01], relative_to: value) == unknown
@@ -945,7 +947,7 @@ defmodule Localize.CalendarCallbacksTest do
 
     test "a calendar without the Calendar behaviour is refused too" do
       unknown = {:error, Localize.UnknownCalendarError.exception(calendar: Unconvertible)}
-      value = %Date{year: 2026, month: 1, day: 1, calendar: Unconvertible}
+      value = struct!(Date, year: 2026, month: 1, day: 1, calendar: Unconvertible)
 
       assert Localize.Date.to_string(value, locale: :en) == unknown
       assert Localize.Date.parse("Jan 1, 2026", locale: :en, calendar: Unconvertible) == unknown
@@ -958,7 +960,7 @@ defmodule Localize.CalendarCallbacksTest do
     # kernel and the questions Localize asks (user, 2026-10-17).
     test "a calendar without info/0 is refused, in formatting and parsing alike" do
       unknown = {:error, Localize.UnknownCalendarError.exception(calendar: Uninformed)}
-      value = %Date{year: 2026, month: 1, day: 1, calendar: Uninformed}
+      value = struct!(Date, year: 2026, month: 1, day: 1, calendar: Uninformed)
 
       assert Localize.Date.to_string(value, locale: :en) == unknown
       assert Localize.Date.parse("Jan 1, 2026", locale: :en, calendar: Uninformed) == unknown
@@ -1016,8 +1018,8 @@ defmodule Localize.CalendarCallbacksTest do
     # `shift_date/4`) in a duration.
     test "is an error where the periods between two dates are counted" do
       for {calendar, answer} <- [{Misanswering, :no_count}, {Misadding, :no_date}] do
-        from = %Date{year: 2026, month: 1, day: 31, calendar: calendar}
-        to = %Date{year: 2026, month: 3, day: 1, calendar: calendar}
+        from = struct!(Date, year: 2026, month: 1, day: 31, calendar: calendar)
+        to = struct!(Date, year: 2026, month: 3, day: 1, calendar: calendar)
 
         for unit <- [:year, :quarter, :month] do
           assert {:error, %Localize.InvalidValueError{value: ^answer}} =
@@ -1027,8 +1029,8 @@ defmodule Localize.CalendarCallbacksTest do
       end
 
       for {calendar, answer} <- [{Misanswering, :no_count}, {Misshifting, :no_date}] do
-        from = %Date{year: 2026, month: 1, day: 31, calendar: calendar}
-        to = %Date{year: 2026, month: 3, day: 1, calendar: calendar}
+        from = struct!(Date, year: 2026, month: 1, day: 31, calendar: calendar)
+        to = struct!(Date, year: 2026, month: 3, day: 1, calendar: calendar)
 
         assert {:error, %Localize.InvalidValueError{value: ^answer}} =
                  Localize.Duration.new(from, to),
@@ -1040,8 +1042,8 @@ defmodule Localize.CalendarCallbacksTest do
     # the days between two dates is that of a calendar whose shifting does
     # not move on: an error, where it would be counted without end.
     test "a calendar whose shifting does not move on is an error" do
-      from = %Date{year: 2026, month: 1, day: 31, calendar: Stuck}
-      to = %Date{year: 2026, month: 3, day: 1, calendar: Stuck}
+      from = struct!(Date, year: 2026, month: 1, day: 31, calendar: Stuck)
+      to = struct!(Date, year: 2026, month: 3, day: 1, calendar: Stuck)
 
       assert {:error, %Localize.InvalidValueError{}} = Localize.Duration.new(from, to)
       assert {:ok, %{year: 0, month: 0, day: 0}} = Localize.Duration.new(from, from)
@@ -1050,8 +1052,8 @@ defmodule Localize.CalendarCallbacksTest do
     # A month is known by the calendar's `month_of_year/3`, which the months
     # between two dates are counted to.
     test "is an error where a date's month of the year is asked for" do
-      from = %Date{year: 2026, month: 1, day: 31, calendar: Monthless}
-      to = %Date{year: 2026, month: 3, day: 1, calendar: Monthless}
+      from = struct!(Date, year: 2026, month: 1, day: 31, calendar: Monthless)
+      to = struct!(Date, year: 2026, month: 3, day: 1, calendar: Monthless)
 
       assert {:error, %Localize.InvalidValueError{value: :no_month}} =
                Localize.DateTime.Relative.to_string(to, relative_to: from, unit: :month)
@@ -1115,7 +1117,7 @@ defmodule Localize.CalendarCallbacksTest do
     # 29 January 2024, where the same digits without the era are a
     # Gregorian date.
     test "is the calendar's own where one of its formats reads it" do
-      own = %Date{year: 2024, month: 2, day: 1, calendar: IsoWeek}
+      own = struct!(Date, year: 2024, month: 2, day: 1, calendar: IsoWeek)
 
       assert own == week_day(2024, 5, 1)
       assert Date.convert(own, Calendar.ISO) == {:ok, ~D[2024-01-29]}
@@ -1129,7 +1131,7 @@ defmodule Localize.CalendarCallbacksTest do
     # read in, and none is given one: text its own formats do not read is no
     # date of it, whatever calendar would read it.
     test "is no date of a calendar that names itself for parsing" do
-      own = %Date{year: 2024, month: 2, day: 1, calendar: GenericMonths}
+      own = struct!(Date, year: 2024, month: 2, day: 1, calendar: GenericMonths)
 
       assert Localize.Calendar.parsing_calendar(GenericMonths) == {:ok, GenericMonths}
       assert Localize.Calendar.parsing_calendar(IsoWeek) == {:ok, Calendar.ISO}
@@ -1237,24 +1239,24 @@ defmodule Localize.CalendarCallbacksTest do
       for input <- [{"Feb 5, 2024", "Feb 1, 2024"}, "Feb 5, 2024 – Feb 1, 2024"] do
         assert Localize.Interval.parse(input, locale: :en, calendar: IsoWeek) ==
                  {:error,
-                  %Localize.DateRangeParseError{
+                  struct!(Localize.DateRangeParseError,
                     input: {from, to},
                     reason: :inverted,
                     from: from,
                     to: to
-                  }},
+                  )},
                inspect(input)
       end
 
       # In the calendar the text is read in, the dates are as they were.
       assert Localize.Interval.parse("Feb 5, 2024 – Feb 1, 2024", locale: :en) ==
                {:error,
-                %Localize.DateRangeParseError{
+                struct!(Localize.DateRangeParseError,
                   input: {~D[2024-02-05], ~D[2024-02-01]},
                   reason: :inverted,
                   from: ~D[2024-02-05],
                   to: ~D[2024-02-01]
-                }}
+                )}
     end
   end
 
@@ -1263,7 +1265,7 @@ defmodule Localize.CalendarCallbacksTest do
     # asked for, as a date alone is.
     test "is returned in the calendar asked for" do
       assert Localize.Date.parse("2026-05-23", locale: :en, calendar: YearAhead) ==
-               {:ok, %Date{year: 2027, month: 5, day: 23, calendar: YearAhead}}
+               {:ok, struct!(Date, year: 2027, month: 5, day: 23, calendar: YearAhead)}
 
       assert {:ok, %NaiveDateTime{calendar: YearAhead, year: 2027, month: 5, day: 23}} =
                Localize.DateTime.parse("2026-05-23T14:30:00", locale: :en, calendar: YearAhead)
@@ -1370,7 +1372,7 @@ defmodule Localize.CalendarCallbacksTest do
     # and the text the formatter writes reads back as the date it was
     # written from. ISO 8601's `T` is in no locale's pattern.
     test "is the calendar's own date where the locale's format writes it that way" do
-      own = %Date{year: 2026, month: 5, day: 23, calendar: YearAhead}
+      own = struct!(Date, year: 2026, month: 5, day: 23, calendar: YearAhead)
 
       assert Localize.Date.to_string(own, locale: :sv, format: :short) == {:ok, "2026-05-23"}
       assert Localize.Date.parse("2026-05-23", locale: :sv, calendar: YearAhead) == {:ok, own}
@@ -1389,7 +1391,7 @@ defmodule Localize.CalendarCallbacksTest do
     # whose own notation ISO 8601 is, reads 11 October.
     test "is the calendar's own date in the order its format writes it" do
       assert Localize.Date.parse("2026-10-11", locale: :"kk-Arab", calendar: YearAhead) ==
-               {:ok, %Date{year: 2026, month: 11, day: 10, calendar: YearAhead}}
+               {:ok, struct!(Date, year: 2026, month: 11, day: 10, calendar: YearAhead)}
 
       assert Localize.Date.parse("2026-10-11", locale: :"kk-Arab") == {:ok, ~D[2026-10-11]}
     end
@@ -1425,7 +1427,7 @@ defmodule Localize.CalendarCallbacksTest do
     # which begins on Monday 4 January (ICU4C 78.3 reads both so).
     test "read back in the weeks they were written in" do
       assert Localize.Date.parse("week 1 of 2027", locale: :en, calendar: JanuaryWeeks) ==
-               {:ok, %Date{year: 2026, month: 12, day: 28, calendar: JanuaryWeeks}}
+               {:ok, struct!(Date, year: 2026, month: 12, day: 28, calendar: JanuaryWeeks)}
 
       assert Localize.Date.parse("week 1 of 2027", locale: :en) == {:ok, ~D[2026-12-27]}
 
@@ -1681,7 +1683,7 @@ defmodule Localize.CalendarCallbacksTest do
 
       for text <- ["2026-W25-2", "2026W252"] do
         assert Localize.Date.parse(text, locale: :en, calendar: FiscalJuly) ==
-                 {:ok, %Date{year: 2026, month: 6, day: 16, calendar: FiscalJuly}}
+                 {:ok, struct!(Date, year: 2026, month: 6, day: 16, calendar: FiscalJuly)}
       end
     end
 
@@ -1719,7 +1721,7 @@ defmodule Localize.CalendarCallbacksTest do
     # a leading one is stripped when it does not match.
     test "a weekday is checked as an ISO day whatever day the calendar's weeks begin on" do
       assert Localize.Date.parse("2027年1月3日日曜日", locale: :ja, calendar: SundayFirst) ==
-               {:ok, %Date{year: 2027, month: 1, day: 3, calendar: SundayFirst}}
+               {:ok, struct!(Date, year: 2027, month: 1, day: 3, calendar: SundayFirst)}
 
       assert {:error, %Localize.DateParseError{}} =
                Localize.Date.parse("2027年1月3日月曜日", locale: :ja, calendar: SundayFirst)

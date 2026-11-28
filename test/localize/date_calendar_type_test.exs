@@ -71,7 +71,7 @@ defmodule Localize.DateCalendarTypeTest do
     def parsing_calendars, do: :generic
   end
 
-  defp date(year, calendar), do: %Date{year: year, month: 3, day: 15, calendar: calendar}
+  defp date(year, calendar), do: struct!(Date, year: year, month: 3, day: 15, calendar: calendar)
 
   test "a date is named from its calendar's answer for the date" do
     assert Localize.Calendar.date_calendar_type(date(1999, Split)) == :generic
@@ -86,16 +86,17 @@ defmodule Localize.DateCalendarTypeTest do
   end
 
   test "a date-time is named from its calendar's answer for its date" do
-    datetime = %NaiveDateTime{
-      year: 1999,
-      month: 3,
-      day: 15,
-      hour: 9,
-      minute: 0,
-      second: 0,
-      microsecond: {0, 0},
-      calendar: Split
-    }
+    datetime =
+      struct!(NaiveDateTime,
+        year: 1999,
+        month: 3,
+        day: 15,
+        hour: 9,
+        minute: 0,
+        second: 0,
+        microsecond: {0, 0},
+        calendar: Split
+      )
 
     assert {:ok, written} = Localize.DateTime.to_string(datetime, format: :long, locale: :en)
     assert written =~ "M03"
@@ -175,16 +176,17 @@ defmodule Localize.DateCalendarTypeTest do
       assert Localize.Interval.parse(interval, locale: :en, calendar: Composite) ==
                {:ok, Date.range(from, to)}
 
-      naive = %NaiveDateTime{
-        year: 1999,
-        month: 3,
-        day: 15,
-        hour: 9,
-        minute: 30,
-        second: 0,
-        microsecond: {0, 0},
-        calendar: Composite
-      }
+      naive =
+        struct!(NaiveDateTime,
+          year: 1999,
+          month: 3,
+          day: 15,
+          hour: 9,
+          minute: 30,
+          second: 0,
+          microsecond: {0, 0},
+          calendar: Composite
+        )
 
       {:ok, written} = Localize.DateTime.to_string(naive, locale: :en)
       assert written =~ "M03"

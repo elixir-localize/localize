@@ -174,20 +174,20 @@ defmodule Localize.DateTime.FormatterEdgeTest do
     # with neither a name nor a location falls back to the localized GMT
     # format, whose digits would run into the hour's; root's
     # placeholderBoundarySpacing, a space, sets them apart.
-    @gmt_plus_8 %DateTime{
-      year: 2024,
-      month: 7,
-      day: 6,
-      hour: 14,
-      minute: 30,
-      second: 45,
-      microsecond: {0, 0},
-      time_zone: "Etc/GMT-8",
-      zone_abbr: "+08",
-      utc_offset: 28_800,
-      std_offset: 0,
-      calendar: Calendar.ISO
-    }
+    @gmt_plus_8 struct!(DateTime,
+                  year: 2024,
+                  month: 7,
+                  day: 6,
+                  hour: 14,
+                  minute: 30,
+                  second: 45,
+                  microsecond: {0, 0},
+                  time_zone: "Etc/GMT-8",
+                  zone_abbr: "+08",
+                  utc_offset: 28_800,
+                  std_offset: 0,
+                  calendar: Calendar.ISO
+                )
 
     test "a zone ending in a digit is set apart from the hour" do
       assert {:ok, "GMT+8 14:30:45"} =

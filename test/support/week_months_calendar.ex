@@ -173,7 +173,7 @@ defmodule Localize.Test.WeekMonthsCalendar do
       month = month_of_week(week)
       day_of_month = (week - first_week(month)) * @days_in_week + day
 
-      %Date{year: year, month: month, day: day_of_month, calendar: calendar}
+      struct!(Date, year: year, month: month, day: day_of_month, calendar: calendar)
     else
       {:error, :invalid_date}
     end
@@ -194,13 +194,13 @@ defmodule Localize.Test.WeekMonthsCalendar do
     last_month = quarter * 3
 
     Date.range(
-      %Date{year: year, month: last_month - 2, day: 1, calendar: calendar},
-      %Date{
+      struct!(Date, year: year, month: last_month - 2, day: 1, calendar: calendar),
+      struct!(Date,
         year: year,
         month: last_month,
         day: calendar.days_in_month(year, last_month),
         calendar: calendar
-      }
+      )
     )
   end
 

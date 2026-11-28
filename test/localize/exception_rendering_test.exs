@@ -208,7 +208,7 @@ defmodule Localize.ExceptionRenderingTest do
     end
 
     test "formatter_failed with a cause delegates to the cause message" do
-      cause = %RuntimeError{message: "downstream boom"}
+      cause = struct!(RuntimeError, message: "downstream boom")
       exception = Localize.FormatError.exception(reason: :formatter_failed, cause: cause)
       assert Exception.message(exception) == "downstream boom"
     end
@@ -591,11 +591,12 @@ defmodule Localize.ExceptionRenderingTest do
     end
 
     test "fallback clause renders when reason is unset on the struct" do
-      exception = %Localize.LocaleDownloadError{
-        locale_id: :fr,
-        url: @download_url,
-        cause: :mystery
-      }
+      exception =
+        struct!(Localize.LocaleDownloadError,
+          locale_id: :fr,
+          url: @download_url,
+          cause: :mystery
+        )
 
       message = Exception.message(exception)
       assert message =~ ":mystery"

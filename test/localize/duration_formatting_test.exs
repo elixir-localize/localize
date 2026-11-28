@@ -14,14 +14,15 @@ defmodule Localize.DurationFormattingTest do
   use ExUnit.Case, async: true
 
   @cases [
-    {:en, :long, %Localize.Duration{hour: 2, minute: 30}, "2 hours, 30 minutes"},
-    {:en, :short, %Localize.Duration{hour: 2, minute: 30}, "2 hr, 30 min"},
-    {:en, :narrow, %Localize.Duration{hour: 2, minute: 30}, "2h 30m"},
-    {:en, :long, %Localize.Duration{year: 1, month: 2, day: 3}, "1 year, 2 months, 3 days"},
-    {:en, :long, %Localize.Duration{hour: 2}, "2 hours"},
-    {:en, :long, %Localize.Duration{month: 11, day: 30}, "11 months, 30 days"},
-    {:fr, :long, %Localize.Duration{hour: 2, minute: 30}, "2 heures et 30 minutes"},
-    {:de, :short, %Localize.Duration{day: 1, hour: 5}, "1 Tg., 5 Std."}
+    {:en, :long, struct!(Localize.Duration, hour: 2, minute: 30), "2 hours, 30 minutes"},
+    {:en, :short, struct!(Localize.Duration, hour: 2, minute: 30), "2 hr, 30 min"},
+    {:en, :narrow, struct!(Localize.Duration, hour: 2, minute: 30), "2h 30m"},
+    {:en, :long, struct!(Localize.Duration, year: 1, month: 2, day: 3),
+     "1 year, 2 months, 3 days"},
+    {:en, :long, struct!(Localize.Duration, hour: 2), "2 hours"},
+    {:en, :long, struct!(Localize.Duration, month: 11, day: 30), "11 months, 30 days"},
+    {:fr, :long, struct!(Localize.Duration, hour: 2, minute: 30), "2 heures et 30 minutes"},
+    {:de, :short, struct!(Localize.Duration, day: 1, hour: 5), "1 Tg., 5 Std."}
   ]
 
   test "durations match ICU through to_string and to_parts" do
@@ -41,7 +42,7 @@ defmodule Localize.DurationFormattingTest do
   end
 
   test "each number part carries its unit, as ECMA-402's formatToParts does" do
-    duration = %Localize.Duration{hour: 2, minute: 30}
+    duration = struct!(Localize.Duration, hour: 2, minute: 30)
 
     assert {:ok, parts} = Localize.Duration.to_parts(duration, locale: :en)
 
@@ -50,7 +51,7 @@ defmodule Localize.DurationFormattingTest do
   end
 
   test "the default options format in the default locale" do
-    duration = %Localize.Duration{hour: 2, minute: 30}
+    duration = struct!(Localize.Duration, hour: 2, minute: 30)
 
     assert Localize.Duration.to_string!(duration) == "2 hours, 30 minutes"
     assert {:ok, parts} = Localize.Duration.to_parts(duration)

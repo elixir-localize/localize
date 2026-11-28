@@ -21,7 +21,7 @@ defmodule Localize.Number.RbnfRuleProcessorTest do
     end
 
     test "accepts a Rule struct and tokenizes its definition" do
-      rule = %Rule{definition: "minus >>"}
+      rule = struct!(Rule, definition: "minus >>")
       assert {:ok, tokens, 1} = Rule.tokenize(rule)
       assert {:modulo_call, 1, ~c">"} in tokens
     end

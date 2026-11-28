@@ -185,12 +185,12 @@ defmodule Localize.Unit.FormatterCoverageTest do
 
   describe "display names and fallbacks" do
     test "unit without a value formats as its display name" do
-      unit = %Unit{name: "meter", value: nil, parsed: nil}
+      unit = struct!(Unit, name: "meter", value: nil, parsed: nil)
       assert Unit.to_string(unit) == {:ok, "meters"}
     end
 
     test "unknown unit falls back to value plus name" do
-      unit = %Unit{name: "flurble", value: 3, parsed: nil}
+      unit = struct!(Unit, name: "flurble", value: 3, parsed: nil)
       assert Localize.Unit.Formatter.to_string(unit) == {:ok, "3 flurble"}
     end
   end

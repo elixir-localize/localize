@@ -291,8 +291,8 @@ defmodule Localize.Test.StandInCalendar do
         last_day = days_in_month(year, last_month)
 
         Date.range(
-          %Date{year: year, month: 1, day: 1, calendar: __MODULE__},
-          %Date{year: year, month: last_month, day: last_day, calendar: __MODULE__}
+          struct!(Date, year: year, month: 1, day: 1, calendar: __MODULE__),
+          struct!(Date, year: year, month: last_month, day: last_day, calendar: __MODULE__)
         )
       end
     end

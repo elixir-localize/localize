@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Build structs with `struct/2`, never a literal** — `Localize.Credo.StructLiteral` reports 218 struct literals outside patterns (73 in `lib`, 145 in `test`), including a hand-built root tag in the parent walk. Sites and order in [plans/struct-literals.md](plans/struct-literals.md).
-
 * [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
@@ -71,6 +69,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Build structs with `struct/2`, never a literal** — all 218 struct literals outside patterns fixed, in `lib` with constructors or `struct!/2` and in `test` with `struct!/2`; `Localize.Credo.StructLiteral` enforces it in `mix credo --strict`. 2026-11-29.
 
 * [x] **Locales handled as text** — every `localize` site fixed and `Localize.Credo.LocaleAsText` clean; the re-audit carried it to tag construction, mutation and resolution ([plans/locale-resolution-audit.md](plans/locale-resolution-audit.md)). Sibling libraries track their own. 2026-11-29.
 

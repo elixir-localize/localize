@@ -138,7 +138,7 @@ defmodule Localize.CalendarMonthNameTest do
               {5787, 8},
               {5787, 13}
             ],
-            do: %Date{year: year, month: month, day: 15, calendar: Hebrew}
+            do: struct!(Date, year: year, month: month, day: 15, calendar: Hebrew)
 
       failures =
         for {locale, format} <- [de: :short, fr: :short, ja: :short, zh: :short, en: :medium],

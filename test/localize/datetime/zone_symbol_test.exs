@@ -7,50 +7,50 @@ defmodule Localize.DateTime.ZoneSymbolTest do
 
   @utc ~U[2024-07-06 14:30:45Z]
 
-  @new_york_standard %DateTime{
-    year: 2024,
-    month: 1,
-    day: 15,
-    hour: 9,
-    minute: 30,
-    second: 0,
-    microsecond: {0, 0},
-    time_zone: "America/New_York",
-    zone_abbr: "EST",
-    utc_offset: -18_000,
-    std_offset: 0,
-    calendar: Calendar.ISO
-  }
+  @new_york_standard struct!(DateTime,
+                       year: 2024,
+                       month: 1,
+                       day: 15,
+                       hour: 9,
+                       minute: 30,
+                       second: 0,
+                       microsecond: {0, 0},
+                       time_zone: "America/New_York",
+                       zone_abbr: "EST",
+                       utc_offset: -18_000,
+                       std_offset: 0,
+                       calendar: Calendar.ISO
+                     )
 
-  @new_york_daylight %DateTime{
-    year: 2024,
-    month: 7,
-    day: 15,
-    hour: 9,
-    minute: 30,
-    second: 0,
-    microsecond: {0, 0},
-    time_zone: "America/New_York",
-    zone_abbr: "EDT",
-    utc_offset: -18_000,
-    std_offset: 3600,
-    calendar: Calendar.ISO
-  }
+  @new_york_daylight struct!(DateTime,
+                       year: 2024,
+                       month: 7,
+                       day: 15,
+                       hour: 9,
+                       minute: 30,
+                       second: 0,
+                       microsecond: {0, 0},
+                       time_zone: "America/New_York",
+                       zone_abbr: "EDT",
+                       utc_offset: -18_000,
+                       std_offset: 3600,
+                       calendar: Calendar.ISO
+                     )
 
-  @kolkata %DateTime{
-    year: 2024,
-    month: 7,
-    day: 6,
-    hour: 14,
-    minute: 30,
-    second: 0,
-    microsecond: {0, 0},
-    time_zone: "Asia/Kolkata",
-    zone_abbr: "IST",
-    utc_offset: 19_800,
-    std_offset: 0,
-    calendar: Calendar.ISO
-  }
+  @kolkata struct!(DateTime,
+             year: 2024,
+             month: 7,
+             day: 6,
+             hour: 14,
+             minute: 30,
+             second: 0,
+             microsecond: {0, 0},
+             time_zone: "Asia/Kolkata",
+             zone_abbr: "IST",
+             utc_offset: 19_800,
+             std_offset: 0,
+             calendar: Calendar.ISO
+           )
 
   defp zone_format(datetime, format, locale \\ :en) do
     {:ok, result} = Localize.DateTime.to_string(datetime, format: format, locale: locale)

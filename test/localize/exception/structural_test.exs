@@ -48,7 +48,7 @@ defmodule Localize.Exception.StructuralTest do
       value: "msg",
       function: :format,
       reason: :downstream_failure,
-      cause: %RuntimeError{message: "underlying failure"}
+      cause: struct!(RuntimeError, message: "underlying failure")
     ],
     {Localize.FormatError, :duplicate_declaration} => [
       value: ".input {$var} .input {$var} {{_}}",

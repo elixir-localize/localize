@@ -64,6 +64,14 @@
 #   `ArgumentError` around a lone `String.to_existing_atom/1` call,
 #   and the `try`/`after` of the functions listed below, whose cleanup
 #   is documented behaviour. Extending the list needs its own reason.
+#
+# Policy decision (November 2026):
+#
+# * `Localize.Credo.StructLiteral` (`credo/checks/struct_literal.ex`)
+#   reports a struct literal outside a pattern, in every included tree: a
+#   struct is built with `struct/2`, `struct!/2` or its module's
+#   constructor, and `%Module{}` appears only where a pattern does (rule
+#   15 of the system `CLAUDE.md`).
 %{
   configs: [
     %{
@@ -78,7 +86,8 @@
         "credo/checks/no_try_rescue.ex",
         "credo/checks/error_tuple.ex",
         "credo/checks/existing_atom.ex",
-        "credo/checks/locale_as_text.ex"
+        "credo/checks/locale_as_text.ex",
+        "credo/checks/struct_literal.ex"
       ],
       checks: %{
         disabled: [
@@ -89,7 +98,8 @@
             {Localize.Credo.NoTryRescue, allowed_try_after: [{Localize, :with_locale, 2}]},
             {Localize.Credo.ErrorTuple, files: %{included: ["lib/"]}},
             {Localize.Credo.ExistingAtom, files: %{included: ["lib/"]}},
-            {Localize.Credo.LocaleAsText, files: %{included: ["lib/"]}}
+            {Localize.Credo.LocaleAsText, files: %{included: ["lib/"]}},
+            {Localize.Credo.StructLiteral, []}
           ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []})
       }
     }

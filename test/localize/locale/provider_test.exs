@@ -104,13 +104,17 @@ defmodule Localize.Locale.ProviderTest do
     defmodule BundledOnlyProvider do
       @moduledoc false
       def load(locale) when locale in [:en, :und], do: {:ok, %{data_of: locale}}
-      def load(locale), do: {:error, %Localize.LocaleNotFoundInCacheError{locale_id: locale}}
+
+      def load(locale),
+        do: {:error, struct!(Localize.LocaleNotFoundInCacheError, locale_id: locale)}
     end
 
     defmodule RootOnlyProvider do
       @moduledoc false
       def load(:und), do: {:ok, %{data_of: :und}}
-      def load(locale), do: {:error, %Localize.LocaleNotFoundInCacheError{locale_id: locale}}
+
+      def load(locale),
+        do: {:error, struct!(Localize.LocaleNotFoundInCacheError, locale_id: locale)}
     end
 
     test "de-CH without data loads en, not the und root" do

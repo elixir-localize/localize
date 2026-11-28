@@ -1305,7 +1305,7 @@ defmodule Localize.DateParseLunisolarTest do
                reference_date: ~D[2026-06-01]
              ) ==
                {:ok,
-                %NaiveDateTime{
+                struct!(NaiveDateTime,
                   calendar: Offset,
                   year: 2566,
                   month: 4,
@@ -1314,7 +1314,7 @@ defmodule Localize.DateParseLunisolarTest do
                   minute: 5,
                   second: 0,
                   microsecond: {0, 0}
-                }}
+                )}
     end
   end
 

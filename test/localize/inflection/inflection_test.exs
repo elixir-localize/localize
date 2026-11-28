@@ -128,7 +128,7 @@ defmodule Localize.InflectionTest do
     assert {:ok, _values} = Localize.Inflection.feature_values("de", :case)
 
     assert Localize.Inflection.inflect("cat", "tlh", number: :plural) ==
-             {:error, %Localize.InflectionNotSupportedError{locale: "tlh"}}
+             {:error, struct!(Localize.InflectionNotSupportedError, locale: "tlh")}
   end
 
   test "regional locales fall back to their base language" do

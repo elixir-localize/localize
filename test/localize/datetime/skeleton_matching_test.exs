@@ -18,20 +18,20 @@ defmodule Localize.DateTime.SkeletonMatchingTest do
   @date ~D[2024-07-06]
 
   # A Saturday afternoon in a zone observing daylight time.
-  @datetime %DateTime{
-    year: 2024,
-    month: 7,
-    day: 6,
-    hour: 14,
-    minute: 30,
-    second: 45,
-    microsecond: {0, 0},
-    time_zone: "America/New_York",
-    zone_abbr: "EDT",
-    utc_offset: -18_000,
-    std_offset: 3600,
-    calendar: Calendar.ISO
-  }
+  @datetime struct!(DateTime,
+              year: 2024,
+              month: 7,
+              day: 6,
+              hour: 14,
+              minute: 30,
+              second: 45,
+              microsecond: {0, 0},
+              time_zone: "America/New_York",
+              zone_abbr: "EDT",
+              utc_offset: -18_000,
+              std_offset: 3600,
+              calendar: Calendar.ISO
+            )
 
   describe "weekday symbols are one field" do
     # CLDR rows `en_US E* → c*`: en answers `E` with "ccc", and a wider

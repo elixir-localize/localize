@@ -298,15 +298,16 @@ defmodule Localize.DateParseFormatTest do
     # and the date is read with it. A standard `:format` is the date's and
     # the time's alike.
     test "reads its date with the format it was written with" do
-      naive = %NaiveDateTime{
-        calendar: Japanese,
-        year: 1741,
-        month: 6,
-        day: 2,
-        hour: 10,
-        minute: 30,
-        second: 0
-      }
+      naive =
+        struct!(NaiveDateTime,
+          calendar: Japanese,
+          year: 1741,
+          month: 6,
+          day: 2,
+          hour: 10,
+          minute: 30,
+          second: 0
+        )
 
       {:ok, text} =
         Localize.DateTime.to_string(naive, locale: :my, date_format: :GyMd, time_format: :short)

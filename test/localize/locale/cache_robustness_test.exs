@@ -119,7 +119,7 @@ defmodule Localize.Locale.Provider.CacheRobustnessTest do
       path = Cache.path(@locale_id)
       File.mkdir_p!(Path.dirname(path))
       %Version{} = current = Localize.version()
-      previous = %Version{current | patch: current.patch + 1}
+      previous = struct!(current, patch: current.patch + 1)
       File.write!(path, :erlang.term_to_binary(%{version: previous}))
 
       assert {:error, %Localize.LocaleIsStaleError{} = error} = Cache.get(@locale_id)

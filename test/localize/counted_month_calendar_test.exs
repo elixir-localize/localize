@@ -33,7 +33,7 @@ defmodule Localize.CountedMonthCalendarTest do
   ]
 
   defp date({year, month, day}),
-    do: %Date{year: year, month: month, day: day, calendar: Counted}
+    do: struct!(Date, year: year, month: month, day: day, calendar: Counted)
 
   defp fields(%Date{} = date), do: {date.year, date.month, date.day}
 
@@ -106,7 +106,7 @@ defmodule Localize.CountedMonthCalendarTest do
     test "keeps the day field it was given" do
       # LadyDayCalendar's year turns on 25 March but its months and days are
       # ISO's, and it exports neither callback, so nothing is renamed.
-      date = %Date{year: 1750, month: 3, day: 25, calendar: LadyDayCalendar}
+      date = struct!(Date, year: 1750, month: 3, day: 25, calendar: LadyDayCalendar)
 
       assert {:ok, "March 25, 1750"} = Localize.Date.to_string(date, locale: :en, format: :long)
 

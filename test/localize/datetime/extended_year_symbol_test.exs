@@ -76,7 +76,7 @@ defmodule Localize.DateTime.ExtendedYearSymbolTest do
   end
 
   defp date(year, month, day, calendar),
-    do: %Date{year: year, month: month, day: day, calendar: calendar}
+    do: struct!(Date, year: year, month: month, day: day, calendar: calendar)
 
   defp format(value, pattern, locale \\ :en),
     do: Localize.Date.to_string(value, format: pattern, locale: locale)

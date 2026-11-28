@@ -93,83 +93,83 @@ defmodule Localize.Collation.NifTest do
 
   describe "Options.nif_compatible?/1" do
     test "default options are NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{})
+      assert Localize.Collation.Options.nif_compatible?(struct!(Localize.Collation.Options))
     end
 
     test "all strength levels are NIF-compatible" do
       for strength <- [:primary, :secondary, :tertiary, :quaternary, :identical] do
-        assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-                 strength: strength
-               })
+        assert Localize.Collation.Options.nif_compatible?(
+                 struct!(Localize.Collation.Options, strength: strength)
+               )
       end
     end
 
     test "numeric option is NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               numeric: true
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, numeric: true)
+             )
     end
 
     test "backwards option is NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               backwards: true
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, backwards: true)
+             )
     end
 
     test "alternate: :shifted is NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               alternate: :shifted
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, alternate: :shifted)
+             )
     end
 
     test "case_first is NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               case_first: :upper
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, case_first: :upper)
+             )
 
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               case_first: :lower
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, case_first: :lower)
+             )
     end
 
     test "case_level is NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               case_level: true
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, case_level: true)
+             )
     end
 
     test "normalization is NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               normalization: true
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, normalization: true)
+             )
     end
 
     test "locale tailoring is not NIF-compatible" do
-      refute Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               tailoring: %{}
-             })
+      refute Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, tailoring: %{})
+             )
     end
 
     test "recognized reorder codes are NIF-compatible" do
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               reorder: [:Grek]
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, reorder: [:Grek])
+             )
 
-      assert Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               reorder: [:Grek, :Latn]
-             })
+      assert Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, reorder: [:Grek, :Latn])
+             )
     end
 
     test "unrecognized reorder codes are not NIF-compatible" do
-      refute Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               reorder: [:Unknown]
-             })
+      refute Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, reorder: [:Unknown])
+             )
     end
 
     test "non-default max_variable is not NIF-compatible" do
-      refute Localize.Collation.Options.nif_compatible?(%Localize.Collation.Options{
-               max_variable: :space
-             })
+      refute Localize.Collation.Options.nif_compatible?(
+               struct!(Localize.Collation.Options, max_variable: :space)
+             )
     end
   end
 

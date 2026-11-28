@@ -75,7 +75,7 @@ defmodule Localize.Number.CompactPluralTest do
       # 1c6 = 1000000: the first :many disjunct (i % 1000000 = 0)
       # applies to the plain integer too.
       assert Cardinal.plural_rule(1_000_000, fr) == :many
-      assert Cardinal.plural_rule(%Decimal{coef: 1, exp: 6, sign: 1}, fr) == :many
+      assert Cardinal.plural_rule(struct!(Decimal, coef: 1, exp: 6, sign: 1), fr) == :many
     end
   end
 end

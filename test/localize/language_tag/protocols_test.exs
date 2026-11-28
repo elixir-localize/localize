@@ -70,7 +70,7 @@ defmodule Localize.LanguageTag.ProtocolsTest do
     end
 
     test "to_string/1 of an empty transform struct is empty" do
-      assert to_string(%LanguageTag.T{}) == ""
+      assert to_string(struct!(LanguageTag.T)) == ""
     end
   end
 

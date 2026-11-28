@@ -270,7 +270,7 @@ defmodule Localize.Collation.OptionsTest do
     end
 
     test "a tailoring overlay requires the Elixir backend" do
-      refute Options.nif_compatible?(%Options{tailoring: %{}})
+      refute Options.nif_compatible?(struct!(Options, tailoring: %{}))
     end
 
     test "a non-punct max_variable requires the Elixir backend" do

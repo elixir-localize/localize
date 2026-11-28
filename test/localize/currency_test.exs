@@ -193,7 +193,7 @@ defmodule Localize.CurrencyTest do
 
   describe "struct" do
     test "has expected default values" do
-      currency = %Currency{}
+      currency = struct!(Currency)
       assert currency.code == nil
       assert currency.name == ""
       assert currency.symbol == ""
@@ -279,12 +279,12 @@ defmodule Localize.CurrencyTest do
     end
 
     test "display_name with struct" do
-      currency = %Currency{name: "Euro", code: :EUR}
+      currency = struct!(Currency, name: "Euro", code: :EUR)
       assert {:ok, "Euro"} = Currency.display_name(currency)
     end
 
     test "display_name with nil name returns error" do
-      currency = %Currency{name: nil, code: :XYZ}
+      currency = struct!(Currency, name: nil, code: :XYZ)
 
       assert {:error, %Localize.CurrencyNoDisplayNameError{}} =
                Currency.display_name(currency)
@@ -462,7 +462,7 @@ defmodule Localize.CurrencyTest do
     end
 
     test "falls back to the ISO code when the currency has neither" do
-      currency = %Currency{code: :XYZ, symbol: nil, variant_symbol: nil}
+      currency = struct!(Currency, code: :XYZ, symbol: nil, variant_symbol: nil)
       assert Currency.symbol(currency, :variant) == {:ok, "XYZ"}
     end
   end
@@ -583,7 +583,7 @@ defmodule Localize.CurrencyTest do
     end
 
     test "display_name! raises for currency with no name" do
-      currency = %Currency{name: nil, code: :XYZ}
+      currency = struct!(Currency, name: nil, code: :XYZ)
 
       # `apply/3` is type-opaque so the Elixir 1.20 type checker does
       # not flag this deliberate contract-violation test — we want to

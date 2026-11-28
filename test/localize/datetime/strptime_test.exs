@@ -64,11 +64,11 @@ defmodule Localize.DateTime.StrptimeTest do
 
       assert Strptime.pattern("%Y %") ==
                {:error,
-                %Localize.DateTimeFormatError{
+                struct!(Localize.DateTimeFormatError,
                   format: "%Y %",
                   reason: :unsupported_directive,
                   detail: "%"
-                }}
+                )}
     end
 
     test "invalid arguments are errors, not raises" do

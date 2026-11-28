@@ -36,7 +36,7 @@ defmodule Localize.ImpossibleValuesTest do
     %{year: 2019, month: 13},
     %{month: 0},
     %{day: -3},
-    %Date{year: 2019, month: 2, day: 30, calendar: Calendar.ISO}
+    struct!(Date, year: 2019, month: 2, day: 30, calendar: Calendar.ISO)
   ]
 
   @impossible_times [
@@ -46,7 +46,7 @@ defmodule Localize.ImpossibleValuesTest do
     %{hour: 10, minute: 60},
     %{hour: 10, minute: 1, second: 60},
     %{hour: 1, minute: 0, second: 0, microsecond: {1_000_000, 6}},
-    %Time{hour: 25, minute: 0, second: 0, microsecond: {0, 0}}
+    struct!(Time, hour: 25, minute: 0, second: 0, microsecond: {0, 0})
   ]
 
   @date_formats [:short, :medium, :long, :full, "E", "e", "c", "D", "Q", "d", "MMM", "F"] ++
@@ -71,16 +71,17 @@ defmodule Localize.ImpossibleValuesTest do
         assert {:error, %Localize.InvalidValueError{}} = Localize.DateTime.to_parts(datetime)
       end
 
-      naive = %NaiveDateTime{
-        year: 2019,
-        month: 2,
-        day: 30,
-        hour: 1,
-        minute: 2,
-        second: 3,
-        microsecond: {0, 0},
-        calendar: Calendar.ISO
-      }
+      naive =
+        struct!(NaiveDateTime,
+          year: 2019,
+          month: 2,
+          day: 30,
+          hour: 1,
+          minute: 2,
+          second: 3,
+          microsecond: {0, 0},
+          calendar: Calendar.ISO
+        )
 
       assert {:error, %Localize.InvalidValueError{}} = Localize.DateTime.to_string(naive)
     end
@@ -121,7 +122,7 @@ defmodule Localize.ImpossibleValuesTest do
 
       assert {:error, _impossible} =
                Localize.Message.format("{$d :date}", %{
-                 d: %Date{year: 2019, month: 2, day: 30, calendar: Calendar.ISO}
+                 d: struct!(Date, year: 2019, month: 2, day: 30, calendar: Calendar.ISO)
                })
     end
 

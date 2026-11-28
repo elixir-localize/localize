@@ -693,7 +693,7 @@ defmodule Localize.CalendarTest do
     end
 
     test "a BC date renders the era at index zero, with variant BCE" do
-      bc_date = %Date{year: -100, month: 1, day: 1, calendar: Calendar.ISO}
+      bc_date = struct!(Date, year: -100, month: 1, day: 1, calendar: Calendar.ISO)
 
       assert Localize.Calendar.localize(bc_date, :era, locale: :en, style: :abbreviated) ==
                {:ok, "BC"}

@@ -1,6 +1,6 @@
 # Struct literals
 
-**Status:** in progress, 2026-11-29
+**Status:** implemented (v1.12.0), 2026-11-29
 
 Rule 15 of the system `CLAUDE.md`: a struct is built with `struct/2`, `struct!/2` or its module's constructor, and `%Module{…}` appears only in a pattern. `Localize.Credo.StructLiteral` (`credo/checks/struct_literal.ex`) reports every literal outside a pattern; it found 218 on 2026-11-29, 73 in `lib` and 145 in `test`; 216 after the parent walk and the mutation work (71 and 145), and joins `mix credo --strict` in `.credo.exs` once they are fixed. `struct!/2` costs about 130 ns more than a literal, which no call site notices.
 
@@ -14,9 +14,9 @@ Rule 15 of the system `CLAUDE.md`: a struct is built with `struct/2`, `struct!/2
 
 * [x] **`lib` the rest, 18 sites** — `struct!/2` for `Unit`, `Duration`, `List.Pattern`, `SemanticSkeleton`, `Collation.Options`, `Number.Format.Options`, `Message.Parsed` and Expo's `Message.Singular`; the date-time parser joins a date and a time with `NaiveDateTime.new/8` in the date's calendar, an error read as text not read. The check finds no literal left in `lib`. 2026-11-29.
 
-* [ ] **`test`, 145 sites** — fixtures built by constructors; a test that corrupts a struct to prove nothing raises says so where it does.
+* [x] **`test`, 145 sites** — `struct!/2` with the same fields, so no test changed what it checks; the one update-form literal is `struct!(current, …)`. Tests that corrupt a valid struct do so with `Map.put/3`, which says what they do. 2026-11-29.
 
-* [ ] **Wire the check** — add `Localize.Credo.StructLiteral` to `.credo.exs` once it reports nothing.
+* [x] **Wire the check** — `Localize.Credo.StructLiteral` runs in `mix credo --strict` over every included tree, with a policy note in `.credo.exs`. 2026-11-29.
 
 ## Sites in lib
 

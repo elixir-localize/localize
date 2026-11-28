@@ -69,11 +69,13 @@ defmodule Localize.PublicApiOracleTest do
 
   test "duration options that do not exist, and quoted text in a time pattern" do
     assert_raise Localize.InvalidValueError, fn ->
-      Localize.Duration.to_parts!(%Localize.Duration{hour: 1}, format: :bogus)
+      Localize.Duration.to_parts!(struct!(Localize.Duration, hour: 1), format: :bogus)
     end
 
     assert {:error, %Localize.InvalidValueError{value: {:hour, :sometimes}}} =
-             Localize.Duration.to_string(%Localize.Duration{hour: 1}, display: [hour: :sometimes])
+             Localize.Duration.to_string(struct!(Localize.Duration, hour: 1),
+               display: [hour: :sometimes]
+             )
 
     assert Localize.Duration.to_time_string(Localize.Duration.new_from_seconds(3600),
              format: "h 'o''clock'"

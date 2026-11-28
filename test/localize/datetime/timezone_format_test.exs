@@ -212,19 +212,20 @@ defmodule Localize.DateTime.TimezoneFormatTest do
     # The formatter writes the offset in the digits of its other fields:
     # the locale's, or those `-u-nu-` names.
     test "a formatted zone's offset takes the digits of the date" do
-      datetime = %DateTime{
-        year: 2026,
-        month: 1,
-        day: 15,
-        hour: 9,
-        minute: 30,
-        second: 0,
-        microsecond: {0, 0},
-        time_zone: "America/New_York",
-        zone_abbr: "EST",
-        utc_offset: -18_000,
-        std_offset: 0
-      }
+      datetime =
+        struct!(DateTime,
+          year: 2026,
+          month: 1,
+          day: 15,
+          hour: 9,
+          minute: 30,
+          second: 0,
+          microsecond: {0, 0},
+          time_zone: "America/New_York",
+          zone_abbr: "EST",
+          utc_offset: -18_000,
+          std_offset: 0
+        )
 
       assert {:ok, "GMT-५"} = Localize.DateTime.to_string(datetime, locale: "ne", format: "O")
 

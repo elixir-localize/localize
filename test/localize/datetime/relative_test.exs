@@ -648,16 +648,17 @@ defmodule Localize.DateTime.RelativeTest do
       month_13 = Date.new!(3, 13, 20, Thirteen)
       {:ok, iso_month_13} = Date.convert(month_13, Calendar.ISO)
 
-      naive = %NaiveDateTime{
-        year: 4,
-        month: 1,
-        day: 20,
-        hour: 10,
-        minute: 0,
-        second: 0,
-        microsecond: {0, 0},
-        calendar: Thirteen
-      }
+      naive =
+        struct!(NaiveDateTime,
+          year: 4,
+          month: 1,
+          day: 20,
+          hour: 10,
+          minute: 0,
+          second: 0,
+          microsecond: {0, 0},
+          calendar: Thirteen
+        )
 
       {:ok, iso_naive} = NaiveDateTime.convert(%{naive | year: 3, month: 13}, Calendar.ISO)
 
@@ -968,7 +969,7 @@ defmodule Localize.DateTime.RelativeTest do
     end
 
     test "a baseline in a calendar the value's cannot take" do
-      noon = %Date{year: 1, month: 1, day: 1, calendar: Noon}
+      noon = struct!(Date, year: 1, month: 1, day: 1, calendar: Noon)
 
       assert {:error, %Localize.InvalidValueError{}} =
                Relative.to_string(~D[2026-07-01], relative_to: noon, locale: :en)

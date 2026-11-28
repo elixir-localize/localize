@@ -83,7 +83,7 @@ defmodule Localize.DateTime.StringSkeletonTest do
   end
 
   defp date_in(calendar, year \\ 2026) do
-    %Date{year: year, month: 10, day: 27, calendar: calendar}
+    struct!(Date, year: year, month: 10, day: 27, calendar: calendar)
   end
 
   defp naive_in(calendar) do

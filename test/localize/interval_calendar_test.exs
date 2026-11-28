@@ -138,10 +138,10 @@ defmodule Localize.IntervalCalendarTest do
   end
 
   defp date(calendar, year, month, day),
-    do: %Date{calendar: calendar, year: year, month: month, day: day}
+    do: struct!(Date, calendar: calendar, year: year, month: month, day: day)
 
   defp datetime(calendar, year, month, day, hour, minute) do
-    %NaiveDateTime{
+    struct!(NaiveDateTime,
       calendar: calendar,
       year: year,
       month: month,
@@ -150,11 +150,18 @@ defmodule Localize.IntervalCalendarTest do
       minute: minute,
       second: 0,
       microsecond: {0, 0}
-    }
+    )
   end
 
   defp time(calendar, hour, minute),
-    do: %Time{calendar: calendar, hour: hour, minute: minute, second: 0, microsecond: {0, 0}}
+    do:
+      struct!(Time,
+        calendar: calendar,
+        hour: hour,
+        minute: minute,
+        second: 0,
+        microsecond: {0, 0}
+      )
 
   describe "a date interval takes its calendar's interval formats" do
     # `en`'s Japanese medium date is `GyMMMd`.

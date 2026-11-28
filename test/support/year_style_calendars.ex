@@ -55,8 +55,8 @@ defmodule Localize.Test.LadyDayCalendar do
 
   def year(year) do
     Date.range(
-      %Date{year: year, month: 3, day: 25, calendar: __MODULE__},
-      %Date{year: year, month: 3, day: 24, calendar: __MODULE__}
+      struct!(Date, year: year, month: 3, day: 25, calendar: __MODULE__),
+      struct!(Date, year: year, month: 3, day: 24, calendar: __MODULE__)
     )
   end
 

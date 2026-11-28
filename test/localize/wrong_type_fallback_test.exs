@@ -343,7 +343,7 @@ defmodule Localize.WrongTypeFallbackTest do
   test "further argument positions and option values" do
     unit = Localize.Unit.new!(1, "meter")
     no_value = Localize.Unit.new!("meter")
-    duration = %Localize.Duration{hour: 1}
+    duration = struct!(Localize.Duration, hour: 1)
     zoned = %{time_zone: "America/New_York", utc_offset: -18_000, std_offset: 0}
     tag = Localize.LanguageTag.parse!("en")
     distance = Localize.LanguageTag.default_distance()
@@ -534,11 +534,12 @@ defmodule Localize.WrongTypeFallbackTest do
        &Localize.Inflection.ConceptList.and_list(:de, [&1]), &localize_error?/1},
       {"Localize.Inflection.ConceptList.put_separator/3 field", [:bogus, 42],
        &Localize.Inflection.ConceptList.put_separator(
-         %Localize.Inflection.ConceptList{},
+         struct!(Localize.Inflection.ConceptList),
          &1,
          ", "
        ), &localize_error?/1},
-      {"Localize.Inflection.ConceptList.size/1", [%Localize.Inflection.ConceptList{concepts: []}],
+      {"Localize.Inflection.ConceptList.size/1",
+       [struct!(Localize.Inflection.ConceptList, concepts: [])],
        &Localize.Inflection.ConceptList.size/1, &(&1 == 0)},
       {"Localize.Inflection.pronoun/3 non-pair constraint", [1, "x"],
        &Localize.Inflection.pronoun(:en, nil, [{:person, "first"}, &1]), returns?}
