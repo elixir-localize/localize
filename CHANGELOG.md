@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] — Unreleased
+
+### Changed
+
+* `Localize.Gettext.Migration`'s `:locale` and `:source_locale`, and `mix localize.gettext.mf2 --source-locale`, are Gettext locale names (`pt_BR`), passed to Gettext as given rather than rewritten from `pt-BR`.
+
+### Fixed
+
+* `Localize.Locale.gettext_locale_id/2` matches within `Localize.LanguageTag.default_distance/0`, so a language with no catalogue is an error rather than the backend's first locale (`fa` got `"de"`). It validates the locale and the backend's Gettext names and matches them as tags.
+
+* `mix localize.gettext.mf2 --plurals` declares the count `.input {$count :number}`, so a converted plural's `{$count}` is no longer wrapped in bidi isolates in a left-to-right language.
+
 ## [1.11.0] — November 28th, 2026
 
 ### Added

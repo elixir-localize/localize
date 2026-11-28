@@ -19,9 +19,12 @@ defmodule Localize.Gettext.Migration.Plural do
   @exception_limit 100
   @category_order [:zero, :one, :two, :few, :many]
 
-  # The selector is a `.local`, so each pattern keeps `{$count}` as the
-  # unannotated placeholder it was, and formats as it did.
-  @selector "$plural_count"
+  # The count is declared `.input {$count :number}`, so the selector and
+  # every pattern's `{$count}` are one `:number` value: it formats as the
+  # bare count did, and has the locale's direction, so TR35's Default Bidi
+  # Strategy does not isolate it in a left-to-right message.
+  @declaration ".input {$count :number}"
+  @selector "$count"
 
   @doc false
   # `forms` are the strings of the entry by index; `plural_info` is what
@@ -142,7 +145,7 @@ defmodule Localize.Gettext.Migration.Plural do
       end
 
     Enum.join(
-      [".local #{@selector} = {$count :number}", ".match #{@selector}"] ++
+      [@declaration, ".match #{@selector}"] ++
         exact ++ categories ++ ["* {{#{fallback_pattern}}}"],
       "\n"
     )

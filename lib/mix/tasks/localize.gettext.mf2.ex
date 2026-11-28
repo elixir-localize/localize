@@ -38,7 +38,7 @@ defmodule Mix.Tasks.Localize.Gettext.Mf2 do
 
   * `--plurals` converts plural entries and calls to `.match` messages.
 
-  * `--source-locale` is the language msgids are written in, for the plural rules of a converted msgid. The default is `en`.
+  * `--source-locale` is the Gettext locale name of the language msgids are written in, for the plural rules of a converted msgid. The default is `en`.
 
   * `--default-domain` is the domain of a call that names none. The default is `default`.
 

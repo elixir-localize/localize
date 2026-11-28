@@ -50,7 +50,7 @@ defmodule Localize.Gettext.Migration do
   @doc """
   Converts the messages of a catalog to MF2.
 
-  With the `:plurals` option, a plural entry becomes a singular entry whose msgid and msgstr are each one `.match` message on the `count` binding, choosing the form Gettext would choose: each CLDR plural category takes the form Gettext gives its counts, and a count Gettext gives another form, such as `0` under a French `n != 1` formula, takes an exact key. The msgid's variants follow the source language's plural rules and the msgstr's the catalog's language and `Plural-Forms` header. An entry Gettext and CLDR disagree on beyond a few small counts cannot be written as categories, and is converted as with `:plurals` off; `convertible_plurals/2` tells which entries can be.
+  With the `:plurals` option, a plural entry becomes a singular entry whose msgid and msgstr are each one `.match` message on the `count` binding, choosing the form Gettext would choose: each CLDR plural category takes the form Gettext gives its counts, and a count Gettext gives another form, such as `0` under a French `n != 1` formula, takes an exact key. The msgid's variants follow the source language's plural rules and the msgstr's the catalog's language and `Plural-Forms` header. An entry Gettext and CLDR disagree on beyond a few small counts cannot be written as categories, and is converted as with `:plurals` off; `convertible_plurals/2` tells which entries can be. The message declares the count `.input {$count :number}`, so in a left-to-right language its `{$count}` is not wrapped in bidi isolates.
 
   ### Arguments
 
@@ -64,9 +64,9 @@ defmodule Localize.Gettext.Migration do
 
   * `:only` is the set of entries to convert, as `{context, msgid}` keys, leaving every other entry as it is. The default is `nil`, which converts every entry. `mix localize.gettext.mf2` passes the entries whose every lookup in source it converts too.
 
-  * `:locale` is the catalog's language, for its plural forms. The default is its `Language` header.
+  * `:locale` is the catalog's Gettext locale name, such as `"pt_BR"`, for its plural forms. The default is its `Language` header.
 
-  * `:source_locale` is the language msgids are written in. The default is `"en"`.
+  * `:source_locale` is the Gettext locale name of the language msgids are written in. The default is `"en"`.
 
   ### Returns
 
@@ -122,9 +122,9 @@ defmodule Localize.Gettext.Migration do
 
   ### Options
 
-  * `:locale` is the catalog's language, for its plural forms. The default is its `Language` header.
+  * `:locale` is the catalog's Gettext locale name, such as `"pt_BR"`, for its plural forms. The default is its `Language` header.
 
-  * `:source_locale` is the language msgids are written in. The default is `"en"`.
+  * `:source_locale` is the Gettext locale name of the language msgids are written in. The default is `"en"`.
 
   ### Returns
 
@@ -254,7 +254,7 @@ defmodule Localize.Gettext.Migration do
 
   * `:plurals` is `false`, the default, to leave plural calls as plural calls with their msgids converted, or the plural entries to convert, as a set of `t:plural_key/0` for every domain or a map of domain to such a set, built from `convertible_plurals/2` over the domain's catalogs.
 
-  * `:source_locale` is the language msgids are written in, as for `convert/2`. The default is `"en"`.
+  * `:source_locale` is the Gettext locale name of the language msgids are written in, as for `convert/2`. The default is `"en"`.
 
   * `:default_domain` is the domain of a call that names none, the backend's default domain. The default is `"default"`.
 
@@ -278,7 +278,7 @@ defmodule Localize.Gettext.Migration do
       iex> {:ok, source, _report} =
       ...>   Localize.Gettext.Migration.convert_source(~S|ngettext("%{count} file", "%{count} files", n)|, plurals: keys)
       iex> source
-      ~S|gettext(".local $plural_count = {$count :number}\\n.match $plural_count\\none {{{$count} file}}\\n* {{{$count} files}}", count: n)|
+      ~S|gettext(".input {$count :number}\\n.match $count\\none {{{$count} file}}\\n* {{{$count} files}}", count: n)|
 
   """
   @spec convert_source(String.t(), Keyword.t()) ::
@@ -993,9 +993,9 @@ defmodule Localize.Gettext.Migration do
   end
 
   defp language_rules(locale, plural_forms) when is_binary(locale) do
-    context = gettext_plural_context(String.replace(locale, "-", "_"), plural_forms)
+    context = gettext_plural_context(locale, plural_forms)
 
-    with {:ok, tag} <- Localize.validate_locale(String.replace(locale, "_", "-")),
+    with {:ok, tag} <- Localize.validate_locale(locale),
          {:ok, plural_info} <- Helpers.run_isolated(fn -> gettext_plural_info(context) end) do
       {:ok, {plural_info, tag}}
     end

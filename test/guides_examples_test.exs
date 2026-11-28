@@ -24,7 +24,7 @@ defmodule Localize.GuidesExamplesTest do
     {"Money.", "ex_money is not a dependency of Localize"},
     {"Calendrical", "calendrical depends on Localize, so cannot be a dependency of it"},
     {"Localize.PersonName", "localize_person_names is a separate package"},
-    {"Localize.Locale.gettext_locale_id(:en, MyApp.Gettext)",
+    {"Localize.Locale.gettext_locale_id(:\"en-AU\", MyApp.Gettext)",
      "needs a host application's Gettext backend"},
     {"MyApp.", "illustrative host-application module"},
     {"Options.validate_options", "shown unaliased, for readability of the surrounding prose"},

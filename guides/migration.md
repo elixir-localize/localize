@@ -579,10 +579,10 @@ The returned `LanguageTag` struct can be passed directly to any function that ac
 
 ## Gettext integration
 
-Use `Localize.Locale.gettext_locale_id/2` to find the best-matching Gettext locale for a CLDR locale:
+Use `Localize.Locale.gettext_locale_id/2` to find the best-matching Gettext locale for a CLDR locale. It validates the backend's Gettext locale names (such as `pt_BR`) and matches tags within `Localize.LanguageTag.default_distance/0`, so a regional variant finds its language and a language with no catalogue is an error rather than another language's catalogue:
 
 ```elixir
-iex> Localize.Locale.gettext_locale_id(:en, MyApp.Gettext)
+iex> Localize.Locale.gettext_locale_id(:"en-AU", MyApp.Gettext)
 {:ok, "en"}
 ```
 

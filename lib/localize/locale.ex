@@ -1477,10 +1477,13 @@ defmodule Localize.Locale do
   Returns the best-matching Gettext locale for a given locale
   identifier.
 
-  Compares the given locale against the locales known to a Gettext
-  backend using `Localize.LanguageTag.best_match/3`. This allows
-  a CLDR locale like `:"en-AU"` to match a Gettext locale like
-  `"en"` when no exact match exists.
+  The locale and each of the backend's Gettext locale names (such as
+  `"pt_BR"`) are validated with `Localize.validate_locale/1`, and the
+  locale is matched against those tags by
+  `Localize.LanguageTag.best_match/3` within
+  `Localize.LanguageTag.default_distance/0`. So `:"en-AU"` matches a
+  Gettext locale `"en"`, while a language the backend has no catalogue
+  for matches none, rather than the backend's first locale.
 
   ### Arguments
 
@@ -1496,8 +1499,8 @@ defmodule Localize.Locale do
   * `{:ok, gettext_locale}` where `gettext_locale` is a string
     from the Gettext backend's known locales.
 
-  * `{:error, exception}` if no match is found among the
-    backend's known locales.
+  * `{:error, exception}` if the locale is not valid, or no Gettext
+    locale of the backend is within the default distance of it.
 
   ### Examples
 
@@ -1512,35 +1515,56 @@ defmodule Localize.Locale do
           {:ok, String.t()} | {:error, Exception.t()}
   def gettext_locale_id(locale, gettext_backend) when is_atom(gettext_backend) do
     with {:ok, known} <- known_gettext_locales(gettext_backend),
-         {:ok, locale_string} <- gettext_locale_string(locale) do
-      cached_gettext_locale_id(locale_string, known)
+         {:ok, tag} <- Localize.validate_locale(locale) do
+      cached_gettext_locale_id(tag, known)
     end
   end
 
   def gettext_locale_id(_locale, gettext_backend), do: invalid_gettext_backend(gettext_backend)
 
   # A web application calls this on every request and matching costs about
-  # 18 µs, so a match is cached. The key carries the backend's known locales,
-  # not the backend module, so a backend recompiled with other locales cannot
-  # be served a stale match.
-  defp cached_gettext_locale_id(locale_string, known) do
-    key = {:localize, :gettext_locale_id, locale_string, known}
+  # 18 µs, so a match is cached. The key is the requested locale's canonical
+  # tag and the backend's known locales, not the backend module, so a backend
+  # recompiled with other locales cannot be served a stale match.
+  defp cached_gettext_locale_id(%LanguageTag{canonical_locale_id: canonical} = tag, known) do
+    key = {:localize, :gettext_locale_id, canonical, known}
 
     case Localize.FormatCache.lookup(key) do
       {:ok, cached} -> cached
-      :miss -> match_gettext_locale_id(key, locale_string, known)
+      :miss -> match_gettext_locale_id(key, tag, known)
     end
   end
 
-  defp match_gettext_locale_id(key, locale_string, known) do
-    case LanguageTag.best_match(locale_string, known) do
-      {:ok, matched_locale, _score} ->
-        Localize.FormatCache.store(key, {:ok, matched_locale})
-        {:ok, matched_locale}
+  # Each Gettext locale name (`pt_BR`) is validated, and the requested tag
+  # is matched against those tags within `LanguageTag.default_distance/0`,
+  # so a language with no catalogue matches none rather than the first.
+  # The answer is the Gettext name of the matched tag. Only a match is
+  # cached, so locales from a request header that match nothing cannot
+  # grow the cache.
+  defp match_gettext_locale_id(key, tag, known) do
+    gettext_tags = gettext_tags(known)
+    supported = Enum.map(gettext_tags, &elem(&1, 0))
 
-      {:error, _} ->
-        {:error, Localize.UnknownLocaleError.exception(locale_id: locale_string)}
+    case LanguageTag.best_match(tag, supported, LanguageTag.default_distance()) do
+      {:ok, matched_tag, _score} ->
+        result = {:ok, gettext_name(gettext_tags, matched_tag)}
+        Localize.FormatCache.store(key, result)
+        result
+
+      {:error, _exception} ->
+        {:error, Localize.UnknownLocaleError.exception(locale_id: tag.canonical_locale_id)}
     end
+  end
+
+  defp gettext_tags(known) do
+    for name <- known, {:ok, tag} <- [Localize.validate_locale(name)] do
+      {tag, name}
+    end
+  end
+
+  defp gettext_name(gettext_tags, matched_tag) do
+    {_tag, name} = List.keyfind(gettext_tags, matched_tag, 0)
+    name
   end
 
   defp known_gettext_locales(gettext_backend) do
@@ -1550,13 +1574,6 @@ defmodule Localize.Locale do
       invalid_gettext_backend(gettext_backend)
     end
   end
-
-  defp gettext_locale_string(%LanguageTag{} = locale), do: {:ok, LanguageTag.to_string(locale)}
-  defp gettext_locale_string(locale) when is_atom(locale), do: {:ok, Atom.to_string(locale)}
-  defp gettext_locale_string(locale) when is_binary(locale), do: {:ok, locale}
-
-  defp gettext_locale_string(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
 
   defp invalid_gettext_backend(gettext_backend) do
     {:error, Localize.Utils.Helpers.invalid_value(gettext_backend, "a Gettext backend module")}

@@ -257,6 +257,7 @@ defmodule Localize.Gettext.MigrationTest do
   end
 
   describe "plural entries" do
+    @en_forms ["%{count} day ago", "%{count} days ago"]
     @ru_forms ["%{count} день назад", "%{count} дня назад", "%{count} дней назад"]
 
     defp plural_catalog(language, plural_forms, forms) do
@@ -287,9 +288,10 @@ defmodule Localize.Gettext.MigrationTest do
     defp gettext_choice(language, plural_forms, forms, count) do
       plural_info = Gettext.Plural.init(%{locale: language, plural_forms_header: plural_forms})
 
-      Interpolation.runtime_interpolate(
+      Interpolation.interpolate(
         Enum.at(forms, Gettext.Plural.plural(plural_info, count)),
-        %{count: count}
+        %{count: count},
+        bidi: :none
       )
     end
 
@@ -306,10 +308,10 @@ defmodule Localize.Gettext.MigrationTest do
       assert %Expo.Message.Singular{} = message
 
       assert IO.iodata_to_binary(message.msgid) ==
-               ".local $plural_count = {$count :number}\n.match $plural_count\none {{{$count} day ago}}\n* {{{$count} days ago}}"
+               ".input {$count :number}\n.match $count\none {{{$count} day ago}}\n* {{{$count} days ago}}"
 
       assert IO.iodata_to_binary(message.msgstr) ==
-               ".local $plural_count = {$count :number}\n.match $plural_count\none {{{$count} день назад}}\nfew {{{$count} дня назад}}\n* {{{$count} дней назад}}"
+               ".input {$count :number}\n.match $count\none {{{$count} день назад}}\nfew {{{$count} дня назад}}\n* {{{$count} дней назад}}"
 
       assert [
                %{
@@ -341,12 +343,56 @@ defmodule Localize.Gettext.MigrationTest do
 
         for count <- Enum.to_list(0..250) ++ [1000, 1001, 1011, 100_000, 1_000_000] do
           assert {language, count,
-                  Interpolation.runtime_interpolate(IO.iodata_to_binary(message.msgstr), %{
-                    count: count
-                  })} ==
+                  Interpolation.interpolate(
+                    IO.iodata_to_binary(message.msgstr),
+                    %{count: count},
+                    bidi: :none
+                  )} ==
                    {language, count, gettext_choice(language, plural_forms, forms, count)}
         end
       end
+    end
+
+    # TR35's Default Bidi Strategy: a `:number` value has the locale's
+    # direction, so it is not isolated in a left-to-right message and is
+    # isolated with U+2067 and U+2069 in a right-to-left one, where the
+    # legacy bare count, of unknown direction, took U+2068 and U+2069.
+    test "declares the count a :number, so it is isolated only in a right-to-left message" do
+      {english, _renames} =
+        converted_entry(plural_catalog("en", "nplurals=2; plural=(n != 1);", @en_forms))
+
+      {:ok, _locale} = Localize.put_locale("en")
+      msgstr = IO.iodata_to_binary(english.msgstr)
+
+      assert msgstr =~ ~r/\A\.input \{\$count :number\}\n\.match \$count\n/
+      assert Interpolation.runtime_interpolate(msgstr, %{count: 3}) == {:ok, "3 days ago"}
+      assert Interpolation.runtime_interpolate(msgstr, %{count: 1}) == {:ok, "1 day ago"}
+
+      {arabic, _renames} =
+        converted_entry(
+          plural_catalog(
+            "ar",
+            "nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);",
+            ~w(z o t f m x) |> Enum.map(&"%{count} #{&1}")
+          )
+        )
+
+      {:ok, _locale} = Localize.put_locale("ar")
+
+      assert Interpolation.runtime_interpolate(IO.iodata_to_binary(arabic.msgstr), %{count: 5}) ==
+               {:ok, "\u20675\u2069 f"}
+    end
+
+    # Gettext names a catalog `pt_BR`; Gettext's plural rules take that
+    # name and `Localize.validate_locale/1` takes it as it is.
+    test "takes a catalog's Gettext locale name as it is" do
+      {message, _renames} =
+        converted_entry(
+          plural_catalog("pt_BR", "nplurals=2; plural=(n > 1);", ["%{count} dia", "%{count} dias"])
+        )
+
+      assert IO.iodata_to_binary(message.msgstr) =~
+               ~r/\A\.input \{\$count :number\}\n\.match \$count\n/
     end
 
     test "takes an exact key for a count Gettext and CLDR place apart" do
@@ -363,7 +409,7 @@ defmodule Localize.Gettext.MigrationTest do
       assert IO.iodata_to_binary(template.msgstr) == ""
 
       assert IO.iodata_to_binary(template.msgid) =~
-               ".match $plural_count\none {{{$count} day ago}}"
+               ".match $count\none {{{$count} day ago}}"
 
       {untranslated, _renames} =
         converted_entry(plural_catalog("de", "nplurals=2; plural=(n != 1);", ["", ""]))
@@ -446,7 +492,7 @@ defmodule Localize.Gettext.MigrationTest do
                    )
     @file_key {nil, "%{count} file", "%{count} files"}
     @menu_key {"menu", "%{count} file", "%{count} files"}
-    @message ".local $plural_count = {$count :number}\n.match $plural_count\none {{{$count} file}}\n* {{{$count} files}}"
+    @message ".input {$count :number}\n.match $count\none {{{$count} file}}\n* {{{$count} files}}"
 
     defp converted_plural_sample(plurals) do
       {:ok, converted, report} =
