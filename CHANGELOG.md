@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `:supported_locales` entries are resolved as language tags: a CLDR locale written as a string keeps its id (`"ar-EG"` was `:ar`, `"sr-Cyrl"` was `:sr`), and POSIX atoms such as `:en_GB` resolve. Wildcards expand by subtag, and `"*"` stays every locale.
+
 * `Localize.Number.Parser` reads numbers whose decimal and group separators share a lenient family, as `pa` ("۱,۲۳۴٫۵"), `az` and `ur` ("١,٢٣٤،٥") format them: the shared characters leave both sets, as TR35 asks.
 
 * `Localize.Number.Parser` reads a decimal digit of any number system, as TR35 asks, and the text's digits choose the separators: `fa` reads "١٢٣٤" and `ar` reads "١٢٣٤٫٥" and mixed "۱۲۳٤٥". Naming `:number_system` still restricts the digits to that system's and Latin.

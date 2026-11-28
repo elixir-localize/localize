@@ -1600,16 +1600,20 @@ defmodule Localize.Locale do
   * A **Gettext backend module** (a module that has called
     `use Gettext.Backend` or `use Gettext, otp_app: ...`) which
     expands to the backend's `Gettext.known_locales/1`. Each
-    returned string is re-expanded as a locale ID, so POSIX-style
-    names like `"pt_BR"` resolve to `:"pt-BR"`.
+    returned string is re-expanded as a locale ID, so a POSIX name
+    like `"pt_BR"` resolves to the CLDR locale it names, `:pt`.
 
-  * A **string locale ID** like `"en"`, `"pt_BR"`, or
-    `"zh_Hans"`. POSIX underscores are normalised to hyphens, then
-    the string is matched against the CLDR set via likely-subtag
-    resolution.
+  * A **locale ID string or atom** like `"en"`, `"pt_BR"`,
+    `:"sr-Cyrl"` or `:en_GB`, resolved as a language tag with
+    `Localize.LanguageTag.new/1`, which takes POSIX names. It is
+    the tag's CLDR locale where the two are no distance apart:
+    `"pt_BR"` is `:pt` and `"ar-EG"` is `:"ar-EG"`, while `"de-JP"`,
+    which only inherits from `:de`, is refused.
 
-  * A **wildcard string** like `"en-*"` that expands to all
-    matching CLDR locales.
+  * A **wildcard string** like `"en-*"` or `"zh-Hant-*"` that expands
+    to every CLDR locale whose subtags extend the prefix's, compared
+    as tag subtags: `"en-*"` holds `:"en-GB"` and `:"en-001"` but not
+    `:en`. `"*"` alone is every CLDR locale.
 
   Invalid entries log a warning and are skipped.
 
@@ -1642,10 +1646,9 @@ defmodule Localize.Locale do
 
   def expand_locale_list(entries, context) when is_list(entries) do
     all_ids = Localize.SupplementalData.all_locale_ids()
-    all_strings = MapSet.new(all_ids, &Atom.to_string/1)
 
     entries
-    |> Enum.flat_map(fn entry -> expand_locale_entry(entry, all_ids, all_strings, context) end)
+    |> Enum.flat_map(fn entry -> expand_locale_entry(entry, all_ids, context) end)
     |> Enum.uniq()
   end
 
@@ -1653,66 +1656,148 @@ defmodule Localize.Locale do
     do: {:error, Localize.Utils.Helpers.invalid_value(entries, "a list of locale ids")}
 
   # Coverage-level keywords expand to all locales at or above that level.
-  defp expand_locale_entry(level, _all_ids, _all_strings, _context)
-       when level in @coverage_levels do
+  defp expand_locale_entry(level, _all_ids, _context) when level in @coverage_levels do
     Localize.all_locale_ids(level)
   end
 
-  defp expand_locale_entry(entry, all_ids, all_strings, context) when is_atom(entry) do
-    cond do
-      entry in all_ids ->
-        [entry]
+  defp expand_locale_entry(entry, all_ids, context) when is_atom(entry) and not is_nil(entry) do
+    if gettext_backend?(entry) do
+      entry
+      |> Gettext.known_locales()
+      |> Enum.flat_map(&expand_locale_entry(&1, all_ids, context))
+    else
+      atom_locale_id(entry, context)
+    end
+  end
 
-      gettext_backend?(entry) ->
-        entry
-        |> Gettext.known_locales()
-        |> Enum.flat_map(&expand_locale_entry(&1, all_ids, all_strings, context))
+  # "*" alone is every CLDR locale.
+  defp expand_locale_entry("*", all_ids, _context) do
+    all_ids
+  end
 
-      true ->
-        require Logger
+  defp expand_locale_entry(entry, all_ids, context) when is_binary(entry) do
+    case wildcard_prefix(entry) do
+      {:ok, prefix} -> wildcard_locale_ids(prefix, all_ids, entry, context)
+      :error -> exact_locale_id(entry, context)
+    end
+  end
 
-        Logger.warning(
-          "Ignoring unknown locale #{inspect(entry)} in #{inspect(context)} " <>
-            "configuration. Not a known CLDR locale, coverage-level keyword, " <>
-            "or Gettext backend module.",
-          domain: [:localize]
-        )
+  defp expand_locale_entry(entry, _all_ids, context) do
+    warn_unknown_locale(entry, context)
+    []
+  end
 
+  # The CLDR locale an entry names, as a tag: `LanguageTag.new/1` takes a
+  # POSIX name ("pt_BR") as it is, and its `cldr_locale_id` is the entry's
+  # when the two are no distance apart, so "pt_BR" is `:pt` and `:"sr-Cyrl"`
+  # stays `:"sr-Cyrl"`, while "de-JP", which only inherits from `:de`, is
+  # refused. Not `Localize.validate_locale/1`, which negotiates against the
+  # supported locales this list becomes.
+  defp atom_locale_id(entry, context) do
+    case entry_locale_id(Atom.to_string(entry)) do
+      {:ok, cldr_locale_id} ->
+        [cldr_locale_id]
+
+      {:error, _reason} ->
+        warn_unknown_atom(entry, context)
         []
     end
   end
 
-  defp expand_locale_entry(entry, all_ids, _all_strings, context) when is_binary(entry) do
-    # Normalize POSIX-style locale IDs (e.g. "pt_BR" → "pt-BR")
-    # so that Gettext locale names work directly.
-    normalized = String.replace(entry, "_", "-")
+  defp exact_locale_id(entry, context) do
+    case entry_locale_id(entry) do
+      {:ok, cldr_locale_id} ->
+        [cldr_locale_id]
 
-    if String.ends_with?(normalized, "*") do
-      prefix = String.trim_trailing(normalized, "*")
-
-      Enum.filter(all_ids, fn id ->
-        id |> Atom.to_string() |> String.starts_with?(prefix)
-      end)
-    else
-      # Use best_match with threshold 0: only accepts exact
-      # matches (score 0) after likely-subtag resolution. This
-      # maps Gettext locale names like "pt_BR" → :pt and
-      # "zh_Hans" → :zh, while rejecting junk strings like
-      # "not_a_locale" that have no score-0 match.
-      case Localize.LanguageTag.best_match(normalized, all_ids, 0) do
-        {:ok, cldr_id, 0} ->
-          [cldr_id]
-
-        _no_match ->
-          warn_unknown_locale(entry, context)
-          []
-      end
+      {:error, _reason} ->
+        warn_unknown_locale(entry, context)
+        []
     end
   end
 
-  defp expand_locale_entry(entry, _all_ids, _all_strings, context) do
-    warn_unknown_locale(entry, context)
-    []
+  defp entry_locale_id(locale_id) do
+    with {:ok, tag} <- LanguageTag.new(locale_id) do
+      exact_cldr_locale_id(tag)
+    end
+  end
+
+  defp exact_cldr_locale_id(%LanguageTag{cldr_locale_id: cldr_locale_id} = tag) do
+    case LanguageTag.best_match(tag, [cldr_locale_id], 0) do
+      {:ok, ^cldr_locale_id, 0} -> {:ok, cldr_locale_id}
+      {:error, _exception} = error -> error
+    end
+  end
+
+  # A wildcard entry is a locale followed by "-*" (or "_*"): the config
+  # syntax, read before the locale is.
+  defp wildcard_prefix(entry) do
+    size = byte_size(entry) - 2
+
+    if size > 0 and String.ends_with?(entry, ["-*", "_*"]) do
+      {:ok, binary_part(entry, 0, size)}
+    else
+      :error
+    end
+  end
+
+  # The CLDR locales whose written subtags extend the prefix's: "en-*" is
+  # every `en` locale with a script, region or variant, and not `:en`;
+  # "zh-Hant-*" is `:"zh-Hant-HK"`, `:"zh-Hant-MO"` and `:"zh-Hant-MY"`.
+  defp wildcard_locale_ids(prefix, all_ids, entry, context) do
+    case written_subtags(prefix) do
+      {:ok, prefix_subtags} ->
+        Enum.filter(all_ids, &extends?(&1, prefix_subtags))
+
+      {:error, _reason} ->
+        warn_unknown_locale(entry, context)
+        []
+    end
+  end
+
+  defp extends?(locale_id, prefix_subtags) do
+    case written_subtags(Atom.to_string(locale_id)) do
+      {:ok, subtags} -> subtags != prefix_subtags and within?(subtags, prefix_subtags)
+      {:error, _reason} -> false
+    end
+  end
+
+  defp within?(
+         {language, script, territory, variants},
+         {language, prefix_script, prefix_territory, prefix_variants}
+       ) do
+    written_match?(script, prefix_script) and written_match?(territory, prefix_territory) and
+      List.starts_with?(variants, prefix_variants)
+  end
+
+  defp within?(_subtags, _prefix_subtags) do
+    false
+  end
+
+  defp written_match?(_subtag, nil) do
+    true
+  end
+
+  defp written_match?(subtag, prefix_subtag) do
+    subtag == prefix_subtag
+  end
+
+  # A locale's subtags as written, canonicalized but not maximized.
+  defp written_subtags(locale_id) do
+    with {:ok, parsed} <- LanguageTag.parse(locale_id),
+         {:ok, %LanguageTag{} = tag} <- LanguageTag.canonicalize(parsed) do
+      {:ok, {tag.language, tag.script, tag.territory, tag.language_variants}}
+    end
+  end
+
+  defp warn_unknown_atom(entry, context) do
+    require Logger
+
+    Logger.warning(
+      "Ignoring unknown locale #{inspect(entry)} in #{inspect(context)} " <>
+        "configuration. Not a known CLDR locale, coverage-level keyword, " <>
+        "or Gettext backend module.",
+      domain: [:localize]
+    )
   end
 
   defp warn_unknown_locale(entry, context) do
