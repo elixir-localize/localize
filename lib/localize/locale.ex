@@ -483,42 +483,49 @@ defmodule Localize.Locale do
   end
 
   defp store_locale_chains(key, component) do
-    ids = SupplementalData.all_locale_ids()
-    by_name = Map.new(ids, &{Atom.to_string(&1), &1})
-    chains = Map.new(ids, &{&1, id_chain(&1, component, by_name)})
+    tags = Map.new(SupplementalData.all_locale_ids(), &{&1, id_tag(&1)})
+
+    by_subtags =
+      Map.new(tags, fn {locale_id, tag} -> {LanguageTag.subtags_key(tag), locale_id} end)
+
+    chains =
+      Map.new(tags, fn {locale_id, tag} ->
+        {locale_id, id_chain(locale_id, tag, component, by_subtags)}
+      end)
 
     :persistent_term.put(key, chains)
     chains
   end
 
-  defp id_chain(:und, _component, _by_name) do
+  # A CLDR locale id is CLDR's own, always a valid locale name.
+  defp id_tag(locale_id) do
+    locale_id
+    |> Atom.to_string()
+    |> LanguageTag.parse!()
+    |> LanguageTag.canonicalize!()
+  end
+
+  defp id_chain(:und, _tag, _component, _by_subtags) do
     []
   end
 
-  defp id_chain(locale_id, component, by_name) do
-    tag =
-      locale_id
-      |> Atom.to_string()
-      |> LanguageTag.parse!()
-      |> LanguageTag.canonicalize!()
-
-    [locale_id | parent_ids(Inheritance.parent(tag, component), component, by_name)]
+  defp id_chain(locale_id, tag, component, by_subtags) do
+    [locale_id | parent_ids(Inheritance.parent(tag, component), component, by_subtags)]
   end
 
   # The CLDR locales on the way up from a parent, the root left out.
-  defp parent_ids(%LanguageTag{language: :und, script: nil, territory: nil}, _component, _by_name) do
+  defp parent_ids(
+         %LanguageTag{language: :und, script: nil, territory: nil},
+         _component,
+         _by_subtags
+       ) do
     []
   end
 
-  defp parent_ids(%LanguageTag{} = parent, component, by_name) do
-    # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
-    # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
-    name =
-      locale_id_from(parent.language, parent.script, parent.territory, parent.language_variants)
+  defp parent_ids(%LanguageTag{} = parent, component, by_subtags) do
+    above = parent_ids(Inheritance.parent(parent, component), component, by_subtags)
 
-    above = parent_ids(Inheritance.parent(parent, component), component, by_name)
-
-    case Map.fetch(by_name, name) do
+    case Map.fetch(by_subtags, LanguageTag.subtags_key(parent)) do
       {:ok, locale_id} -> [locale_id | above]
       :error -> above
     end

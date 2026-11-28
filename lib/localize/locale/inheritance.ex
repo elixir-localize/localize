@@ -45,7 +45,7 @@ defmodule Localize.Locale.Inheritance do
   # A locale with a variant that is no CLDR locale is tried once more
   # without the subtags likely subtags imply, since a variant names data
   # of its own: `be-Cyrl-BY-tarask` is `be-tarask`.
-  @spec bundle_locale_id(LanguageTag.t(), %{String.t() => atom()}) :: atom()
+  @spec bundle_locale_id(LanguageTag.t(), %{tuple() => atom()}) :: atom()
   def bundle_locale_id(%LanguageTag{language: :und, script: nil, territory: nil}, _index) do
     :und
   end
@@ -107,13 +107,25 @@ defmodule Localize.Locale.Inheritance do
 
   defp variant_locale_id(%LanguageTag{language_variants: [_ | _]} = start, index) do
     case LanguageTag.remove_likely_subtags(start, favor: :region) do
-      {:ok, %LanguageTag{canonical_locale_id: minimized}} -> Map.get(index, minimized)
-      {:error, _exception} -> nil
+      {:ok, %LanguageTag{canonical_locale_id: minimized}} ->
+        Map.get(index, minimized_name(minimized))
+
+      {:error, _exception} ->
+        nil
     end
   end
 
   defp variant_locale_id(%LanguageTag{}, _index) do
     nil
+  end
+
+  # `remove_likely_subtags/2` minimizes the canonical id and leaves the
+  # fields maximized, so the minimized subtags are read from the id.
+  defp minimized_name(canonical_locale_id) do
+    case LanguageTag.parse(canonical_locale_id) do
+      {:ok, parsed} -> name(parsed)
+      {:error, _reason} -> nil
+    end
   end
 
   defp walk(%LanguageTag{language: :und, script: nil, territory: nil}, _index, _aliased) do
@@ -180,15 +192,9 @@ defmodule Localize.Locale.Inheritance do
     }
   end
 
+  # The subtags a locale is looked up by in CLDR's data, never its text.
   defp name(%LanguageTag{} = tag) do
-    # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    Localize.Locale.locale_id_from(
-      tag.language,
-      tag.script,
-      tag.territory,
-      tag.language_variants
-    )
+    LanguageTag.subtags_key(tag)
   end
 
   # The parent `parentLocales` names for the locale, under its own name or
@@ -196,7 +202,7 @@ defmodule Localize.Locale.Inheritance do
   # treats the two as one locale: `en-Latn-RO` is `en-RO`, whose parent is
   # `en-150`.
   defp listed_parent(%LanguageTag{} = tag, component) do
-    parent_locales = SupplementalData.parent_locales(component)
+    parent_locales = parent_locales_by_subtags(component)
 
     tag
     |> identical_names()
@@ -218,6 +224,27 @@ defmodule Localize.Locale.Inheritance do
 
   defp implied_script?(%LanguageTag{}) do
     false
+  end
+
+  # CLDR's `parentLocales`, keyed by each child's subtags rather than its
+  # text, built once per component.
+  defp parent_locales_by_subtags(component) do
+    key = {__MODULE__, :parent_locales, component}
+
+    case :persistent_term.get(key, nil) do
+      nil -> store_parent_locales(key, component)
+      parent_locales -> parent_locales
+    end
+  end
+
+  defp store_parent_locales(key, component) do
+    parent_locales =
+      Map.new(SupplementalData.parent_locales(component), fn {child, parent} ->
+        {child |> LanguageTag.parse!() |> LanguageTag.canonicalize!() |> name(), parent}
+      end)
+
+    :persistent_term.put(key, parent_locales)
+    parent_locales
   end
 
   defp fetch_listed(parent_locales, name) do

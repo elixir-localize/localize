@@ -493,17 +493,31 @@ defmodule Localize.LanguageTag do
 
   def new(locale_id), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
 
-  # Each CLDR locale's name, as `parse/1` and `canonicalize/1` spell it,
-  # mapped to the atom already in `all_locale_ids/0`, so no atom is made
-  # from the input. Extensions choose preferences, not the locale whose
+  # Each CLDR locale's subtags, as `parse/1` and `canonicalize/1` read
+  # them, mapped to the atom already in `all_locale_ids/0`, so no atom is
+  # made from the input. Extensions choose preferences, not the locale whose
   # data is used, so the bundle lookup reads the subtags alone:
   # `und-u-nu-latn` is the root, as `und` is.
   defp locale_id_index do
     cached(:locale_id_index, fn ->
-      # The resolver's index of CLDR locale ids by their text, which a parsed id is looked up in.
-      # credo:disable-for-next-line Localize.Credo.LocaleAsText
-      Map.new(SupplementalData.all_locale_ids(), &{Atom.to_string(&1), &1})
+      Map.new(SupplementalData.all_locale_ids(), &{locale_id_subtags(&1), &1})
     end)
+  end
+
+  defp locale_id_subtags(locale_id) do
+    locale_id
+    |> Atom.to_string()
+    |> parse!()
+    |> canonicalize!()
+    |> subtags_key()
+  end
+
+  @doc false
+  # The subtags that name a locale, the key CLDR's locale data is looked up
+  # by: a tag is never turned back into text to find its locale.
+  @spec subtags_key(t()) :: {atom() | nil, atom() | nil, atom() | nil, [String.t()]}
+  def subtags_key(%__MODULE__{} = tag) do
+    {tag.language, tag.script, tag.territory, tag.language_variants}
   end
 
   @doc """
@@ -1114,9 +1128,7 @@ defmodule Localize.LanguageTag do
   defp territory_language(%__MODULE__{territory: nil}), do: nil
 
   defp territory_language(%__MODULE__{territory: territory}) do
-    # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    case resolve_for_matching("und-#{territory}", :desired) do
+    case add_likely_subtags(%__MODULE__{language: :und, territory: territory}) do
       {:ok, %__MODULE__{language: language}} -> language
       _other -> nil
     end
@@ -2239,12 +2251,7 @@ defmodule Localize.LanguageTag do
 
   defimpl Inspect do
     def inspect(%Localize.LanguageTag{requested_locale_id: nil} = l, _opts) do
-      # Known defect, plans/locale-as-text-audit.md: Locale ids from parts.
-      # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
-      locale_id =
-        Localize.Locale.locale_id_from(l.language, l.script, l.territory, l.language_variants)
-
-      "#Localize.LanguageTag<" <> locale_id <> " [tokenized]>"
+      "#Localize.LanguageTag<" <> Localize.LanguageTag.to_string(l) <> " [tokenized]>"
     end
 
     def inspect(%Localize.LanguageTag{canonical_locale_id: nil} = language_tag, _opts) do

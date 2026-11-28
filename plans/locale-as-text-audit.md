@@ -166,7 +166,9 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **POSIX names** — `LANG` drops its codeset and modifier as POSIX syntax and is resolved by `validate_locale/1`; `locale_id_from_posix/1` is deprecated, and the parser reads `_` itself. 2026-11-28.
 
-* [ ] **Locale ids from parts** — `locale_id_from/4`, the locale chains, `Localize.Language`, `LocaleDisplay` and its `-t-` names.
+* [x] **Locale ids from parts: tag internals** — the resolver's CLDR id index, `parentLocales` and the locale-chain table are keyed by subtags (`LanguageTag.subtags_key/1`), `territory_language` builds its tag as a struct, and `Inspect` renders with the serializer. Same ids and chains; `new/1` 48 µs, from 52. 2026-11-28.
+
+* [ ] **Locale display names** — `Localize.Language`, `LocaleDisplay.locale_name_from/4` and the `-t-` names build `"lang-script-territory"` to look display names up in CLDR data keyed by text; and `locale_id_from/4` itself.
 
 * [ ] **Collation locale defaults** — keyed by atoms.
 
