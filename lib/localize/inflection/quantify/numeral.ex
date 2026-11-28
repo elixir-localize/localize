@@ -31,36 +31,31 @@ defmodule Localize.Inflection.Quantify.Numeral do
   # genders they agree in, as upstream's
   # `LocalizedCommonConceptFactoryProvider` sets them up. A noun of
   # another gender takes digits.
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
+  # Keyed by language atom.
   @gender_agreement %{
-    "ar" => @masculine_feminine,
-    "bg" => @masculine_feminine_neuter,
-    "ca" => @masculine_feminine,
-    "da" => ~w(common neuter),
-    "el" => @masculine_feminine_neuter,
-    "es" => @masculine_feminine,
-    "fr" => @masculine_feminine,
-    "is" => @masculine_feminine_neuter,
-    "lt" => @masculine_feminine,
-    "nb" => @masculine_feminine_neuter,
-    "pt" => @masculine_feminine,
-    "ro" => @masculine_feminine_neuter,
-    "sv" => ~w(common neuter)
+    ar: @masculine_feminine,
+    bg: @masculine_feminine_neuter,
+    ca: @masculine_feminine,
+    da: ~w(common neuter),
+    el: @masculine_feminine_neuter,
+    es: @masculine_feminine,
+    fr: @masculine_feminine,
+    is: @masculine_feminine_neuter,
+    lt: @masculine_feminine,
+    nb: @masculine_feminine_neuter,
+    pt: @masculine_feminine,
+    ro: @masculine_feminine_neuter,
+    sv: ~w(common neuter)
   }
 
   # Finnish numbers take the rule set of the noun's case.
   @finnish_cases ~w(ablative adessive allative elative essive genitive illative inessive partitive translative)
 
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  @slavic ~w(cs hr pl ru sk sr uk)
+  @slavic [:cs, :hr, :pl, :ru, :sk, :sr, :uk]
 
   # The Slavic languages with an animate form of the masculine
   # accusative numeral.
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  @animate_accusative ~w(cs hr sk sr uk)
+  @animate_accusative [:cs, :hr, :sk, :sr, :uk]
 
   def formatted(language, locale, number, %Concept{} = concept) do
     cond do
@@ -75,7 +70,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
     end
   end
 
-  defp language_specific("de", locale, number, concept) do
+  defp language_specific(:de, locale, number, concept) do
     grammatical_case = Quantify.feature_print(concept, "case")
     gender = Quantify.feature_print(concept, "gender")
 
@@ -86,7 +81,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
     end
   end
 
-  defp language_specific("fi", locale, number, concept) do
+  defp language_specific(:fi, locale, number, concept) do
     base =
       case Quantify.feature_print(concept, "case") do
         grammatical_case when grammatical_case in @finnish_cases ->
@@ -106,7 +101,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
     NumberConcept.spoken_cardinal(number, locale, grammar)
   end
 
-  defp language_specific("he", locale, number, concept) do
+  defp language_specific(:he, locale, number, concept) do
     whole = NumberConcept.whole(number)
     definite? = Map.get(concept.constraints, "definiteness") == "definite"
 
@@ -129,7 +124,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
     end
   end
 
-  defp language_specific("it", locale, number, concept) do
+  defp language_specific(:it, locale, number, concept) do
     # One is the noun's indefinite article, as it is spoken.
     indefinite_article(NumberConcept.whole(number), locale, number, concept)
   end
@@ -211,7 +206,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
 
   # A masculine noun's animacy is read in CLDR's model, as a gender of
   # its own: Polish `personal` for a human noun, `animate` for another.
-  defp slavic_grammar("pl", concept, gender, grammatical_case) do
+  defp slavic_grammar(:pl, concept, gender, grammatical_case) do
     animacy =
       if gender == "masculine", do: Quantify.feature_print(concept, "animacy"), else: ""
 

@@ -20,21 +20,19 @@ defmodule Localize.Inflection.Quantify do
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
-  alias Localize.Inflection.{Concept, Locale, SpeakableString}
+  alias Localize.Inflection.{Concept, SpeakableString}
   alias Localize.Inflection.Quantify.{Arabic, Base, Finnish, Hebrew, Join, Numeral, Slavic}
 
-  # Locale (internal form) to quantify implementation. Languages
-  # not listed use the base implementation, as upstream. The zh_HK
-  # routing to the Cantonese factory mirrors the upstream provider.
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
+  # Language atom, or `{language, territory}` for a regional locale, to
+  # quantify implementation. Languages not listed use the base
+  # implementation, as upstream. Hong Kong Chinese routing to the
+  # Cantonese factory mirrors the upstream provider.
   @factories %{
-    "ar" => {Arabic, nil},
-    "ru" =>
+    :ar => {Arabic, nil},
+    :ru =>
       {Slavic, %{few: :paucal_governed, many: :governed_plural, other: :fraction_genitive_sg}},
-    "uk" =>
-      {Slavic, %{few: :paucal_plural, many: :governed_plural, other: :fraction_genitive_sg}},
-    "pl" =>
+    :uk => {Slavic, %{few: :paucal_plural, many: :governed_plural, other: :fraction_genitive_sg}},
+    :pl =>
       {Slavic,
        %{
          few: :paucal_plural,
@@ -42,35 +40,31 @@ defmodule Localize.Inflection.Quantify do
          other: :fraction_genitive_sg,
          adjust_case: :pl
        }},
-    "cs" =>
-      {Slavic, %{few: :paucal_plural, many: :fraction_genitive_sg, other: :governed_plural}},
-    "sk" =>
-      {Slavic, %{few: :paucal_plural, many: :fraction_genitive_sg, other: :governed_plural}},
-    "sr" =>
+    :cs => {Slavic, %{few: :paucal_plural, many: :fraction_genitive_sg, other: :governed_plural}},
+    :sk => {Slavic, %{few: :paucal_plural, many: :fraction_genitive_sg, other: :governed_plural}},
+    :sr =>
       {Slavic,
        %{few: :paucal_governed, many: :governed_plural, other: :governed_plural, bcs: true}},
-    "hr" =>
+    :hr =>
       {Slavic,
        %{few: :paucal_governed, many: :governed_plural, other: :governed_plural, bcs: true}},
-    "he" => {Hebrew, nil},
-    "fi" => {Finnish, nil},
-    "it" => {Join, %{join: :no_space_for_one}},
-    "ml" => {Join, %{join: :noun_first_for_one}},
-    "ja" => {Join, %{join: :number_measure_noun}},
-    "zh" => {Join, %{join: :number_measure_noun}},
-    "yue" => {Join, %{join: :number_measure_noun}},
-    "ko" => {Join, %{join: :korean}},
-    "th" => {Join, %{join: :noun_number_measure}},
-    "zh_HK" => {Join, %{join: :number_measure_noun}}
+    :he => {Hebrew, nil},
+    :fi => {Finnish, nil},
+    :it => {Join, %{join: :no_space_for_one}},
+    :ml => {Join, %{join: :noun_first_for_one}},
+    :ja => {Join, %{join: :number_measure_noun}},
+    :zh => {Join, %{join: :number_measure_noun}},
+    :yue => {Join, %{join: :number_measure_noun}},
+    :ko => {Join, %{join: :korean}},
+    :th => {Join, %{join: :noun_number_measure}},
+    {:zh, :HK} => {Join, %{join: :number_measure_noun}}
   }
 
   # Languages whose cardinal plural rules define a single category
   # (CLDR: only "other"); the base entry point then renders the
   # noun unconstrained. Derived from the CLDR cardinal keyword
   # sets for the supported languages.
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  @single_category_locales ~w(id ja ko ms th vi yue zh zh_HK)
+  @single_category_languages [:id, :ja, :ko, :ms, :th, :vi, :yue, :zh]
 
   @categories [:zero, :one, :two, :few, :many, :other]
 
@@ -125,17 +119,17 @@ defmodule Localize.Inflection.Quantify do
                 (is_tuple(formatted_number) and tuple_size(formatted_number) == 2 and
                    is_binary(elem(formatted_number, 0)) and is_binary(elem(formatted_number, 1)))) and
              is_keyword_list(options) do
-    internal = Locale.normalize(locale)
     number = Keyword.get(options, :number)
 
-    with {:ok, category} <- resolve_category(internal, number, options) do
-      {module, config} = factory(internal)
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, category} <- resolve_category(language_tag, number, options) do
+      {module, config} = factory(language_tag)
 
       state = %{
         config: config,
         concept: concept,
         number: number,
-        single_category?: single_category?(internal, options)
+        single_category?: single_category?(language_tag, options)
       }
 
       {:ok, module.quantify_formatted(formatted_number, category, state)}
@@ -223,21 +217,21 @@ defmodule Localize.Inflection.Quantify do
   # The number as the language writes the number of a quantity of the
   # concept, as a speakable string.
   def formatted_number(locale, number, %Concept{} = concept) do
-    language = locale |> Locale.normalize() |> String.split("_") |> hd()
-    Numeral.formatted(language, locale, number, concept)
+    with {:ok, %Localize.LanguageTag{language: language}} <- Localize.validate_locale(locale) do
+      Numeral.formatted(language, locale, number, concept)
+    end
   end
 
   # The category comes from the :plural option, or from Localize's
   # own plural rules when a numeric value was given.
-  defp resolve_category(internal, number, options) do
+  defp resolve_category(language_tag, number, options) do
     case Keyword.get(options, :plural) do
       nil when is_nil(number) ->
-        {:error, Localize.NoPluralCategoryError.exception(locale: internal)}
+        {:error,
+         Localize.NoPluralCategoryError.exception(locale: language_tag.canonical_locale_id)}
 
       nil ->
-        bcp47 = String.replace(internal, "_", "-")
-
-        case Localize.Number.PluralRule.plural_type(number, locale: bcp47) do
+        case Localize.Number.PluralRule.plural_type(number, locale: language_tag) do
           category when category in @categories -> {:ok, category}
           {:error, _reason} = error -> error
         end
@@ -255,17 +249,14 @@ defmodule Localize.Inflection.Quantify do
     end
   end
 
-  defp factory(internal) do
-    Map.get(@factories, internal) ||
-      Map.get(@factories, Locale.language(internal)) ||
-      {Base, nil}
+  defp factory(%Localize.LanguageTag{language: language, territory: territory}) do
+    Map.get(@factories, {language, territory}) || Map.get(@factories, language) || {Base, nil}
   end
 
-  defp single_category?(internal, options) do
+  defp single_category?(language_tag, options) do
     case Keyword.get(options, :plural_categories) do
       nil ->
-        internal in @single_category_locales or
-          Locale.language(internal) in @single_category_locales
+        language_tag.language in @single_category_languages
 
       categories ->
         not match?([_, _ | _], categories)

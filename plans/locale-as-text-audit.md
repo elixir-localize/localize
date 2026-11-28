@@ -174,7 +174,9 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Inflection: language rules** — Turkish and Azeri casing, Turkish final vowels, the French initial h and singular-after-numeral languages match language atoms. 2026-11-28.
 
-* [ ] **Inflection: data tables** — `Quantify`, its numeral rules, `ConceptList` and `PronounConcept` key factories and fallbacks by atoms or subtag tuples, not `"ru"` or `"zh_HK"`.
+* [x] **Inflection: quantify** — `Quantify` validates its locale and keys its factories by language atom or `{language, territory}`; `Numeral` takes the language atom. 2026-11-28.
+
+* [ ] **Inflection: concept lists and pronouns** — `ConceptList` and `PronounConcept` key their factories and fallbacks by atoms or subtag tuples, not `"ar"` or `"zh_HK"`, and walk upstream's names as subtags.
 
 * [ ] **Inflection: the hub** — `Inflection.Locale` resolves on tags (`normalize/1`, `upstream_fallback/1`, `language/1` and the `@supported` strings go), and `mix localize.download_inflection` compares language atoms.
 
