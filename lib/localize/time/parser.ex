@@ -93,11 +93,11 @@ defmodule Localize.Time.Parser do
   @spec parse_with_zone(String.t(), Keyword.t()) ::
           {:ok, Time.t() | map(), String.t() | nil} | {:error, Exception.t()}
   def parse_with_zone(input, options \\ []) when is_binary(input) do
-    locale = Keyword.get(options, :locale) || Localize.get_locale()
     as = Keyword.get(options, :as, :struct)
     input = Localize.Date.Parser.normalise_input(input)
 
-    with {:ok, calendar} <- Localize.Date.Parser.calendar_option(options) do
+    with {:ok, locale} <- Localize.Date.Parser.parsing_locale(options),
+         {:ok, calendar} <- Localize.Date.Parser.calendar_option(options) do
       case Keyword.get(options, :format) do
         nil ->
           read_in_any_format(input, locale, calendar, as, options)
@@ -465,23 +465,16 @@ defmodule Localize.Time.Parser do
   # half at each boundary the text allows, so the list was gathered, deduped
   # and sorted again for every one of those attempts.
   #
-  # The key carries the tag rather than its locale id because the order
-  # depends on the tag's `-u-hc-` hour cycle, which `with_hour_cycle/2`
-  # applies: `en` and `en-u-hc-h23` are not the same list.
+  # The key carries the locale's `-u-hc-` hour cycle as well as its id
+  # (`Localize.Date.Parser.cache_locale/1`) because the order depends on
+  # it, which `with_hour_cycle/2` applies: `en` and `en-u-hc-h23` are not
+  # the same list.
   defp candidate_patterns(locale, cldr_calendars) do
-    key = {__MODULE__, :candidate_patterns, locale, cldr_calendars}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        with {:ok, available} <- available_formats(locale, cldr_calendars) do
-          patterns = build_candidate_patterns(available, locale, cldr_calendars)
-          Localize.LiteralMemory.cache(key, patterns)
-          {:ok, patterns}
-        end
-
-      patterns ->
-        {:ok, patterns}
-    end
+    Localize.Date.Parser.locale_cached(:time_candidate_patterns, locale, cldr_calendars, fn ->
+      with {:ok, available} <- available_formats(locale, cldr_calendars) do
+        {:ok, build_candidate_patterns(available, locale, cldr_calendars)}
+      end
+    end)
   end
 
   defp build_candidate_patterns(available, locale, cldr_calendars) do
@@ -502,17 +495,9 @@ defmodule Localize.Time.Parser do
   end
 
   defp pattern_regexes(patterns, locale, cldr_calendars, day_periods, lenient) do
-    key = {__MODULE__, :pattern_regexes, locale, cldr_calendars}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        compiled = Map.new(patterns, &compile_pattern_entry(&1, day_periods, lenient))
-        Localize.LiteralMemory.cache(key, compiled)
-        compiled
-
-      compiled ->
-        compiled
-    end
+    Localize.Date.Parser.locale_cached(:time_pattern_regexes, locale, cldr_calendars, fn ->
+      Map.new(patterns, &compile_pattern_entry(&1, day_periods, lenient))
+    end)
   end
 
   defp compile_pattern_entry({_kind, pattern}, day_periods, lenient) do

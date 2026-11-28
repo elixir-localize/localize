@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* The date and time parsers key their caches by the validated locale, so a caller's spellings of a locale share one entry and locales that do not validate no longer grow them; an invalid locale is an `InvalidLocaleError`.
+
 * Flexible day periods (`B`) follow a locale's own CLDR rules where it has them: `es-CO` formats 03:00 as "de la mañana", not Spanish's "de la madrugada", and `hi-Latn` takes its own.
 
 * A `LANG` value with a modifier, such as `de_DE@euro`, gives its locale rather than being ignored; its codeset and modifier are dropped.

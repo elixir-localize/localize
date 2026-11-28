@@ -184,7 +184,12 @@ defmodule Localize.Date.Parser do
   end
 
   defp do_parse(input, options, calendar_module) do
-    locale = Keyword.get(options, :locale) || Localize.get_locale()
+    with {:ok, locale} <- parsing_locale(options) do
+      read_parse(input, locale, options, calendar_module)
+    end
+  end
+
+  defp read_parse(input, locale, options, calendar_module) do
     reference = reference_date(options, calendar_module)
     own_calendar = own_calendar(options, calendar_module)
     as = Keyword.get(options, :as, :struct)
@@ -485,10 +490,14 @@ defmodule Localize.Date.Parser do
   end
 
   defp own_calendar_reading(input, options, calendar_module) do
-    locale = Keyword.get(options, :locale) || Localize.get_locale()
-    reference = reference_date(options, calendar_module)
+    case parsing_locale(options) do
+      {:ok, locale} ->
+        reference = reference_date(options, calendar_module)
+        own_format_reading(input, locale, calendar_module, calendar_module, reference)
 
-    own_format_reading(input, locale, calendar_module, calendar_module, reference)
+      {:error, _exception} ->
+        nil
+    end
   end
 
   # The date partial input is completed against: the reference date in
@@ -650,21 +659,66 @@ defmodule Localize.Date.Parser do
   # `_`) once leading periods have been peeled (Spanish-style
   # `"1.º"` peels to `"º"` which is a real, unambiguous
   # indicator).
+  @doc false
+  # The locale a parse reads in, validated once where the parse begins:
+  # `:locale`, or the process locale.
+  @spec parsing_locale(Keyword.t()) :: {:ok, Localize.LanguageTag.t()} | {:error, Exception.t()}
+  def parsing_locale(options) do
+    locale = Keyword.get(options, :locale) || Localize.get_locale()
+    Localize.validate_locale(locale)
+  end
+
+  @doc false
+  # The locale part of a parser cache key: the `cldr_locale_id` and the
+  # `-u-hc-` hour cycle, which is all a cached value depends on, so every
+  # spelling of a locale shares one entry and a caller's text cannot grow
+  # the cache. A locale that does not validate has none.
+  @spec cache_locale(term()) :: {:ok, {atom(), atom() | nil}} | :error
+  def cache_locale(%Localize.LanguageTag{cldr_locale_id: locale_id, locale: extension})
+      when not is_nil(locale_id) do
+    {:ok, {locale_id, Map.get(extension, :hc)}}
+  end
+
+  def cache_locale(locale) do
+    case Localize.validate_locale(locale) do
+      {:ok, language_tag} -> cache_locale(language_tag)
+      {:error, _exception} -> :error
+    end
+  end
+
+  @doc false
+  # A value a parser keeps in `:persistent_term`, keyed by `name`, the
+  # locale's `cache_locale/1` and `rest`. A locale that does not validate
+  # is built and not kept, nor is an `{:error, _}`.
+  @spec locale_cached(atom(), term(), term(), (-> value)) :: value when value: term()
+  def locale_cached(name, locale, rest, build) do
+    case cache_locale(locale) do
+      {:ok, locale_key} -> kept_value({__MODULE__, name, locale_key, rest}, build)
+      :error -> build.()
+    end
+  end
+
+  defp kept_value(key, build) do
+    case :persistent_term.get(key, nil) do
+      nil -> keep_value(key, build.())
+      value -> value
+    end
+  end
+
+  defp keep_value(_key, {:error, _exception} = error) do
+    error
+  end
+
+  defp keep_value(key, value) do
+    Localize.LiteralMemory.cache(key, value)
+    value
+  end
+
   # The ordinal suffixes/prefixes are a pure function of locale (derived by
   # probing RBNF `digits-ordinal`), so the result is cached. Without this,
   # every failing parse re-ran ~11 RBNF conversions to rediscover them.
   defp ordinal_affixes(locale) do
-    key = {__MODULE__, :ordinal_affixes, locale}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        affixes = compute_ordinal_affixes(locale)
-        Localize.LiteralMemory.cache(key, affixes)
-        affixes
-
-      affixes ->
-        affixes
-    end
+    locale_cached(:ordinal_affixes, locale, nil, fn -> compute_ordinal_affixes(locale) end)
   end
 
   defp compute_ordinal_affixes(locale) do
@@ -733,7 +787,12 @@ defmodule Localize.Date.Parser do
   end
 
   defp do_parse_range(input, options, calendar_module) do
-    locale = Keyword.get(options, :locale) || Localize.get_locale()
+    with {:ok, locale} <- parsing_locale(options) do
+      read_parse_range(input, locale, options, calendar_module)
+    end
+  end
+
+  defp read_parse_range(input, locale, options, calendar_module) do
     reference = reference_date(options, calendar_module)
     own_calendar = own_calendar(options, calendar_module)
     allow_inverted = Keyword.get(options, :allow_inverted, false)
@@ -982,17 +1041,9 @@ defmodule Localize.Date.Parser do
   # memory of some hundreds of compiled patterns for each locale and
   # calendar a range is read in.
   defp interval_patterns(intervals, years, ctx) do
-    key = {__MODULE__, :interval_patterns, ctx.locale, ctx.calendar_module}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        patterns = build_interval_patterns(intervals, years, ctx)
-        Localize.LiteralMemory.cache(key, patterns)
-        patterns
-
-      patterns ->
-        patterns
-    end
+    locale_cached(:interval_patterns, ctx.locale, ctx.calendar_module, fn ->
+      build_interval_patterns(intervals, years, ctx)
+    end)
   end
 
   defp build_interval_patterns(intervals, years, ctx) do
@@ -1169,31 +1220,25 @@ defmodule Localize.Date.Parser do
   # interval at a standard format is written in its format's numbering, and
   # an interval pattern states none. Cached, as the patterns' regexes are.
   defp written_years(locale, calendar_module, own_calendar, reference) do
-    key = {__MODULE__, :written_years, locale, calendar_module}
+    locale_cached(:written_years, locale, calendar_module, fn ->
+      locale
+      |> locale_patterns(calendar_module, own_calendar, reference)
+      |> years_written()
+    end)
+  end
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        years =
-          case locale_patterns(locale, calendar_module, own_calendar, reference) do
-            {:ok, patterns, _ctx} ->
-              tokens = Enum.flat_map(patterns, &pattern_tokens/1)
+  defp years_written({:ok, patterns, _ctx}) do
+    tokens = Enum.flat_map(patterns, &pattern_tokens/1)
 
-              %{
-                related: Enum.any?(tokens, &match?({:r, _count}, &1)),
-                truncated: two_digit_year?(tokens),
-                numberings: stated_numberings(patterns)
-              }
+    %{
+      related: Enum.any?(tokens, &match?({:r, _count}, &1)),
+      truncated: two_digit_year?(tokens),
+      numberings: stated_numberings(patterns)
+    }
+  end
 
-            _no_patterns ->
-              %{related: false, truncated: false, numberings: []}
-          end
-
-        Localize.LiteralMemory.cache(key, years)
-        years
-
-      years ->
-        years
-    end
+  defp years_written(_no_patterns) do
+    %{related: false, truncated: false, numberings: []}
   end
 
   defp pattern_tokens({_skeleton, pattern}),
@@ -2902,18 +2947,9 @@ defmodule Localize.Date.Parser do
   # every call, the patterns were tokenized some hundreds of times for each
   # date read, most of the 5 ms an `en` date took.
   defp kept_patterns(locale, calendar_module, cldr_calendar) do
-    key = {__MODULE__, :locale_patterns, locale, calendar_module}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        with {:ok, kept} <- ordered_patterns(locale, calendar_module, cldr_calendar) do
-          Localize.LiteralMemory.cache(key, kept)
-          {:ok, kept}
-        end
-
-      kept ->
-        {:ok, kept}
-    end
+    locale_cached(:locale_patterns, locale, calendar_module, fn ->
+      ordered_patterns(locale, calendar_module, cldr_calendar)
+    end)
   end
 
   defp ordered_patterns(locale, calendar_module, cldr_calendar) do
@@ -3594,21 +3630,13 @@ defmodule Localize.Date.Parser do
   # ── Lenient-scope-date equivalence map ──────────────────────
 
   defp load_lenient_date(locale) do
-    key = {__MODULE__, :lenient_date, locale}
+    locale_cached(:lenient_date, locale, nil, fn -> lenient_date_map(locale) end)
+  end
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        map =
-          case Localize.Locale.get(locale, [:lenient_parse, :date]) do
-            {:ok, data} when is_map(data) -> build_equivalence_map(data)
-            _ -> %{}
-          end
-
-        Localize.LiteralMemory.cache(key, map)
-        map
-
-      map ->
-        map
+  defp lenient_date_map(locale) do
+    case Localize.Locale.get(locale, [:lenient_parse, :date]) do
+      {:ok, data} when is_map(data) -> build_equivalence_map(data)
+      _ -> %{}
     end
   end
 
@@ -4785,21 +4813,9 @@ defmodule Localize.Date.Parser do
   # differently. One write per cold (locale, calendar); every later parse
   # reads precompiled regexes.
   defp pattern_regexes(patterns, ctx) do
-    key = {__MODULE__, :pattern_regexes, ctx.locale, ctx.calendar_module}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        compiled =
-          Map.new(patterns, fn {_kind, pattern} ->
-            {pattern, build_pattern_regex(pattern, ctx)}
-          end)
-
-        Localize.LiteralMemory.cache(key, compiled)
-        compiled
-
-      compiled ->
-        compiled
-    end
+    locale_cached(:pattern_regexes, ctx.locale, ctx.calendar_module, fn ->
+      Map.new(patterns, fn {_kind, pattern} -> {pattern, build_pattern_regex(pattern, ctx)} end)
+    end)
   end
 
   defp build_pattern_regex(pattern, ctx) do
