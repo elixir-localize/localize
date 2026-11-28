@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [1.12.0] — Unreleased
 
+### Added
+
+* `use Localize.Gettext.Interpolation, bidi: :none` defines an interpolation module with its own bidi strategy, for a Gettext backend's `:interpolation` option.
+
 ### Changed
 
 * `Localize.Gettext.Migration`'s `:locale` and `:source_locale`, and `mix localize.gettext.mf2 --source-locale`, are Gettext locale names (`pt_BR`), passed to Gettext as given rather than rewritten from `pt-BR`.

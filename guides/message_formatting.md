@@ -468,12 +468,30 @@ defmodule MyApp.Gettext do
 end
 ```
 
+Messages are formatted in the process's Localize locale, `Localize.get_locale/0`, which numbers, dates and plural rules follow, not in Gettext's locale. Set the Localize locale and derive the Gettext one from it: `Localize.Plug.PutLocale` from localize_web does both with its `gettext:` option, and otherwise `Localize.put_locale/1` followed by `Gettext.put_locale/2` with the name `Localize.Locale.gettext_locale_id/2` returns.
+
 Messages in `.po` files then use MF2 syntax:
 
 ```text
 msgid "You have {$count :number} items."
 msgstr "Sie haben {$count :number} Artikel."
 ```
+
+Placeholders are wrapped in bidi isolates by TR35's Default Bidi Strategy, as `Localize.Message.format/3` wraps them: a string, or an unannotated variable, is isolated with U+2068 and U+2069, and a number or date only in a right-to-left message. A backend chooses its strategy through an interpolation module of its own, since Gettext's `:interpolation` option names a module. `use Localize.Gettext.Interpolation` defines one, and its `:bidi` option takes `:default` or `:none`:
+
+```elixir
+defmodule MyApp.Gettext.Interpolation do
+  use Localize.Gettext.Interpolation, bidi: :none
+end
+
+defmodule MyApp.Gettext do
+  use Gettext.Backend,
+    otp_app: :my_app,
+    interpolation: MyApp.Gettext.Interpolation
+end
+```
+
+`bidi: :none` suits a backend whose messages are shown only in left-to-right languages, or whose output is not displayed as text. A count written `{$count :number}` is a number, so it is not isolated in a left-to-right message under either strategy.
 
 Gettext's own `%{name}` placeholder is read as the MF2 variable `{$name}`, so messages that arrive in Gettext's syntax, such as Ecto's and Ash's validation messages and the `errors.po` translations of them, interpolate as they did before the backend changed.
 

@@ -39,6 +39,22 @@ defmodule Localize.Gettext.Interpolation do
   U+2069), so that a right-to-left value in a left-to-right message, or
   the reverse, displays correctly.
 
+  A backend chooses another strategy through an interpolation module of
+  its own, defined with `use Localize.Gettext.Interpolation` and its
+  `:bidi` option, since Gettext's `:interpolation` option names a module:
+
+  ```elixir
+  defmodule MyApp.Gettext.Interpolation do
+    use Localize.Gettext.Interpolation, bidi: :none
+  end
+
+  defmodule MyApp.Gettext do
+    use Gettext.Backend,
+      otp_app: :my_app,
+      interpolation: MyApp.Gettext.Interpolation
+  end
+  ```
+
   """
 
   @behaviour Gettext.Interpolation
@@ -54,6 +70,99 @@ defmodule Localize.Gettext.Interpolation do
 
   # A message in MF2's complex form, or a quoted pattern.
   @mf2_shaped ~r/\A\s*(?:\.(?:input|local|match)(?=[\s{$])|\{\{)/u
+
+  # The bidi strategies of `Localize.Message.format/3`.
+  @bidi_strategies [:default, :none]
+
+  @doc """
+  Defines a Gettext interpolation module that formats MF2 messages as
+  this one does, with the options given.
+
+  A Gettext backend names its interpolation module in its
+  `:interpolation` option, so a backend that formats with options of its
+  own names a module defined with this macro.
+
+  ### Arguments
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:bidi` is the bidirectional isolation strategy, as for
+    `Localize.Message.format/3`. `:default`, the default, is TR35's
+    Default Bidi Strategy; `:none` isolates nothing, for a backend whose
+    messages are shown only in left-to-right languages, or whose output
+    is not displayed as text.
+
+  ### Returns
+
+  * The definitions of `runtime_interpolate/2`, `compile_interpolate/3`
+    and `message_format/0`, which implement `Gettext.Interpolation`. An
+    option it does not take raises `ArgumentError` when the module
+    compiles.
+
+  ### Examples
+
+      defmodule MyApp.Gettext.Interpolation do
+        use Localize.Gettext.Interpolation, bidi: :none
+      end
+
+  """
+  defmacro __using__(options) do
+    format_options = using_options!(options)
+
+    quote do
+      @behaviour Gettext.Interpolation
+
+      @impl Gettext.Interpolation
+      def runtime_interpolate(message, bindings) when is_binary(message) do
+        Localize.Gettext.Interpolation.interpolate(message, bindings, unquote(format_options))
+      end
+
+      @impl Gettext.Interpolation
+      defmacro compile_interpolate(_translation_type, message, bindings) do
+        Localize.Gettext.Interpolation.__compile_interpolate__(
+          message,
+          bindings,
+          __CALLER__,
+          unquote(format_options)
+        )
+      end
+
+      @impl Gettext.Interpolation
+      def message_format do
+        "icu-format"
+      end
+    end
+  end
+
+  # The options of `use Localize.Gettext.Interpolation`, checked when the
+  # module using it compiles.
+  defp using_options!(options) when is_list(options) do
+    Enum.map(options, &using_option!/1)
+  end
+
+  defp using_options!(options) do
+    raise ArgumentError,
+          "use Localize.Gettext.Interpolation expects a keyword list of options, got: " <>
+            inspect(options)
+  end
+
+  defp using_option!({:bidi, strategy}) when strategy in @bidi_strategies do
+    {:bidi, strategy}
+  end
+
+  defp using_option!({:bidi, strategy}) do
+    raise ArgumentError,
+          "the :bidi option of use Localize.Gettext.Interpolation must be one of " <>
+            "#{inspect(@bidi_strategies)}, got: #{inspect(strategy)}"
+  end
+
+  defp using_option!(option) do
+    raise ArgumentError,
+          "use Localize.Gettext.Interpolation takes only the :bidi option, got: " <>
+            inspect(option)
+  end
 
   @doc """
   Sentinel bindings that cause `runtime_interpolate/2` and

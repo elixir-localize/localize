@@ -331,4 +331,63 @@ defmodule Localize.Gettext.InterpolationTest do
       assert error_message({"can't be blank", validation: :required}) == "doit être renseigné"
     end
   end
+
+  describe "use Localize.Gettext.Interpolation" do
+    defmodule NoBidiInterpolation do
+      use Localize.Gettext.Interpolation, bidi: :none
+    end
+
+    defmodule DefaultBidiInterpolation do
+      use Localize.Gettext.Interpolation, bidi: :default
+    end
+
+    defmodule NoBidiGettext do
+      use Gettext.Backend,
+        otp_app: :localize,
+        priv: "test/support/fixtures/legacy_gettext",
+        interpolation: NoBidiInterpolation
+    end
+
+    # TR35's Default Bidi Strategy wraps a string value, whose direction
+    # is unknown, in U+2068 and U+2069; `bidi: :none` wraps nothing.
+    test "a translation compiled from a catalog formats with the module's bidi strategy" do
+      translate = fn backend ->
+        Gettext.with_locale(backend, "fr", fn ->
+          Gettext.dgettext(backend, "errors", "must be less than %{number}", number: "x")
+        end)
+      end
+
+      assert translate.(NoBidiGettext) == "doit être inférieur à x"
+      assert translate.(Localize.Test.LegacyGettext) == "doit être inférieur à \u2068x\u2069"
+    end
+
+    test "a message with no translation formats with the module's bidi strategy" do
+      assert Gettext.gettext(NoBidiGettext, "Hello {$name}!", name: "World") == "Hello World!"
+
+      assert Gettext.gettext(Localize.Test.LegacyGettext, "Hello {$name}!", name: "World") ==
+               "Hello \u2068World\u2069!"
+    end
+
+    test "the module's runtime and compile-time interpolation take its options" do
+      assert NoBidiInterpolation.runtime_interpolate("Hello {$name}!", %{name: "World"}) ==
+               {:ok, "Hello World!"}
+
+      assert DefaultBidiInterpolation.runtime_interpolate("Hello {$name}!", %{name: "World"}) ==
+               {:ok, "Hello \u2068World\u2069!"}
+
+      assert NoBidiInterpolation.message_format() == Interpolation.message_format()
+    end
+
+    test "an option it does not take raises ArgumentError when the module compiles" do
+      for options <- ["bidi: :isolate", "bidi: nil", "colour: :red", ":none"] do
+        assert_raise ArgumentError, fn ->
+          Code.eval_string("""
+          defmodule BadOptionsInterpolation do
+            use Localize.Gettext.Interpolation, #{options}
+          end
+          """)
+        end
+      end
+    end
+  end
 end

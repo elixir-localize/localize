@@ -4,10 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Plural counts without bidi isolates** — `mix localize.gettext.mf2 --plurals` writes each variant's count as a bare `{$count}`, so English output wraps the count in bidi isolates; declare the count `.input {$count :number}` so it formats as a number with the locale's direction and selects as before. Mishka gap 21.
-
-* [ ] **Backend-level bidi option for the Gettext interpolator** — `Localize.Message.format/3` takes `bidi:` but `Localize.Gettext.Interpolation` has no way for a backend to choose it; add one and document it in the Gettext guide. Mishka gap 22.
-
 * [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).
 
 * [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
@@ -75,6 +71,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Backend-level bidi option for the Gettext interpolator** — `use Localize.Gettext.Interpolation, bidi: :none` defines a backend's interpolation module; documented in the message formatting guide. Mishka gap 22. 2026-11-28, unreleased.
+
+* [x] **Plural counts without bidi isolates** — `mix localize.gettext.mf2 --plurals` declares `.input {$count :number}`. Mishka gap 21. 2026-11-28, unreleased.
 
 * [x] **`gettext_locale_id/2` matches within the default distance** — validates the locale and the backend's Gettext names, matches tags, and a language with no catalogue is an error (`fa` got `"de"`). 2026-11-28, unreleased.
 
