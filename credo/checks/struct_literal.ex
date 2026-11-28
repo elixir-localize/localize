@@ -29,6 +29,10 @@ defmodule Localize.Credo.StructLiteral do
   # Definitions whose first argument is a function head, a pattern.
   @definitions [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp]
 
+  # ExUnit's message assertions, whose first argument is a pattern, as in
+  # `receive`.
+  @receive_assertions [:assert_receive, :assert_received, :refute_receive, :refute_received]
+
   @doc false
   @impl true
   def run(%SourceFile{} = source_file, params) do
@@ -84,6 +88,12 @@ defmodule Localize.Credo.StructLiteral do
   defp walk({:match?, _meta, [pattern, expression]}, mode, ctx) do
     ctx = walk(pattern, :pattern, ctx)
     walk(expression, mode, ctx)
+  end
+
+  defp walk({assertion, _meta, [pattern | rest]}, mode, ctx)
+       when assertion in @receive_assertions do
+    ctx = walk(pattern, :pattern, ctx)
+    walk(rest, mode, ctx)
   end
 
   # A pinned value in a pattern is an expression.

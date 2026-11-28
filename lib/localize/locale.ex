@@ -162,7 +162,8 @@ defmodule Localize.Locale do
   `Localize.LanguageTag.new/1` is read as its `:resolved_locale_id`, the
   CLDR locale its request resolves to whatever `supported_locales` holds, so a
   validated `zh-TW` falls back from `zh-Hant`, whose data it uses, not
-  from `zh`. A tag whose data is the root's has the root as its parent.
+  from `zh`. A tag whose data is the root's has the root as its parent;
+  the root itself, however it is written or validated, has none.
 
   Extensions (`-u-` and `-t-`) are transferred from the child to the
   parent so that calendar, numbering system, and other preferences are
@@ -187,8 +188,12 @@ defmodule Localize.Locale do
 
   ### Returns
 
-  * `{:ok, parent_tag}` where `parent_tag` is a
-    `%Localize.LanguageTag{}` struct representing the parent locale, or
+  * `{:ok, parent_tag}` where `parent_tag` is the parent as
+    `Localize.validate_locale/1` returns a tag: its `:resolved_locale_id`
+    is the CLDR locale the parent is and its `:matched_locale_id` the
+    configured locale that serves it. Its subtag fields are maximized, as
+    any validated tag's are, so read `:resolved_locale_id` or
+    `:canonical_locale_id` for which locale it names, or
 
   * `{:error, Localize.NoParentError.exception(locale: locale)}` if the locale
     is the root locale (`und`) which has no parent, or
@@ -202,17 +207,15 @@ defmodule Localize.Locale do
   ### Examples
 
       iex> {:ok, parent} = Localize.Locale.parent("en-AU")
-      iex> parent.language
-      :en
-      iex> parent.territory
-      :"001"
+      iex> parent.resolved_locale_id
+      :"en-001"
 
       iex> {:ok, parent} = Localize.Locale.parent("en")
-      iex> parent.language
+      iex> parent.resolved_locale_id
       :und
 
       iex> {:ok, parent} = Localize.Locale.parent("ru-Latn")
-      iex> parent.language
+      iex> parent.resolved_locale_id
       :und
 
       iex> {:ok, parent} = Localize.Locale.parent("zh-Hant", component: :collations)
@@ -224,52 +227,93 @@ defmodule Localize.Locale do
           {:ok, LanguageTag.t()} | {:error, Exception.t()}
   def parent(locale, options \\ [])
 
-  # A struct built by hand can carry fields of the wrong shape, which are
-  # reported as an invalid locale rather than raised on.
-  def parent(%LanguageTag{} = language_tag, options) when is_keyword_list(options) do
+  def parent(locale, options) when is_keyword_list(options) do
     with {:ok, component} <- inheritance_component(options),
-         {:ok, tag} <- LanguageTag.validate_fields(language_tag) do
-      tag_parent(tag, component)
+         {:ok, start, child} <- parent_start(locale) do
+      start_parent(start, child, component)
     end
   end
 
-  def parent(locale_id, options) when is_binary(locale_id) and is_keyword_list(options) do
-    with {:ok, canonical} <- canonical_tag(locale_id) do
-      parent(canonical, options)
-    end
-  end
-
-  def parent(locale_id, options)
-      when is_atom(locale_id) and not is_nil(locale_id) and is_keyword_list(options) do
-    parent(Atom.to_string(locale_id), options)
-  end
-
-  def parent(_locale, options) when not is_keyword_list(options) do
+  def parent(_locale, options) do
     {:error, Localize.Utils.Helpers.invalid_options(options)}
   end
 
-  def parent(locale, _options) do
+  # Where the walk starts, as subtags, with the tag whose extensions the
+  # parent keeps. A tag made by `Localize.validate_locale/1` or
+  # `Localize.LanguageTag.new/1` starts from the CLDR locale its request
+  # resolves to: a validated `az` is `az-Latn-AZ` in its fields, and
+  # truncating those named `az`'s own child `az-Latn` as its parent. A
+  # parsed tag, a string or an atom starts from its subtags as written. A
+  # struct built by hand can carry fields of the wrong shape, which are
+  # reported as an invalid locale rather than raised on.
+  defp parent_start(%LanguageTag{} = language_tag) do
+    with {:ok, tag} <- LanguageTag.validate_fields(language_tag) do
+      {:ok, tag_start(tag), tag}
+    end
+  end
+
+  defp parent_start(locale) when is_binary(locale) or (is_atom(locale) and not is_nil(locale)) do
+    with {:ok, tag} <- Localize.validate_locale(locale),
+         {:ok, written} <- LanguageTag.requested_subtags(tag) do
+      {:ok, written, tag}
+    end
+  end
+
+  defp parent_start(locale) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
   end
 
-  # A locale that does not parse is an invalid locale, as
-  # `Localize.validate_locale/1` reports it, whatever the parser's reason.
-  defp canonical_tag(locale_id) do
-    case LanguageTag.parse(locale_id) do
-      {:ok, parsed} -> canonicalized(parsed, locale_id)
-      {:error, _reason} -> invalid_locale(locale_id)
+  # A tag whose data is the root's but whose request is not the root has
+  # the root as its parent: a validated `ru-Latn` resolves to `:und`.
+  defp tag_start(%LanguageTag{resolved_locale_id: :und} = tag) do
+    if requested_root?(tag) do
+      Inheritance.root()
+    else
+      :root_data
     end
   end
 
-  defp canonicalized(parsed, locale_id) do
-    case LanguageTag.canonicalize(parsed) do
-      {:ok, canonical} -> {:ok, canonical}
-      {:error, _reason} -> invalid_locale(locale_id)
+  defp tag_start(%LanguageTag{resolved_locale_id: locale_id}) when not is_nil(locale_id) do
+    LanguageTag.locale_id_subtags(locale_id)
+  end
+
+  defp tag_start(%LanguageTag{} = tag) do
+    LanguageTag.subtags_key(tag)
+  end
+
+  defp requested_root?(%LanguageTag{} = tag) do
+    match?({:ok, {:und, nil, nil, _variants}}, LanguageTag.requested_subtags(tag))
+  end
+
+  defp start_parent({:und, nil, nil, _variants}, _child, _component) do
+    {:error, Localize.NoParentError.exception(locale: "und")}
+  end
+
+  defp start_parent(:root_data, child, _component) do
+    parent_tag(Inheritance.root(), child)
+  end
+
+  defp start_parent(subtags, child, component) do
+    subtags
+    |> Inheritance.parent(component)
+    |> parent_tag(child)
+  end
+
+  # The parent as a validated tag, which names both the CLDR locale it is
+  # and the configured locale that serves it, with the child's extensions
+  # kept. A parent that is a CLDR locale is validated by its id, whose
+  # validation is cached; any other by a tag of its subtags.
+  defp parent_tag(subtags, child) do
+    with {:ok, validated} <- validated_subtags(subtags) do
+      {:ok, LanguageTag.put_extensions_of(validated, child)}
     end
   end
 
-  defp invalid_locale(locale_id) do
-    {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  defp validated_subtags(subtags) do
+    case LanguageTag.subtags_locale_id(subtags) do
+      nil -> Localize.validate_locale(LanguageTag.from_subtags(subtags))
+      locale_id -> Localize.validate_locale(locale_id)
+    end
   end
 
   defp inheritance_component(options) do
@@ -284,77 +328,6 @@ defmodule Localize.Locale do
          expected: :component,
          allowed_values: @inheritance_components
        )}
-    end
-  end
-
-  defp tag_parent(
-         %LanguageTag{language: :und, script: nil, territory: nil, language_variants: []} = _tag,
-         _component
-       ) do
-    {:error, Localize.NoParentError.exception(locale: "und")}
-  end
-
-  # A tag whose data is root's but whose subtags are not has root as its
-  # parent. A validated `und` carries the subtags likely-subtag
-  # resolution gives it, `en-Latn-US`, so dropping them would walk
-  # English data from the root locale.
-  defp tag_parent(%LanguageTag{matched_locale_id: :und} = tag, _component) do
-    {:ok, transfer_extensions(root_tag(), tag)}
-  end
-
-  defp tag_parent(%LanguageTag{} = tag, component) do
-    with {:ok, identity} <- inherited_identity(tag) do
-      parent =
-        identity
-        |> Inheritance.parent(component)
-        |> with_matched_locale_id()
-        |> transfer_extensions(tag)
-
-      {:ok, parent}
-    end
-  end
-
-  # The locale a tag inherits as. A validated tag's subtags are the
-  # maximized request, `az-Latn-AZ` for `az`, and truncating them named
-  # `az`'s own child `az-Latn` as its parent, so a validated tag is read
-  # as the CLDR locale its request resolves to: its `resolved_locale_id`,
-  # or, for a tag that carries a configured locale but no resolved one,
-  # the locale resolved again. It is never read from `:matched_locale_id`,
-  # which can name a configured locale (`en` for `pt-BR`); reading it sent a
-  # walk through `supported_locales` round in a cycle. Each step goes up the
-  # CLDR chain, so a walk ends. A parsed tag is read as written.
-  defp inherited_identity(%LanguageTag{resolved_locale_id: locale_id})
-       when not is_nil(locale_id) do
-    identity_of(locale_id)
-  end
-
-  defp inherited_identity(%LanguageTag{matched_locale_id: nil} = tag) do
-    {:ok, tag}
-  end
-
-  defp inherited_identity(%LanguageTag{} = tag) do
-    with {:ok, %LanguageTag{resolved_locale_id: locale_id}} <- cldr_tag(tag) do
-      identity_of(locale_id)
-    end
-  end
-
-  defp identity_of(locale_id) do
-    with {:ok, parsed} <- LanguageTag.parse(Atom.to_string(locale_id)) do
-      LanguageTag.canonicalize(parsed)
-    end
-  end
-
-  # A parent names the CLDR locale its subtags resolve to, found through
-  # the cached validation of its canonical string, so that no caller has to
-  # validate the tag itself, which matches it against every CLDR locale and
-  # took about 20 ms a step.
-  defp with_matched_locale_id(%LanguageTag{} = parent) do
-    case parent |> LanguageTag.to_string() |> Localize.validate_locale() do
-      {:ok, %LanguageTag{matched_locale_id: matched_locale_id}} ->
-        %{parent | matched_locale_id: matched_locale_id}
-
-      {:error, _unknown} ->
-        parent
     end
   end
 
@@ -465,15 +438,26 @@ defmodule Localize.Locale do
     {:error, Localize.Utils.Helpers.invalid_options(options)}
   end
 
-  # A CLDR locale id atom is its own chain's key; anything else is
-  # resolved to the CLDR locale it names.
+  # A CLDR locale id atom is its own chain's key; anything else is the CLDR
+  # locale it resolves to, read from its validated tag.
   defp chain_locale_id(locale, chains) when is_map_key(chains, locale) do
     {:ok, locale}
   end
 
   defp chain_locale_id(locale, _chains) do
-    with {:ok, tag} <- cldr_tag(locale) do
-      {:ok, tag.resolved_locale_id}
+    resolved_locale_id(locale)
+  end
+
+  defp resolved_locale_id(locale) do
+    case Localize.validate_locale(locale) do
+      {:ok, %LanguageTag{resolved_locale_id: locale_id}} when not is_nil(locale_id) ->
+        {:ok, locale_id}
+
+      {:ok, %LanguageTag{}} ->
+        {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(locale))}
+
+      {:error, _exception} = error ->
+        error
     end
   end
 
@@ -493,51 +477,35 @@ defmodule Localize.Locale do
   end
 
   defp store_locale_chains(key, component) do
-    tags = Map.new(SupplementalData.all_locale_ids(), &{&1, id_tag(&1)})
-
-    by_subtags =
-      Map.new(tags, fn {locale_id, tag} -> {LanguageTag.subtags_key(tag), locale_id} end)
-
     chains =
-      Map.new(tags, fn {locale_id, tag} ->
-        {locale_id, id_chain(locale_id, tag, component, by_subtags)}
+      Map.new(SupplementalData.all_locale_ids(), fn locale_id ->
+        {locale_id, id_chain(locale_id, component)}
       end)
 
     :persistent_term.put(key, chains)
     chains
   end
 
-  # A CLDR locale id is CLDR's own, always a valid locale name.
-  defp id_tag(locale_id) do
-    locale_id
-    |> Atom.to_string()
-    |> LanguageTag.parse!()
-    |> LanguageTag.canonicalize!()
-  end
-
-  defp id_chain(:und, _tag, _component, _by_subtags) do
+  defp id_chain(:und, _component) do
     []
   end
 
-  defp id_chain(locale_id, tag, component, by_subtags) do
-    [locale_id | parent_ids(Inheritance.parent(tag, component), component, by_subtags)]
+  defp id_chain(locale_id, component) do
+    parent = Inheritance.parent(LanguageTag.locale_id_subtags(locale_id), component)
+    [locale_id | parent_ids(parent, component)]
   end
 
   # The CLDR locales on the way up from a parent, the root left out.
-  defp parent_ids(
-         %LanguageTag{language: :und, script: nil, territory: nil},
-         _component,
-         _by_subtags
-       ) do
+  defp parent_ids({:und, nil, nil, _variants}, _component) do
     []
   end
 
-  defp parent_ids(%LanguageTag{} = parent, component, by_subtags) do
-    above = parent_ids(Inheritance.parent(parent, component), component, by_subtags)
+  defp parent_ids(parent, component) do
+    above = parent_ids(Inheritance.parent(parent, component), component)
 
-    case Map.fetch(by_subtags, LanguageTag.subtags_key(parent)) do
-      {:ok, locale_id} -> [locale_id | above]
-      :error -> above
+    case LanguageTag.subtags_locale_id(parent) do
+      nil -> above
+      locale_id -> [locale_id | above]
     end
   end
 
@@ -580,9 +548,7 @@ defmodule Localize.Locale do
   end
 
   defp supported_locale_id(locale) do
-    with {:ok, tag} <- cldr_tag(locale) do
-      {:ok, tag.resolved_locale_id}
-    end
+    resolved_locale_id(locale)
   end
 
   @doc false
@@ -630,49 +596,6 @@ defmodule Localize.Locale do
 
   defp served_display_locale(%LanguageTag{} = validated) do
     validated
-  end
-
-  # The tag of a locale with the CLDR locale it names, resolved against
-  # every CLDR locale rather than the ones Localize is configured for, so a
-  # chain and its keys are the same whatever `supported_locales` holds.
-  # `Localize.validate_locale/1` answers which configured locale should
-  # serve a request, which may be another language's (`pt-BR` is `en` with
-  # only `en` and `fr` configured), so it is not used here. A validated tag
-  # is resolved again from the locale it was asked for.
-  @doc false
-  @spec cldr_tag(term()) :: {:ok, LanguageTag.t()} | {:error, Exception.t()}
-  def cldr_tag(%LanguageTag{canonical_locale_id: canonical}) when is_binary(canonical) do
-    new_cldr_tag(canonical)
-  end
-
-  def cldr_tag(%LanguageTag{} = tag) do
-    tag
-    |> Map.put(:matched_locale_id, nil)
-    |> LanguageTag.to_string()
-    |> new_cldr_tag()
-  end
-
-  def cldr_tag(locale) when is_atom(locale) and not is_nil(locale) do
-    locale
-    |> Atom.to_string()
-    |> new_cldr_tag()
-  end
-
-  def cldr_tag(locale) when is_binary(locale) do
-    new_cldr_tag(locale)
-  end
-
-  def cldr_tag(locale) do
-    {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(locale))}
-  end
-
-  # A locale that does not parse is an invalid locale, as
-  # `Localize.validate_locale/1` reports it, whatever the parser's reason.
-  defp new_cldr_tag(locale_id) do
-    case LanguageTag.new(locale_id) do
-      {:ok, tag} -> {:ok, tag}
-      {:error, _reason} -> invalid_locale(locale_id)
-    end
   end
 
   @doc """
@@ -724,27 +647,6 @@ defmodule Localize.Locale do
     else
       :ltr
     end
-  end
-
-  # The root locale, as a tag that names itself.
-  defp root_tag do
-    {:ok, parsed} = LanguageTag.parse("und")
-    {:ok, canonical} = LanguageTag.canonicalize(parsed)
-    %{canonical | matched_locale_id: :und}
-  end
-
-  # Transfer extensions from child to parent so that preferences like
-  # calendar, numbering system, etc. are preserved.
-  defp transfer_extensions(%LanguageTag{} = parent, %LanguageTag{} = child) do
-    updated = %{
-      parent
-      | locale: child.locale,
-        transform: child.transform,
-        canonical_locale_id: nil
-    }
-
-    canonical_id = LanguageTag.to_string(updated)
-    %{updated | canonical_locale_id: canonical_id}
   end
 
   # ── Utility functions ─────────────────────────────────────────

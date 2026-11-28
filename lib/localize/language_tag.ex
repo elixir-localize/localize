@@ -537,7 +537,8 @@ defmodule Localize.LanguageTag do
       # `en-US` stays `en-US`) rather than collapsing to the minimal
       # identity form. Locale identity keys off `resolved_locale_id` and
       # data lookup off `matched_locale_id`, not this field.
-      locale_id = Localize.Locale.Inheritance.bundle_locale_id(canonical, locale_id_index())
+      locale_id =
+        Localize.Locale.Inheritance.bundle_locale_id(subtags_key(canonical), locale_id_index())
 
       {:ok,
        %{
@@ -555,7 +556,7 @@ defmodule Localize.LanguageTag do
   # `und-u-nu-latn` is the root, as `und` is.
   defp locale_id_index do
     cached(:locale_id_index, fn ->
-      Map.new(SupplementalData.all_locale_ids(), &{locale_id_subtags(&1), &1})
+      Map.new(SupplementalData.all_locale_ids(), &{parsed_locale_id_subtags(&1), &1})
     end)
   end
 
@@ -588,25 +589,91 @@ defmodule Localize.LanguageTag do
   end
 
   @doc false
+  # A parsed tag of a locale's subtags, for a walk that has subtags rather
+  # than a locale's text, such as a parent. It is asked for with the
+  # subtags' canonical name, and is resolved by `Localize.validate_locale/1`
+  # like any parsed tag.
+  @spec from_subtags({atom(), atom() | nil, atom() | nil, [String.t()]}) :: t()
+  def from_subtags({language, script, territory, variants}) do
+    subtags = [
+      language: language,
+      script: script,
+      territory: territory,
+      language_variants: variants
+    ]
+
+    requested_locale_id = build_canonical_name(struct!(__MODULE__, subtags))
+
+    struct!(__MODULE__, [{:requested_locale_id, requested_locale_id} | subtags])
+  end
+
+  @doc false
+  # A tag with another tag's `-u-` and `-t-` extensions, so that a parent
+  # keeps its child's preferences, such as the calendar and the numbering
+  # system. Its canonical id is its requested subtags with those
+  # extensions; its subtags and locale ids are unchanged.
+  @spec put_extensions_of(t(), t()) :: t()
+  def put_extensions_of(%__MODULE__{} = language_tag, %__MODULE__{} = from) do
+    with_extensions = %{language_tag | locale: from.locale, transform: from.transform}
+    %{with_extensions | canonical_locale_id: requested_name(with_extensions)}
+  end
+
+  # The canonical name of a tag's requested subtags and its extensions.
+  defp requested_name(%__MODULE__{} = language_tag) do
+    case requested_subtags(language_tag) do
+      {:ok, {language, script, territory, variants}} ->
+        build_canonical_name(%{
+          language_tag
+          | language: language,
+            script: script,
+            territory: territory,
+            language_variants: variants
+        })
+
+      {:error, _exception} ->
+        build_canonical_name(language_tag)
+    end
+  end
+
+  @doc false
   # Whether an atom is a CLDR locale id, one of `all_locale_ids/0`.
   @spec cldr_locale_id?(term()) :: boolean()
   def cldr_locale_id?(locale_id) when is_atom(locale_id) do
-    Map.has_key?(locale_id_languages(), locale_id)
+    Map.has_key?(subtags_by_locale_id(), locale_id)
   end
 
   def cldr_locale_id?(_locale_id) do
     false
   end
 
-  defp locale_id_languages do
-    cached(:locale_id_languages, fn ->
-      Map.new(locale_id_index(), fn {{language, _script, _territory, _variants}, locale_id} ->
-        {locale_id, language}
-      end)
+  @doc false
+  # The subtags of a CLDR locale id, as `subtags_key/1` shapes them:
+  # `{:zh, :Hant, :HK, []}` for `:"zh-Hant-HK"`; `nil` for an atom that is
+  # no CLDR locale id.
+  @spec locale_id_subtags(term()) :: {atom(), atom() | nil, atom() | nil, [String.t()]} | nil
+  def locale_id_subtags(locale_id) when is_atom(locale_id) do
+    Map.get(subtags_by_locale_id(), locale_id)
+  end
+
+  def locale_id_subtags(_locale_id) do
+    nil
+  end
+
+  @doc false
+  # The CLDR locale id whose subtags these are, or `nil` where no CLDR
+  # locale has them.
+  @spec subtags_locale_id({atom(), atom() | nil, atom() | nil, [String.t()]}) :: atom() | nil
+  def subtags_locale_id(subtags) do
+    Map.get(locale_id_index(), subtags)
+  end
+
+  defp subtags_by_locale_id do
+    cached(:subtags_by_locale_id, fn ->
+      Map.new(locale_id_index(), fn {subtags, locale_id} -> {locale_id, subtags} end)
     end)
   end
 
-  defp locale_id_subtags(locale_id) do
+  defp parsed_locale_id_subtags(locale_id) do
     locale_id
     |> Atom.to_string()
     |> parse!()
@@ -1546,52 +1613,104 @@ defmodule Localize.LanguageTag do
   def add_likely_subtags(language_tag),
     do: {:error, Localize.InvalidLocaleError.exception(locale_id: language_tag)}
 
-  # CLDR likely-subtags maximization: per-subtag presence checks plus
-  # matched/unmatched and und/non-und fallback outcomes.
-  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp maximize(language_tag) do
-    language = language_tag.language || :und
-    script = strip_sentinel(language_tag.script, :Zzzz)
-    region = strip_sentinel(language_tag.territory, :ZZ)
+    subtags = {language_tag.language, language_tag.script, language_tag.territory}
 
-    # If all three are already present and language is not :und, return as-is
-    if language != :und and script != nil and region != nil do
-      tag = compute_canonical_name(language_tag)
-      {:ok, tag}
-    else
-      # Build string keys for lookup
-      lang_str = Atom.to_string(language)
-      script_str = if script, do: Atom.to_string(script), else: nil
-      region_str = if region, do: Atom.to_string(region), else: nil
+    case maximized_subtags(subtags) do
+      {:ok, {language, script, territory}} ->
+        maximized = %{language_tag | language: language, script: script, territory: territory}
+        {:ok, compute_canonical_name(maximized)}
 
-      case lookup_likely_subtags(lang_str, script_str, region_str) do
-        {:ok, matched} ->
-          # Fill in missing fields from the match, converting to atoms.
-          matched_lang = to_atom(matched.language)
-          matched_script = to_atom(matched.script)
-          matched_territory = to_atom(matched.territory)
+      # A valid language with no likely-subtags mapping (e.g. the
+      # private-use range `qaa`..`qtz`). Maximization adds nothing; the
+      # tag passes through unchanged rather than inheriting the `und`
+      # mapping's script and region.
+      :no_data ->
+        {:ok, compute_canonical_name(language_tag)}
 
-          tag = %{
-            language_tag
-            | language: if(language != :und, do: language, else: matched_lang),
-              script: script || matched_script,
-              territory: region || matched_territory
-          }
-
-          {:ok, compute_canonical_name(tag)}
-
-        :error when language != :und ->
-          # A valid language with no likely-subtags mapping (e.g. the
-          # private-use range `qaa`..`qtz`). Maximization adds
-          # nothing; the tag passes through unchanged rather than
-          # inheriting the `und` mapping's script and region.
-          {:ok, compute_canonical_name(language_tag)}
-
-        :error ->
-          locale_name = build_canonical_name(language_tag)
-          {:error, Localize.LikelySubtagsError.exception(locale: locale_name)}
-      end
+      :error ->
+        locale_name = build_canonical_name(language_tag)
+        {:error, Localize.LikelySubtagsError.exception(locale: locale_name)}
     end
+  end
+
+  @doc false
+  # TR35's Add Likely Subtags on a language, script and territory: the
+  # subtags given are kept and the missing ones filled in from CLDR's
+  # likely subtags. `:no_data` for a language CLDR has no likely subtags
+  # for, which keeps what it has, and `:error` for `und` with none. The
+  # one implementation: `add_likely_subtags/1` and the locale inheritance
+  # walk both use it.
+  @spec maximized_subtags({atom() | nil, atom() | nil, atom() | nil}) ::
+          {:ok, {atom(), atom() | nil, atom() | nil}} | :no_data | :error
+  def maximized_subtags({language, script, territory}) do
+    language = language || :und
+    script = strip_sentinel(script, :Zzzz)
+    territory = strip_sentinel(territory, :ZZ)
+
+    if language != :und and not is_nil(script) and not is_nil(territory) do
+      {:ok, {language, script, territory}}
+    else
+      likely_subtags_for(language, script, territory)
+    end
+  end
+
+  defp likely_subtags_for(language, script, territory) do
+    case lookup_likely_subtags(
+           Atom.to_string(language),
+           subtag_text(script),
+           subtag_text(territory)
+         ) do
+      {:ok, matched} ->
+        {:ok,
+         {likely_language(language, matched.language), script || to_atom(matched.script),
+          territory || to_atom(matched.territory)}}
+
+      :error when language != :und ->
+        :no_data
+
+      :error ->
+        :error
+    end
+  end
+
+  defp likely_language(:und, matched_language) do
+    to_atom(matched_language)
+  end
+
+  defp likely_language(language, _matched_language) do
+    language
+  end
+
+  # The likely-subtags data is keyed by subtag text.
+  defp subtag_text(nil) do
+    nil
+  end
+
+  defp subtag_text(subtag) do
+    Atom.to_string(subtag)
+  end
+
+  @doc false
+  # TR35's Remove Likely Subtags on a language, script and territory: of
+  # the language alone, then the language with its script or with its
+  # territory in the order `favor` gives, the first that adds back to the
+  # same maximized subtags, else the maximized subtags themselves.
+  @spec minimized_subtags({atom() | nil, atom() | nil, atom() | nil}, :script | :region) ::
+          {:ok, {atom(), atom() | nil, atom() | nil}} | :no_data | :error
+  def minimized_subtags(subtags, favor) do
+    with {:ok, {language, script, territory} = maximized} <- maximized_subtags(subtags) do
+      trials = [{language, nil, nil} | favored_trials(language, script, territory, favor)]
+      {:ok, Enum.find(trials, maximized, &(maximized_subtags(&1) == {:ok, maximized}))}
+    end
+  end
+
+  defp favored_trials(language, script, territory, :script) do
+    [{language, script, nil}, {language, nil, territory}]
+  end
+
+  defp favored_trials(language, script, territory, :region) do
+    [{language, nil, territory}, {language, script, nil}]
   end
 
   @doc """
@@ -1699,24 +1818,19 @@ defmodule Localize.LanguageTag do
   # :script tries dropping the territory first (keeping the script),
   # :region tries dropping the script first (keeping the territory).
   defp minimized_name(maximized, favor) do
-    {second_attempt, third_attempt} =
-      case favor do
-        :script -> {[territory: nil], [script: nil]}
-        :region -> {[script: nil], [territory: nil]}
-      end
+    subtags = {maximized.language, maximized.script, maximized.territory}
 
-    case first_minimal_match(maximized, second_attempt, third_attempt) do
-      {:match, name} -> name
-      :no_match -> build_canonical_name(maximized)
-    end
-  end
+    case minimized_subtags(subtags, favor) do
+      {:ok, {language, script, territory}} ->
+        build_canonical_name(%{
+          maximized
+          | language: language,
+            script: script,
+            territory: territory
+        })
 
-  # The first of the three minimal forms the locale data knows, or `:no_match`
-  # where it knows none of them.
-  defp first_minimal_match(maximized, second_attempt, third_attempt) do
-    with :no_match <- try_minimal_form(maximized, script: nil, territory: nil),
-         :no_match <- try_minimal_form(maximized, second_attempt) do
-      try_minimal_form(maximized, third_attempt)
+      _no_likely_subtags ->
+        build_canonical_name(maximized)
     end
   end
 
@@ -1731,20 +1845,6 @@ defmodule Localize.LanguageTag do
        expected: :favor,
        allowed_values: [:script, :region]
      )}
-  end
-
-  # Build a trial tag by nilling the given fields, check whether it
-  # re-maximizes to the same lang/script/region triple, and if so return
-  # its canonical name. Order of attempts in the caller encodes the
-  # preference (e.g. favor script over region).
-  defp try_minimal_form(maximized, overrides) do
-    trial = struct(maximized, overrides)
-
-    if matches_maximized?(trial, maximized.language, maximized.script, maximized.territory) do
-      {:match, build_canonical_name(trial)}
-    else
-      :no_match
-    end
   end
 
   @doc """
@@ -1787,21 +1887,6 @@ defmodule Localize.LanguageTag do
     case remove_likely_subtags(language_tag, options) do
       {:ok, tag} -> tag
       {:error, exception} -> raise exception
-    end
-  end
-
-  # Check if adding likely subtags to a trial tag produces the same
-  # maximized language, script, and region.
-  @dialyzer {:nowarn_function, matches_maximized?: 4}
-  defp matches_maximized?(trial, max_lang, max_script, max_region) do
-    case add_likely_subtags(trial) do
-      {:ok, trial_max} ->
-        trial_max.language == max_lang and
-          trial_max.script == max_script and
-          trial_max.territory == max_region
-
-      {:error, _} ->
-        false
     end
   end
 

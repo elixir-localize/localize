@@ -50,6 +50,18 @@ defmodule Localize.Credo.StructLiteralTest do
       refute_issues(issues("def a(x), do: (with %Sample{name: n} <- x, do: n)"))
     end
 
+    test "the pattern of a message assertion" do
+      refute_issues(issues("def a, do: assert_received {:conn, %Plug.Conn{halted: false}}"))
+
+      refute_issues(
+        issues("def a, do: assert_receive {:EXIT, _, {%Sample{locale: \"x\"}, _}}, 100")
+      )
+
+      refute_issues(issues("def a, do: refute_receive %Sample{}"))
+      refute_issues(issues("def a, do: refute_received %Sample{}"))
+      assert_issue(issues("def a(x), do: assert_receive x, timeout(%Sample{})"))
+    end
+
     test "the left of a match and match?/2" do
       refute_issues(issues("def a(x), do: %Sample{name: name} = x"))
       refute_issues(issues("def a(x), do: match?(%Sample{}, x)"))

@@ -3,50 +3,60 @@ defmodule Localize.Locale.Inheritance do
 
   # TR35 locale inheritance over a locale's subtags: one step up, and the
   # resource-bundle lookup that finds the CLDR locale whose data a locale
-  # gets. `Localize.Locale.parent/2` and `Localize.LanguageTag.new/1` both
-  # go through here, so a parent and a resolution never disagree.
+  # gets. `Localize.Locale.parent/2`, `Localize.Locale.fallback_chain/2` and
+  # `Localize.LanguageTag.new/1` all go through here, so a parent, a chain
+  # and a resolution never disagree.
   #
-  # Everything here reads a tag's `language`, `script`, `territory` and
-  # `language_variants` only, and returns tags with no `matched_locale_id`
-  # and no extensions; naming the CLDR locale and carrying extensions is
-  # the caller's. Every lookup is keyed by strings or by atoms that
-  # already exist, so no atom is made.
+  # A locale here is its subtags, `{language, script, territory, variants}`
+  # as `Localize.LanguageTag.subtags_key/1` shapes them: no tag is made or
+  # rewritten, and the root is `{:und, nil, nil, []}`. Every lookup is keyed
+  # by subtags or by text CLDR's data is keyed by, so no atom is made.
 
   alias Localize.LanguageTag
   alias Localize.SupplementalData
+
+  @root {:und, nil, nil, []}
+
+  @typedoc "A locale's subtags, as `Localize.LanguageTag.subtags_key/1` gives them."
+  @type subtags :: {atom(), atom() | nil, atom() | nil, [String.t()]}
+
+  @doc false
+  # The root's subtags.
+  @spec root() :: {:und, nil, nil, []}
+  def root do
+    @root
+  end
 
   @doc false
   # TR35's parent of a locale's subtags: the component's `parentLocales`,
   # then for the main component the non-likely-script rule, then
   # truncation. The root's parent is the root; callers stop there.
-  @spec parent(LanguageTag.t(), Localize.Locale.inheritance_component()) :: LanguageTag.t()
-  def parent(%LanguageTag{} = tag, component) do
-    subtags = subtags(tag)
-
+  @spec parent(subtags(), Localize.Locale.inheritance_component()) :: subtags()
+  def parent(subtags, component) do
     case listed_parent(subtags, component) do
-      {:ok, parent_id} -> named_parent(parent_id)
+      {:ok, parent} -> parent
       :error -> unlisted_parent(subtags, component)
     end
   end
 
   @doc false
   # The CLDR locale whose data a locale gets, by TR35's resource-bundle
-  # lookup, or `:und` for the root. `index` maps each CLDR locale's name
-  # to its atom.
+  # lookup, or `:und` for the root. `index` maps each CLDR locale's
+  # subtags to its atom.
   #
   # A locale that is a CLDR locale as asked for is that locale: `zh-Hans`
   # and `sr-Cyrl` have data of their own. Otherwise the lookup starts from
   # the locale without a script likely subtags imply (`de-Latn-LI` starts
   # at `de-LI`, `ar-Arab-EG` at `ar-EG`), as TR35's Lookup section says,
-  # and takes the first CLDR locale on the way
-  # up. A `lang-Region` is read once as its likely `lang-Script-Region`
-  # ("lang_region aliases to lang_script_region"), unless `parentLocales`
-  # names its parent: `zh-TW` is `zh-Hant-TW`, whose parent is `zh-Hant`.
-  # A locale with a variant that is no CLDR locale is tried once more
-  # without the subtags likely subtags imply, since a variant names data
-  # of its own: `be-Cyrl-BY-tarask` is `be-tarask`.
-  @spec bundle_locale_id(LanguageTag.t(), %{tuple() => atom()}) :: atom()
-  def bundle_locale_id(%LanguageTag{language: :und, script: nil, territory: nil}, _index) do
+  # and takes the first CLDR locale on the way up. A `lang-Region` is read
+  # once as its likely `lang-Script-Region` ("lang_region aliases to
+  # lang_script_region"), unless `parentLocales` names its parent: `zh-TW`
+  # is `zh-Hant-TW`, whose parent is `zh-Hant`. A locale with a variant
+  # that is no CLDR locale is tried once more without the subtags likely
+  # subtags imply, since a variant names data of its own:
+  # `be-Cyrl-BY-tarask` is `be-tarask`.
+  @spec bundle_locale_id(subtags(), %{subtags() => atom()}) :: atom()
+  def bundle_locale_id({:und, nil, nil, _variants}, _index) do
     :und
   end
 
@@ -54,31 +64,27 @@ defmodule Localize.Locale.Inheritance do
   # they give `und` with a script or territory a language: `und-TW` is
   # Chinese. ICU's resource lookup reads it as the root instead; Localize
   # keeps the language likely subtags give.
-  def bundle_locale_id(%LanguageTag{language: :und} = tag, index) do
-    requested = subtags(tag)
-
-    case LanguageTag.add_likely_subtags(requested) do
-      {:ok, %LanguageTag{language: :und}} ->
+  def bundle_locale_id({:und, script, territory, variants}, index) do
+    case LanguageTag.maximized_subtags({:und, script, territory}) do
+      {:ok, {:und, _script, _territory}} ->
         :und
 
-      {:ok, %LanguageTag{language: language}} ->
-        bundle_locale_id(%{requested | language: language}, index)
+      {:ok, {language, _script, _territory}} ->
+        bundle_locale_id({language, script, territory, variants}, index)
 
-      {:error, _exception} ->
+      _no_language ->
         :und
     end
   end
 
-  def bundle_locale_id(%LanguageTag{} = tag, index) do
-    requested = subtags(tag)
-
-    case Map.fetch(index, name(requested)) do
+  def bundle_locale_id(subtags, index) do
+    case Map.fetch(index, subtags) do
       {:ok, locale_id} -> locale_id
-      :error -> lookup(without_implied_script(requested), index)
+      :error -> lookup(without_implied_script(subtags), index)
     end
   end
 
-  defp lookup(%LanguageTag{} = start, index) do
+  defp lookup(start, index) do
     case start_locale_id(start, index) do
       nil -> walk(start, index, false)
       locale_id -> locale_id
@@ -98,135 +104,112 @@ defmodule Localize.Locale.Inheritance do
     |> Enum.find_value(&likely_script_for(likely_subtags, &1))
   end
 
-  defp start_locale_id(%LanguageTag{} = start, index) do
-    case Map.fetch(index, name(start)) do
+  defp start_locale_id(start, index) do
+    case Map.fetch(index, start) do
       {:ok, locale_id} -> locale_id
       :error -> variant_locale_id(start, index)
     end
   end
 
-  defp variant_locale_id(%LanguageTag{language_variants: [_ | _]} = start, index) do
-    case LanguageTag.remove_likely_subtags(start, favor: :region) do
-      {:ok, %LanguageTag{canonical_locale_id: minimized}} ->
-        Map.get(index, minimized_name(minimized))
+  # A variant names data of its own, so the locale is looked up once more
+  # with the subtags likely subtags imply removed, favouring the region.
+  defp variant_locale_id({language, script, territory, [_ | _] = variants}, index) do
+    case LanguageTag.minimized_subtags({language, script, territory}, :region) do
+      {:ok, {minimal_language, minimal_script, minimal_territory}} ->
+        Map.get(index, {minimal_language, minimal_script, minimal_territory, variants})
 
-      {:error, _exception} ->
+      _no_likely_subtags ->
         nil
     end
   end
 
-  defp variant_locale_id(%LanguageTag{}, _index) do
+  defp variant_locale_id(_start, _index) do
     nil
   end
 
-  # `remove_likely_subtags/2` minimizes the canonical id and leaves the
-  # fields maximized, so the minimized subtags are read from the id.
-  defp minimized_name(canonical_locale_id) do
-    case LanguageTag.parse(canonical_locale_id) do
-      {:ok, parsed} -> name(parsed)
-      {:error, _reason} -> nil
-    end
-  end
-
-  defp walk(%LanguageTag{language: :und, script: nil, territory: nil}, _index, _aliased) do
+  defp walk({:und, nil, nil, _variants}, _index, _aliased) do
     :und
   end
 
-  defp walk(%LanguageTag{} = tag, index, aliased) do
-    case Map.fetch(index, name(tag)) do
+  defp walk(subtags, index, aliased) do
+    case Map.fetch(index, subtags) do
       {:ok, locale_id} -> locale_id
-      :error -> walk_up(tag, index, aliased)
+      :error -> walk_up(subtags, index, aliased)
     end
   end
 
-  defp walk_up(%LanguageTag{} = tag, index, aliased) do
-    if not aliased and aliases_to_script?(tag) do
-      script = likely_script(tag.language, tag.territory)
-      walk(%{tag | script: script}, index, true)
+  defp walk_up({language, nil, territory, variants} = subtags, index, false) do
+    if aliases_to_script?(subtags) do
+      walk({language, likely_script(language, territory), territory, variants}, index, true)
     else
-      walk(parent(tag, :main), index, aliased)
+      walk(parent(subtags, :main), index, false)
     end
+  end
+
+  defp walk_up(subtags, index, aliased) do
+    walk(parent(subtags, :main), index, aliased)
   end
 
   # A `lang-Region` with no parent of its own in `parentLocales`, whose
   # likely script is known.
-  defp aliases_to_script?(%LanguageTag{script: nil, territory: territory} = tag)
+  defp aliases_to_script?({language, nil, territory, _variants} = subtags)
        when not is_nil(territory) do
-    listed_parent(tag, :main) == :error and
-      not is_nil(likely_script(tag.language, territory))
+    listed_parent(subtags, :main) == :error and
+      not is_nil(likely_script(language, territory))
   end
 
-  defp aliases_to_script?(%LanguageTag{}) do
+  defp aliases_to_script?(_subtags) do
     false
   end
 
-  defp without_implied_script(%LanguageTag{} = tag) do
-    if implied_script?(tag) or implied_language_script?(tag) do
-      %{tag | script: nil}
+  defp without_implied_script({language, _script, territory, variants} = subtags) do
+    if implied_script?(subtags) or implied_language_script?(subtags) do
+      {language, nil, territory, variants}
     else
-      tag
+      subtags
     end
   end
 
   # A script with no territory, which likely subtags give the language
   # alone: `zh-Hans` starts at `zh`.
-  defp implied_language_script?(%LanguageTag{script: script, territory: nil} = tag)
-       when not is_nil(script) do
-    script == likely_script(tag.language, nil)
+  defp implied_language_script?({language, script, nil, _variants}) when not is_nil(script) do
+    script == likely_script(language, nil)
   end
 
-  defp implied_language_script?(%LanguageTag{}) do
+  defp implied_language_script?(_subtags) do
     false
   end
 
-  # The locale's subtags, without its extensions or ids.
-  defp subtags(%LanguageTag{} = tag) do
-    %{
-      tag
-      | locale: %{},
-        transform: %{},
-        extensions: %{},
-        private_use: [],
-        canonical_locale_id: nil,
-        matched_locale_id: nil
-    }
-  end
-
-  # The subtags a locale is looked up by in CLDR's data, never its text.
-  defp name(%LanguageTag{} = tag) do
-    LanguageTag.subtags_key(tag)
-  end
-
-  # The parent `parentLocales` names for the locale, under its own name or
-  # under its name without a script likely subtags imply, since TR35
+  # The parent `parentLocales` names for the locale, under its own subtags
+  # or under its subtags without a script likely subtags imply, since TR35
   # treats the two as one locale: `en-Latn-RO` is `en-RO`, whose parent is
   # `en-150`.
-  defp listed_parent(%LanguageTag{} = tag, component) do
+  defp listed_parent(subtags, component) do
     parent_locales = parent_locales_by_subtags(component)
 
-    tag
-    |> identical_names()
+    subtags
+    |> identical_subtags()
     |> Enum.find_value(:error, &fetch_listed(parent_locales, &1))
   end
 
-  defp identical_names(%LanguageTag{} = tag) do
-    if implied_script?(tag) do
-      [name(tag), name(%{tag | script: nil})]
+  defp identical_subtags({language, _script, territory, variants} = subtags) do
+    if implied_script?(subtags) do
+      [subtags, {language, nil, territory, variants}]
     else
-      [name(tag)]
+      [subtags]
     end
   end
 
-  defp implied_script?(%LanguageTag{script: script, territory: territory} = tag)
+  defp implied_script?({language, script, territory, _variants})
        when not is_nil(script) and not is_nil(territory) do
-    script == likely_script(tag.language, territory)
+    script == likely_script(language, territory)
   end
 
-  defp implied_script?(%LanguageTag{}) do
+  defp implied_script?(_subtags) do
     false
   end
 
-  # CLDR's `parentLocales`, keyed by each child's subtags rather than its
+  # CLDR's `parentLocales`, child and parent each as subtags rather than
   # text, built once per component.
   defp parent_locales_by_subtags(component) do
     key = {__MODULE__, :parent_locales, component}
@@ -237,57 +220,56 @@ defmodule Localize.Locale.Inheritance do
     end
   end
 
+  # The names are CLDR's own data, always valid locale names. They are read
+  # with the parser and canonicalizer alone: `Localize.LanguageTag.new/1`
+  # resolves through this module, so it cannot be used to read them.
   defp store_parent_locales(key, component) do
     parent_locales =
       Map.new(SupplementalData.parent_locales(component), fn {child, parent} ->
-        {child |> LanguageTag.parse!() |> LanguageTag.canonicalize!() |> name(), parent}
+        {data_subtags(child), data_subtags(parent)}
       end)
 
     :persistent_term.put(key, parent_locales)
     parent_locales
   end
 
-  defp fetch_listed(parent_locales, name) do
-    case Map.fetch(parent_locales, name) do
-      {:ok, parent_id} -> {:ok, parent_id}
+  defp data_subtags(locale_name) do
+    locale_name
+    |> LanguageTag.parse!()
+    |> LanguageTag.canonicalize!()
+    |> LanguageTag.subtags_key()
+  end
+
+  defp fetch_listed(parent_locales, subtags) do
+    case Map.fetch(parent_locales, subtags) do
+      {:ok, parent} -> {:ok, parent}
       :error -> nil
     end
   end
 
-  # A parent `parentLocales` names is CLDR's own data, always a valid
-  # locale name.
-  defp named_parent(parent_id) do
-    {:ok, parsed} = LanguageTag.parse(parent_id)
-    {:ok, canonical} = LanguageTag.canonicalize(parsed)
-    subtags(canonical)
-  end
-
   # TR35 applies the non-likely-script rule to the main component only:
   # collation and plural data do not mix scripts in text.
-  defp unlisted_parent(%LanguageTag{} = tag, :main) do
-    if nonlikely_script?(tag) do
-      root()
+  defp unlisted_parent(subtags, :main) do
+    if nonlikely_script?(subtags) do
+      @root
     else
-      truncated(tag)
+      truncated(subtags)
     end
   end
 
-  defp unlisted_parent(%LanguageTag{} = tag, _component) do
-    truncated(tag)
+  defp unlisted_parent(subtags, _component) do
+    truncated(subtags)
   end
 
   # TR35's `localeRules="nonlikelyScript"`: a language and script, with no
   # territory or variant, whose script is not the one likely subtags give
   # the language. CLDR lists some of these locales for migration; the rule
   # covers every one, `ru-Latn` included.
-  defp nonlikely_script?(
-         %LanguageTag{script: script, territory: nil, language_variants: []} = tag
-       )
-       when not is_nil(script) do
-    script != likely_script(tag.language, nil)
+  defp nonlikely_script?({language, script, nil, []}) when not is_nil(script) do
+    script != likely_script(language, nil)
   end
 
-  defp nonlikely_script?(%LanguageTag{}) do
+  defp nonlikely_script?(_subtags) do
     false
   end
 
@@ -308,29 +290,19 @@ defmodule Localize.Locale.Inheritance do
 
   # Truncation removes the last subtag: a variant, then the territory, then
   # the script; a language alone has the root as its parent.
-  defp truncated(%LanguageTag{language_variants: [_ | _] = variants} = tag) do
-    %{tag | language_variants: List.delete_at(variants, -1)}
+  defp truncated({language, script, territory, [_ | _] = variants}) do
+    {language, script, territory, List.delete_at(variants, -1)}
   end
 
-  defp truncated(%LanguageTag{territory: territory} = tag) when not is_nil(territory) do
-    %{tag | territory: nil}
+  defp truncated({language, script, territory, []}) when not is_nil(territory) do
+    {language, script, nil, []}
   end
 
-  defp truncated(%LanguageTag{script: script} = tag) when not is_nil(script) do
-    %{tag | script: nil}
+  defp truncated({language, script, nil, []}) when not is_nil(script) do
+    {language, nil, nil, []}
   end
 
-  defp truncated(%LanguageTag{}) do
-    root()
-  end
-
-  defp root do
-    %LanguageTag{
-      language: :und,
-      script: nil,
-      territory: nil,
-      language_variants: [],
-      requested_locale_id: "und"
-    }
+  defp truncated(_subtags) do
+    @root
   end
 end

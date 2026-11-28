@@ -60,7 +60,7 @@ The subtags of a tag as requested (canonical, not maximized) are read by re-pars
 
 * [x] **Download by the resolved locale** — `Provider.download_locale/1` and `mix localize.download_locales` name the file by the CLDR locale id given, or by the validated tag's `resolved_locale_id`; tests run both with only `en` supported. 2026-11-29.
 
-* [ ] **The parent walk on subtags** — `Inheritance` takes and returns `{language, script, territory, variants}`, with no tag rewritten and no root literal; `parent/2` is the first step of `fallback_chain/2`, and a parent tag is made by a constructor.
+* [x] **The parent walk on subtags** — `Inheritance` takes and returns `{language, script, territory, variants}`, with no tag rewritten and no root literal; likely subtags on tuples (`LanguageTag.maximized_subtags/1`, `minimized_subtags/2`) are the one implementation `add_likely_subtags/1` and `remove_likely_subtags/2` use; a parent is validated (by its CLDR id where it is one, else a tag from `LanguageTag.from_subtags/1`), carries both ids, and keeps the child's extensions through `LanguageTag.put_extensions_of/2`; `cldr_tag/1` is gone. `LanguageTag.new/1` is left in `validate_locale/1`, the provisional default, `exact_cldr_locale_id/1` and the `~l` sigil. 2026-11-29.
 
 * [ ] **One mutation API on `Localize.LanguageTag`** — the functions that set a negotiated locale id, carry extensions to a parent, and change `-u-` keywords live in `Localize.LanguageTag`, and every site above uses them.
 

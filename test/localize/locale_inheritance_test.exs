@@ -13,13 +13,13 @@ defmodule Localize.LocaleInheritanceTest do
 
     test "standard region-group inheritance strips to language" do
       {:ok, parent} = Locale.parent("en-001")
-      assert parent.language == :en
-      assert parent.territory == nil
+      assert parent.resolved_locale_id == :en
+      assert parent.canonical_locale_id == "en"
     end
 
     test "language-only locale inherits from und" do
       {:ok, parent} = Locale.parent("en")
-      assert parent.language == :und
+      assert parent.resolved_locale_id == :und
     end
 
     test "und (root) has no parent" do
@@ -62,7 +62,7 @@ defmodule Localize.LocaleInheritanceTest do
     # lookup, and we would want to see that.
     test "ht no longer inherits from fr-HT (CLDR 49)" do
       {:ok, parent} = Locale.parent("ht")
-      assert parent.language == :und
+      assert parent.resolved_locale_id == :und
     end
 
     test "non-standard parent from CLDR parentLocales data" do
@@ -85,7 +85,7 @@ defmodule Localize.LocaleInheritanceTest do
 
     test "non-standard script locale inherits from und" do
       {:ok, parent} = Locale.parent("sr-Latn")
-      assert parent.language == :und
+      assert parent.resolved_locale_id == :und
     end
 
     test "extensions are transferred to parent" do
@@ -108,9 +108,8 @@ defmodule Localize.LocaleInheritanceTest do
     test "script-territory locale strips territory first" do
       {:ok, parent} = Locale.parent("zh-Hant-TW")
       # zh-Hant-TW is not in parent_locales, so strip territory → zh-Hant
-      assert parent.language == :zh
-      assert parent.script == :Hant
-      assert parent.territory == nil
+      assert parent.resolved_locale_id == :"zh-Hant"
+      assert parent.canonical_locale_id == "zh-Hant"
     end
 
     test "full inheritance chain from en-AU to und" do
@@ -201,12 +200,16 @@ defmodule Localize.LocaleInheritanceTest do
       end
     end
 
+    # A validated und carries the likely subtags en-Latn-US; it is still
+    # the root, which has no parent, as the string "und" has none.
     test "a tag whose data is root's walks to root, not to its likely subtags" do
-      # A validated und carries the likely subtags en-Latn-US.
-      for locale <- ["und", "root", "tlh"] do
+      for locale <- ["und", "root"] do
         {:ok, tag} = Localize.validate_locale(locale)
-        assert cldr_chain(tag) == [:und], locale
+        assert cldr_chain(tag) == [], locale
       end
+
+      {:ok, tag} = Localize.validate_locale("tlh")
+      assert cldr_chain(tag) == [:und]
     end
 
     # A validated tag's subtags are maximized: `az` is `az-Latn-AZ`, and
@@ -301,9 +304,7 @@ defmodule Localize.LocaleInheritanceTest do
   describe "parent/1 follows TR35" do
     test "gives the root for a script that is not the language's likely script" do
       for locale <- ["ru-Latn", "en-Cyrl", "ja-Latn", "el-Latn", "sr-Latn", "zh-Hant", "az-Cyrl"] do
-        assert {:ok, %LanguageTag{language: :und, script: nil, territory: nil}} =
-                 Locale.parent(locale),
-               locale
+        assert {:ok, %LanguageTag{resolved_locale_id: :und}} = Locale.parent(locale), locale
       end
     end
 
@@ -491,7 +492,16 @@ defmodule Localize.LocaleInheritanceConfiguredTest do
       chain = walk(tag)
 
       assert {locale_id, Enum.count_until(chain, 8) < 8} == {locale_id, true}
-      assert {locale_id, List.last(chain)} == {locale_id, :und}
+
+      # The root has no parent.
+      expected_last =
+        if locale_id == :und do
+          nil
+        else
+          :und
+        end
+
+      assert {locale_id, List.last(chain)} == {locale_id, expected_last}
     end
   end
 

@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+* `Localize.Locale.parent/2` returns the parent as `Localize.validate_locale/1` returns a tag, carrying `resolved_locale_id` and `matched_locale_id`, with its subtag fields maximized; read `resolved_locale_id` for which locale it is. The root has no parent however it is written or validated.
+
 * The inflection functions validate their locale, so a locale that does not validate is an `InvalidLocaleError` rather than `InflectionNotSupportedError`; `PronounConcept`'s `table_locale` is a `{language, script, territory}` tuple.
 
 * `Localize.Gettext.Migration`'s `:locale` and `:source_locale`, and `mix localize.gettext.mf2 --source-locale`, are Gettext locale names (`pt_BR`), passed to Gettext as given rather than rewritten from `pt-BR`.
@@ -33,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
 
 ### Fixed
+
+* `Localize.Locale.parent/2` gives a parent the CLDR locale it is, as `resolved_locale_id`, so it agrees with `fallback_chain/2` under a restricted `:supported_locales`. A parent carried only the configured locale that serves it: `es-MX`'s parent `es-419` named `:en`.
 
 * A locale download names the CDN file by the CLDR locale the request resolves to: with only `en` supported, `Localize.Locale.Provider.download_locale(:fr)` and `mix localize.download_locales fr` fetched `en.etf`, which the cache then kept as French.
 
