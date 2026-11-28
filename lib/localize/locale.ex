@@ -687,6 +687,11 @@ defmodule Localize.Locale do
   Convert a POSIX locale identifier to a BCP 47 locale identifier
   by replacing underscores with hyphens.
 
+  Deprecated: a locale is resolved as a language tag, never rewritten
+  as text. `Localize.validate_locale/1` and
+  `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as
+  it is.
+
   ### Arguments
 
   * `locale_id` is a string locale identifier, potentially
@@ -698,19 +703,17 @@ defmodule Localize.Locale do
 
   ### Examples
 
-      iex> Localize.Locale.locale_id_from_posix("en_US")
-      "en-US"
+  Resolve the POSIX name instead:
 
-      iex> Localize.Locale.locale_id_from_posix("zh_Hant_TW")
-      "zh-Hant-TW"
-
-      iex> Localize.Locale.locale_id_from_posix("en")
-      "en"
+      iex> {:ok, tag} = Localize.validate_locale("en_AU")
+      iex> tag.cldr_locale_id
+      :"en-AU"
 
   """
+  @deprecated "Use Localize.validate_locale/1, which takes a POSIX name such as \"pt_BR\" as it is"
   @spec locale_id_from_posix(String.t()) :: String.t() | {:error, Exception.t()}
   def locale_id_from_posix(locale_id) when is_binary(locale_id) do
-    # Known defect, plans/locale-as-text-audit.md: POSIX names.
+    # Deprecated, and kept as it was for existing callers until 2.0.
     # credo:disable-for-next-line Localize.Credo.LocaleAsText
     String.replace(locale_id, "_", "-")
   end

@@ -547,13 +547,13 @@ defmodule Localize do
     end
   end
 
+  # A POSIX locale value is `language[_territory][.codeset][@modifier]`, as
+  # in "de_DE.UTF-8" or "de_DE@euro". The codeset and the modifier are no
+  # part of the locale, and what is left is a POSIX name, which
+  # `validate_locale/1` takes as it is.
   defp locale_from_env_var(raw) do
-    raw
-    |> String.split(".")
-    |> hd()
-    # Known defect, plans/locale-as-text-audit.md: POSIX names.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    |> Localize.Locale.locale_id_from_posix()
+    [locale_id | _codeset_and_modifier] = String.split(raw, [".", "@"], parts: 2)
+    locale_id
   end
 
   @doc """

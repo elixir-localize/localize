@@ -145,5 +145,27 @@ defmodule LocalizeTest do
         assert %Localize.LanguageTag{cldr_locale_id: :en} = Task.await(task, 5_000)
       end)
     end
+
+    # A POSIX locale value is `language[_territory][.codeset][@modifier]`:
+    # the codeset and modifier are no part of the locale, and the name is
+    # resolved as a tag, `_` and all.
+    test "reads LANG as a POSIX locale value" do
+      System.delete_env("LOCALIZE_DEFAULT_LOCALE")
+      Application.delete_env(:localize, :default_locale)
+
+      for {lang, locale_id} <- [
+            {"de_DE.UTF-8", :de},
+            {"de_DE@euro", :de},
+            {"en_AU.UTF-8", :"en-AU"},
+            {"pt_BR", :pt},
+            {"fr_CA.ISO-8859-1@x", :"fr-CA"}
+          ] do
+        :persistent_term.erase(@default_locale_key)
+        System.put_env("LANG", lang)
+
+        assert %Localize.LanguageTag{cldr_locale_id: ^locale_id} = Localize.default_locale(),
+               "LANG=#{lang}"
+      end
+    end
   end
 end

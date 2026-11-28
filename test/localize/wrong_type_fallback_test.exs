@@ -178,8 +178,6 @@ defmodule Localize.WrongTypeFallbackTest do
        &localize_error?/1},
       {"Localize.LanguageTag.U.encode/1", [nil, 42, "x", %{}], &Localize.LanguageTag.U.encode/1,
        &localize_error?/1},
-      {"Localize.Locale.locale_id_from_posix/1", [nil, 42, %{}],
-       &Localize.Locale.locale_id_from_posix/1, &localize_error?/1},
       {"Localize.Locale.locale_id_from/4", [42, %{}, {1, 2}],
        &Localize.Locale.locale_id_from(&1, nil, nil, []), &localize_error?/1},
       {"Localize.Locale.gettext_locale_id/2", ["x", 42, %{}],

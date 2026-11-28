@@ -12,7 +12,6 @@ defmodule Localize.LanguageTag.Parser do
   # table.
   #
   @moduledoc false
-  alias Localize.Locale
 
   @doc """
   Parse a locale identifier into a bare map of subtag fields.
@@ -92,7 +91,7 @@ defmodule Localize.LanguageTag.Parser do
     |> String.downcase()
     # The parser reads a POSIX name's `_` as `-`.
     # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    |> Locale.locale_id_from_posix()
+    |> String.replace("_", "-")
   end
 
   # The grammar emits subtags only when present in the input. Downstream

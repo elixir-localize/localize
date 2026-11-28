@@ -164,7 +164,7 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Root checks** — the root is a parsed tag of language `und` with no script, region or variant (`LanguageTag.root_locale?/1`), in the matcher, `cldr_locale_id_from/1` and the plural rules. 2026-11-28.
 
-* [ ] **POSIX names** — `locale_from_env_var/1` through `validate_locale/1`; deprecate `locale_id_from_posix/1`.
+* [x] **POSIX names** — `LANG` drops its codeset and modifier as POSIX syntax and is resolved by `validate_locale/1`; `locale_id_from_posix/1` is deprecated, and the parser reads `_` itself. 2026-11-28.
 
 * [ ] **Locale ids from parts** — `locale_id_from/4`, the locale chains, `Localize.Language`, `LocaleDisplay` and its `-t-` names.
 

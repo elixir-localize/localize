@@ -14,7 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Gettext.Migration`'s `:locale` and `:source_locale`, and `mix localize.gettext.mf2 --source-locale`, are Gettext locale names (`pt_BR`), passed to Gettext as given rather than rewritten from `pt-BR`.
 
+### Deprecated
+
+* `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
+
 ### Fixed
+
+* A `LANG` value with a modifier, such as `de_DE@euro`, gives its locale rather than being ignored; its codeset and modifier are dropped.
 
 * `Localize.available_locale_id?/1`, `Localize.put_supported_locales/1` and `fallback_chain/2`'s `:supported` resolve a locale as a tag, so `"en_GB"` and `:en_GB` are `:"en-GB"`. `put_supported_locales/1` refuses an entry that names no CLDR locale.
 
