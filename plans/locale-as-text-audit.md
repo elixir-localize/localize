@@ -172,7 +172,11 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Collation locale defaults** — keyed by language atoms, looked up by the tag's language and its collation chain's ids. 2026-11-28.
 
-* [ ] **Inflection** — validate at entry, thread the tag, key data by language atom; and `mix localize.download_inflection`.
+* [x] **Inflection: language rules** — Turkish and Azeri casing, Turkish final vowels, the French initial h and singular-after-numeral languages match language atoms. 2026-11-28.
+
+* [ ] **Inflection: data tables** — `Quantify`, its numeral rules, `ConceptList` and `PronounConcept` key factories and fallbacks by atoms or subtag tuples, not `"ru"` or `"zh_HK"`.
+
+* [ ] **Inflection: the hub** — `Inflection.Locale` resolves on tags (`normalize/1`, `upstream_fallback/1`, `language/1` and the `@supported` strings go), and `mix localize.download_inflection` compares language atoms.
 
 * [x] **Day periods** — `SupplementalData.day_period_rules/1` finds a locale's rules along its plurals-component chain by `cldr_locale_id`; `es-CO` and `hi-Latn` now take their own CLDR rules. 2026-11-28.
 

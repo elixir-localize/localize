@@ -52,9 +52,7 @@ defmodule Localize.Unit.Inflection do
   # directly.
   @sentinel "\uE000"
 
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
-  @singular_after_numeral ~w(az hu kk tr)
+  @singular_after_numeral [:az, :hu, :kk, :tr]
 
   @doc """
   Attempts to synthesize a unit pattern for a grammatical case the
@@ -274,11 +272,10 @@ defmodule Localize.Unit.Inflection do
   defp single_word?(text), do: not String.contains?(text, [" ", "\u00A0"])
 
   defp inflect_text(text, locale, grammatical_case, plural, mode) do
-    internal = InflectionLocale.normalize(locale)
     guess? = mode == :always
 
     rendered =
-      if singular_after_numeral?(internal) do
+      if singular_after_numeral?(locale) do
         direct_noun(text, locale, grammatical_case, guess?)
       else
         quantified_noun(text, locale, grammatical_case, plural, guess?)
@@ -302,9 +299,12 @@ defmodule Localize.Unit.Inflection do
     end
   end
 
-  defp singular_after_numeral?(internal) do
-    internal in @singular_after_numeral or
-      InflectionLocale.language(internal) in @singular_after_numeral
+  # Decided on the locale's language subtag.
+  defp singular_after_numeral?(locale) do
+    case Localize.validate_locale(locale) do
+      {:ok, %Localize.LanguageTag{language: language}} -> language in @singular_after_numeral
+      {:error, _exception} -> false
+    end
   end
 
   # Joins that do not produce "number space noun" (the Arabic dual

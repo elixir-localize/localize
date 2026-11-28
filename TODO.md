@@ -4,6 +4,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **Name a locale in its own language when it is not a supported locale** — `Localize.Locale.LocaleDisplay.display_name("fa", locale: "fa")` returns "Persian", not "فارسی", where `fa` is not in `:supported_locales`, even after `Localize.Locale.load_and_store(:fa)` and with a `LanguageTag.new/1` tag whose `cldr_locale_id` is `:fa`: the display locale is negotiated against the supported list. A language switcher lists languages a site publishes in (kept as data) and must name each in itself, so `localize_web`'s `LanguageSwitcher` names them in the default language. Found from localize_web (Mishka gap 30), 2026-11-28.
+
 * [ ] **Canonicalize a `-t-` extension's language when it is parsed** — `Localize.LanguageTag.T` keeps its tlang tokenized, with lowercased string subtags and a numeric region as an integer, so `LocaleDisplay.T` recases script and region by hand and `LanguageTag.canonicalize/1` refuses it. Found 2026-11-28 fixing locale display names.
 
 * [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).

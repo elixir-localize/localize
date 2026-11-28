@@ -59,14 +59,9 @@ defmodule Localize.Inflection.PhraseProperties do
     stripped = String.replace(phrase, ~r/(?!&)[\p{P}\p{S}]/u, "")
 
     # Turkish uses the plain vowel set; other languages also count
-    # a final y as vocalic.
-    # Known defect, plans/locale-as-text-audit.md: Inflection.
-    # credo:disable-for-lines:2 Localize.Credo.LocaleAsText
-    vowels =
-      case Atom.to_string(locale) do
-        "tr" <> _rest -> @default_vowels
-        _other -> [?y | @default_vowels]
-      end
+    # a final y as vocalic. The locale is the language atom the
+    # inflection data is keyed by.
+    vowels = final_vowels(locale)
 
     case dictionary_sound(locale, stripped, "vowel-end", "consonant-end") do
       :vowel -> true
@@ -131,13 +126,20 @@ defmodule Localize.Inflection.PhraseProperties do
 
   defp sound_of(_mask, _vowel, _consonant), do: :unknown
 
-  defp vowels(locale) do
-    # Known defect, plans/locale-as-text-audit.md: Inflection.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    case Atom.to_string(locale) do
-      "fr" <> _rest -> [?h | @default_vowels]
-      _other -> @default_vowels
-    end
+  defp vowels(:fr) do
+    [?h | @default_vowels]
+  end
+
+  defp vowels(_locale) do
+    @default_vowels
+  end
+
+  defp final_vowels(:tr) do
+    @default_vowels
+  end
+
+  defp final_vowels(_locale) do
+    [?y | @default_vowels]
   end
 
   defp first_letter_vowel?(phrase, vowels) do

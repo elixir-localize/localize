@@ -152,13 +152,12 @@ defmodule Localize.Inflection.Tokenizer do
     @word_pattern
   end
 
-  defp downcase_mode(locale) do
-    # Known defect, plans/locale-as-text-audit.md: Inflection.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    case Atom.to_string(locale) do
-      "tr" <> _rest -> :turkic
-      "az" <> _rest -> :turkic
-      _other -> :default
-    end
+  # The locale is the language atom the inflection data is keyed by.
+  defp downcase_mode(locale) when locale in [:tr, :az] do
+    :turkic
+  end
+
+  defp downcase_mode(_locale) do
+    :default
   end
 end
