@@ -176,9 +176,9 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Inflection: quantify** — `Quantify` validates its locale and keys its factories by language atom or `{language, territory}`; `Numeral` takes the language atom. 2026-11-28.
 
-* [ ] **Inflection: concept lists and pronouns** — `ConceptList` and `PronounConcept` key their factories and fallbacks by atoms or subtag tuples, not `"ar"` or `"zh_HK"`, and walk upstream's names as subtags.
+* [x] **Inflection: concept lists** — `ConceptList` validates its locale once, keeps the tag, keys its factories by language atom or `{language, territory}` and reads list patterns from the tag. 2026-11-28.
 
-* [ ] **Inflection: the hub** — `Inflection.Locale` resolves on tags (`normalize/1`, `upstream_fallback/1`, `language/1` and the `@supported` strings go), and `mix localize.download_inflection` compares language atoms.
+* [ ] **Inflection: pronouns and the hub** — `Inflection.Locale` resolves on tags (`normalize/1`, `upstream_fallback/1`, `language/1` and the `@supported` strings go), `PronounConcept` walks upstream's names as subtags with its fallbacks keyed by subtag tuples, and `mix localize.download_inflection` compares language atoms. One item, because the pronoun table walk runs through the hub's upstream names.
 
 * [x] **Day periods** — `SupplementalData.day_period_rules/1` finds a locale's rules along its plurals-component chain by `cldr_locale_id`; `es-CO` and `hi-Latn` now take their own CLDR rules. 2026-11-28.
 

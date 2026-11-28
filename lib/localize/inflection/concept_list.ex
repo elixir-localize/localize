@@ -19,8 +19,9 @@ defmodule Localize.Inflection.ConceptList do
 
   """
 
-  alias Localize.Inflection.{Concept, FeatureModel, Locale, SpeakableString}
+  alias Localize.Inflection.{Concept, FeatureModel, SpeakableString}
   alias Localize.Inflection.ConceptList.{Hebrew, Italian, Korean, Spanish}
+  alias Localize.LanguageTag
 
   defstruct [
     :locale,
@@ -40,33 +41,32 @@ defmodule Localize.Inflection.ConceptList do
   # Language-specific list behavior, applied over the CLDR-derived
   # base wiring. `custom:` selects a Conjunction module (dynamic
   # before-last); keyword entries overwrite separators with static
-  # strings. zh_HK routes to the Cantonese configuration, as in
-  # the upstream provider.
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
+  # strings. Entries are keyed by language, or by language and
+  # territory: Hong Kong Chinese routes to the Cantonese
+  # configuration, as in the upstream provider.
   @factories %{
-    "ar" => %{
+    :ar => %{
       and: [before_last: "، و", item_delimiter: "، و"],
       or: [before_last: "، أو ", item_delimiter: "، أو "]
     },
-    "es" => %{and: [custom: Spanish], or: [custom: Spanish]},
-    "he" => %{and: [custom: Hebrew], or: [before_last: " או "]},
-    "it" => %{and: [custom: Italian], or: [before_last: " o "]},
-    "ja" => %{
+    :es => %{and: [custom: Spanish], or: [custom: Spanish]},
+    :he => %{and: [custom: Hebrew], or: [before_last: " או "]},
+    :it => %{and: [custom: Italian], or: [before_last: " o "]},
+    :ja => %{
       and: [after_first: "と", item_delimiter: "、", before_last: ""],
       or: [after_first: "または", item_delimiter: "、", before_last: ""]
     },
-    "ko" => %{and: [custom: Korean], or: [before_last: "또는 "]},
-    "th" => %{
+    :ko => %{and: [custom: Korean], or: [before_last: "또는 "]},
+    :th => %{
       and: [item_delimiter: ", ", before_last: " และ "],
       or: [item_delimiter: ", ", before_last: " หรือ "]
     },
-    "tr" => %{and: [before_last: " ve "], or: [before_last: " ya da "]},
-    "yue" => %{
+    :tr => %{and: [before_last: " ve "], or: [before_last: " ya da "]},
+    :yue => %{
       and: [before_last: "同", item_delimiter: "、"],
       or: [before_last: "或", item_delimiter: "、"]
     },
-    "zh_HK" => %{
+    {:zh, :HK} => %{
       and: [before_last: "同", item_delimiter: "、"],
       or: [before_last: "或", item_delimiter: "、"]
     }
@@ -82,7 +82,7 @@ defmodule Localize.Inflection.ConceptList do
 
   ### Arguments
 
-  * `locale` is a locale atom or string, canonically BCP47.
+  * `locale` is a locale identifier or a `t:Localize.LanguageTag.t/0`.
 
   * `concepts` is a list of `Localize.Inflection.Concept` or
     nested `Localize.Inflection.ConceptList` members; nil members
@@ -90,8 +90,10 @@ defmodule Localize.Inflection.ConceptList do
 
   ### Returns
 
-  * `{:ok, list}` or `{:error, exception}` when the locale's list
-    patterns are unavailable.
+  * `{:ok, list}`, or
+
+  * `{:error, exception}` when the locale does not validate or its
+    list patterns are unavailable.
 
   ### Examples
 
@@ -123,7 +125,7 @@ defmodule Localize.Inflection.ConceptList do
 
   ### Arguments
 
-  * `locale` is a locale atom or string, canonically BCP47.
+  * `locale` is a locale identifier or a `t:Localize.LanguageTag.t/0`.
 
   * `concepts` is a list of `Localize.Inflection.Concept` or
     nested `Localize.Inflection.ConceptList` members; nil members
@@ -131,8 +133,10 @@ defmodule Localize.Inflection.ConceptList do
 
   ### Returns
 
-  * `{:ok, list}` or `{:error, exception}` when the locale's list
-    patterns are unavailable.
+  * `{:ok, list}`, or
+
+  * `{:error, exception}` when the locale does not validate or its
+    list patterns are unavailable.
 
   ### Examples
 
@@ -159,7 +163,7 @@ defmodule Localize.Inflection.ConceptList do
 
   ### Arguments
 
-  * `locale` is a locale atom or string, canonically BCP47.
+  * `locale` is a locale identifier or a `t:Localize.LanguageTag.t/0`.
 
   * `concepts` is a list of `Localize.Inflection.Concept` or
     nested `Localize.Inflection.ConceptList` members; nil members
@@ -167,8 +171,10 @@ defmodule Localize.Inflection.ConceptList do
 
   ### Returns
 
-  * `{:ok, list}` or `{:error, exception}` when a member is not a
-    concept.
+  * `{:ok, list}`, or
+
+  * `{:error, exception}` when the locale does not validate or a
+    member is not a concept.
 
   ### Examples
 
@@ -183,23 +189,23 @@ defmodule Localize.Inflection.ConceptList do
 
   """
   def plain_list(locale, concepts) when is_locale(locale) and is_list(concepts) do
-    with :ok <- validate_members(concepts) do
-      {:ok,
-       %__MODULE__{locale: Locale.normalize(locale), concepts: Enum.reject(concepts, &is_nil/1)}}
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         :ok <- validate_members(concepts) do
+      {:ok, %__MODULE__{locale: language_tag, concepts: Enum.reject(concepts, &is_nil/1)}}
     end
   end
 
   def plain_list(locale, concepts), do: invalid_list_arguments(locale, concepts)
 
   defp build(locale, concepts, kind, style) do
-    with :ok <- validate_members(concepts) do
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         :ok <- validate_members(concepts) do
       concepts = Enum.reject(concepts, &is_nil/1)
-      internal = Locale.normalize(locale)
-      customization = customization(internal, kind)
+      customization = customization(language_tag, kind)
 
       case Keyword.get(customization, :custom) do
-        nil -> base_list(locale, internal, concepts, style, customization)
-        custom -> {:ok, custom_list(internal, concepts, kind, custom)}
+        nil -> base_list(language_tag, concepts, style, customization)
+        custom -> {:ok, custom_list(language_tag, concepts, kind, custom)}
       end
     end
   end
@@ -223,9 +229,9 @@ defmodule Localize.Inflection.ConceptList do
 
   # Custom conjunction classes bypass the CLDR wiring: a plain
   # ", " delimiter and a dynamic before-last, for every size.
-  defp custom_list(internal, concepts, kind, custom) do
+  defp custom_list(language_tag, concepts, kind, custom) do
     %__MODULE__{
-      locale: internal,
+      locale: language_tag,
       concepts: concepts,
       item_delimiter: ", ",
       conjunction: custom,
@@ -233,14 +239,14 @@ defmodule Localize.Inflection.ConceptList do
     }
   end
 
-  defp base_list(locale, internal, concepts, style, customization) do
-    with {:ok, separators} <- separators(locale, style) do
+  defp base_list(language_tag, concepts, style, customization) do
+    with {:ok, separators} <- separators(language_tag, style) do
       base =
         if match?([_, _], concepts) do
-          %__MODULE__{locale: internal, concepts: concepts, before_last: separators.two}
+          %__MODULE__{locale: language_tag, concepts: concepts, before_last: separators.two}
         else
           %__MODULE__{
-            locale: internal,
+            locale: language_tag,
             concepts: concepts,
             item_delimiter: separators.delimiter,
             before_last: separators.before_last
@@ -251,9 +257,9 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  defp customization(internal, kind) do
+  defp customization(%LanguageTag{language: language, territory: territory}, kind) do
     configuration =
-      Map.get(@factories, internal) || Map.get(@factories, Locale.language(internal)) || %{}
+      Map.get(@factories, {language, territory}) || Map.get(@factories, language) || %{}
 
     Map.get(configuration, kind, [])
   end
@@ -269,9 +275,9 @@ defmodule Localize.Inflection.ConceptList do
   # start pattern (the upstream model applies it to middle gaps
   # too) and the before-last conjunction from the end pattern, with
   # non-breaking spaces replaced by regular spaces.
-  defp separators(locale, style) do
-    with {:ok, patterns} <- Localize.List.list_patterns_for(list_pattern_locale(locale)),
-         {:ok, pattern} <- styled_pattern(patterns, style, locale) do
+  defp separators(language_tag, style) do
+    with {:ok, patterns} <- Localize.List.list_patterns_for(language_tag),
+         {:ok, pattern} <- styled_pattern(patterns, style, language_tag) do
       {:ok,
        %{
          two: pattern_separator(Map.fetch!(pattern, :two)),
@@ -283,17 +289,15 @@ defmodule Localize.Inflection.ConceptList do
 
   # A locale with list patterns but not this style of them cannot write a
   # list of concepts in it.
-  defp styled_pattern(patterns, style, locale) do
+  defp styled_pattern(patterns, style, language_tag) do
     case patterns do
-      %{^style => pattern} -> {:ok, pattern}
-      %{} -> {:error, Localize.InflectionNotSupportedError.exception(locale: locale)}
-    end
-  end
+      %{^style => pattern} ->
+        {:ok, pattern}
 
-  defp list_pattern_locale(locale) do
-    # Known defect, plans/locale-as-text-audit.md: Inflection.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    locale |> to_string() |> String.replace("_", "-")
+      %{} ->
+        {:error,
+         Localize.InflectionNotSupportedError.exception(locale: language_tag.canonical_locale_id)}
+    end
   end
 
   defp pattern_separator([0 | tokens]) do
