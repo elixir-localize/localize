@@ -4,6 +4,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **Build structs with `struct/2`, never a literal** — `Localize.Credo.StructLiteral` reports 218 struct literals outside patterns (73 in `lib`, 145 in `test`), including a hand-built root tag in the parent walk. Sites and order in [plans/struct-literals.md](plans/struct-literals.md).
+
 * [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).
 
 * [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
