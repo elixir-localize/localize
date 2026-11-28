@@ -573,7 +573,7 @@ defmodule Localize.Inflection.Synthesizer.Nl do
       end
 
     Articles.add_definiteness(
-      %DisplayValue{display_string: display_string, constraints: constraints},
+      DisplayValue.new(display_string, constraints),
       constraints,
       Articles.article_prefixes(@locale, ["de"]),
       Articles.article_prefixes(@locale, ["indefArticle"]),

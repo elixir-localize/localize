@@ -260,7 +260,7 @@ defmodule Localize.Inflection.Synthesizer.Es do
         display_string = reattach_article(display_string, value_constraints, article)
 
         add_definiteness(
-          %DisplayValue{display_string: display_string, constraints: value_constraints},
+          DisplayValue.new(display_string, value_constraints),
           constraints
         )
     end
@@ -298,7 +298,7 @@ defmodule Localize.Inflection.Synthesizer.Es do
     result =
       article_lookup(
         feature,
-        %DisplayValue{display_string: display_string, constraints: merged},
+        DisplayValue.new(display_string, merged),
         true
       )
 

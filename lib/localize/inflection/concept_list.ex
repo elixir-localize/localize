@@ -191,7 +191,7 @@ defmodule Localize.Inflection.ConceptList do
   def plain_list(locale, concepts) when is_locale(locale) and is_list(concepts) do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          :ok <- validate_members(concepts) do
-      {:ok, %__MODULE__{locale: language_tag, concepts: Enum.reject(concepts, &is_nil/1)}}
+      {:ok, struct!(__MODULE__, locale: language_tag, concepts: Enum.reject(concepts, &is_nil/1))}
     end
   end
 
@@ -230,27 +230,31 @@ defmodule Localize.Inflection.ConceptList do
   # Custom conjunction classes bypass the CLDR wiring: a plain
   # ", " delimiter and a dynamic before-last, for every size.
   defp custom_list(language_tag, concepts, kind, custom) do
-    %__MODULE__{
+    struct!(__MODULE__,
       locale: language_tag,
       concepts: concepts,
       item_delimiter: ", ",
       conjunction: custom,
       conjunction_kind: kind
-    }
+    )
   end
 
   defp base_list(language_tag, concepts, style, customization) do
     with {:ok, separators} <- separators(language_tag, style) do
       base =
         if match?([_, _], concepts) do
-          %__MODULE__{locale: language_tag, concepts: concepts, before_last: separators.two}
+          struct!(__MODULE__,
+            locale: language_tag,
+            concepts: concepts,
+            before_last: separators.two
+          )
         else
-          %__MODULE__{
+          struct!(__MODULE__,
             locale: language_tag,
             concepts: concepts,
             item_delimiter: separators.delimiter,
             before_last: separators.before_last
-          }
+          )
         end
 
       {:ok, apply_customization(base, customization)}

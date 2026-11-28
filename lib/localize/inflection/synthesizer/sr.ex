@@ -73,7 +73,7 @@ defmodule Localize.Inflection.Synthesizer.Sr do
           display_string
       end
 
-    %DisplayValue{display_string: display_string, constraints: constraints}
+    DisplayValue.new(display_string, constraints)
   end
 
   defp inflect_from_dictionary(constraints, lemma) do

@@ -79,7 +79,7 @@ defmodule Localize.Inflection.Lexicon do
     {keys, blocks} = build_keys(entries)
     {values, value_offsets} = build_values(value_list, mask_width, index_width)
 
-    %__MODULE__{
+    struct!(__MODULE__,
       keys: keys,
       blocks: blocks,
       values: values,
@@ -91,7 +91,7 @@ defmodule Localize.Inflection.Lexicon do
       index_width: index_width,
       value_width: value_width,
       block_size: @block_size
-    }
+    )
   end
 
   @doc """

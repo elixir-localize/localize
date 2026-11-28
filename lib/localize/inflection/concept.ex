@@ -110,7 +110,7 @@ defmodule Localize.Inflection.Concept do
          {:ok, locale} <- Locale.resolve(locale),
          :ok <- Data.ensure_loaded(locale),
          {:ok, display_data} <- display_data(locale, Keyword.get(options, :display_data, [])),
-         concept = %__MODULE__{locale: locale, value: value, display_data: display_data},
+         concept = struct!(__MODULE__, locale: locale, value: value, display_data: display_data),
          {:ok, concept} <- validate(concept, initial, :initial) do
       validate(concept, constraints, :constraints)
     end

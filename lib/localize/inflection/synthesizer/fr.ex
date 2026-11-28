@@ -319,7 +319,7 @@ defmodule Localize.Inflection.Synthesizer.Fr do
 
       {:ok, display_string} ->
         add_definiteness(
-          %DisplayValue{display_string: display_string, constraints: value_constraints},
+          DisplayValue.new(display_string, value_constraints),
           constraints
         )
     end

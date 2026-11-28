@@ -231,10 +231,7 @@ defmodule Localize.Inflection.Synthesizer.Pl do
       |> inflected_string(constraints, guess?)
       |> prepend_preposition(constraints)
 
-    %DisplayValue{
-      display_string: display_string,
-      constraints: Map.merge(display_value.constraints, constraints)
-    }
+    DisplayValue.new(display_string, Map.merge(display_value.constraints, constraints))
   end
 
   defp inflected_string(display_string, constraints, _guess?) when map_size(constraints) == 0 do

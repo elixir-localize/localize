@@ -98,11 +98,11 @@ defmodule Localize.Inflection.Synthesizer.Hi do
 
     case result do
       {:ok, inflected} ->
-        %DisplayValue{display_string: inflected, constraints: value_constraints}
+        DisplayValue.new(inflected, value_constraints)
 
       :error ->
         if guess? do
-          %DisplayValue{display_string: display_string, constraints: value_constraints}
+          DisplayValue.new(display_string, value_constraints)
         else
           nil
         end

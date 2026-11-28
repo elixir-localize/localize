@@ -156,7 +156,7 @@ defmodule Localize.Inflection.Synthesizer.He do
         definiteness -> apply_definiteness(display_string, definiteness)
       end
 
-    %DisplayValue{display_string: display_string, constraints: constraints}
+    DisplayValue.new(display_string, constraints)
   end
 
   defp inflect_display_string(display_string, count, gender, person, disambiguation) do

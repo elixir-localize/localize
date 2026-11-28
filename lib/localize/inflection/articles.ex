@@ -130,7 +130,7 @@ defmodule Localize.Inflection.Articles do
         stripped =
           strip_prefix(display_value.display_string, max(definite_length, indefinite_length))
 
-        base = %DisplayValue{display_string: stripped, constraints: display_value.constraints}
+        base = DisplayValue.new(stripped, display_value.constraints)
 
         cond do
           definite_length <= 0 and definiteness == "definite" ->
@@ -180,7 +180,7 @@ defmodule Localize.Inflection.Articles do
 
       if length > 0 do
         stripped = strip_prefix(display_value.display_string, length)
-        base = %DisplayValue{display_string: stripped, constraints: display_value.constraints}
+        base = DisplayValue.new(stripped, display_value.constraints)
         apply_article(display_value, base, constraints, article_fn)
       else
         display_value

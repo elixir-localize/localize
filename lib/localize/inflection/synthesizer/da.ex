@@ -148,14 +148,14 @@ defmodule Localize.Inflection.Synthesizer.Da do
           end
 
         add_definiteness(
-          %DisplayValue{display_string: display_string, constraints: value_constraints},
+          DisplayValue.new(display_string, value_constraints),
           value_constraints
         )
       else
-        %DisplayValue{display_string: display_string, constraints: constraints}
+        DisplayValue.new(display_string, constraints)
       end
     else
-      %DisplayValue{display_string: display_string, constraints: constraints}
+      DisplayValue.new(display_string, constraints)
     end
   end
 

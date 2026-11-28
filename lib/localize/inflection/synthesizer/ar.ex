@@ -297,7 +297,7 @@ defmodule Localize.Inflection.Synthesizer.Ar do
           display_string
         end
 
-      %DisplayValue{display_string: display_string, constraints: constraints}
+      DisplayValue.new(display_string, constraints)
     else
       inflection =
         if definiteness == "definite" and
@@ -307,7 +307,7 @@ defmodule Localize.Inflection.Synthesizer.Ar do
           inflection
         end
 
-      %DisplayValue{display_string: inflection, constraints: constraints}
+      DisplayValue.new(inflection, constraints)
     end
   end
 

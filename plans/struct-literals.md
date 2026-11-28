@@ -8,7 +8,7 @@ Rule 15 of the system `CLAUDE.md`: a struct is built with `struct/2`, `struct!/2
 
 * [x] **`Localize.LanguageTag` sites** — the hand-built root in `Inheritance` and the rewritten parents went with the parent walk on subtags, and the interpreter's `LanguageTag.U` with `put_locale_keyword/3`. 2026-11-29.
 
-* [ ] **`lib` inflection, 44 sites** — almost all `%DisplayValue{}` in the synthesizers and displays; one constructor on `DisplayValue` built with `struct!/2`, and `Concept`, `ConceptList`, `PronounConcept` and `Lexicon` build their own with `struct!/2`.
+* [x] **`lib` inflection, 44 sites** — the synthesizers and displays build with `DisplayValue.new/2`, whose own two literals and those of `Concept`, `ConceptList`, `PronounConcept` and `Lexicon` are `struct!/2`; the check finds none left in inflection. 2026-11-29.
 
 * [ ] **`lib` number, 8 sites** — `Decimal.new/3` for the four `%Decimal{}` in the plural rules and `Utils.Digits`, `struct!/2` for `Meta`, `Lexicon` and `Rbnf.Processor`'s `Rule`.
 

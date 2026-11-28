@@ -72,7 +72,7 @@ defmodule Localize.Inflection.PrefixedDisplay do
         display_string
       end
 
-    %DisplayValue{display_string: display_string, constraints: value_constraints}
+    DisplayValue.new(display_string, value_constraints)
   end
 
   defp inflect_word(locale, word, constraint_values, disambiguation, options) do

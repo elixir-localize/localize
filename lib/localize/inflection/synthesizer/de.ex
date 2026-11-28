@@ -444,7 +444,7 @@ defmodule Localize.Inflection.Synthesizer.De do
 
       {:ok, display_string} when display_string != "" ->
         add_definiteness(
-          %DisplayValue{display_string: display_string, constraints: constraints},
+          DisplayValue.new(display_string, constraints),
           constraints
         )
 
@@ -514,7 +514,7 @@ defmodule Localize.Inflection.Synthesizer.De do
 
       cond do
         exact ->
-          %DisplayValue{display_string: exact.display_string, constraints: exact.constraints}
+          DisplayValue.new(exact.display_string, exact.constraints)
 
         stemmed ->
           stem =
@@ -525,7 +525,7 @@ defmodule Localize.Inflection.Synthesizer.De do
 
           result = declension_adjective(stem, constraints, gender)
           form_constraints = Map.merge(constraints, stemmed.constraints)
-          %DisplayValue{display_string: result, constraints: form_constraints}
+          DisplayValue.new(result, form_constraints)
 
         true ->
           nil

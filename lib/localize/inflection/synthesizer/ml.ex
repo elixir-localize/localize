@@ -134,7 +134,7 @@ defmodule Localize.Inflection.Synthesizer.Ml do
     if map_size(constraints) == 0 or
          not Regex.match?(~r/\p{Malayalam}/u, display_string) or
          Regex.match?(~r/[\p{Latin}\p{Nd}\p{P}]/u, display_string) do
-      %DisplayValue{display_string: display_string, constraints: constraints}
+      DisplayValue.new(display_string, constraints)
     else
       constraint_values = build_constraint_values(constraints)
       inflected = inflect_phrase(display_string, constraint_values, guess?)
@@ -142,7 +142,7 @@ defmodule Localize.Inflection.Synthesizer.Ml do
       # An unchanged result means no display value, even with
       # guessing enabled.
       if inflected != "" and inflected != display_string do
-        %DisplayValue{display_string: inflected, constraints: constraints}
+        DisplayValue.new(inflected, constraints)
       else
         nil
       end

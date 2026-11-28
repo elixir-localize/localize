@@ -147,7 +147,7 @@ defmodule Localize.Inflection.Synthesizer.Sv do
         inflect_token_chain(display_string, constraints)
       end
 
-    %DisplayValue{display_string: display_string, constraints: constraints}
+    DisplayValue.new(display_string, constraints)
   end
 
   defp inflect_token_chain(display_string, constraints) do

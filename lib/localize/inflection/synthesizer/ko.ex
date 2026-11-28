@@ -74,13 +74,13 @@ defmodule Localize.Inflection.Synthesizer.Ko do
     case Map.get(@particles, particle_key) do
       {_set, _vowel, _consonant} = particle when display_string != "" ->
         case switch_particle(display_string, particle, guess?) do
-          {:ok, switched} -> %DisplayValue{display_string: switched, constraints: constraints}
+          {:ok, switched} -> DisplayValue.new(switched, constraints)
           :error -> nil
         end
 
       _no_particle ->
         if guess? do
-          %DisplayValue{display_string: display_string, constraints: constraints}
+          DisplayValue.new(display_string, constraints)
         else
           nil
         end

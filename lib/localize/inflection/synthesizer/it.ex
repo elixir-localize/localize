@@ -398,7 +398,7 @@ defmodule Localize.Inflection.Synthesizer.It do
 
       {:ok, display_string} ->
         Articles.update_definiteness(
-          %DisplayValue{display_string: display_string, constraints: value_constraints},
+          DisplayValue.new(display_string, value_constraints),
           value_constraints,
           Articles.article_prefixes(@locale, ["defArticle"]),
           Articles.article_prefixes(@locale, ["indefArticle"]),

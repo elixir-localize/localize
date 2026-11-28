@@ -213,7 +213,7 @@ defmodule Localize.Inflection.Synthesizer.Ru do
 
       case inflected do
         "" -> display_value
-        result -> %DisplayValue{display_string: result, constraints: constraints}
+        result -> DisplayValue.new(result, constraints)
       end
     end
   end

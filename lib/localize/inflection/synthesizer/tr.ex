@@ -100,10 +100,7 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   defp inflected_display(display_value, constraints) do
     display_string = display_value.display_string
 
-    %DisplayValue{
-      display_string: inflect(display_string, constraints),
-      constraints: constraints
-    }
+    DisplayValue.new(inflect(display_string, constraints), constraints)
   end
 
   defp inflect(display_string, constraints) do

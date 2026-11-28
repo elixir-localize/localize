@@ -121,13 +121,14 @@ defmodule Localize.Inflection.PronounConcept do
            Feature.constraints(Keyword.get(options, :default_constraints, %{})),
          {:ok, model_locale} <- resolve_model_locale(locale),
          {:ok, table_locale, table_entries} <- entries_for(model_locale, locale) do
-      concept = %__MODULE__{
-        locale: model_locale,
-        table_locale: table_locale,
-        entries: custom ++ table_entries,
-        custom_count: length(custom),
-        default_constraints: default_constraints
-      }
+      concept =
+        struct!(__MODULE__,
+          locale: model_locale,
+          table_locale: table_locale,
+          entries: custom ++ table_entries,
+          custom_count: length(custom),
+          default_constraints: default_constraints
+        )
 
       case initial_pronoun do
         nil -> {:ok, concept}

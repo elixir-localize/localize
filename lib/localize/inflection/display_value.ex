@@ -29,7 +29,7 @@ defmodule Localize.Inflection.DisplayValue do
         constraints
       end
 
-    %__MODULE__{display_string: print, constraints: constraints}
+    struct!(__MODULE__, display_string: print, constraints: constraints)
   end
 
   @doc """
@@ -67,6 +67,6 @@ defmodule Localize.Inflection.DisplayValue do
         Map.delete(display_value.constraints, @speak)
       end
 
-    %__MODULE__{display_string: print, constraints: constraints}
+    struct!(__MODULE__, display_string: print, constraints: constraints)
   end
 end

@@ -136,9 +136,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
       end
 
     if inflected == "" do
-      %DisplayValue{display_string: display_string, constraints: constraints}
+      DisplayValue.new(display_string, constraints)
     else
-      %DisplayValue{display_string: inflected, constraints: constraints}
+      DisplayValue.new(inflected, constraints)
     end
   end
 
