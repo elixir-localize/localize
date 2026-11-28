@@ -569,12 +569,47 @@ defmodule Localize.LanguageTag do
     %{language_tag | matched_locale_id: locale_id}
   end
 
-  @doc false
-  # The subtags of a tag as they were asked for, canonicalized but not
-  # maximized, as `subtags_key/1` shapes them: `fr-CA` is
-  # `{:fr, nil, :CA, []}`, where its fields hold the maximized `fr-Latn-CA`.
-  # They are read from the tag's `canonical_locale_id`, which keeps the
-  # request.
+  @doc """
+  Returns the subtags of a language tag as they were asked for.
+
+  A tag made by `new/1` or `Localize.validate_locale/1` holds its subtags
+  maximized by likely subtags: `fr-CA` is `fr-Latn-CA` in its fields. The
+  subtags as requested are those of its canonical locale identifier,
+  aliases replaced but nothing added, so a validated `zh-TW` is
+  `{:zh, nil, :TW, []}` and a validated `und` is the root, although its
+  fields name English. Extensions are not part of the result.
+
+  ### Arguments
+
+  * `language_tag` is a `t:Localize.LanguageTag.t/0`, as `new/1`,
+    `parse/1` or `Localize.validate_locale/1` return it.
+
+  ### Returns
+
+  * `{:ok, {language, script, territory, variants}}`: the language, script
+    and territory atoms, `nil` for a script or territory the request did
+    not name, and the variants as a list of strings, or
+
+  * `{:error, exception}` when the tag carries no locale identifier at
+    all, which no constructor makes.
+
+  ### Examples
+
+      iex> {:ok, tag} = Localize.validate_locale("fr-CA")
+      iex> Localize.LanguageTag.requested_subtags(tag)
+      {:ok, {:fr, nil, :CA, []}}
+      iex> {tag.language, tag.script, tag.territory}
+      {:fr, :Latn, :CA}
+
+      iex> {:ok, tag} = Localize.validate_locale("iw")
+      iex> Localize.LanguageTag.requested_subtags(tag)
+      {:ok, {:he, nil, nil, []}}
+
+      iex> {:ok, parsed} = Localize.LanguageTag.parse("zh-TW")
+      iex> Localize.LanguageTag.requested_subtags(parsed)
+      {:ok, {:zh, nil, :TW, []}}
+
+  """
   @spec requested_subtags(t()) ::
           {:ok, {atom(), atom() | nil, atom() | nil, [String.t()]}} | {:error, Exception.t()}
   def requested_subtags(%__MODULE__{canonical_locale_id: canonical_locale_id})
@@ -582,6 +617,15 @@ defmodule Localize.LanguageTag do
     with {:ok, requested} <- parse(canonical_locale_id) do
       {:ok, subtags_key(requested)}
     end
+  end
+
+  # A parsed tag is not yet canonicalized: its fields are the subtags it
+  # was asked for.
+  def requested_subtags(
+        %__MODULE__{canonical_locale_id: nil, requested_locale_id: requested} = tag
+      )
+      when is_binary(requested) do
+    {:ok, subtags_key(tag)}
   end
 
   def requested_subtags(language_tag) do

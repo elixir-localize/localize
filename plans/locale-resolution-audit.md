@@ -68,4 +68,4 @@ The subtags of a tag as requested (canonical, not maximized) are read by re-pars
 
 * [x] **Subdivision display names** through `Localize.Locale.display_locale/1`, tested. 2026-11-29.
 
-* [x] **The requested-subtags copies** replaced by `LanguageTag.requested_subtags/1` in `Language`, `Calendar`, `Inflection.Locale` and `LocaleDisplay`; `Inheritance`'s went with the parent walk. `Locale.written_subtags/1` stays: it reads `:supported_locales` entries before validation can run. Still hidden; making it public is open. 2026-11-29.
+* [x] **The requested-subtags copies** replaced by `LanguageTag.requested_subtags/1` in `Language`, `Calendar`, `Inflection.Locale` and `LocaleDisplay`; `Inheritance`'s went with the parent walk. `Locale.written_subtags/1` stays: it reads `:supported_locales` entries before validation can run. Public since 2026-11-29 (user), with a parsed tag returning its own subtags. 2026-11-29.

@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+* `Localize.LanguageTag.requested_subtags/1` returns a tag's subtags as they were asked for, canonicalized but not maximized: a validated `fr-CA` is `{:fr, nil, :CA, []}` where its fields hold `fr-Latn-CA`.
+
 * `Localize.LanguageTag` carries `resolved_locale_id`, the CLDR locale a request resolves to whatever locales are configured, beside `matched_locale_id`.
 
 * `use Localize.Gettext.Interpolation, bidi: :none` defines an interpolation module with its own bidi strategy, for a Gettext backend's `:interpolation` option.

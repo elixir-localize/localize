@@ -234,6 +234,36 @@ defmodule Localize.LanguageTagTest do
     end
   end
 
+  describe "requested_subtags/1" do
+    # Expected values are the subtags of each request as TR35 canonicalizes
+    # it: `iw` is the deprecated code for `he`, and `sh` is `sr-Latn`.
+    test "reads the request, not the maximized fields" do
+      for {locale, requested} <- [
+            {"fr-CA", {:fr, nil, :CA, []}},
+            {"zh-TW", {:zh, nil, :TW, []}},
+            {"sh", {:sr, :Latn, nil, []}},
+            {"und", {:und, nil, nil, []}},
+            {"en-US-u-ca-buddhist", {:en, nil, :US, []}},
+            {"be-Cyrl-BY-tarask", {:be, :Cyrl, :BY, ["tarask"]}}
+          ] do
+        {:ok, tag} = Localize.validate_locale(locale)
+        assert {locale, LanguageTag.requested_subtags(tag)} == {locale, {:ok, requested}}
+      end
+    end
+
+    test "reads a parsed tag's own subtags" do
+      {:ok, parsed} = LanguageTag.parse("fr-CA")
+      assert LanguageTag.requested_subtags(parsed) == {:ok, {:fr, nil, :CA, []}}
+    end
+
+    test "is an error for a struct that carries no locale identifier" do
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               LanguageTag.requested_subtags(struct!(LanguageTag, language: :en))
+
+      assert {:error, %Localize.InvalidLocaleError{}} = LanguageTag.requested_subtags(:en)
+    end
+  end
+
   describe "new/1" do
     test "fully resolves a simple language tag" do
       {:ok, tag} = LanguageTag.new("en")
