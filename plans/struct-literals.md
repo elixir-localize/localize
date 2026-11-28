@@ -2,13 +2,17 @@
 
 **Status:** in progress, 2026-11-29
 
-Rule 15 of the system `CLAUDE.md`: a struct is built with `struct/2`, `struct!/2` or its module's constructor, and `%Module{…}` appears only in a pattern. `Localize.Credo.StructLiteral` (`credo/checks/struct_literal.ex`) reports every literal outside a pattern; it found 218 on 2026-11-29, 73 in `lib` and 145 in `test`, and joins `mix credo --strict` in `.credo.exs` once they are fixed. `struct!/2` costs about 130 ns more than a literal, which no call site notices.
+Rule 15 of the system `CLAUDE.md`: a struct is built with `struct/2`, `struct!/2` or its module's constructor, and `%Module{…}` appears only in a pattern. `Localize.Credo.StructLiteral` (`credo/checks/struct_literal.ex`) reports every literal outside a pattern; it found 218 on 2026-11-29, 73 in `lib` and 145 in `test`; 216 after the parent walk and the mutation work (71 and 145), and joins `mix credo --strict` in `.credo.exs` once they are fixed. `struct!/2` costs about 130 ns more than a literal, which no call site notices.
 
 ## Tasks
 
-* [ ] **`Localize.LanguageTag` sites** — `lib/localize/locale/inheritance.ex:328` builds the root tag by hand, and `truncated/1` there makes each parent by rewriting a tag's fields; `lib/localize/message/interpreter.ex:2458` builds a `Localize.LanguageTag.U`. Part of the locale re-audit: the parent walk moves onto subtags and every tag comes from a constructor.
+* [x] **`Localize.LanguageTag` sites** — the hand-built root in `Inheritance` and the rewritten parents went with the parent walk on subtags, and the interpreter's `LanguageTag.U` with `put_locale_keyword/3`. 2026-11-29.
 
-* [ ] **`lib`, the remaining 71 sites** — each module's own structs by `struct!/2`, `Decimal` by `Decimal.new/3`, `NaiveDateTime` by `NaiveDateTime.new/7`; one module group per commit.
+* [ ] **`lib` inflection, 44 sites** — almost all `%DisplayValue{}` in the synthesizers and displays; one constructor on `DisplayValue` built with `struct!/2`, and `Concept`, `ConceptList`, `PronounConcept` and `Lexicon` build their own with `struct!/2`.
+
+* [ ] **`lib` number, 8 sites** — `Decimal.new/3` for the four `%Decimal{}` in the plural rules and `Utils.Digits`, `struct!/2` for `Meta`, `Lexicon` and `Rbnf.Processor`'s `Rule`.
+
+* [ ] **`lib` the rest, 19 sites** — `Unit`, `Duration`, `List.Pattern`, `Collation`, `DateTime`, `Message`, `Gettext.Migration` and `Utils`; `NaiveDateTime.new/7` where it is the standard library's.
 
 * [ ] **`test`, 145 sites** — fixtures built by constructors; a test that corrupts a struct to prove nothing raises says so where it does.
 

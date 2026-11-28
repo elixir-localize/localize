@@ -6,8 +6,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Build structs with `struct/2`, never a literal** — `Localize.Credo.StructLiteral` reports 218 struct literals outside patterns (73 in `lib`, 145 in `test`), including a hand-built root tag in the parent walk. Sites and order in [plans/struct-literals.md](plans/struct-literals.md).
 
-* [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).
-
 * [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
@@ -73,6 +71,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Locales handled as text** — every `localize` site fixed and `Localize.Credo.LocaleAsText` clean; the re-audit carried it to tag construction, mutation and resolution ([plans/locale-resolution-audit.md](plans/locale-resolution-audit.md)). Sibling libraries track their own. 2026-11-29.
 
 * [x] **Read a `-t-` extension's language into a tag when it is parsed** — the grammar's fields go through the same path as every tag, so the source language is a parsed tag asked with the text the extension gave, and resolved by the constructor's steps; the partial struct and the `[tokenized]` state are gone. 2026-11-29.
 

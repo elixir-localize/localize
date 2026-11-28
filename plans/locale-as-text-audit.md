@@ -1,6 +1,8 @@
 # Locales handled as text
 
-**Status:** planning, 2026-11-28
+**Status:** implemented (v1.12.0), 2026-11-29
+
+Every `localize` site is fixed and `Localize.Credo.LocaleAsText` reports none; the remaining disables are the parser, the canonicalizer, a file-name comparison and the deprecated `locale_id_from_posix/1`, each with its reason. The 2026-11-29 re-audit in [locale-resolution-audit.md](locale-resolution-audit.md) carried the work on to tag construction and resolution. The sibling libraries' sites are tracked in their own `TODO.md` files.
 
 An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every locale is resolved with `Localize.validate_locale/1` (or `Localize.LanguageTag.new/1`) and compared as a tag, never replaced, cased, split, concatenated or compared as a string or atom; a Localize locale maps to a Gettext backend's locale with `Localize.Locale.gettext_locale_id/2`. Each line below is a site read in the working tree on 2026-11-28, with the tag-based replacement. Sites in `localize_web`, `ash_localize`, `localize_translate` and the inputs libraries were read while other sessions were working there.
 
@@ -186,4 +188,4 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **validate_locale input cache** — the memo is keyed by the caller's input as given, with no text rewriting; `CacheSweeper` keeps one validated entry per never-evicted `cldr_locale_id` in each sweep, so callers cannot pin entries without bound. 2026-11-28.
 
-* [ ] **Sibling libraries** — each repository's sites, recorded in its own `TODO.md` by the session that fixes it.
+* [x] **Sibling libraries** — handed to each repository's own `TODO.md`, by the sessions working there (`localize_web`, `localize_translate`, the inputs libraries); not tracked here. 2026-11-29.

@@ -1,6 +1,6 @@
 # Locale resolution audit
 
-**Status:** in progress, 2026-11-29
+**Status:** implemented (v1.12.0), 2026-11-29
 
 The user's three rules, checked across `lib` on 2026-11-29 with every site read, not inferred: (1) `Localize.validate_locale/1` where a tag must name a valid, configured locale; (2) `Localize.LanguageTag.new/1` where it must be valid but not necessarily configured; (3) one implementation of `parent` and of `fallback_chain` that every part of the system uses. Rule 15 of the system `CLAUDE.md` adds a fourth: a `Localize.LanguageTag` is made only by those constructors and changed only through `Localize.LanguageTag`'s own functions.
 
