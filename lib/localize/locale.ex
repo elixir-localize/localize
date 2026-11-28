@@ -407,7 +407,7 @@ defmodule Localize.Locale do
 
   * `:component` is the kind of data the chain is for, as `parent/2` takes it: `:collations`, `:grammatical_features`, `:plurals` or `:segmentations` follow the parents CLDR gives that kind of data, on their own, so `yue`'s collation chain is `[:yue, :"zh-Hant", :zh]`. The default is `:main`.
 
-  * `:supported` is a list of locales to keep, as locale identifier atoms or strings or `t:Localize.LanguageTag.t/0`, so a chain lists only the locales text is kept for. An atom is taken as the CLDR locale id it is, and any other entry is resolved as the locale is. An entry that is not a valid locale is ignored. The default is `nil`, which keeps the whole chain.
+  * `:supported` is a list of locales to keep, as locale identifier atoms or strings or `t:Localize.LanguageTag.t/0`, so a chain lists only the locales text is kept for. Each entry is resolved as the locale is, an atom as much as a string, so `:en_GB` keeps `:"en-GB"` and `:"pt-BR"` keeps `:pt`. An entry that is not a valid locale is ignored. The default is `nil`, which keeps the whole chain.
 
   ### Returns
 
@@ -556,12 +556,8 @@ defmodule Localize.Locale do
      )}
   end
 
-  # A supported entry is compared by the CLDR locale it names: an atom is
-  # taken as the locale id it is, and anything else is resolved.
-  defp supported_locale_id(locale) when is_atom(locale) and not is_nil(locale) do
-    {:ok, locale}
-  end
-
+  # A supported entry is compared by the CLDR locale it names, an atom as
+  # much as a string: `:en_GB` is `:"en-GB"` and `:"pt-BR"` is `:pt`.
   defp supported_locale_id(nil) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: "nil")}
   end
@@ -1694,7 +1690,7 @@ defmodule Localize.Locale do
   # refused. Not `Localize.validate_locale/1`, which negotiates against the
   # supported locales this list becomes.
   defp atom_locale_id(entry, context) do
-    case entry_locale_id(Atom.to_string(entry)) do
+    case exact_cldr_locale_id(entry) do
       {:ok, cldr_locale_id} ->
         [cldr_locale_id]
 
@@ -1705,7 +1701,7 @@ defmodule Localize.Locale do
   end
 
   defp exact_locale_id(entry, context) do
-    case entry_locale_id(entry) do
+    case exact_cldr_locale_id(entry) do
       {:ok, cldr_locale_id} ->
         [cldr_locale_id]
 
@@ -1715,16 +1711,41 @@ defmodule Localize.Locale do
     end
   end
 
+  @doc false
+  # The CLDR locale an identifier names exactly: its tag's `cldr_locale_id`
+  # where the two are no distance apart, resolved against every CLDR
+  # locale, not negotiated against the supported ones. "pt_BR" and
+  # `:"en-US"` name `:pt` and `:en`; "de-JP", which only inherits from
+  # `:de`, names none.
+  @spec exact_cldr_locale_id(atom() | String.t() | term()) ::
+          {:ok, atom()} | {:error, Exception.t()}
+  def exact_cldr_locale_id(locale) when is_atom(locale) and not is_nil(locale) do
+    entry_locale_id(Atom.to_string(locale))
+  end
+
+  def exact_cldr_locale_id(locale) when is_binary(locale) do
+    entry_locale_id(locale)
+  end
+
+  def exact_cldr_locale_id(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(locale))}
+  end
+
   defp entry_locale_id(locale_id) do
-    with {:ok, tag} <- LanguageTag.new(locale_id) do
-      exact_cldr_locale_id(tag)
+    case LanguageTag.new(locale_id) do
+      {:ok, tag} -> zero_distance_locale_id(tag, locale_id)
+      {:error, _reason} -> {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
     end
   end
 
-  defp exact_cldr_locale_id(%LanguageTag{cldr_locale_id: cldr_locale_id} = tag) do
+  # A valid tag that only inherits from a CLDR locale names none.
+  defp zero_distance_locale_id(%LanguageTag{cldr_locale_id: cldr_locale_id} = tag, locale_id) do
     case LanguageTag.best_match(tag, [cldr_locale_id], 0) do
-      {:ok, ^cldr_locale_id, 0} -> {:ok, cldr_locale_id}
-      {:error, _exception} = error -> error
+      {:ok, ^cldr_locale_id, 0} ->
+        {:ok, cldr_locale_id}
+
+      {:error, _exception} ->
+        {:error, Localize.UnknownLocaleError.exception(locale_id: locale_id)}
     end
   end
 

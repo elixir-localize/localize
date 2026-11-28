@@ -160,7 +160,7 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **`expand_locale_list/2`** — entries resolve with `LanguageTag.new/1` and keep the CLDR id they name; wildcards expand by written subtags. 50 strings such as `"ar-EG"` had collapsed to their base. 2026-11-28.
 
-* [ ] **Locale identity checks** — `available_locale_id?/1`, `put_supported_locales/1`, `supported_locale_id/1`, `paradigm_locale?/1`.
+* [x] **Locale identity checks** — `available_locale_id?/1`, `put_supported_locales/1` and `:supported` resolve through `Localize.Locale.exact_cldr_locale_id/1`; the matcher's paradigm locales are compared as maximized subtags. 2026-11-28.
 
 * [ ] **Root checks** — `cldr_locale_id_from/1`, `LanguageTag.root?/1`, `resolve_for_matching`, `requests_root?/1`.
 

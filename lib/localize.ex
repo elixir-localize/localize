@@ -125,14 +125,6 @@ defmodule Localize do
     end)
   end
 
-  defp all_locale_id_strings do
-    cached(:all_locale_id_strings, fn ->
-      # Known defect, plans/locale-as-text-audit.md: Locale identity checks.
-      # credo:disable-for-next-line Localize.Credo.LocaleAsText
-      MapSet.new(Localize.SupplementalData.all_locale_ids(), &Atom.to_string/1)
-    end)
-  end
-
   @compile {:inline, cached: 2}
   defp cached(key, build_fn) do
     pt_key = {__MODULE__, key}
@@ -1044,14 +1036,17 @@ defmodule Localize do
 
   ### Arguments
 
-  * `locales` is a list of locale ID atoms. The root locale `:und`
-    is added when the list does not name it.
+  * `locales` is a list of locale ID atoms. Each is stored as the
+    CLDR locale its language tag names, so `:en_GB` is stored as
+    `:"en-GB"`. The root locale `:und` is added when the list does
+    not name it.
 
   ### Returns
 
   * `:ok`.
 
-  * `{:error, exception}` if `locales` is not a list of atoms.
+  * `{:error, exception}` if `locales` is not a list of atoms, or an
+    entry names no CLDR locale, in which case nothing is stored.
 
   ### Examples
 
@@ -1073,15 +1068,31 @@ defmodule Localize do
   @spec put_supported_locales([atom()]) :: :ok | {:error, Exception.t()}
   def put_supported_locales(locales)
       when locales == [] or (is_list(locales) and is_atom(hd(locales))) do
-    :persistent_term.put({:localize, :supported_locales}, with_root(locales))
+    with {:ok, locale_ids} <- exact_locale_ids(locales) do
+      :persistent_term.put({:localize, :supported_locales}, with_root(locale_ids))
 
-    # The cache holds the validated locales, negotiated among the supported
-    # locales.
-    Localize.Locale.Loader.clear_cache()
+      # The cache holds the validated locales, negotiated among the supported
+      # locales.
+      Localize.Locale.Loader.clear_cache()
+    end
   end
 
   def put_supported_locales(locales),
     do: {:error, Localize.Utils.Helpers.invalid_value(locales, "a list of locale ids")}
+
+  # Each entry's CLDR locale, as a tag names it: `:en_GB` is `:"en-GB"`.
+  # An entry that names no CLDR locale is an error, and nothing is stored.
+  defp exact_locale_ids(locales) do
+    results = Enum.map(locales, &Localize.Locale.exact_cldr_locale_id/1)
+
+    error = Enum.find(results, &match?({:error, _exception}, &1))
+
+    if is_nil(error) do
+      {:ok, results |> Enum.map(fn {:ok, locale_id} -> locale_id end) |> Enum.uniq()}
+    else
+      error
+    end
+  end
 
   @doc """
   Returns a list of all known CLDR locale name atoms.
@@ -1150,6 +1161,11 @@ defmodule Localize do
   Returns whether a locale name is available in the CLDR
   repository.
 
+  The name is resolved as a language tag, so its case and a POSIX `_`
+  do not matter, and it is available when it names a CLDR locale
+  exactly: `"en_GB"` and `"en-US"` (which is `en`) are, `"de-JP"`, which
+  only inherits from `de`, is not.
+
   ### Arguments
 
   * `locale_name` is a locale identifier atom or string.
@@ -1165,24 +1181,17 @@ defmodule Localize do
       iex> Localize.available_locale_id?(:en)
       true
 
+      iex> Localize.available_locale_id?("en_GB")
+      true
+
       iex> Localize.available_locale_id?(:zzzz)
       false
 
   """
   @spec available_locale_id?(atom() | String.t()) :: boolean()
-  def available_locale_id?(locale_name) when is_atom(locale_name) do
-    locale_name in all_locale_ids()
+  def available_locale_id?(locale_name) do
+    match?({:ok, _locale_id}, Localize.Locale.exact_cldr_locale_id(locale_name))
   end
-
-  def available_locale_id?(locale_name) when is_binary(locale_name) do
-    # Use a runtime-cached MapSet of stringified locale ids so a
-    # caller-supplied unknown string never interns a new atom.
-    # Known defect, plans/locale-as-text-audit.md: Locale identity checks.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    MapSet.member?(all_locale_id_strings(), locale_name)
-  end
-
-  def available_locale_id?(_locale_name), do: false
 
   @doc """
   Returns a list of all known CLDR calendar types

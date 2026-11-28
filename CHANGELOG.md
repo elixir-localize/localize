@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.available_locale_id?/1`, `Localize.put_supported_locales/1` and `fallback_chain/2`'s `:supported` resolve a locale as a tag, so `"en_GB"` and `:en_GB` are `:"en-GB"`. `put_supported_locales/1` refuses an entry that names no CLDR locale.
+
 * `:supported_locales` entries are resolved as language tags: a CLDR locale written as a string keeps its id (`"ar-EG"` was `:ar`, `"sr-Cyrl"` was `:sr`), and POSIX atoms such as `:en_GB` resolve. Wildcards expand by subtag, and `"*"` stays every locale.
 
 * `Localize.Number.Parser` reads numbers whose decimal and group separators share a lenient family, as `pa` ("۱,۲۳۴٫۵"), `az` and `ur` ("١,٢٣٤،٥") format them: the shared characters leave both sets, as TR35 asks.

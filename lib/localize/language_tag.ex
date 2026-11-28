@@ -797,12 +797,24 @@ defmodule Localize.LanguageTag do
 
   # ── Language matching ──────────────────────────────────────────
 
+  # CLDR's paradigm locales ("en", "en-GB", "es-419", "pt-BR" …) as the
+  # language, script and region they maximize to, as a supported
+  # candidate is resolved, so a candidate is compared as a tag: a supported
+  # "en_GB" or `:"en-GB"` is a paradigm.
   defp paradigm_locales do
     cached(:paradigm_locales, fn ->
       SupplementalData.language_matching()
       |> Map.fetch!(:paradigm_locales)
+      |> Enum.flat_map(&paradigm_subtags/1)
       |> MapSet.new()
     end)
+  end
+
+  defp paradigm_subtags(locale_id) do
+    case resolve_for_matching(locale_id, :supported) do
+      {:ok, tag} -> [{tag.language, tag.script, tag.territory}]
+      {:error, _exception} -> []
+    end
   end
 
   @doc """
@@ -1079,7 +1091,7 @@ defmodule Localize.LanguageTag do
 
         if score <= distance do
           [
-            {supported_locale, supported_tag, score, index, paradigm_locale?(supported_locale),
+            {supported_locale, supported_tag, score, index, paradigm_locale?(supported_tag),
              supported_tag.language == territory_language}
           ]
         else
@@ -1353,20 +1365,8 @@ defmodule Localize.LanguageTag do
 
   # CLDR's paradigm locales, however the supported locale is given: an
   # atom such as `:"en-GB"`, the usual form, as well as a string.
-  defp paradigm_locale?(locale) when is_binary(locale) do
-    MapSet.member?(paradigm_locales(), locale)
-  end
-
-  defp paradigm_locale?(locale) when is_atom(locale) and not is_nil(locale) do
-    paradigm_locale?(Atom.to_string(locale))
-  end
-
-  defp paradigm_locale?(%__MODULE__{} = tag) do
-    paradigm_locale?(build_canonical_name(%{tag | locale: %{}, transform: %{}}))
-  end
-
-  defp paradigm_locale?(_locale) do
-    false
+  defp paradigm_locale?(%__MODULE__{language: language, script: script, territory: territory}) do
+    MapSet.member?(paradigm_locales(), {language, script, territory})
   end
 
   # ── Likely subtags ──────────────────────────────────────────────
