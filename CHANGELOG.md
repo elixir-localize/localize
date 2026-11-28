@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* Flexible day periods (`B`) follow a locale's own CLDR rules where it has them: `es-CO` formats 03:00 as "de la mañana", not Spanish's "de la madrugada", and `hi-Latn` takes its own.
+
 * A `LANG` value with a modifier, such as `de_DE@euro`, gives its locale rather than being ignored; its codeset and modifier are dropped.
 
 * `Localize.available_locale_id?/1`, `Localize.put_supported_locales/1` and `fallback_chain/2`'s `:supported` resolve a locale as a tag, so `"en_GB"` and `:en_GB` are `:"en-GB"`. `put_supported_locales/1` refuses an entry that names no CLDR locale.

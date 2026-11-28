@@ -136,6 +136,59 @@ defmodule Localize.SupplementalData do
   end
 
   @doc false
+  # CLDR's `dayPeriodRules` for a locale: those of the first locale on its
+  # fallback chain that has rules of its own, so `es-CO` takes its own and
+  # `es-MX` takes `es`'s. TR35 has them work "as with plurals", and rules
+  # are not text, so the chain is the plurals component's, in which
+  # `zh-Hant`'s parent is `zh` rather than the root. The root's rules serve the root alone; a locale
+  # with none of its own on its chain has none, and formats AM and PM.
+  @spec day_period_rules(Localize.LanguageTag.t() | atom() | String.t()) :: map() | nil
+  def day_period_rules(locale) do
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, locale_id} -> day_period_rules_on_chain(locale_id)
+      {:error, _exception} -> nil
+    end
+  end
+
+  defp day_period_rules_on_chain(:und) do
+    Map.get(day_period_rules_by_locale(), :und)
+  end
+
+  defp day_period_rules_on_chain(locale_id) do
+    rules = day_period_rules_by_locale()
+
+    case Localize.Locale.fallback_chain(locale_id, component: :plurals) do
+      {:ok, chain} -> Enum.find_value(chain, &Map.get(rules, &1))
+      {:error, _exception} -> nil
+    end
+  end
+
+  # The `format` rules keyed by `cldr_locale_id` rather than CLDR's text,
+  # built once. Not through `Localize.DataLoader`, whose load function runs
+  # in its own process: resolving a key loads other supplemental data
+  # through it.
+  defp day_period_rules_by_locale do
+    key = {:localize, :supplemental, :day_period_rules_by_locale}
+
+    case :persistent_term.get(key, nil) do
+      nil -> store_day_period_rules(key)
+      rules -> rules
+    end
+  end
+
+  defp store_day_period_rules(key) do
+    rules =
+      for {locale, rules} <- day_periods().format,
+          {:ok, locale_id} <- [Localize.Locale.exact_cldr_locale_id(locale)],
+          into: %{} do
+        {locale_id, rules}
+      end
+
+    :persistent_term.put(key, rules)
+    rules
+  end
+
+  @doc false
   @spec timezones() :: map()
   def timezones do
     load_supplemental("timezones.etf")

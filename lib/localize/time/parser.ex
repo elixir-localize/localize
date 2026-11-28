@@ -437,18 +437,9 @@ defmodule Localize.Time.Parser do
   defp rank(false), do: 0
 
   # The dayPeriodRules a flexible day period's 12-hour hour is resolved
-  # against, keyed by the locale's language as the formatter keys them.
+  # against, as the formatter finds them.
   defp day_period_rules(locale) do
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, locale_id} ->
-        # Known defect, plans/locale-as-text-audit.md: Date and time parsing and day periods.
-        # credo:disable-for-next-line Localize.Credo.LocaleAsText
-        language = locale_id |> Kernel.to_string() |> String.split("-") |> hd()
-        Map.get(Localize.SupplementalData.day_periods().format, language)
-
-      {:error, _reason} ->
-        nil
-    end
+    Localize.SupplementalData.day_period_rules(locale)
   end
 
   # The first pattern that matches the input, or nil when none does.

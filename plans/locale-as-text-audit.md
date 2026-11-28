@@ -174,7 +174,9 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [ ] **Inflection** — validate at entry, thread the tag, key data by language atom; and `mix localize.download_inflection`.
 
-* [ ] **Date and time parsing and day periods** — the time parser and the datetime formatter look day-period rules up by splitting a locale's text; the date and time parsers validate at entry and key caches by the tag.
+* [x] **Day periods** — `SupplementalData.day_period_rules/1` finds a locale's rules along its plurals-component chain by `cldr_locale_id`; `es-CO` and `hi-Latn` now take their own CLDR rules. 2026-11-28.
+
+* [ ] **Parser caches** — the date and time parsers validate at entry and key their caches by the tag, not the caller's raw locale.
 
 * [ ] **validate_locale input cache** — `validate_locale/1`'s cache is keyed by the caller's text, downcased with `_` read as `-`, and `Localize.Locale.CacheSweeper` pins its never-evicted entries as locale strings. Whether a memo of unvalidated input counts as data keyed by locale strings is a design call.
 

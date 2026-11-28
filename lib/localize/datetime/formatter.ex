@@ -1706,17 +1706,8 @@ defmodule Localize.DateTime.Formatter do
     Map.put(options, :displayed_precision, precision)
   end
 
-  # The locale's day-period rules are keyed by language code.
   defp day_period_rules(locale_id) do
-    language =
-      locale_id
-      |> Kernel.to_string()
-      # Known defect, plans/locale-as-text-audit.md: Date and time parsing and day periods.
-      # credo:disable-for-next-line Localize.Credo.LocaleAsText
-      |> String.split("-")
-      |> hd()
-
-    Map.get(Localize.SupplementalData.day_periods().format, language)
+    Localize.SupplementalData.day_period_rules(locale_id)
   end
 
   defp at_period(rules, minutes) do
