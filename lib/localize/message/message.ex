@@ -334,7 +334,7 @@ defmodule Localize.Message do
       end
 
     case Parser.parse(source) do
-      {:ok, ast} -> icu_functions_only?(%Parsed{source: source, ast: ast}, options)
+      {:ok, ast} -> icu_functions_only?(struct!(Parsed, source: source, ast: ast), options)
       {:error, _reason} -> true
     end
   end
@@ -492,7 +492,7 @@ defmodule Localize.Message do
   def parse(message, options) when is_binary(message) and is_keyword_list(options) do
     with {:ok, message} <- maybe_trim(message, options[:trim]),
          {:ok, ast} <- parse_and_validate(message, :parse) do
-      {:ok, %Parsed{source: message, ast: ast}}
+      {:ok, struct!(Parsed, source: message, ast: ast)}
     end
   end
 

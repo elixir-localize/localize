@@ -176,12 +176,12 @@ defmodule Localize.Unit do
       {canonical_name, normalised_ast} = Localize.Unit.Canonical.canonicalize(parsed)
 
       {:ok,
-       %__MODULE__{
+       struct!(__MODULE__,
          name: canonical_name,
          parsed: normalised_ast,
          value: amount,
          usage: usage
-       }}
+       )}
     end
   end
 
@@ -219,7 +219,7 @@ defmodule Localize.Unit do
          :ok <- validate_currency_codes(parsed),
          :ok <- validate_base_names(parsed) do
       {canonical_name, normalised_ast} = Localize.Unit.Canonical.canonicalize(parsed)
-      {:ok, %__MODULE__{name: canonical_name, parsed: normalised_ast}}
+      {:ok, struct!(__MODULE__, name: canonical_name, parsed: normalised_ast)}
     end
   end
 
@@ -694,11 +694,11 @@ defmodule Localize.Unit do
         Localize.Unit.Canonical.canonicalize({:mixed_unit, target_units})
 
       {:ok,
-       %__MODULE__{
+       struct!(__MODULE__,
          name: canonical_name,
          parsed: canonical_ast,
          value: values
-       }}
+       )}
     end
   end
 
@@ -1124,7 +1124,7 @@ defmodule Localize.Unit do
   @doc false
   @spec from_ast(number() | Decimal.t(), String.t(), tuple()) :: t()
   def from_ast(value, name, parsed) do
-    %__MODULE__{name: name, parsed: parsed, value: value}
+    struct!(__MODULE__, name: name, parsed: parsed, value: value)
   end
 
   # ── Custom unit registration ────────────────────────────────────────

@@ -748,20 +748,20 @@ defmodule Localize.DateTime.Parser do
 
   # The date is in the calendar the input is read in and the time in
   # `Calendar.ISO`, while `NaiveDateTime.new/2` takes the two in one
-  # calendar, so the fields are joined in the date's. Each half has been
-  # validated by its own parser, as `NaiveDateTime.new/2` relies on.
+  # calendar, so the fields are joined in the date's with
+  # `NaiveDateTime.new/8`. A combination that calendar refuses is an error,
+  # which the caller reads as text not read.
   defp naive_datetime(%Date{} = date, %Time{} = time) do
-    {:ok,
-     %NaiveDateTime{
-       calendar: date.calendar,
-       year: date.year,
-       month: date.month,
-       day: date.day,
-       hour: time.hour,
-       minute: time.minute,
-       second: time.second,
-       microsecond: time.microsecond
-     }}
+    NaiveDateTime.new(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+      time.second,
+      time.microsecond,
+      date.calendar
+    )
   end
 
   # A fixed UTC offset — ISO 8601 (`+05:30`, `Z`) or the localized GMT

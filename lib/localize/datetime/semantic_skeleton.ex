@@ -743,7 +743,7 @@ defmodule Localize.DateTime.SemanticSkeleton do
          {:ok, time_precision} <- validate_time_precision(options),
          {:ok, alignment} <- validate(options, :alignment, @alignments, :inline) do
       {:ok,
-       %__MODULE__{
+       struct!(__MODULE__,
          fields: field_set,
          length: length,
          year_style: year_style,
@@ -752,7 +752,7 @@ defmodule Localize.DateTime.SemanticSkeleton do
          hour_cycle: hour_cycle,
          time_precision: time_precision,
          alignment: alignment
-       }}
+       )}
     end
   end
 

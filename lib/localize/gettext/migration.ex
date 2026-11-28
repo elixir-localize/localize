@@ -913,7 +913,7 @@ defmodule Localize.Gettext.Migration do
     with {:ok, msgid} <- rules_message(msgid_forms, rules.source),
          {:ok, msgstr} <- plural_msgstr(message.msgstr, rules.catalog) do
       {:ok,
-       %Message.Singular{
+       struct!(Message.Singular,
          msgid: [msgid],
          msgstr: [msgstr],
          msgctxt: message.msgctxt,
@@ -923,7 +923,7 @@ defmodule Localize.Gettext.Migration do
          previous_messages: [],
          references: message.references,
          obsolete: message.obsolete
-       }}
+       )}
     end
   end
 

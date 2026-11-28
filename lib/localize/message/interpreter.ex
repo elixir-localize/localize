@@ -1968,25 +1968,26 @@ defmodule Localize.Message.Interpreter do
           resolve_number_format(raw_format, locale, number_system)
         end
 
-      options_struct = %NumberOptions{
-        locale: locale,
-        number_system: number_system,
-        format: resolved_format,
-        symbols: symbols,
-        rounding_mode: :half_even,
-        min_fractional_digits: min_fd,
-        max_fractional_digits: max_fd,
-        minimum_integer_digits: min_id,
-        minimum_significant_digits: min_sd,
-        maximum_significant_digits: max_sd,
-        trailing_zero_display: trailing_zero,
-        rounding_priority: rounding_priority,
-        minimum_grouping_digits: minimum_grouping_digits,
-        pattern: pattern,
-        currency: Keyword.get(overrides, :currency),
-        currency_symbol: Keyword.get(overrides, :currency_symbol),
-        currency_digits: :accounting
-      }
+      options_struct =
+        struct!(NumberOptions,
+          locale: locale,
+          number_system: number_system,
+          format: resolved_format,
+          symbols: symbols,
+          rounding_mode: :half_even,
+          min_fractional_digits: min_fd,
+          max_fractional_digits: max_fd,
+          minimum_integer_digits: min_id,
+          minimum_significant_digits: min_sd,
+          maximum_significant_digits: max_sd,
+          trailing_zero_display: trailing_zero,
+          rounding_priority: rounding_priority,
+          minimum_grouping_digits: minimum_grouping_digits,
+          pattern: pattern,
+          currency: Keyword.get(overrides, :currency),
+          currency_symbol: Keyword.get(overrides, :currency_symbol),
+          currency_digits: :accounting
+        )
 
       {:ok, options_struct}
     end
@@ -2061,27 +2062,28 @@ defmodule Localize.Message.Interpreter do
       # Default fractional digits from currency when not explicitly set
       default_fd = currency_struct.digits
 
-      options_struct = %NumberOptions{
-        locale: locale,
-        number_system: number_system,
-        format: format_string,
-        symbols: Localize.Number.Symbol.for_currency(symbols, currency_struct),
-        rounding_mode: :half_even,
-        fractional_digits: if(min_fd == nil and max_fd == nil, do: default_fd, else: nil),
-        min_fractional_digits: min_fd,
-        max_fractional_digits: max_fd,
-        minimum_integer_digits: min_id,
-        minimum_significant_digits: min_sd,
-        maximum_significant_digits: max_sd,
-        trailing_zero_display: trailing_zero,
-        rounding_priority: rounding_priority,
-        minimum_grouping_digits: nil,
-        pattern: :positive,
-        currency: currency_struct,
-        currency_symbol: actual_symbol,
-        currency_spacing: resolve_currency_spacing(locale, number_system),
-        currency_digits: :accounting
-      }
+      options_struct =
+        struct!(NumberOptions,
+          locale: locale,
+          number_system: number_system,
+          format: format_string,
+          symbols: Localize.Number.Symbol.for_currency(symbols, currency_struct),
+          rounding_mode: :half_even,
+          fractional_digits: if(min_fd == nil and max_fd == nil, do: default_fd, else: nil),
+          min_fractional_digits: min_fd,
+          max_fractional_digits: max_fd,
+          minimum_integer_digits: min_id,
+          minimum_significant_digits: min_sd,
+          maximum_significant_digits: max_sd,
+          trailing_zero_display: trailing_zero,
+          rounding_priority: rounding_priority,
+          minimum_grouping_digits: nil,
+          pattern: :positive,
+          currency: currency_struct,
+          currency_symbol: actual_symbol,
+          currency_spacing: resolve_currency_spacing(locale, number_system),
+          currency_digits: :accounting
+        )
 
       {:ok, options_struct}
     end

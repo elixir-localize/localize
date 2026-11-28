@@ -42,7 +42,7 @@ defmodule Localize.Collation.Sensitive do
   @spec compare(String.t(), String.t()) :: :lt | :eq | :gt | {:error, Exception.t()}
   def compare(string_a, string_b) do
     if Localize.Collation.Nif.available?() do
-      Localize.Collation.Nif.nif_compare(string_a, string_b, %Localize.Collation.Options{})
+      Localize.Collation.Nif.nif_compare(string_a, string_b, struct!(Localize.Collation.Options))
     else
       Localize.Collation.compare(string_a, string_b, backend: :elixir)
     end

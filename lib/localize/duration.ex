@@ -141,7 +141,7 @@ defmodule Localize.Duration do
     with {:ok, from_time} <- time_of_day(from),
          {:ok, to_time} <- time_of_day(to),
          :ok <- confirm_order(Time.compare(from_time, to_time), from, to) do
-      {:ok, merge(%__MODULE__{}, Time.diff(to_time, from_time, :microsecond))}
+      {:ok, merge(struct!(__MODULE__), Time.diff(to_time, from_time, :microsecond))}
     end
   end
 
@@ -249,12 +249,12 @@ defmodule Localize.Duration do
     minutes = div(remainder, 60)
     seconds = rem(remainder, 60)
 
-    %__MODULE__{
+    struct!(__MODULE__,
       hour: hours,
       minute: minutes,
       second: seconds,
       microsecond: microseconds
-    }
+    )
   end
 
   def new_from_seconds(seconds),
@@ -946,7 +946,7 @@ defmodule Localize.Duration do
          {:ok, months} <- most(calendar, from, to, months, &{years, &1}, span),
          {:ok, reached} <- Localize.Calendar.shift(calendar, from, years, months),
          {:ok, days} <- Localize.Calendar.diff(calendar, reached, to, :days) do
-      {:ok, %__MODULE__{year: years, month: months, day: days}}
+      {:ok, struct!(__MODULE__, year: years, month: months, day: days)}
     end
   end
 

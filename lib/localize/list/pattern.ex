@@ -87,7 +87,7 @@ defmodule Localize.List.Pattern do
          {:ok, start} <- parse_field(options, :start),
          {:ok, middle} <- parse_field(options, :middle),
          {:ok, end_pattern} <- parse_field(options, :end) do
-      {:ok, %__MODULE__{two: two, start: start, middle: middle, end: end_pattern}}
+      {:ok, struct!(__MODULE__, two: two, start: start, middle: middle, end: end_pattern)}
     end
   end
 
@@ -131,12 +131,12 @@ defmodule Localize.List.Pattern do
   """
   @spec from_locale_data(map()) :: t() | {:error, Exception.t()}
   def from_locale_data(data) when is_map(data) do
-    %__MODULE__{
+    struct!(__MODULE__,
       two: Map.get(data, 2) || Map.get(data, :two),
       start: Map.get(data, :start),
       middle: Map.get(data, :middle),
       end: Map.get(data, :end)
-    }
+    )
   end
 
   def from_locale_data(data),
