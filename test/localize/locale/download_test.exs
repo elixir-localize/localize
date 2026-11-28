@@ -93,6 +93,27 @@ defmodule Localize.Locale.Provider.DownloadTest do
     end
   end
 
+  # The file named is the CLDR locale the request resolves to, whatever
+  # locales the application supports: with only `en` supported, resolving
+  # `:fr` to the configured locale fetched `en.etf`, which the cache then
+  # stored as French.
+  describe "download_locale/1 names the file by the resolved locale" do
+    setup do
+      original = Localize.supported_locales()
+      :ok = Localize.put_supported_locales([:en])
+      on_exit(fn -> Localize.put_supported_locales(original) end)
+    end
+
+    test "an unsupported locale downloads its own data", %{body: body} do
+      assert {:ok, ^body} = Provider.download_locale(:fr)
+    end
+
+    test "a locale that is not a CLDR id downloads the one it resolves to", %{body: body} do
+      assert {:ok, ^body} = Provider.download_locale(:"fr-FR")
+      assert {:ok, ^body} = Provider.download_locale(:fr_FR)
+    end
+  end
+
   describe "download_locale/1 failure paths over a real transport" do
     test "a missing file on the server is a download error" do
       log =

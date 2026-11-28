@@ -56,7 +56,7 @@ The subtags of a tag as requested (canonical, not maximized) are read by re-pars
 
 * [x] **A validated tag keeps both ids** — the user decided 2026-11-29: `cldr_locale_id` stays the configured locale whose data serves the tag, and a new `resolved_locale_id` is the CLDR locale its request resolves to. `LanguageTag.new/1` sets only `resolved_locale_id` and leaves `cldr_locale_id` `nil`, since it consults no configuration; only `validate_locale/1` sets `cldr_locale_id`, through `Localize.LanguageTag.put_cldr_locale_id/2`, so its fast path (a tag with a `cldr_locale_id` is returned as it stands) is right by construction (user, 2026-11-29). Identity sites validate and read `resolved_locale_id` rather than call `new/1` or re-resolve; `new/1` stays for code that must not negotiate (user, 2026-11-29).
 
-* [ ] **Download by the CLDR locale id** — `Provider.download_locale/1` through `Localize.Locale.data_load_locale_id/1`, with a test that `fa`, unsupported, downloads and caches `fa`'s data.
+* [x] **Download by the resolved locale** — `Provider.download_locale/1` and `mix localize.download_locales` name the file by the CLDR locale id given, or by the validated tag's `resolved_locale_id`; tests run both with only `en` supported. 2026-11-29.
 
 * [ ] **The parent walk on subtags** — `Inheritance` takes and returns `{language, script, territory, variants}`, with no tag rewritten and no root literal; `parent/2` is the first step of `fallback_chain/2`, and a parent tag is made by a constructor.
 

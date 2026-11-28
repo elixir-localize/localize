@@ -189,11 +189,17 @@ defmodule Mix.Tasks.Localize.DownloadLocales do
   end
 
   # Only CLDR locales are published, so a name that resolves to none is an
-  # error rather than an atom made from the command line.
+  # error rather than an atom made from the command line. A locale named on
+  # the command line downloads the CLDR locale it resolves to, never the
+  # configured locale that would serve it: `fr` with only `en` supported
+  # downloaded English.
   defp canonical_locale_id(locale_name) do
-    case Localize.Locale.cldr_locale_id_from(locale_name) do
-      {:ok, locale_id} -> locale_id
-      {:error, _reason} -> Mix.raise("#{inspect(locale_name)} is not a CLDR locale")
+    case Localize.validate_locale(locale_name) do
+      {:ok, %Localize.LanguageTag{resolved_locale_id: locale_id}} when not is_nil(locale_id) ->
+        locale_id
+
+      _invalid ->
+        Mix.raise("#{inspect(locale_name)} is not a CLDR locale")
     end
   end
 

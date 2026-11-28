@@ -28,6 +28,23 @@ defmodule Mix.Tasks.Localize.DownloadLocalesTest do
     end
   end
 
+  # A locale named on the command line downloads the CLDR locale it
+  # resolves to, not the configured locale that would serve it.
+  describe "run/1 with a locale that is not supported" do
+    setup do
+      original = Localize.supported_locales()
+      :ok = Localize.put_supported_locales([:en])
+      on_exit(fn -> Localize.put_supported_locales(original) end)
+    end
+
+    test "downloads that locale, not the configured one" do
+      output = ExUnit.CaptureIO.capture_io(fn -> DownloadLocales.run(["fr-FR"]) end)
+
+      assert output =~ ~r/\] fr \(/
+      refute output =~ ~r/\] en \(/
+    end
+  end
+
   describe "banner/2 — issue #26 reproducer surface" do
     test "renders the MF2 banner for plural counts under a normal config" do
       banner = DownloadLocales.banner(5, "/tmp/cache")

@@ -333,21 +333,27 @@ defmodule Localize.Locale.Provider do
     end
   end
 
-  # Resolve a locale_id atom to its canonical CLDR form via
-  # validate_locale. Non-canonical identifiers like :"pt-BR" (which
-  # CLDR maps to :pt) are replaced with the canonical form. If
-  # resolution fails, the original is returned unchanged — let the
-  # caller surface the error via the normal not-found path.
-  # The root locale must never be canonicalized: `validate_locale/1`
-  # maximizes `und` through likely subtags (to en-Latn-US and hence a
-  # cldr_locale_id of :en), which would download English data in place
-  # of the root locale. `und` is its own CLDR locale with its own file.
-  defp resolve_canonical_locale_id(:und), do: :und
-
+  # The CLDR locale whose file is downloaded: a CLDR locale id is its own,
+  # and anything else (`:"pt-BR"`, `:fr_FR`) is the locale it resolves to,
+  # its `resolved_locale_id`. Never the configured locale that would serve
+  # it, `cldr_locale_id`: with only `en` supported that fetched `en.etf` for
+  # `:fr`, and the cache stored it as French. A locale that does not
+  # validate is returned unchanged, for the download to report.
   defp resolve_canonical_locale_id(locale_id) do
+    if Localize.LanguageTag.cldr_locale_id?(locale_id) do
+      locale_id
+    else
+      validated_resolved_locale_id(locale_id)
+    end
+  end
+
+  defp validated_resolved_locale_id(locale_id) do
     case Localize.validate_locale(locale_id) do
-      {:ok, %{cldr_locale_id: canonical}} when not is_nil(canonical) -> canonical
-      _ -> locale_id
+      {:ok, %Localize.LanguageTag{resolved_locale_id: resolved}} when not is_nil(resolved) ->
+        resolved
+
+      _unresolved ->
+        locale_id
     end
   end
 
