@@ -10,6 +10,7 @@ defmodule Localize.Locale.CacheSweeperTest do
 
   @table :localize_locale_cache
   @fake_keys Enum.map(1..8, fn index -> "zz-cache-sweeper-test-#{index}" end)
+  @english_spellings ["en", "EN", "En", "en-US", "en_US"]
 
   setup do
     original_max_entries = Application.get_env(:localize, :locale_cache_max_entries)
@@ -21,7 +22,7 @@ defmodule Localize.Locale.CacheSweeperTest do
         Application.delete_env(:localize, :locale_cache_max_entries)
       end
 
-      evict_keys(@fake_keys ++ ["zh"])
+      evict_keys(@fake_keys ++ @english_spellings ++ ["zh"])
     end)
 
     :ok
@@ -95,13 +96,44 @@ defmodule Localize.Locale.CacheSweeperTest do
       end
     end
 
-    test "never evicts the protected high-traffic language entries" do
+    # A protected locale is recognised by its validated `cldr_locale_id`, and
+    # one entry of it is kept however many spellings were validated, so
+    # callers cannot pin entries without bound.
+    test "keeps one validated entry of each protected high-traffic locale" do
+      for spelling <- @english_spellings do
+        assert {:ok, %Localize.LanguageTag{cldr_locale_id: :en}} =
+                 Localize.validate_locale(spelling)
+      end
+
+      :sys.get_state(Loader)
+      Application.put_env(:localize, :locale_cache_max_entries, 0)
+
+      Enum.each(1..30, fn _pass -> sweep_once() end)
+
+      english_entries =
+        Enum.count(:ets.tab2list(@table), fn
+          {_key, {:ok, %Localize.LanguageTag{cldr_locale_id: :en}}} -> true
+          _other -> false
+        end)
+
+      assert english_entries == 1
+    end
+
+    test "evicts an entry that is not a validated locale whatever its key" do
       store_fake_entries(["zh"])
       Application.put_env(:localize, :locale_cache_max_entries, 0)
 
-      Enum.each(1..10, fn _pass -> sweep_once() end)
+      Enum.reduce_while(1..30, :continue, fn _pass, _accumulator ->
+        sweep_once()
 
-      assert :ets.lookup(@table, "zh") == [{"zh", :fake_entry}]
+        if :ets.member(@table, "zh") do
+          {:cont, :continue}
+        else
+          {:halt, :done}
+        end
+      end)
+
+      refute :ets.member(@table, "zh")
     end
 
     test "schedules the next sweep" do

@@ -6,62 +6,61 @@ defmodule Localize.Locale.CacheSweeper do
   @table :localize_locale_cache
   @sweep_interval_ms 10_000
 
-  # Top 50 languages by native speaker population (lowercase
-  # canonical form matching the ETS cache key format). These
-  # entries are never evicted during cache sweeps.
-  # Known defect, plans/locale-as-text-audit.md: validate_locale input cache.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
+  # The top 50 languages by native speaker population, as the `cldr_locale_id`
+  # of their CLDR locale. One validated entry of each is kept in a sweep, so
+  # however many spellings of a locale callers send, at most 50 entries are
+  # kept by this.
   @never_evict MapSet.new([
-                 "zh",
-                 "es",
-                 "en",
-                 "hi",
-                 "ar",
-                 "bn",
-                 "pt",
-                 "ru",
-                 "ja",
-                 "pa",
-                 "de",
-                 "jv",
-                 "ko",
-                 "fr",
-                 "te",
-                 "mr",
-                 "tr",
-                 "ta",
-                 "vi",
-                 "ur",
-                 "it",
-                 "th",
-                 "gu",
-                 "pl",
-                 "uk",
-                 "ml",
-                 "kn",
-                 "or",
-                 "my",
-                 "sw",
-                 "su",
-                 "ro",
-                 "nl",
-                 "ha",
-                 "az",
-                 "si",
-                 "hu",
-                 "zu",
-                 "cs",
-                 "el",
-                 "sv",
-                 "be",
-                 "da",
-                 "fi",
-                 "sk",
-                 "no",
-                 "he",
-                 "id",
-                 "ms",
-                 "fil"
+                 :zh,
+                 :es,
+                 :en,
+                 :hi,
+                 :ar,
+                 :bn,
+                 :pt,
+                 :ru,
+                 :ja,
+                 :pa,
+                 :de,
+                 :jv,
+                 :ko,
+                 :fr,
+                 :te,
+                 :mr,
+                 :tr,
+                 :ta,
+                 :vi,
+                 :ur,
+                 :it,
+                 :th,
+                 :gu,
+                 :pl,
+                 :uk,
+                 :ml,
+                 :kn,
+                 :or,
+                 :my,
+                 :sw,
+                 :su,
+                 :ro,
+                 :nl,
+                 :ha,
+                 :az,
+                 :si,
+                 :hu,
+                 :zu,
+                 :cs,
+                 :el,
+                 :sv,
+                 :be,
+                 :da,
+                 :fi,
+                 :sk,
+                 :no,
+                 :he,
+                 :id,
+                 :ms,
+                 :fil
                ])
 
   def start_link(_options) do
@@ -100,28 +99,52 @@ defmodule Localize.Locale.CacheSweeper do
 
   defp evict_random(count) do
     key = :ets.first(@table)
-    evict_random(key, count)
+    evict_random(key, count, MapSet.new())
   end
 
-  defp evict_random(:"$end_of_table", _remaining), do: :ok
+  defp evict_random(:"$end_of_table", _remaining, _kept), do: :ok
 
-  defp evict_random(_key, 0), do: :ok
+  defp evict_random(_key, 0, _kept), do: :ok
 
-  defp evict_random(key, remaining) do
+  defp evict_random(key, remaining, kept) do
     next_key = :ets.next(@table, key)
 
-    if key in @never_evict do
-      evict_random(next_key, remaining)
+    case pinned_locale(key, kept) do
+      {:pin, locale_id} -> evict_random(next_key, remaining, MapSet.put(kept, locale_id))
+      :evictable -> maybe_evict(key, next_key, remaining, kept)
+    end
+  end
+
+  # A validated entry of a never-evicted locale, the first of its locale in
+  # this sweep. Other entries, including other spellings of the same
+  # locale, may be evicted.
+  defp pinned_locale(key, kept) do
+    case :ets.lookup(@table, key) do
+      [{^key, {:ok, %Localize.LanguageTag{cldr_locale_id: locale_id}}}] ->
+        pin_once(locale_id, kept)
+
+      _other ->
+        :evictable
+    end
+  end
+
+  defp pin_once(locale_id, kept) do
+    if MapSet.member?(@never_evict, locale_id) and not MapSet.member?(kept, locale_id) do
+      {:pin, locale_id}
     else
-      if :rand.uniform() < 0.5 do
-        # Table is `:protected` and owned by `Localize.Locale.Loader`;
-        # delete via the owner. Cast (not call) so the sweeper never
-        # blocks the owner's load_and_store handler.
-        GenServer.cast(Localize.Locale.Loader, {:cache_evict, key})
-        evict_random(next_key, remaining - 1)
-      else
-        evict_random(next_key, remaining)
-      end
+      :evictable
+    end
+  end
+
+  defp maybe_evict(key, next_key, remaining, kept) do
+    if :rand.uniform() < 0.5 do
+      # Table is `:protected` and owned by `Localize.Locale.Loader`;
+      # delete via the owner. Cast (not call) so the sweeper never
+      # blocks the owner's load_and_store handler.
+      GenServer.cast(Localize.Locale.Loader, {:cache_evict, key})
+      evict_random(next_key, remaining - 1, kept)
+    else
+      evict_random(next_key, remaining, kept)
     end
   end
 end

@@ -2111,12 +2111,13 @@ defmodule Localize do
     result
   end
 
+  # The memo of `validate_locale/1` is keyed by the caller's input exactly as
+  # given: it remembers a function's answer for its argument, and rewrites no
+  # locale. Two spellings of one locale are two entries.
   defp locale_cache_lookup(locale_id) do
-    cache_key = locale_cache_key(locale_id)
-
     if :ets.whereis(@locale_cache_table) != :undefined do
-      case :ets.lookup(@locale_cache_table, cache_key) do
-        [{^cache_key, result}] -> result
+      case :ets.lookup(@locale_cache_table, locale_id) do
+        [{^locale_id, result}] -> result
         [] -> :miss
       end
     else
@@ -2129,19 +2130,11 @@ defmodule Localize do
     # writes are routed through the owner. The latency cost (mailbox
     # enqueue + `:ets.insert/2`) is negligible compared with the
     # validation work that produced `result`.
-    Localize.Locale.Loader.cache_store({locale_cache_key(locale_id), result})
+    Localize.Locale.Loader.cache_store({locale_id, result})
   end
 
   defp locale_cache_store(_cache_key, {:error, _}) do
     :ok
-  end
-
-  defp locale_cache_key(locale_id) do
-    locale_id
-    # Known defect, plans/locale-as-text-audit.md: validate_locale input cache.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    |> String.replace("_", "-")
-    |> String.downcase()
   end
 
   # A tag's CLDR locale. Without `:supported_locales` configured it is the

@@ -178,6 +178,6 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Parser caches** — the date and time parsers validate the locale where a parse begins, and their eight caches are keyed by `{cldr_locale_id, hour_cycle}` (`Localize.Date.Parser.cache_locale/1`); an invalid locale is not cached. 2026-11-28.
 
-* [ ] **validate_locale input cache** — `validate_locale/1`'s cache is keyed by the caller's text, downcased with `_` read as `-`, and `Localize.Locale.CacheSweeper` pins its never-evicted entries as locale strings. Whether a memo of unvalidated input counts as data keyed by locale strings is a design call.
+* [x] **validate_locale input cache** — the memo is keyed by the caller's input as given, with no text rewriting; `CacheSweeper` keeps one validated entry per never-evicted `cldr_locale_id` in each sweep, so callers cannot pin entries without bound. 2026-11-28.
 
 * [ ] **Sibling libraries** — each repository's sites, recorded in its own `TODO.md` by the session that fixes it.
