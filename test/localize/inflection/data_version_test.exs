@@ -51,7 +51,7 @@ defmodule Localize.Inflection.DataVersionTest do
     File.mkdir_p!(superseded)
     File.write!(Path.join(superseded, "zz-superseded.etf"), :erlang.term_to_binary(%{}))
 
-    refute Locale.artifact?("zz-superseded")
+    refute Locale.artifact?(:"zz-superseded")
     assert {:error, :enoent} = Data.ensure_loaded(:"zz-superseded")
   end
 
@@ -59,6 +59,6 @@ defmodule Localize.Inflection.DataVersionTest do
     File.mkdir_p!(DataDir.dir())
     File.write!(DataDir.path("zz-current.etf"), :erlang.term_to_binary(%{}))
 
-    assert Locale.artifact?("zz-current")
+    assert Locale.artifact?(:"zz-current")
   end
 end

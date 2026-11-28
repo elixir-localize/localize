@@ -41,7 +41,7 @@ defmodule Localize.Inflection.PronounTableTest do
   # `你,second,masculine` and `妳,second,feminine`; the Simplified
   # table has only `你,second`.
   test "zh-TW takes the Traditional Chinese table that ships in the zh artifact" do
-    assert {:ok, %PronounConcept{table_locale: "zh_Hant"}} = PronounConcept.new(:"zh-TW")
+    assert {:ok, %PronounConcept{table_locale: {:zh, :Hant, nil}}} = PronounConcept.new(:"zh-TW")
 
     assert Localize.Inflection.pronoun(:"zh-TW", person: :second, gender: :feminine) ==
              {:ok, "妳"}
@@ -51,7 +51,7 @@ defmodule Localize.Inflection.PronounTableTest do
   end
 
   test "zh-HK, whose table is Cantonese, reports the yue data as missing rather than raising" do
-    assert {:error, %Localize.InflectionDataNotAvailableError{locale: "yue"}} =
+    assert {:error, %Localize.InflectionDataNotAvailableError{locale: :yue}} =
              Localize.Inflection.pronoun(:"zh-HK", person: :first)
   end
 end

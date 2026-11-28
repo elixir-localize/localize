@@ -43,7 +43,7 @@ defmodule Localize.Inflection.PronounConcept do
 
   @type t :: %__MODULE__{
           locale: atom,
-          table_locale: binary,
+          table_locale: {atom, atom | nil, atom | nil},
           entries: [{binary, %{optional(binary) => binary}}],
           custom_count: non_neg_integer,
           default_constraints: %{optional(binary) => binary},
@@ -55,14 +55,14 @@ defmodule Localize.Inflection.PronounConcept do
   @sound "sound"
   @speak "speak"
 
-  # Regional locales whose pronoun tables live under another name.
-  # Known defect, plans/locale-as-text-audit.md: Inflection.
-  # credo:disable-for-next-line Localize.Credo.LocaleAsText
+  # Regional locales whose pronoun tables live under another name, as
+  # upstream's `LocaleUtils::getFallbackPair` names them, in the
+  # `{language, script, territory}` form of `Localize.Inflection.Locale`.
   @locale_fallbacks %{
-    "wuu_CN" => "zh",
-    "yue_HK" => "yue_Hant",
-    "zh_HK" => "yue_Hant",
-    "zh_TW" => "zh_Hant"
+    {:wuu, nil, :CN} => {:zh, nil, nil},
+    {:yue, nil, :HK} => {:yue, :Hant, nil},
+    {:zh, nil, :HK} => {:yue, :Hant, nil},
+    {:zh, nil, :TW} => {:zh, :Hant, nil}
   }
 
   @doc """
@@ -187,47 +187,61 @@ defmodule Localize.Inflection.PronounConcept do
   # Resolves the pronoun table through the fallback chain and parses
   # it against the model locale's features. Parsed tables are cached.
   defp entries_for(model_locale, locale) do
-    case resolve_table(Locale.normalize(locale)) do
-      {:ok, table_locale, lines} ->
-        key = {__MODULE__, model_locale, table_locale}
-
-        case :persistent_term.get(key, nil) do
-          nil ->
-            entries = parse_lines(model_locale, lines)
-            Localize.LiteralMemory.cache(key, entries)
-            {:ok, table_locale, entries}
-
-          entries ->
-            {:ok, table_locale, entries}
-        end
-
-      {:error, exception} ->
-        {:error, exception}
-
-      nil ->
-        {:error, Localize.InflectionNotSupportedError.exception(locale: locale)}
+    with {:ok, subtags} <- Locale.requested_subtags(locale) do
+      table_entries(model_locale, resolve_table(subtags), locale)
     end
   end
 
-  # Script pairs first, then the parent locale. Every table ships in an
-  # artifact: a supported locale's in its own, and a script table that
-  # no supported locale owns (zh_Hant) in its language's, under
+  defp table_entries(model_locale, {:ok, table_locale, lines}, _locale) do
+    key = {__MODULE__, model_locale, table_locale}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        entries = parse_lines(model_locale, lines)
+        Localize.LiteralMemory.cache(key, entries)
+        {:ok, table_locale, entries}
+
+      entries ->
+        {:ok, table_locale, entries}
+    end
+  end
+
+  defp table_entries(_model_locale, {:error, exception}, _locale) do
+    {:error, exception}
+  end
+
+  defp table_entries(_model_locale, nil, locale) do
+    {:error, Localize.InflectionNotSupportedError.exception(locale: locale)}
+  end
+
+  # Script pairs first, then the parent name. Every table ships in an
+  # artifact: a supported language's in its own, and a script table that
+  # no supported language owns (zh_Hant) in its language's, under
   # `:script_pronouns`. A table whose artifact is not available is an
   # error, never a fall through to some other table.
-  defp resolve_table(""), do: nil
+  defp resolve_table(nil), do: nil
 
-  defp resolve_table(locale) do
-    cond do
-      locale in Locale.supported() ->
-        artifact_table(locale)
+  defp resolve_table({language, nil, nil} = subtags) when is_atom(language) do
+    if language in Locale.supported() do
+      artifact_table(subtags)
+    else
+      resolve_script_or_parent(subtags)
+    end
+  end
 
-      lines = script_table(locale) ->
-        {:ok, locale, lines}
+  defp resolve_table(subtags) do
+    resolve_script_or_parent(subtags)
+  end
 
-      true ->
-        # Upstream's own walk (`LocaleUtils::getFallbackPair`): its
-        # fallbacks, then `Locale.upstream_fallback/1`.
-        resolve_table(Map.get(@locale_fallbacks, locale) || Locale.upstream_fallback(locale))
+  defp resolve_script_or_parent(subtags) do
+    lines = script_table(subtags)
+
+    if is_nil(lines) do
+      # Upstream's own walk (`LocaleUtils::getFallbackPair`): its
+      # fallbacks, then `Locale.upstream_fallback/1`.
+      resolve_table(Map.get(@locale_fallbacks, subtags) || Locale.upstream_fallback(subtags))
+    else
+      {:ok, subtags, lines}
     end
   end
 
@@ -235,16 +249,16 @@ defmodule Localize.Inflection.PronounConcept do
   # (zh-HK takes yue's), so its artifact is resolved in its own right:
   # downloaded when that is permitted, and otherwise reported as not
   # available rather than raised.
-  defp artifact_table(table_locale) do
-    with {:ok, atom} <- Locale.resolve(table_locale),
-         {:ok, artifact} <- artifact_metadata(atom, table_locale) do
+  defp artifact_table({language, nil, nil} = table_locale) do
+    with {:ok, atom} <- Locale.resolve(language),
+         {:ok, artifact} <- artifact_metadata(atom, language) do
       {:ok, table_locale, artifact.pronouns}
     end
   end
 
-  # As `loaded_data/2`: a bare reason is named for the locale asked for, and
-  # an error already carrying an exception is kept.
-  defp artifact_metadata(atom, table_locale) do
+  # As `loaded_data/2`: a bare reason is named for the language asked for,
+  # and an error already carrying an exception is kept.
+  defp artifact_metadata(atom, language) do
     case Data.metadata(atom) do
       {:ok, artifact} ->
         {:ok, artifact}
@@ -253,17 +267,14 @@ defmodule Localize.Inflection.PronounConcept do
         {:error, exception}
 
       {:error, _reason} ->
-        {:error, Localize.InflectionDataNotAvailableError.exception(locale: table_locale)}
+        {:error, Localize.InflectionDataNotAvailableError.exception(locale: language)}
     end
   end
 
-  defp script_table(table_locale) do
-    # Known defect, plans/locale-as-text-audit.md: Inflection.
-    # credo:disable-for-next-line Localize.Credo.LocaleAsText
-    [language | _subtags] = String.split(table_locale, "_")
-
+  # The artifact's script tables are keyed by subtags when it is loaded.
+  defp script_table({language, _script, _territory} = subtags) do
     case supported_artifact(language) do
-      {:ok, artifact} -> Map.get(artifact.script_pronouns, table_locale)
+      {:ok, artifact} -> Map.get(artifact.script_pronouns, subtags)
       :none -> nil
     end
   end

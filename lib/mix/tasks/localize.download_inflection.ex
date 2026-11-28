@@ -127,7 +127,7 @@ defmodule Mix.Tasks.Localize.DownloadInflection do
     File.mkdir_p!(DataDir.dir())
 
     Enum.count(languages, fn language ->
-      download(language <> ".etf", force?) == :error
+      download(Locale.file_name(language), force?) == :error
     end)
   end
 
@@ -175,9 +175,7 @@ defmodule Mix.Tasks.Localize.DownloadInflection do
         supported
 
       true ->
-        # Known defect, plans/locale-as-text-audit.md: Inflection.
-        # credo:disable-for-next-line Localize.Credo.LocaleAsText
-        configured = Enum.map(Localize.supported_locales(), &to_string/1)
+        configured = supported_languages(Localize.supported_locales())
 
         case Enum.filter(supported, &(&1 in configured)) do
           [] -> supported
@@ -186,18 +184,22 @@ defmodule Mix.Tasks.Localize.DownloadInflection do
     end
   end
 
+  # The supported languages the locales request, as language atoms; a
+  # locale that does not validate names none.
   defp supported_languages(locale_names) do
     supported = Locale.supported()
 
     locale_names
-    |> Enum.map(&Locale.normalize/1)
-    |> Enum.map(&language/1)
+    |> Enum.flat_map(&requested_language/1)
     |> Enum.uniq()
     |> Enum.filter(&(&1 in supported))
   end
 
-  defp language(internal) do
-    internal |> String.split("_") |> List.first()
+  defp requested_language(locale) do
+    case Locale.requested_subtags(locale) do
+      {:ok, {language, _script, _territory}} -> [language]
+      {:error, _exception} -> []
+    end
   end
 
   defp download(file_name, force?) do

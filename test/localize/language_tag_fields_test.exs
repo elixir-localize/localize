@@ -51,7 +51,7 @@ defmodule Localize.LanguageTagFieldsTest do
        &Localize.Currency.currency_history_for_locale/1},
       {"Currency.current_currency_from_locale/1",
        &Localize.Currency.current_currency_from_locale/1},
-      {"Inflection.Locale.normalize/1", &Localize.Inflection.Locale.normalize/1},
+      {"Inflection.Locale.resolve/1", &Localize.Inflection.Locale.resolve/1},
       {"Locale.cldr_locale_id_from/1", &Localize.Locale.cldr_locale_id_from/1},
       {"Locale.parent/1", &Localize.Locale.parent/1},
       {"Cardinal.plural_rule/2", &Localize.Number.PluralRule.Cardinal.plural_rule(1, &1)},

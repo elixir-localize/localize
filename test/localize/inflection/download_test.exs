@@ -53,7 +53,7 @@ defmodule Localize.Inflection.DownloadTest do
   test "an unsupported locale is a not-supported error regardless of download settings" do
     Application.put_env(:localize, :allow_runtime_locale_download, true)
 
-    assert {:error, %Localize.InflectionNotSupportedError{}} = Locale.resolve(:"xx-YZ")
+    assert {:error, %Localize.InflectionNotSupportedError{}} = Locale.resolve(:"nn-NO")
   end
 
   test "the upstream pin is a full commit hash that prefixes the data version" do

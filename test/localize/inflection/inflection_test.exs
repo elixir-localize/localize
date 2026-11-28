@@ -18,12 +18,13 @@ defmodule Localize.InflectionTest do
   test "a locale that is not a locale identifier names no inflection data" do
     traversal = "../../localize/locales/en"
 
-    assert Localize.Inflection.Locale.normalize(traversal) == ""
+    assert {:error, %Localize.InvalidLocaleError{}} =
+             Localize.Inflection.Locale.requested_subtags(traversal)
 
-    assert {:error, %Localize.InflectionNotSupportedError{}} =
+    assert {:error, %Localize.InvalidLocaleError{}} =
              Localize.Inflection.Locale.resolve(traversal)
 
-    assert {:error, %Localize.InflectionNotSupportedError{}} =
+    assert {:error, %Localize.InvalidLocaleError{}} =
              Localize.Inflection.inflect("Haus", traversal, case: "dative")
   end
 
@@ -59,16 +60,31 @@ defmodule Localize.InflectionTest do
     end
 
     test "finds nothing for the root or an unsupported language" do
-      for locale <- ["und", "und-u-nu-latn", "nn", "xx", ""] do
+      for locale <- ["und", "und-u-nu-latn", "nn", "tlh"] do
         assert {:error, %Localize.InflectionNotSupportedError{}} =
                  Localize.Inflection.Locale.resolve(locale)
       end
     end
 
+    test "reports a locale that does not validate as invalid" do
+      for locale <- ["xx", "", nil, 42] do
+        assert {:error, %Localize.InvalidLocaleError{}} =
+                 Localize.Inflection.Locale.resolve(locale)
+      end
+    end
+
     test "upstream_fallback/1 drops the last subtag" do
-      assert Localize.Inflection.Locale.upstream_fallback("zh_Hant_TW") == "zh_Hant"
-      assert Localize.Inflection.Locale.upstream_fallback("zh_Hant") == "zh"
-      assert Localize.Inflection.Locale.upstream_fallback("zh") == ""
+      assert Localize.Inflection.Locale.upstream_fallback({:zh, :Hant, :TW}) == {:zh, :Hant, nil}
+      assert Localize.Inflection.Locale.upstream_fallback({:zh, nil, :TW}) == {:zh, nil, nil}
+      assert Localize.Inflection.Locale.upstream_fallback({:zh, :Hant, nil}) == {:zh, nil, nil}
+      assert is_nil(Localize.Inflection.Locale.upstream_fallback({:zh, nil, nil}))
+    end
+
+    test "requested_subtags/1 reads the locale as requested, not maximized" do
+      assert Localize.Inflection.Locale.requested_subtags("zh-TW") == {:ok, {:zh, nil, :TW}}
+      assert Localize.Inflection.Locale.requested_subtags(:zh_TW) == {:ok, {:zh, nil, :TW}}
+      assert Localize.Inflection.Locale.requested_subtags("iw") == {:ok, {:he, nil, nil}}
+      assert Localize.Inflection.Locale.requested_subtags("und") == {:ok, {:und, nil, nil}}
     end
   end
 
@@ -130,7 +146,7 @@ defmodule Localize.InflectionTest do
     {:ok, underscore} = Localize.Inflection.PronounConcept.new(:zh_TW)
 
     assert bcp47.locale == underscore.locale
-    assert bcp47.table_locale == "zh_Hant"
+    assert bcp47.table_locale == {:zh, :Hant, nil}
 
     assert Localize.Inflection.pronoun(:"yue-CN", person: :first) ==
              Localize.Inflection.pronoun(:yue_CN, person: :first)
@@ -197,10 +213,10 @@ defmodule Localize.InflectionTest do
   test "a locale's extensions do not change its inflection rules" do
     alias Localize.Inflection.{Concept, ConceptList, Locale, PronounConcept, Quantify}
 
-    assert Locale.normalize("ar-SA-u-nu-arab") == "ar_SA"
-    assert Locale.normalize("ca-ES-valencia-u-nu-latn") == "ca_ES_valencia"
-    assert Locale.normalize("en-US-x-twain") == "en_US"
-    assert Locale.normalize("x-twain") == ""
+    assert Locale.requested_subtags("ar-SA-u-nu-arab") == {:ok, {:ar, nil, :SA}}
+    assert Locale.requested_subtags("ca-ES-valencia-u-nu-latn") == {:ok, {:ca, nil, :ES}}
+    assert Locale.requested_subtags("en-US-x-twain") == {:ok, {:en, nil, :US}}
+    assert {:error, _exception} = Locale.requested_subtags("x-twain")
 
     {:ok, message} = Concept.new("ar-SA-u-ca-islamic", "رسالة")
     assert Quantify.quantify("ar-SA-u-ca-islamic", 2, message) == {:ok, "رسالتان"}

@@ -28,7 +28,7 @@ defmodule Localize.NilLocaleTest do
   end
 
   test "names no inflection locale" do
-    assert Localize.Inflection.Locale.normalize(nil) == ""
+    assert {:error, %Localize.InvalidLocaleError{}} = Localize.Inflection.Locale.resolve(nil)
   end
 
   # `nil` is also the language code for Nila. Its atom is `nil`, which a

@@ -176,12 +176,22 @@ defmodule Localize.Inflection.Data do
       contractions: MapSet.new(raw.contractions),
       suffix_exemplars: Map.get(raw, :suffix_exemplars, %{}),
       pronouns: Map.get(raw, :pronouns, []),
-      script_pronouns: Map.get(raw, :script_pronouns, %{})
+      script_pronouns: script_pronouns(Map.get(raw, :script_pronouns, %{}))
     }
 
     # A lexicon is megabytes, and one the VM's literal memory has no room
     # for is an error, where keeping it would stop the VM.
     what = "the inflection data of " <> inspect(locale)
     Localize.LiteralMemory.put({__MODULE__, locale}, artifact, what)
+  end
+
+  # The artifact names its script tables as upstream does (`zh_Hant`). They
+  # are keyed by the `{language, script, territory}` subtags those names
+  # parse to, as `Localize.Inflection.Locale.requested_subtags/1` gives a
+  # locale's, so a table is found without building or splitting text.
+  defp script_pronouns(tables) do
+    for {name, lines} <- tables, {:ok, parsed} <- [Localize.LanguageTag.parse(name)], into: %{} do
+      {{parsed.language, parsed.script, parsed.territory}, lines}
+    end
   end
 end

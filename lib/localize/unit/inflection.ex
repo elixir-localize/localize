@@ -2,7 +2,6 @@ defmodule Localize.Unit.Inflection do
   @moduledoc false
 
   alias Localize.Inflection.{Concept, Quantify, SpeakableString}
-  alias Localize.Inflection.Locale, as: InflectionLocale
 
   # Engine-backed grammatical-case fallback for unit patterns.
   #
@@ -188,7 +187,7 @@ defmodule Localize.Unit.Inflection do
     not_found =
       {:error,
        Localize.ItemNotFoundError.exception(
-         locale: InflectionLocale.normalize(locale),
+         locale: locale_id(locale),
          keys: [:grammatical_gender, unit_name]
        )}
 
@@ -200,6 +199,16 @@ defmodule Localize.Unit.Inflection do
 
   # The gender the lexicon gives the nominative `:one` pattern's text, where
   # it knows the text and records one.
+  # The locale an error names: a tag's `cldr_locale_id`, else the locale
+  # as given.
+  defp locale_id(%Localize.LanguageTag{cldr_locale_id: locale_id}) do
+    locale_id
+  end
+
+  defp locale_id(locale) do
+    locale
+  end
+
   defp lexicon_gender(unit_formats, locale) do
     with {:ok, literal} <- gender_literal(unit_formats),
          text = String.trim(literal),

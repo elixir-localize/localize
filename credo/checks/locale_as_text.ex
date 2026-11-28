@@ -268,9 +268,11 @@ defmodule Localize.Credo.LocaleAsText do
     {ast, report_if(ctx, prefix_pattern?(pairs) or locale_keys?(pairs), meta, "%{}", :data)}
   end
 
-  defp walk({:sigil_w, meta, [{:<<>>, _, [words]}, _modifiers]} = ast, ctx)
+  # `~w(ar bg)` is a list of locale strings; `~w(ar bg)a` is language atoms.
+  defp walk({:sigil_w, meta, [{:<<>>, _, [words]}, modifiers]} = ast, ctx)
        when is_binary(words) do
-    {ast, report_if(ctx, locale_strings?(String.split(words)), meta, "~w", :data)}
+    strings? = ?a not in modifiers and locale_strings?(String.split(words))
+    {ast, report_if(ctx, strings?, meta, "~w", :data)}
   end
 
   # `@never_evict MapSet.new(["zh", "es", "en"])`: a list of locale strings
