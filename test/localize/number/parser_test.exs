@@ -709,6 +709,20 @@ defmodule Localize.Number.ParserTest do
       assert {:error, _} = Parser.parse("一", locale: :zh)
     end
 
+    # CLDR gives `pa` and `pa-Guru` (`arabext`) and `az` (`arab`) a "," group
+    # and a "٫" decimal, and `ur` and `ur-IN` (`arab`) a "," group and a "،"
+    # decimal: characters of one lenient family. TR35: "any symbol must
+    # appear in at most one set", so each is read as its locale says.
+    test "a decimal and a group separator of one lenient family" do
+      assert {:ok, 1234.5} = Parser.parse("۱,۲۳۴٫۵", locale: :pa)
+      assert {:ok, -98_765.25} = Parser.parse("-۹۸,۷۶۵٫۲۵", locale: :"pa-Guru")
+      assert {:ok, 1234.5} = Parser.parse("١,٢٣٤٫٥", locale: :az)
+      assert {:ok, 1234.5} = Parser.parse("١,٢٣٤،٥", locale: :ur)
+      assert {:ok, 1_234_567.5} = Parser.parse("١,٢٣٤,٥٦٧،٥", locale: :"ur-IN", grouping: :sizes)
+      assert {:ok, 1.25} = Parser.parse("۱٫۲۵", locale: :pa)
+      assert {:ok, 1.25} = Parser.parse("١،٢٥", locale: :ur)
+    end
+
     test "a caller who names the number system reads its digits and Latin ones alone" do
       assert {:error, _} = Parser.parse("١٢", locale: :en, number_system: :latn)
       assert {:ok, 12} = Parser.parse("١٢", locale: :en, number_system: :arab)

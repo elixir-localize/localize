@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Arabic-script separators that mix with Latin ones** — `pa` and `pa-Guru` (`arabext`: group `,`, decimal `٫`), `az` (`arab`: `,` and `٫`) and `ur`, `ur-IN` (`arab`: `,` and `،`) format numbers the parser refuses, even with `number_system:` named: "۱,۲۳۴٫۵" in `pa`. Found by a format-then-parse sweep of 657 locales, 2026-11-28; 10 of 3806 round trips.
-
 * [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).
 
 * [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
@@ -73,6 +71,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Arabic-script separators that mix with Latin ones** — a decimal and group separator of one lenient family (`pa`, `pa-Guru`, `az`: `٫` and `,`; `ur`, `ur-IN`: `،` and `,`) no longer share a set, as TR35 asks. 0 of 7326 round trips across 657 locales fail. 2026-11-28, unreleased.
 
 * [x] **Decimal digits of any number system** — `Localize.Number.Parser` reads every decimal digit, as TR35's Parsing Numbers asks, and the text's digits choose the system whose separators apply, so Arabic-Indic digits parse in `fa` and `ar` and mixed digits read. Reported by the input-libraries session (Mishka gap 33). 2026-11-28, unreleased.
 

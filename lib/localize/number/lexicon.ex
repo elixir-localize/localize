@@ -794,8 +794,13 @@ defmodule Localize.Number.Lexicon do
   defp reading({tag, symbols}, number_system) do
     sets = lenient_sets(tag)
     group = separator(symbols.group)
-    decimal_family = symbols.decimal |> separator() |> family(sets) |> MapSet.new()
-    group_family = group |> family(sets) |> MapSet.new()
+    decimal = separator(symbols.decimal)
+
+    {decimal_family, group_family} =
+      disjoint_families(
+        {decimal, decimal |> family(sets) |> MapSet.new()},
+        {group, group |> family(sets) |> MapSet.new()}
+      )
 
     %{
       tag: tag,
@@ -805,6 +810,22 @@ defmodule Localize.Number.Lexicon do
       period?: MapSet.member?(decimal_family, ".") or MapSet.member?(group_family, "."),
       sizes: grouping_sizes(tag, number_system)
     }
+  end
+
+  # TR35's Parsing Numbers: "any symbol must appear in at most one set".
+  # Where the decimal and group separators fall in one lenient family, as
+  # "٫" and "," do in `pa`'s `arabext` and `az`'s `arab`, and "،" and ","
+  # in `ur`'s `arab`, the characters the two families share leave both,
+  # and each keeps its locale's own separator.
+  defp disjoint_families({decimal, decimal_family}, {group, group_family}) do
+    shared = MapSet.intersection(decimal_family, group_family)
+
+    if Enum.empty?(shared) do
+      {decimal_family, group_family}
+    else
+      {MapSet.put(MapSet.difference(decimal_family, shared), decimal),
+       MapSet.put(MapSet.difference(group_family, shared), group)}
+    end
   end
 
   # The symbol sets a number is read with. An amount of a currency is read

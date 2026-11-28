@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.Number.Parser` reads numbers whose decimal and group separators share a lenient family, as `pa` ("۱,۲۳۴٫۵"), `az` and `ur` ("١,٢٣٤،٥") format them: the shared characters leave both sets, as TR35 asks.
+
 * `Localize.Number.Parser` reads a decimal digit of any number system, as TR35 asks, and the text's digits choose the separators: `fa` reads "١٢٣٤" and `ar` reads "١٢٣٤٫٥" and mixed "۱۲۳٤٥". Naming `:number_system` still restricts the digits to that system's and Latin.
 
 * `Localize.Locale.gettext_locale_id/2` matches within `Localize.LanguageTag.default_distance/0`, so a language with no catalogue is an error rather than the backend's first locale (`fa` got `"de"`). It validates the locale and the backend's Gettext names and matches them as tags.
