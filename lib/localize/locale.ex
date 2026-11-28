@@ -600,7 +600,8 @@ defmodule Localize.Locale do
   # caller never brings new data into memory. The check costs a map lookup;
   # resolving the CLDR locale (some 40 µs) happens only when the languages
   # differ.
-  @spec display_locale(term()) :: {:ok, LanguageTag.t()} | {:error, Exception.t()}
+  @spec display_locale(LanguageTag.t() | atom() | String.t()) ::
+          {:ok, LanguageTag.t()} | {:error, Exception.t()}
   def display_locale(locale) do
     with {:ok, validated} <- Localize.validate_locale(locale) do
       {:ok, served_display_locale(validated)}
@@ -1103,7 +1104,9 @@ defmodule Localize.Locale do
 
   * `locale` is a locale identifier atom or a `t:Localize.LanguageTag.t/0`.
 
-  * `keys` is a list of keys to traverse in the locale data map.
+  * `keys` is a list of keys to traverse in the locale data map. An
+    empty list is the locale's data itself, and a key below a value that
+    is not a map is a path that does not resolve.
 
   * `options` is a keyword list of options. The default is `[]`.
 

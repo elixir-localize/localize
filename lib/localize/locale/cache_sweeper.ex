@@ -99,7 +99,7 @@ defmodule Localize.Locale.CacheSweeper do
 
   defp evict_random(count) do
     key = :ets.first(@table)
-    evict_random(key, count, MapSet.new())
+    evict_random(key, count, %{})
   end
 
   defp evict_random(:"$end_of_table", _remaining, _kept), do: :ok
@@ -110,7 +110,7 @@ defmodule Localize.Locale.CacheSweeper do
     next_key = :ets.next(@table, key)
 
     case pinned_locale(key, kept) do
-      {:pin, locale_id} -> evict_random(next_key, remaining, MapSet.put(kept, locale_id))
+      {:pin, locale_id} -> evict_random(next_key, remaining, Map.put(kept, locale_id, true))
       :evictable -> maybe_evict(key, next_key, remaining, kept)
     end
   end
@@ -129,7 +129,7 @@ defmodule Localize.Locale.CacheSweeper do
   end
 
   defp pin_once(locale_id, kept) do
-    if MapSet.member?(@never_evict, locale_id) and not MapSet.member?(kept, locale_id) do
+    if MapSet.member?(@never_evict, locale_id) and not is_map_key(kept, locale_id) do
       {:pin, locale_id}
     else
       :evictable

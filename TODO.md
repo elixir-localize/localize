@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`Localize.Locale.get/3` raises on an empty key list** — `Localize.Locale.get(:en, [])` raises `FunctionClauseError` from `get_in/2` in the persistent-term provider; it should return the whole data or an error. Found 2026-11-29.
-
 * [ ] **Canonicalize a `-t-` extension's language when it is parsed** — `Localize.LanguageTag.T` keeps its tlang tokenized, with lowercased string subtags and a numeric region as an integer, so `LocaleDisplay.T` recases script and region by hand and `LanguageTag.canonicalize/1` refuses it. Found 2026-11-28 fixing locale display names.
 
 * [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).
@@ -75,6 +73,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`Localize.Locale.get/3` follows any key path** — an empty key list is the locale's data and a key below a value that is not a map does not resolve; `get_in/2` raised for both. 2026-11-29.
 
 * [x] **Name a locale in its own language when it is not a supported locale** — display names use a CLDR locale whose data the app has loaded when negotiation would pick another language, and a CLDR locale id now loads its own data rather than English stored under its name. 2026-11-29.
 

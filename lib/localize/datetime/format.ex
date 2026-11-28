@@ -88,7 +88,7 @@ defmodule Localize.DateTime.Format do
   # format whose skeleton also names an `availableFormats` entry is missing
   # from `available_formats/2`, so a parser takes these as well.
   #
-  @spec standard_format_entries(atom(), atom()) :: [{atom(), term()}]
+  @spec standard_format_entries(atom() | Localize.LanguageTag.t(), atom()) :: [{atom(), term()}]
   def standard_format_entries(locale_id, calendar_type \\ @default_calendar_type) do
     Enum.flat_map([:date, :time], &standard_entries(&1, locale_id, calendar_type))
   end

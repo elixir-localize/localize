@@ -198,7 +198,8 @@ defmodule Localize.Locale.Provider.PersistentTerm do
 
   * `locale` is a locale identifier atom or a `t:Localize.LanguageTag.t/0`.
 
-  * `keys` is a list of keys to traverse in the locale data map.
+  * `keys` is a list of keys to traverse in the locale data map. An
+    empty list is the locale's data itself.
 
   * `options` is a keyword list of options. The default is `[]`.
 
@@ -223,7 +224,7 @@ defmodule Localize.Locale.Provider.PersistentTerm do
 
   """
   @impl Localize.Locale.Provider
-  @spec get(atom() | Localize.LanguageTag.t(), [atom()], Keyword.t()) ::
+  @spec get(atom() | Localize.LanguageTag.t(), list(), Keyword.t()) ::
           {:ok, term()} | {:error, Exception.t()}
   def get(locale, keys, options \\ [])
 
@@ -239,7 +240,7 @@ defmodule Localize.Locale.Provider.PersistentTerm do
     with {:ok, resolved} <- Localize.Inflection.Locale.resolve(locale),
          :ok <- Localize.Inflection.Data.ensure_loaded(resolved) do
       data = Localize.Inflection.Data.metadata!(resolved)
-      get_item(get_in(data, rest), resolved, [:inflection | rest])
+      get_item(item_at(data, rest), resolved, [:inflection | rest])
     end
   end
 
@@ -258,13 +259,17 @@ defmodule Localize.Locale.Provider.PersistentTerm do
     end
   end
 
+  def get(_locale, keys, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(keys, "a list of keys")}
+  end
+
   defp read_item(locale_id, keys) do
     case :persistent_term.get(locale_key(locale_id), :localize_locale_not_loaded) do
       :localize_locale_not_loaded ->
         {:error, Localize.ItemNotFoundError.exception(locale: locale_id, keys: keys)}
 
       locale_data ->
-        get_item(get_in(locale_data, keys), locale_id, keys)
+        get_item(item_at(locale_data, keys), locale_id, keys)
     end
   end
 
@@ -272,6 +277,29 @@ defmodule Localize.Locale.Provider.PersistentTerm do
     do: {:error, Localize.ItemNotFoundError.exception(locale: locale_id, keys: keys)}
 
   defp get_item(item, _locale_id, _keys), do: {:ok, item}
+
+  # The value a key path leads to, or nil where it leads nowhere. No keys is
+  # the data itself. A key below a value that is not a map or a keyword list
+  # (a string, an atom, a struct) leads nowhere; `get_in/2` raised there,
+  # and on an empty key list.
+  defp item_at(value, []) do
+    value
+  end
+
+  defp item_at(%{} = map, [key | rest]) do
+    item_at(Map.get(map, key), rest)
+  end
+
+  defp item_at(list, [key | rest]) when is_list(list) and is_atom(key) do
+    case List.keyfind(list, key, 0) do
+      {^key, value} -> item_at(value, rest)
+      nil -> nil
+    end
+  end
+
+  defp item_at(_value, [_key | _rest]) do
+    nil
+  end
 
   # ── Helpers ──────────────────────────────────────────────────
 

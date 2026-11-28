@@ -232,7 +232,10 @@ defmodule Localize.LanguageTag do
           transform: T.t() | %{},
           extensions: map(),
           private_use: [String.t()],
-          requested_locale_id: String.t(),
+          # nil only in the language of a `-t-` extension, which the parser
+          # builds without the constructor (TODO.md, canonicalize a `-t-`
+          # extension's language); that item removes it.
+          requested_locale_id: String.t() | nil,
           canonical_locale_id: String.t() | nil,
           cldr_locale_id: Locale.locale_id()
         }
@@ -1158,10 +1161,12 @@ defmodule Localize.LanguageTag do
   # the better match and stable regardless of list order.
   defp territory_language(%__MODULE__{territory: nil}), do: nil
 
+  # Read from the likely-subtags table as `und-LT` would be, without making
+  # a tag for it.
   defp territory_language(%__MODULE__{territory: territory}) do
-    case add_likely_subtags(%__MODULE__{language: :und, territory: territory}) do
-      {:ok, %__MODULE__{language: language}} -> language
-      _other -> nil
+    case lookup_likely_subtags("und", nil, Atom.to_string(territory)) do
+      {:ok, %{language: language}} -> to_atom(language)
+      :error -> nil
     end
   end
 

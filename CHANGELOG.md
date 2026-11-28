@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.Locale.get/3` follows any key path without raising: an empty key list is the locale's data, and a key below a string or an atom is a path that does not resolve.
+
 * A CLDR locale id loads its own data: `Localize.Locale.load_and_store(:fa)`, with `fa` not a supported locale, stored English under `:fa`. Display names in `LocaleDisplay`, `Language`, `Script` and `Territory` are written in such a loaded locale when it is asked for.
 
 * Inflection chooses its language rules by language and territory, not by locale text: `zh-Hant-HK` takes the Cantonese conjunction and numeral rules and `iw` Hebrew's, and `mix localize.download_inflection` fetches `en` for a configured `en-GB`.
