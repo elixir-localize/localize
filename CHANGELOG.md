@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Deprecated
 
+* `Localize.Locale.locale_id_from/4` — resolve the locale with `Localize.validate_locale/1` or `Localize.LanguageTag.new/1` and use its subtags.
+
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
 
 ### Fixed

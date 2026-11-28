@@ -232,9 +232,8 @@ defmodule Localize.Locale.LocaleDisplay.T do
         find_longest_language_match(tag, display_names, prefer)
       else
         lang_key = to_string(tag.language)
-
-        name =
-          get_display_preference(get_in(display_names, [:language, lang_key]), prefer) || lang_key
+        {language, _script, _territory} = t_language_subtags(tag)
+        name = language_name(display_names, {language, nil, nil}, prefer) || lang_key
 
         {name, []}
       end
@@ -280,48 +279,46 @@ defmodule Localize.Locale.LocaleDisplay.T do
 
   defp flatten_t_language(value, _locale_id, display_names, prefer, _language_display)
        when is_atom(value) do
-    language_name =
-      get_display_preference(get_in(display_names, [:language, value]), prefer) ||
-        to_string(value)
-
-    [language_name]
+    [language_name(display_names, {value, nil, nil}, prefer) || to_string(value)]
   end
 
+  # The longest of the tlang's language, script and region that has a
+  # display name, found by its subtags: "fr-CA" is "Canadian French".
   defp find_longest_language_match(tag, display_names, prefer) do
-    lang = to_string(tag.language)
-    script_str = if tag.script, do: tag.script |> to_string() |> capitalize_script()
-    territory_str = if tag.territory, do: normalize_territory_string(tag.territory)
+    {language, script, territory} = t_language_subtags(tag)
 
     candidates =
       [
-        if(script_str && territory_str,
-          # Known defect, plans/locale-as-text-audit.md: Locale display names.
-          # credo:disable-for-next-line Localize.Credo.LocaleAsText
-          do: {"#{lang}-#{script_str}-#{territory_str}", [:script, :territory]}
-        ),
-        # Known defect, plans/locale-as-text-audit.md: Locale display names.
-        # credo:disable-for-next-line Localize.Credo.LocaleAsText
-        if(territory_str, do: {"#{lang}-#{territory_str}", [:territory]}),
-        # Known defect, plans/locale-as-text-audit.md: Locale display names.
-        # credo:disable-for-next-line Localize.Credo.LocaleAsText
-        if(script_str, do: {"#{lang}-#{script_str}", [:script]}),
-        {lang, []}
+        if(script && territory, do: {{language, script, territory}, [:script, :territory]}),
+        if(territory, do: {{language, nil, territory}, [:territory]}),
+        if(script, do: {{language, script, nil}, [:script]}),
+        {{language, nil, nil}, []}
       ]
       |> Enum.reject(&is_nil/1)
 
-    Enum.find_value(candidates, {lang, []}, fn {key, consumed} ->
-      case get_display_preference(get_in(display_names, [:language, key]), prefer) do
+    Enum.find_value(candidates, {to_string(tag.language), []}, fn {subtags, consumed} ->
+      case language_name(display_names, subtags, prefer) do
         nil -> nil
         name -> {name, consumed}
       end
     end)
   end
 
-  defp normalize_territory_string(t) when is_integer(t) do
-    t |> Integer.to_string() |> String.pad_leading(3, "0")
+  # A `-t-` tlang is kept as parsed, its subtags lowercased text and a
+  # numeric region an integer, so they are read as the subtags CLDR's
+  # names are keyed by: `:zh`, `:Hant`, `:TW`.
+  defp t_language_subtags(tag) do
+    language = if is_binary(tag.language), do: to_atom_safe(tag.language), else: tag.language
+    script = if tag.script, do: tag.script |> to_string() |> capitalize_script() |> to_atom_safe()
+    territory = if tag.territory, do: normalize_territory(tag.territory)
+
+    {language, script, territory}
   end
 
-  defp normalize_territory_string(t), do: t |> to_string() |> String.upcase()
+  defp language_name(display_names, {language, script, territory}, prefer) do
+    key = Localize.Language.display_key(language, script, territory)
+    get_display_preference(get_in(display_names, [:language_by_subtags, key]), prefer)
+  end
 
   defp get_special(:x0, _key_name, values, _transform, _locale_id, display_names)
        when is_list(values) do

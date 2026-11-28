@@ -222,12 +222,14 @@ defmodule Localize.Locale.LocaleDisplay do
   defp load_display_names(locale_id) do
     with {:ok, locale_display_names} <- Localize.Locale.get(locale_id, [:locale_display_names]),
          {:ok, languages} <- Localize.Locale.get(locale_id, [:languages]),
+         {:ok, languages_by_subtags} <- Localize.Language.names_by_subtags(locale_id),
          {:ok, territories} <- Localize.Locale.get(locale_id, [:territories]),
          {:ok, bracket_replacements} <-
            Localize.Locale.get(locale_id, [:nested_bracket_replacement]) do
       display_names =
         locale_display_names
         |> Map.put(:language, languages)
+        |> Map.put(:language_by_subtags, languages_by_subtags)
         |> Map.put(:territory, territories)
         |> Map.put(:nested_bracket_replacement, bracket_replacements)
 
@@ -483,7 +485,7 @@ defmodule Localize.Locale.LocaleDisplay do
   # ── Language Name Resolution ─────────────────────────────────
 
   defp language_name(language_tag, display_names, prefer, standard_or_dialect) do
-    match_fun = &language_match_fun(&1, &2, :language, prefer, display_names)
+    match_fun = &language_match_fun(&1, &2, :language_by_subtags, prefer, display_names)
 
     case first_match(language_tag, match_fun, standard_or_dialect) do
       {matched_tags, name} ->
@@ -513,12 +515,12 @@ defmodule Localize.Locale.LocaleDisplay do
     {:error, Localize.LocaleDisplayError.exception(locale: language_tag)}
   end
 
-  defp language_match_fun(locale_name, matched_tags, field, prefer, display_names) do
+  defp language_match_fun(key, matched_tags, field, prefer, display_names) do
     cond do
-      display_name = get_in(display_names, [field, locale_name, prefer]) ->
+      display_name = get_in(display_names, [field, key, prefer]) ->
         {matched_tags, display_name}
 
-      display_name = get_in(display_names, [field, locale_name, :standard]) ->
+      display_name = get_in(display_names, [field, key, :standard]) ->
         {matched_tags, display_name}
 
       true ->
@@ -568,35 +570,32 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
+  # Each candidate is the subtags its display name is keyed by.
   defp try_matches(language, script, territory, fun) do
-    locale_name_from(language, script, territory) |> fun.([:language, :script, :territory]) ||
-      locale_name_from(language, script, nil) |> fun.([:language, :script]) ||
-      locale_name_from(language, nil, territory) |> fun.([:language, :territory]) ||
-      locale_name_from(language, nil, nil) |> fun.([:language])
+    fun.(name_key(language, script, territory), [:language, :script, :territory]) ||
+      fun.(name_key(language, script, nil), [:language, :script]) ||
+      fun.(name_key(language, nil, territory), [:language, :territory]) ||
+      fun.(name_key(language, nil, nil), [:language])
   end
 
   defp try_matches_with_variants(language, script, territory, variants, fun) do
-    variant_str = Enum.sort(variants) |> Enum.join("-")
-
-    locale_name_from(language, script, territory, variant_str)
-    |> fun.([:language, :script, :territory, :language_variants]) ||
-      locale_name_from(language, script, nil, variant_str)
-      |> fun.([:language, :script, :language_variants]) ||
-      locale_name_from(language, nil, territory, variant_str)
-      |> fun.([:language, :territory, :language_variants]) ||
-      locale_name_from(language, nil, nil, variant_str)
-      |> fun.([:language, :language_variants])
+    fun.(name_key(language, script, territory, variants), [
+      :language,
+      :script,
+      :territory,
+      :language_variants
+    ]) ||
+      fun.(name_key(language, script, nil, variants), [:language, :script, :language_variants]) ||
+      fun.(name_key(language, nil, territory, variants), [
+        :language,
+        :territory,
+        :language_variants
+      ]) ||
+      fun.(name_key(language, nil, nil, variants), [:language, :language_variants])
   end
 
-  defp locale_name_from(language, script, territory, variant_str \\ nil) do
-    [
-      to_string(language),
-      script && to_string(script),
-      territory && to_string(territory),
-      variant_str
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join("-")
+  defp name_key(language, script, territory, variants \\ []) do
+    Localize.Language.display_key(language, script, territory, variants)
   end
 
   # ── Subtag Display Names ─────────────────────────────────────

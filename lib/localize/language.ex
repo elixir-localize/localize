@@ -277,13 +277,51 @@ defmodule Localize.Language do
 
   def language_names_for(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
 
+  @doc false
+  # A locale's language display names keyed by the subtags of each CLDR code
+  # (`display_key/4`), so a tag is looked up by its subtags, never by text
+  # built from them: `{:en, nil, :GB, []}` is "British English". Read once
+  # per locale and kept in `Localize.FormatCache`.
+  @spec names_by_subtags(LanguageTag.t() | atom() | String.t()) ::
+          {:ok, %{tuple() => map()}} | {:error, Exception.t()}
+  def names_by_subtags(locale) do
+    with {:ok, locale_id} <- Localize.Locale.cldr_locale_id_from(locale) do
+      key = {:localize, :language_names_by_subtags, locale_id}
+
+      case Localize.FormatCache.lookup(key) do
+        {:ok, names} -> {:ok, names}
+        :miss -> store_names_by_subtags(key, locale_id)
+      end
+    end
+  end
+
+  defp store_names_by_subtags(key, locale_id) do
+    with {:ok, languages} <- Localize.Locale.get(locale_id, [:languages]) do
+      names =
+        for {code, names} <- languages, {:ok, tag} <- [LanguageTag.parse(code)], into: %{} do
+          {display_key(tag.language, tag.script, tag.territory, tag.language_variants), names}
+        end
+
+      Localize.FormatCache.store(key, names)
+      {:ok, names}
+    end
+  end
+
+  @doc false
+  # The key a language display name is found by: the subtags, variants in
+  # order.
+  @spec display_key(atom(), atom() | nil, atom() | nil, [String.t()]) :: tuple()
+  def display_key(language, script, territory, variants \\ []) do
+    {language, script, territory, Enum.sort(variants)}
+  end
+
   # ── Private helpers ─────────────────────────────────────────
 
   defp lookup_language(language_tag, locale_id, style) do
-    with {:ok, languages} <- Localize.Locale.get(locale_id, [:languages]) do
+    with {:ok, names} <- names_by_subtags(locale_id) do
       language_tag
-      |> candidate_codes()
-      |> first_matching_name(languages, style)
+      |> candidate_keys()
+      |> first_matching_name(names, style)
       |> case do
         {:ok, %{} = menu} ->
           compose_menu_name(menu, locale_id)
@@ -330,14 +368,14 @@ defmodule Localize.Language do
   # English") while an explicit `"en-GB"` still resolves to "British
   # English". Falls back to the maximized fields when no canonical id is
   # present (e.g. a hand-built tag).
-  defp candidate_codes(%LanguageTag{} = tag) do
+  defp candidate_keys(%LanguageTag{} = tag) do
     {language, script, territory} = display_subtags(tag)
 
     [
-      code_from(language, script, territory),
-      code_from(language, script, nil),
-      code_from(language, nil, territory),
-      code_from(language, nil, nil)
+      display_key(language, script, territory),
+      display_key(language, script, nil),
+      display_key(language, nil, territory),
+      display_key(language, nil, nil)
     ]
     |> Enum.uniq()
   end
@@ -354,27 +392,21 @@ defmodule Localize.Language do
 
   defp display_subtags(%LanguageTag{} = tag), do: {tag.language, tag.script, tag.territory}
 
-  defp code_from(language, script, territory) do
-    [language, script, territory]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map_join("-", &to_string/1)
-  end
-
   # Returns the localized name for the first candidate code present in
   # the locale data, honoring the requested style and falling back to
   # the standard style for that same code before moving to the next,
   # less specific, candidate.
   defp first_matching_name([], _languages, _style), do: :error
 
-  defp first_matching_name([code | rest], languages, style) do
-    case styled_name(languages, code, style) do
+  defp first_matching_name([key | rest], names, style) do
+    case styled_name(names, key, style) do
       {:ok, _name} = result -> result
-      :error -> first_matching_name(rest, languages, style)
+      :error -> first_matching_name(rest, names, style)
     end
   end
 
-  defp styled_name(languages, code, style) do
-    case Map.fetch(languages, code) do
+  defp styled_name(names, key, style) do
+    case Map.fetch(names, key) do
       {:ok, names} -> resolve_style_with_standard(names, style)
       :error -> :error
     end

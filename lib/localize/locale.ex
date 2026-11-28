@@ -734,6 +734,12 @@ defmodule Localize.Locale do
   Assembles a BCP 47 locale identifier from language, script,
   territory, and variant subtags, omitting nil components.
 
+  Deprecated: a locale is never built or looked up as text. Resolve the
+  identifier with `Localize.validate_locale/1` or
+  `Localize.LanguageTag.new/1` and work with the tag's subtags;
+  `Localize.LanguageTag.to_string/1` gives a tag's text where text is the
+  output.
+
   ### Arguments
 
   * `language` is a language subtag (string or atom).
@@ -750,16 +756,14 @@ defmodule Localize.Locale do
 
   ### Examples
 
-      iex> Localize.Locale.locale_id_from(:en, nil, :US, [])
-      "en-US"
+  Resolve the identifier as a tag instead:
 
-      iex> Localize.Locale.locale_id_from(:zh, :Hant, :TW, [])
-      "zh-Hant-TW"
-
-      iex> Localize.Locale.locale_id_from(:en, nil, nil, [])
-      "en"
+      iex> {:ok, tag} = Localize.LanguageTag.new("zh-Hant-TW")
+      iex> {tag.language, tag.script, tag.territory}
+      {:zh, :Hant, :TW}
 
   """
+  @deprecated "Resolve the locale with Localize.validate_locale/1 or Localize.LanguageTag.new/1 and use its subtags"
   @spec locale_id_from(language(), script(), territory(), [String.t()]) ::
           String.t() | {:error, Exception.t()}
   def locale_id_from(language, script, territory, variants)
