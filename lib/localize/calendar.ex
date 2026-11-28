@@ -1424,18 +1424,15 @@ defmodule Localize.Calendar do
     end
   end
 
-  # The region subtag an identifier carries itself. A validated tag's
-  # territory may be one its likely subtags added, so the identifier is read
-  # again; a struct built by hand has only the territory it was given.
-  defp explicit_region(%LanguageTag{canonical_locale_id: identifier} = tag)
-       when is_binary(identifier) do
-    case LanguageTag.parse(identifier) do
-      {:ok, %LanguageTag{territory: territory}} -> territory
+  # The region subtag an identifier carries itself, from its requested
+  # subtags: a validated tag's territory may be one its likely subtags
+  # added. A tag with no canonical id has only the territory it was given.
+  defp explicit_region(%LanguageTag{} = tag) do
+    case LanguageTag.requested_subtags(tag) do
+      {:ok, {_language, _script, territory, _variants}} -> territory
       {:error, _exception} -> tag.territory
     end
   end
-
-  defp explicit_region(%LanguageTag{territory: territory}), do: territory
 
   defp likely_region(%LanguageTag{territory: territory}) when not is_nil(territory), do: territory
 

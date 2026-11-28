@@ -380,17 +380,13 @@ defmodule Localize.Language do
     |> Enum.uniq()
   end
 
-  defp display_subtags(%LanguageTag{canonical_locale_id: id} = tag) when is_binary(id) do
-    case LanguageTag.parse(id) do
-      {:ok, %LanguageTag{language: language, script: script, territory: territory}} ->
-        {language, script, territory}
-
-      _ ->
-        {tag.language, tag.script, tag.territory}
+  # The subtags as requested, not the maximized ones the tag holds.
+  defp display_subtags(%LanguageTag{} = tag) do
+    case LanguageTag.requested_subtags(tag) do
+      {:ok, {language, script, territory, _variants}} -> {language, script, territory}
+      {:error, _exception} -> {tag.language, tag.script, tag.territory}
     end
   end
-
-  defp display_subtags(%LanguageTag{} = tag), do: {tag.language, tag.script, tag.territory}
 
   # Returns the localized name for the first candidate code present in
   # the locale data, honoring the requested style and falling back to

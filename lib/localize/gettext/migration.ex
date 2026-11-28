@@ -997,12 +997,21 @@ defmodule Localize.Gettext.Migration do
 
     with {:ok, tag} <- Localize.validate_locale(locale),
          {:ok, plural_info} <- Helpers.run_isolated(fn -> gettext_plural_info(context) end) do
-      {:ok, {plural_info, tag}}
+      {:ok, {plural_info, catalogue_tag(tag)}}
     end
   end
 
   defp language_rules(locale, _plural_forms) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(locale))}
+  end
+
+  # A catalogue's plural categories are its own language's, whatever the
+  # application supports: CLDR's plural rules cover every locale, so the
+  # tag is served by the locale it resolves to rather than the configured
+  # one negotiation matched. French catalogues in an application
+  # configured for `en` alone took English rules.
+  defp catalogue_tag(%Localize.LanguageTag{resolved_locale_id: resolved_locale_id} = tag) do
+    Localize.LanguageTag.put_matched_locale_id(tag, resolved_locale_id)
   end
 
   defp gettext_plural_context(locale, nil) do

@@ -6,7 +6,8 @@ defmodule Localize.Locale.DisplayInUnsupportedLocaleTest do
   locales are, and names are then written in Persian when it is asked for.
   The expected names are CLDR's, from `common/main/fa.xml`: language `fa`
   "فارسی", territory `IR` "ایران", script `Arab` "عربی", and from
-  `common/main/de.xml` language `de` "Deutsch".
+  `common/main/de.xml` language `de` "Deutsch", and from
+  `common/subdivisions/fr.xml` subdivision `gbsct` "Écosse".
 
   """
 
@@ -39,6 +40,9 @@ defmodule Localize.Locale.DisplayInUnsupportedLocaleTest do
 
     assert {:ok, "ایران"} = Localize.Territory.display_name(:IR, locale: "fa")
     assert {:ok, "عربی"} = Localize.Script.display_name(:Arab, locale: "fa")
+
+    :ok = Localize.Locale.load_and_store(:fr)
+    assert {:ok, "Écosse"} = Localize.Territory.Subdivision.display_name(:gbsct, locale: "fr")
   end
 
   test "a supported locale is used as before" do

@@ -43,8 +43,9 @@ defmodule Localize.Inflection.Locale do
   """
   def requested_subtags(locale) do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, requested} <- LanguageTag.parse(language_tag.canonical_locale_id) do
-      {:ok, {requested.language, requested.script, requested.territory}}
+         {:ok, {language, script, territory, _variants}} <-
+           LanguageTag.requested_subtags(language_tag) do
+      {:ok, {language, script, territory}}
     end
   end
 

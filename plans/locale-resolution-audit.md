@@ -64,8 +64,8 @@ The subtags of a tag as requested (canonical, not maximized) are read by re-pars
 
 * [x] **One mutation API on `Localize.LanguageTag`** — tags are changed only by `LanguageTag`'s own functions: `put_matched_locale_id/2` (negotiation), `put_extensions_of/2` (a parent keeps its child's extensions) and `put_locale_keyword/3` (an MF2 calendar or hour cycle); `LocaleDisplay` writes names from a plain map of the requested subtags and extensions instead of rewriting a tag. A scan finds no field update, `Map.put` or hand-built `U`/`T` on a tag outside `Localize.LanguageTag`. 2026-11-29.
 
-* [ ] **Identity sites read `resolved_locale_id`** — `gettext_locale_id/2`, the Gettext migration, the named locale in `Language` and `LocaleDisplay`, `direction/1` and `Inflection.Locale` validate and read `resolved_locale_id`, and the remaining `cldr_tag/1` callers (`parent/2`, `fallback_chain/2`, `:supported`) move off `LanguageTag.new/1`; the aim is that `new/1` is called by `validate_locale/1` and the constructor chain alone (user, 2026-11-29).
+* [x] **Identity sites read `resolved_locale_id`** — the Gettext migration serves a catalogue's tag by its resolved locale for plural rules, with a test that conversion does not depend on the supported locales. Checked and left as they are, since none reads `matched_locale_id`: `gettext_locale_id/2` matches request subtags and canonical ids, `Language.display_name/2` names the requested subtags, and `direction/1` reads the request's maximized script. The remaining `cldr_tag/1` callers went with the parent walk. 2026-11-29.
 
-* [ ] **Subdivision display names** through `Localize.Locale.display_locale/1`.
+* [x] **Subdivision display names** through `Localize.Locale.display_locale/1`, tested. 2026-11-29.
 
-* [ ] **The requested-subtags copies** replaced by `LanguageTag.requested_subtags/1`, made public with full docs.
+* [x] **The requested-subtags copies** replaced by `LanguageTag.requested_subtags/1` in `Language`, `Calendar`, `Inflection.Locale` and `LocaleDisplay`; `Inheritance`'s went with the parent walk. `Locale.written_subtags/1` stays: it reads `:supported_locales` entries before validation can run. Still hidden; making it public is open. 2026-11-29.

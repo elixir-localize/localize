@@ -1,9 +1,9 @@
 defmodule Localize.ParserCacheLocaleTest do
   @moduledoc """
   The date and time parsers validate the locale where a parse begins and
-  key their caches by its `matched_locale_id` and hour cycle, so every
-  spelling of a locale shares one entry and a caller's text cannot grow
-  them.
+  key their caches by its `matched_locale_id`, hour cycle and numbering
+  system, so every spelling of a locale shares one entry and a caller's
+  text cannot grow them.
 
   """
 
@@ -58,9 +58,18 @@ defmodule Localize.ParserCacheLocaleTest do
     end
 
     test "with its own hour cycle keeps its own time patterns" do
-      assert Localize.Date.Parser.cache_locale("en-u-hc-h23") == {:ok, {:en, :h23}}
-      assert Localize.Date.Parser.cache_locale("en") == {:ok, {:en, nil}}
+      assert Localize.Date.Parser.cache_locale("en-u-hc-h23") == {:ok, {:en, :h23, nil}}
+      assert Localize.Date.Parser.cache_locale("en") == {:ok, {:en, nil, nil}}
       assert Localize.Date.Parser.cache_locale("zz-not-a-locale") == :error
+    end
+
+    # The numbering system chooses the digits names are read with, so
+    # `zh-u-nu-hanidec` reads "初一" as "初1"; sharing an entry with plain
+    # `zh` left `zh` unable to read its Chinese-numeral days once a
+    # `hanidec` date had been parsed first.
+    test "with its own numbering system keeps its own patterns" do
+      assert Localize.Date.Parser.cache_locale("zh-u-nu-hanidec") == {:ok, {:zh, nil, :hanidec}}
+      assert Localize.Date.Parser.cache_locale("zh") == {:ok, {:zh, nil, nil}}
     end
   end
 end

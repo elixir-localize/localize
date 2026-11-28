@@ -669,14 +669,18 @@ defmodule Localize.Date.Parser do
   end
 
   @doc false
-  # The locale part of a parser cache key: the `matched_locale_id` and the
-  # `-u-hc-` hour cycle, which is all a cached value depends on, so every
-  # spelling of a locale shares one entry and a caller's text cannot grow
-  # the cache. A locale that does not validate has none.
-  @spec cache_locale(term()) :: {:ok, {atom(), atom() | nil}} | :error
+  # The locale part of a parser cache key: the `matched_locale_id`, the
+  # `-u-hc-` hour cycle and the `-u-nu-` numbering system, which is all a
+  # cached value depends on beside the calendar, so every spelling of a
+  # locale shares one entry and a caller's text cannot grow the cache past
+  # CLDR's hour cycles and numbering systems. The numbering system chooses
+  # the digits names are read with: `zh-u-nu-hanidec` reads "初一" as
+  # "初1", and keyed without it, its regexes served plain `zh`. A locale
+  # that does not validate has none.
+  @spec cache_locale(term()) :: {:ok, {atom(), atom() | nil, atom() | nil}} | :error
   def cache_locale(%Localize.LanguageTag{matched_locale_id: locale_id, locale: extension})
       when not is_nil(locale_id) do
-    {:ok, {locale_id, Map.get(extension, :hc)}}
+    {:ok, {locale_id, Map.get(extension, :hc), Map.get(extension, :nu)}}
   end
 
   def cache_locale(locale) do

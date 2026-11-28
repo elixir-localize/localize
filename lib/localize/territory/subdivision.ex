@@ -82,7 +82,7 @@ defmodule Localize.Territory.Subdivision do
       when (is_atom(subdivision) or is_binary(subdivision)) and is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale),
          {:ok, subdivisions} <- Localize.Locale.get(language_tag, [:subdivisions]) do
       # The code is matched only after the names are read: their keys are
       # the atoms it is matched against, so a known code's atom exists by
@@ -187,7 +187,7 @@ defmodule Localize.Territory.Subdivision do
   def subdivision_names_for(options) when is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+    with {:ok, language_tag} <- Localize.Locale.display_locale(locale) do
       Localize.Locale.get(language_tag, [:subdivisions])
     end
   end

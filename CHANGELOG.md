@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.Gettext.Migration` takes a catalogue's plural categories from its own language whatever locales are supported: French catalogues in an application configured for `en` alone took English rules.
+
+* `Localize.Territory.Subdivision.display_name/2` and `subdivision_names_for/1` write names in a loaded locale that is not supported, as the other display functions do.
+
 * `Localize.Locale.parent/2` gives a parent the CLDR locale it is, as `resolved_locale_id`, so it agrees with `fallback_chain/2` under a restricted `:supported_locales`. A parent carried only the configured locale that serves it: `es-MX`'s parent `es-419` named `:en`.
 
 * A locale download names the CDN file by the CLDR locale the request resolves to: with only `en` supported, `Localize.Locale.Provider.download_locale(:fr)` and `mix localize.download_locales fr` fetched `en.etf`, which the cache then kept as French.
@@ -48,7 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Inflection chooses its language rules by language and territory, not by locale text: `zh-Hant-HK` takes the Cantonese conjunction and numeral rules and `iw` Hebrew's, and `mix localize.download_inflection` fetches `en` for a configured `en-GB`.
 
-* The date and time parsers key their caches by the validated locale, so a caller's spellings of a locale share one entry and locales that do not validate no longer grow them; an invalid locale is an `InvalidLocaleError`.
+* The date and time parsers key their caches by the validated locale, its hour cycle and its numbering system, so a caller's spellings of a locale share one entry and locales that do not validate no longer grow them; an invalid locale is an `InvalidLocaleError`.
 
 * Flexible day periods (`B`) follow a locale's own CLDR rules where it has them: `es-CO` formats 03:00 as "de la mañana", not Spanish's "de la madrugada", and `hi-Latn` takes its own.
 

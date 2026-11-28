@@ -837,9 +837,10 @@ defmodule Localize.IntervalCalendarTest do
     end
 
     test "and are compiled once" do
-      # Keyed by the locale's `matched_locale_id` and hour cycle
-      # (`Localize.Date.Parser.cache_locale/1`), never the caller's spelling.
-      key = {Localize.Date.Parser, :interval_patterns, {:en, nil}, Calendar.ISO}
+      # Keyed by the locale's `matched_locale_id`, hour cycle and numbering
+      # system (`Localize.Date.Parser.cache_locale/1`), never the caller's
+      # spelling.
+      key = {Localize.Date.Parser, :interval_patterns, {:en, nil, nil}, Calendar.ISO}
 
       assert Localize.Interval.parse("Jun 16 – 20, 2026", locale: :en) ==
                {:ok, Date.range(~D[2026-06-16], ~D[2026-06-20])}
