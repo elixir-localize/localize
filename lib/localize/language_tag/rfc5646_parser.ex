@@ -9,9 +9,26 @@ defmodule Localize.Rfc5646.Parser do
 
   import Localize.Rfc5646.Helpers
 
-  def parse(rule \\ :language_tag, input) when is_atom(rule) and is_binary(input) do
-    apply(__MODULE__, rule, [input])
+  # `:original` is the text the caller gave, of which `input` is the
+  # normalized form; the source language of a `-t-` extension is taken from
+  # it as written.
+  def parse(rule \\ :language_tag, input, options \\ [])
+      when is_atom(rule) and is_binary(input) and is_list(options) do
+    context = %{original: original_text(input, Keyword.get(options, :original))}
+
+    apply(__MODULE__, rule, [input, [context: context]])
     |> unwrap(input)
+  end
+
+  # The original is read by the offsets of the normalized input, so it is
+  # used only where normalizing kept every byte in place.
+  defp original_text(input, original)
+       when is_binary(original) and byte_size(original) == byte_size(input) do
+    original
+  end
+
+  defp original_text(input, _original) do
+    input
   end
 
   defp unwrap({:ok, acc, "", _, _, _}, input) when is_list(acc) do

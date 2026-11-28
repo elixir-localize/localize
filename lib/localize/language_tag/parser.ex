@@ -31,20 +31,27 @@ defmodule Localize.LanguageTag.Parser do
   """
   @dialyzer {:nowarn_function, parse: 1}
   def parse(locale) do
-    case Localize.Rfc5646.Parser.parse(normalize_locale_id(locale)) do
+    case Localize.Rfc5646.Parser.parse(:language_tag, normalize_locale_id(locale),
+           original: locale
+         ) do
       {:ok, fields} ->
-        map =
-          fields
-          |> Keyword.put(:requested_locale_id, locale)
-          |> Enum.map(&normalize_field/1)
-          |> Map.new()
-          |> default_optional_fields()
-
-        {:ok, map}
+        {:ok, fields_map(fields, locale)}
 
       {:error, %Localize.ParseError{}} = error ->
         error
     end
+  end
+
+  @doc false
+  # The bare map of a tag the grammar has read: its fields and the text it
+  # was asked with. A top-level tag and the source language of a `-t-`
+  # extension are both made from it.
+  def fields_map(fields, requested_locale_id) do
+    fields
+    |> Keyword.put(:requested_locale_id, requested_locale_id)
+    |> Enum.map(&normalize_field/1)
+    |> Map.new()
+    |> default_optional_fields()
   end
 
   @doc """

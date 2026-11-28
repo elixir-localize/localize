@@ -82,14 +82,16 @@ defmodule Localize.LanguageTagTest do
   describe "parse/1 transform extension (-t-)" do
     test "parses transform with language" do
       assert {:ok, tag} = LanguageTag.parse("de-DE-t-en-US")
-      # Inner transform language tag is tokenized (not fully parsed)
-      assert tag.transform["language"].language == "en"
+      # The parser reads the source language into a parsed tag, asked with
+      # the text the extension gave.
+      assert %LanguageTag{language: :en, territory: :US, requested_locale_id: "en-US"} =
+               tag.transform["language"]
     end
 
     test "parses transform with keywords" do
       assert {:ok, tag} = LanguageTag.parse("de-DE-t-en-US-h0-hybrid")
       assert tag.transform["h0"] == "hybrid"
-      assert tag.transform["language"].language == "en"
+      assert %LanguageTag{language: :en, requested_locale_id: "en-US"} = tag.transform["language"]
     end
   end
 

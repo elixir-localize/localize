@@ -22,16 +22,14 @@ defmodule Localize.Rfc5646.Helpers do
     %{type => attributes}
   end
 
-  def merge_langtag_and_transform([langtag, %{} = subtags]) do
-    langtag = struct(Localize.LanguageTag, langtag)
-
-    Map.put(subtags, "language", langtag)
+  # The source language of a `-t-` extension, as `tlang_text/5` gives it;
+  # `Localize.LanguageTag.parse/1` makes it a tag.
+  def merge_langtag_and_transform([{:tlang, _fields, _requested} = tlang, %{} = subtags]) do
+    Map.put(subtags, "language", tlang)
   end
 
-  def merge_langtag_and_transform([subtags]) when is_list(subtags) do
-    langtag = struct(Localize.LanguageTag, subtags)
-
-    %{"language" => langtag}
+  def merge_langtag_and_transform([{:tlang, _fields, _requested} = tlang]) do
+    %{"language" => tlang}
   end
 
   def merge_langtag_and_transform([subtags]) do
@@ -94,6 +92,26 @@ defmodule Localize.Rfc5646.Helpers do
   def flatten(_rest, _args, _context, _line, _offset) do
     # credo:disable-for-next-line Localize.Credo.ErrorTuple
     {:error, "Can't flatten a non-list"}
+  end
+
+  # `pre_traverse/2` callback: the offset at which a `-t-` source language
+  # begins, so `tlang_text/5` can take the text it spans.
+  def mark_tlang_start(rest, args, context, _line, offset) do
+    {rest, args, Map.put(context, :tlang_start, offset)}
+  end
+
+  # `post_traverse/2` callback: the `-t-` source language as the grammar
+  # parsed it, its fields, with the text the caller wrote for it, which
+  # becomes the tag's `requested_locale_id` and is not parsed again.
+  def tlang_text(
+        rest,
+        [fields],
+        %{tlang_start: start, original: original} = context,
+        _line,
+        offset
+      ) do
+    requested = binary_part(original, start, offset - start)
+    {rest, [{:tlang, fields, requested}], Map.delete(context, :tlang_start)}
   end
 
   def collapse_extensions([]) do

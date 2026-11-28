@@ -232,10 +232,7 @@ defmodule Localize.LanguageTag do
           transform: T.t() | %{},
           extensions: map(),
           private_use: [String.t()],
-          # nil only in the language of a `-t-` extension, which the parser
-          # builds without the constructor (TODO.md, canonicalize a `-t-`
-          # extension's language); that item removes it.
-          requested_locale_id: String.t() | nil,
+          requested_locale_id: String.t(),
           canonical_locale_id: String.t() | nil,
           cldr_locale_id: Locale.locale_id()
         }
@@ -279,15 +276,35 @@ defmodule Localize.LanguageTag do
     if byte_size(locale_id) > max_locale_id_bytes() do
       {:error, Localize.InvalidLocaleError.exception(locale_id: input_summary(locale_id))}
     else
-      with {:ok, map} <- Parser.parse(locale_id),
-           resolved = resolve_aliases(map),
-           {:ok, validated} <- validate_subtags(resolved) do
-        {:ok, struct(__MODULE__, validated)}
+      with {:ok, map} <- Parser.parse(locale_id) do
+        from_fields(map)
       end
     end
   end
 
   def parse(locale_id), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+
+  # A parsed tag from the bare map of a tag the grammar has read, by the one
+  # path every tag takes, and the source language of its `-t-` extension the
+  # same way.
+  defp from_fields(map) do
+    resolved = resolve_aliases(map)
+
+    with {:ok, validated} <- validate_subtags(resolved),
+         {:ok, transform} <- transform_from_fields(validated.transform) do
+      {:ok, struct(__MODULE__, %{validated | transform: transform})}
+    end
+  end
+
+  defp transform_from_fields(%{"language" => {:tlang, fields, requested}} = transform) do
+    with {:ok, language} <- from_fields(Parser.fields_map(fields, requested)) do
+      {:ok, Map.put(transform, "language", language)}
+    end
+  end
+
+  defp transform_from_fields(transform) do
+    {:ok, transform}
+  end
 
   @doc false
   def max_locale_id_bytes do
@@ -477,8 +494,20 @@ defmodule Localize.LanguageTag do
   """
   @spec new(String.t()) :: {:ok, t()} | {:error, term()}
   def new(locale_id) when is_binary(locale_id) do
-    with {:ok, parsed} <- parse(locale_id),
-         {:ok, canonical} <- canonicalize(parsed),
+    with {:ok, parsed} <- parse(locale_id) do
+      from_parsed(parsed)
+    end
+  end
+
+  def new(locale_id), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+
+  @doc false
+  # The resolved tag of a parsed one: canonicalized, its likely subtags
+  # added and its CLDR locale id found. `new/1` takes this path, and so does
+  # the source language of a `-t-` extension, which the parser has read.
+  @spec from_parsed(t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_parsed(%__MODULE__{} = parsed) do
+    with {:ok, canonical} <- canonicalize(parsed),
          {:ok, resolved} <- remove_likely_subtags(canonical) do
       # `remove_likely_subtags/1` maximizes the subtag fields but leaves
       # `canonical_locale_id` set to the minimized form. Restore the
@@ -494,8 +523,6 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def new(locale_id), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
-
   # Each CLDR locale's subtags, as `parse/1` and `canonicalize/1` read
   # them, mapped to the atom already in `all_locale_ids/0`, so no atom is
   # made from the input. Extensions choose preferences, not the locale whose
@@ -505,6 +532,25 @@ defmodule Localize.LanguageTag do
     cached(:locale_id_index, fn ->
       Map.new(SupplementalData.all_locale_ids(), &{locale_id_subtags(&1), &1})
     end)
+  end
+
+  @doc false
+  # The subtags of a tag as they were asked for, canonicalized but not
+  # maximized, as `subtags_key/1` shapes them: `fr-CA` is
+  # `{:fr, nil, :CA, []}`, where its fields hold the maximized `fr-Latn-CA`.
+  # They are read from the tag's `canonical_locale_id`, which keeps the
+  # request.
+  @spec requested_subtags(t()) ::
+          {:ok, {atom(), atom() | nil, atom() | nil, [String.t()]}} | {:error, Exception.t()}
+  def requested_subtags(%__MODULE__{canonical_locale_id: canonical_locale_id})
+      when is_binary(canonical_locale_id) do
+    with {:ok, requested} <- parse(canonical_locale_id) do
+      {:ok, subtags_key(requested)}
+    end
+  end
+
+  def requested_subtags(language_tag) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(language_tag))}
   end
 
   @doc false
@@ -662,14 +708,12 @@ defmodule Localize.LanguageTag do
     end)
   end
 
-  # Rendering needs no atoms, so a subtag held as a string, as in the
-  # tokenized source language of a `-t-` extension, is kept as it is.
+  # A field of the wrong shape renders as empty.
   defp sanitize_fields(language_tag) do
     Enum.reduce(field_checks(), language_tag, fn {field, check, empty}, tag ->
       value = Map.get(tag, field)
 
       case check_field(check, value) do
-        _string_subtag when check == :subtag and is_binary(value) -> tag
         :ok -> tag
         {:ok, value} -> Map.put(tag, field, value)
         :error -> Map.put(tag, field, empty)
@@ -2184,12 +2228,12 @@ defmodule Localize.LanguageTag do
     nil
   end
 
-  # Raw extension values may be multi-part lists (e.g. a `-u-` value
-  # like ["islamic", "civil"]) or a tokenized LanguageTag (the raw
-  # `-t-` transform source). Both must render as their hyphenated
-  # canonical string form.
-  defp format_extension_value(%__MODULE__{} = language_tag) do
-    __MODULE__.to_string(language_tag)
+  # Raw extension values may be multi-part lists (a `-u-` value like
+  # ["islamic", "civil"]), rendered hyphenated. The source language of a raw
+  # `-t-` extension is a parsed tag, rendered as the text it was asked with.
+  defp format_extension_value(%__MODULE__{requested_locale_id: requested})
+       when is_binary(requested) do
+    requested
   end
 
   defp format_extension_value(list) when is_list(list) do
@@ -2286,8 +2330,12 @@ defmodule Localize.LanguageTag do
   end
 
   defimpl Inspect do
-    def inspect(%Localize.LanguageTag{requested_locale_id: nil} = l, _opts) do
-      "#Localize.LanguageTag<" <> Localize.LanguageTag.to_string(l) <> " [tokenized]>"
+    # Every tag the constructors make carries the id it was asked for. A
+    # struct without one was not made by them, and is shown as the struct
+    # it is rather than raising.
+    def inspect(%Localize.LanguageTag{requested_locale_id: requested} = language_tag, opts)
+        when not is_binary(requested) do
+      Inspect.Any.inspect(language_tag, opts)
     end
 
     def inspect(%Localize.LanguageTag{canonical_locale_id: nil} = language_tag, _opts) do

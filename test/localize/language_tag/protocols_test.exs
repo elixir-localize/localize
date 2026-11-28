@@ -32,9 +32,16 @@ defmodule Localize.LanguageTag.ProtocolsTest do
       assert inspect(canonical) == "#Localize.LanguageTag<en-US [canonical]>"
     end
 
-    test "tokenized tag renders with the [tokenized] marker" do
-      tokenized = %LanguageTag{language: :fr, script: :Latn, territory: :FR}
-      assert inspect(tokenized) == "#Localize.LanguageTag<fr-Latn-FR [tokenized]>"
+    test "a -t- source language renders as the tag the constructor made" do
+      {:ok, tag} = LanguageTag.new("ja-t-fr-CA")
+      assert inspect(tag.transform.language) == ~s|Localize.LanguageTag.new!("fr-CA")|
+    end
+
+    # Library code does not raise on malformed input: a tag corrupted to
+    # lose its requested id renders as the struct it is.
+    test "a tag without a requested id renders without raising" do
+      corrupted = Map.put(LanguageTag.new!("fr-CA"), :requested_locale_id, nil)
+      assert inspect(corrupted) =~ "%Localize.LanguageTag{"
     end
   end
 

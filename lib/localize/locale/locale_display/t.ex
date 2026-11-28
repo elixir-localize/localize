@@ -212,10 +212,11 @@ defmodule Localize.Locale.LocaleDisplay.T do
   # [language_name, script_name, region_name, variant1, variant2, ...]
   # CLDR 48.2: Do not use localePattern; append subtag display names directly.
   # Use longest locale name match (e.g., "fr-CA" → "Canadian French"),
-  # then only include subtags NOT consumed by the match.
+  # then only include subtags NOT consumed by the match. The tlang is a tag
+  # made by `Localize.LanguageTag.new/1`, so its subtags are read as they
+  # were asked for, not maximized: `fr-CA` names no script.
   # CLDR 48.2 T-extension display: dialect vs standard mode plus
   # consumed/unconsumed branching for each of script, territory, variants.
-  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp flatten_t_language(
          %Localize.LanguageTag{} = tag,
          _locale_id,
@@ -223,55 +224,20 @@ defmodule Localize.Locale.LocaleDisplay.T do
          prefer,
          language_display
        ) do
-    # CLDR 48.2: Flatten the T language — do not use localePattern.
-    # In dialect mode: use longest language match (e.g., "fr-CA" → "Canadian French"),
-    # then only show unconsumed subtags.
-    # In standard mode: use language-only match, show all subtags separately.
-    {language_name, consumed} =
-      if language_display == :dialect do
-        find_longest_language_match(tag, display_names, prefer)
-      else
-        lang_key = to_string(tag.language)
-        {language, _script, _territory} = t_language_subtags(tag)
-        name = language_name(display_names, {language, nil, nil}, prefer) || lang_key
+    {_language, script, territory, variants} = t_language_subtags(tag)
+    {language_name, consumed} = t_language_name(language_display, tag, display_names, prefer)
 
-        {name, []}
-      end
-
-    script = if tag.script, do: tag.script |> to_string() |> capitalize_script() |> to_atom_safe()
-    territory = if tag.territory, do: normalize_territory(tag.territory)
-
-    # Fall back to the canonicalised subtag, not the raw parsed one. A `-t-`
-    # tlang arrives lowercased and with numeric regions already reduced to
-    # integers — `-t-en-latn-001` parses as `"latn"` and `1` — so the raw
-    # value renders as "latn" and "1" where BCP-47 spells them "Latn" and
-    # "001". The canonical forms are computed just above for the lookup
-    # keys; the fallback simply was not using them, which went unnoticed
-    # while every display locale under test had names for these subtags.
     subtags =
       [
-        if(script && :script not in consumed,
-          do:
-            get_display_preference(get_in(display_names, [:script, script]), prefer) ||
-              to_string(script)
-        ),
-        if(territory && :territory not in consumed,
-          do:
-            get_display_preference(get_in(display_names, [:territory, territory]), prefer) ||
-              to_string(territory)
-        )
+        subtag_name(:script, script, consumed, display_names, prefer),
+        subtag_name(:territory, territory, consumed, display_names, prefer)
       ]
       |> Enum.reject(&is_nil/1)
 
     variant_names =
-      (tag.language_variants || [])
-      |> Enum.map(fn v ->
-        v_str = to_string(v)
-
-        get_display_preference(
-          get_in(display_names, [:language_variants, v_str]),
-          prefer
-        ) || v_str
+      Enum.map(variants, fn variant ->
+        get_display_preference(get_in(display_names, [:language_variants, variant]), prefer) ||
+          variant
       end)
 
     [language_name | subtags ++ variant_names]
@@ -282,10 +248,35 @@ defmodule Localize.Locale.LocaleDisplay.T do
     [language_name(display_names, {value, nil, nil}, prefer) || to_string(value)]
   end
 
+  # In dialect mode the longest language match ("fr-CA" → "Canadian French")
+  # consumes the subtags it names; in standard mode the language alone is
+  # named and every subtag shown.
+  defp t_language_name(:dialect, tag, display_names, prefer) do
+    find_longest_language_match(tag, display_names, prefer)
+  end
+
+  defp t_language_name(_language_display, tag, display_names, prefer) do
+    {language, _script, _territory, _variants} = t_language_subtags(tag)
+    {language_name(display_names, {language, nil, nil}, prefer) || to_string(language), []}
+  end
+
+  defp subtag_name(_field, nil, _consumed, _display_names, _prefer) do
+    nil
+  end
+
+  defp subtag_name(field, subtag, consumed, display_names, prefer) do
+    if field in consumed do
+      nil
+    else
+      get_display_preference(get_in(display_names, [field, subtag]), prefer) ||
+        to_string(subtag)
+    end
+  end
+
   # The longest of the tlang's language, script and region that has a
   # display name, found by its subtags: "fr-CA" is "Canadian French".
   defp find_longest_language_match(tag, display_names, prefer) do
-    {language, script, territory} = t_language_subtags(tag)
+    {language, script, territory, _variants} = t_language_subtags(tag)
 
     candidates =
       [
@@ -296,7 +287,7 @@ defmodule Localize.Locale.LocaleDisplay.T do
       ]
       |> Enum.reject(&is_nil/1)
 
-    Enum.find_value(candidates, {to_string(tag.language), []}, fn {subtags, consumed} ->
+    Enum.find_value(candidates, {to_string(language), []}, fn {subtags, consumed} ->
       case language_name(display_names, subtags, prefer) do
         nil -> nil
         name -> {name, consumed}
@@ -304,15 +295,12 @@ defmodule Localize.Locale.LocaleDisplay.T do
     end)
   end
 
-  # A `-t-` tlang is kept as parsed, its subtags lowercased text and a
-  # numeric region an integer, so they are read as the subtags CLDR's
-  # names are keyed by: `:zh`, `:Hant`, `:TW`.
+  # The tlang's subtags as they were asked for.
   defp t_language_subtags(tag) do
-    language = if is_binary(tag.language), do: to_atom_safe(tag.language), else: tag.language
-    script = if tag.script, do: tag.script |> to_string() |> capitalize_script() |> to_atom_safe()
-    territory = if tag.territory, do: normalize_territory(tag.territory)
-
-    {language, script, territory}
+    case Localize.LanguageTag.requested_subtags(tag) do
+      {:ok, subtags} -> subtags
+      {:error, _exception} -> {tag.language, nil, nil, []}
+    end
   end
 
   defp language_name(display_names, {language, script, territory}, prefer) do
@@ -340,32 +328,6 @@ defmodule Localize.Locale.LocaleDisplay.T do
   defp get_type(field, value, display_names) do
     get_in(display_names, [:types, field, value])
   end
-
-  # Normalize territory: integers get zero-padded to 3 digits, strings get uppercased
-  defp normalize_territory(t) when is_integer(t) do
-    t |> Integer.to_string() |> String.pad_leading(3, "0") |> to_atom_safe()
-  end
-
-  defp normalize_territory(t) when is_atom(t), do: t
-
-  defp normalize_territory(t) when is_binary(t) do
-    t |> String.upcase() |> to_atom_safe()
-  end
-
-  defp capitalize_script(<<first::binary-size(1), rest::binary>>),
-    do: String.upcase(first) <> String.downcase(rest)
-
-  defp capitalize_script(s), do: s
-
-  # Return the existing atom for the binary, OR the binary itself when
-  # no such atom exists. Callers use the result as a key into atom-keyed
-  # display-name maps; a string passed through `get_in` simply misses
-  # the lookup and falls back to the raw binary, which is the desired
-  # behaviour for unknown subtags. Falling through to `String.to_atom/1`
-  # here was an atom-table DOS vector since callers pass `-t-` extension
-  # values that originate in untrusted input.
-  defp to_atom_safe(value) when is_binary(value),
-    do: Helpers.existing_atom(value) || value
 
   # CLDR 48.2: when key translation is missing, fall back to the
   # BCP47 key identifier string.

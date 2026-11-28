@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Canonicalize a `-t-` extension's language when it is parsed** — `Localize.LanguageTag.T` keeps its tlang tokenized, with lowercased string subtags and a numeric region as an integer, so `LocaleDisplay.T` recases script and region by hand and `LanguageTag.canonicalize/1` refuses it. Found 2026-11-28 fixing locale display names.
-
 * [ ] **Locales handled as text** — about 35 sites in `localize` replace, split, join or compare locales as strings or atoms (rule 13), including `gettext_locale_id/2`, `expand_locale_list/2`, `available_locale_id?/1`, the inflection subsystem and the date and time parser caches. Sites and fixes, with the sibling libraries', in [plans/locale-as-text-audit.md](plans/locale-as-text-audit.md).
 
 * [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
@@ -73,6 +71,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Read a `-t-` extension's language into a tag when it is parsed** — the grammar's fields go through the same path as every tag, so the source language is a parsed tag asked with the text the extension gave, and resolved by the constructor's steps; the partial struct and the `[tokenized]` state are gone. 2026-11-29.
 
 * [x] **`Localize.Locale.get/3` follows any key path** — an empty key list is the locale's data and a key below a value that is not a map does not resolve; `get_in/2` raised for both. 2026-11-29.
 

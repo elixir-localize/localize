@@ -103,10 +103,6 @@ defmodule Localize.Validity.T do
     String.downcase(name)
   end
 
-  defp encode_key("language", %Localize.LanguageTag{} = language) do
-    String.downcase(Localize.LanguageTag.to_string(language))
-  end
-
   defp encode_key("x0", private_use) do
     private_use
   end

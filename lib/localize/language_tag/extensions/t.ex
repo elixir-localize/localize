@@ -9,11 +9,18 @@ defmodule Localize.LanguageTag.T do
 
   @fields Localize.Validity.T.Fields.fields()
 
+  # The source language is a tag made by `Localize.LanguageTag`'s
+  # constructors; every other field is an atom.
+  field_type = fn
+    :language -> {:language, quote(do: Localize.LanguageTag.t() | nil)}
+    field -> {field, {:atom, [], []}}
+  end
+
   typespec =
     {:%, [],
      [
        {:__MODULE__, [], Localize.LanguageTag.T},
-       {:%{}, [], Enum.map(@fields, fn f -> {f, {:atom, [], []}} end)}
+       {:%{}, [], Enum.map(@fields, field_type)}
      ]}
 
   defstruct @fields
@@ -44,10 +51,11 @@ defmodule Localize.LanguageTag.T do
       {:attributes, _value}, {:ok, acc} ->
         {:cont, {:ok, acc}}
 
-      {"language", %Localize.LanguageTag{} = lang_tag}, {:ok, acc} ->
-        # The language key in a -t- extension holds a parsed LanguageTag struct.
-        # Wrap it in {:ok, ...} as expected by Validity.T.decode/2.
-        case Localize.Validity.T.decode("language", {:ok, lang_tag}) do
+      {"language", %Localize.LanguageTag{} = parsed}, {:ok, acc} ->
+        # TR35: the source language is a languageId, replaced by its
+        # canonicalization. The parser has read it into a tag, which is
+        # resolved by the same path as every other.
+        case Localize.Validity.T.decode("language", Localize.LanguageTag.from_parsed(parsed)) do
           {:ok, {key, value}} -> {:cont, {:ok, Map.put(acc, key, value)}}
           other -> {:halt, other}
         end

@@ -7,14 +7,17 @@ defmodule Localize.LanguageTag.TExtensionTest do
     test "populates the transform struct with the source language" do
       {:ok, tag} = Localize.validate_locale("de-t-en")
       assert %T{} = tag.transform
-      assert %Localize.LanguageTag{} = tag.transform.language
-      assert tag.transform.language.language == "en"
+
+      assert %Localize.LanguageTag{language: :en, requested_locale_id: "en", cldr_locale_id: :en} =
+               tag.transform.language
     end
 
     test "decodes a transform mechanism keyword" do
       {:ok, tag} = Localize.validate_locale("ja-t-it-m0-ungegn")
       assert tag.transform.m0 == :ungegn
-      assert tag.transform.language.language == "it"
+
+      assert %Localize.LanguageTag{language: :it, requested_locale_id: "it"} =
+               tag.transform.language
     end
 
     test "decodes a mechanism value list with a trailing date" do

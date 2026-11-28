@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* A `-t-` extension's source language is a tag made by the same path as every tag, as TR35 asks: canonicalized (`en-t-iw` is `en-t-he`), validated when parsed (`ja-t-xx` is an `InvalidSubtagError`), with `requested_locale_id` as written. It was a partial struct of lowercased text.
+
 * `Localize.Locale.get/3` follows any key path without raising: an empty key list is the locale's data, and a key below a string or an atom is a path that does not resolve.
 
 * A CLDR locale id loads its own data: `Localize.Locale.load_and_store(:fa)`, with `fa` not a supported locale, stored English under `:fa`. Display names in `LocaleDisplay`, `Language`, `Script` and `Territory` are written in such a loaded locale when it is asked for.

@@ -157,11 +157,26 @@ defmodule Localize.Rfc5646.Grammar do
   @spec transform :: NimbleParsec.t()
   def transform do
     ignore(ascii_string([?t, ?T], 1))
-    |> optional(ignore(dash()) |> concat(basic_langtag()))
+    |> optional(ignore(dash()) |> concat(tlang()))
     |> concat(keywords())
     |> reduce(:merge_langtag_and_transform)
     |> unwrap_and_tag(:transform)
     |> label("a BCP-47 language tag transform extension")
+  end
+
+  # tlang = unicode_language_subtag (sep unicode_script_subtag)?
+  #   (sep unicode_region_subtag)? (sep unicode_variant_subtag)*
+  #
+  # TR35 makes the source language of a `-t-` extension a languageId. It is
+  # read with the language tag grammar and kept as the text it was given,
+  # which `Localize.LanguageTag.T` builds into a tag with
+  # `Localize.LanguageTag.new/1`, so the tag is made by the constructor.
+  @spec tlang :: NimbleParsec.t()
+  def tlang do
+    empty()
+    |> pre_traverse({:mark_tlang_start, []})
+    |> concat(basic_langtag())
+    |> post_traverse({:tlang_text, []})
   end
 
   # extension     = singleton 1*("-" (2*8alphanum))
