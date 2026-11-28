@@ -28,17 +28,19 @@ defmodule Localize.Rfc5646.HelpersTest do
   end
 
   describe "merge_langtag_and_transform/1" do
-    test "builds a language tag from a keyword list and merges subtags" do
-      result = Helpers.merge_langtag_and_transform([[language: :en], %{"m0" => "ungegn"}])
+    # The source language arrives as the grammar read it: its fields and
+    # the text it was written with, which `Localize.LanguageTag.parse/1`
+    # makes a tag.
+    test "keeps the source language beside the transform fields" do
+      tlang = {:tlang, [language: "en"], "en"}
+      result = Helpers.merge_langtag_and_transform([tlang, %{"m0" => "ungegn"}])
 
-      assert result["m0"] == "ungegn"
-      assert %Localize.LanguageTag{language: :en} = result["language"]
+      assert result == %{"m0" => "ungegn", "language" => tlang}
     end
 
-    test "wraps a lone keyword list in a language map" do
-      result = Helpers.merge_langtag_and_transform([[language: :en]])
-
-      assert %Localize.LanguageTag{language: :en} = result["language"]
+    test "wraps a lone source language in a language map" do
+      tlang = {:tlang, [language: "en"], "en"}
+      assert Helpers.merge_langtag_and_transform([tlang]) == %{"language" => tlang}
     end
 
     test "returns a lone map unchanged" do

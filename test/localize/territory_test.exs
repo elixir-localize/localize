@@ -507,12 +507,13 @@ defmodule Localize.TerritoryTest do
       assert Territory.unicode_flag(tag) == {:ok, "🇬🇧"}
     end
 
-    test "unicode_flag/1 without a territory is an error" do
+    # `default_territory/1` infers a territory from likely subtags, as for
+    # the locale's text.
+    test "unicode_flag/1 without a territory takes the likely one" do
       {:ok, parsed} = Localize.LanguageTag.parse("en")
       assert parsed.territory == nil
 
-      assert Territory.unicode_flag(parsed) ==
-               {:error, Localize.UnknownTerritoryError.exception(territory: nil)}
+      assert Territory.unicode_flag(parsed) == {:ok, "🇺🇸"}
     end
   end
 

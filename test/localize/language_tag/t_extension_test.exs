@@ -8,7 +8,11 @@ defmodule Localize.LanguageTag.TExtensionTest do
       {:ok, tag} = Localize.validate_locale("de-t-en")
       assert %T{} = tag.transform
 
-      assert %Localize.LanguageTag{language: :en, requested_locale_id: "en", cldr_locale_id: :en} =
+      assert %Localize.LanguageTag{
+               language: :en,
+               requested_locale_id: "en",
+               resolved_locale_id: :en
+             } =
                tag.transform.language
     end
 

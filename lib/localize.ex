@@ -491,7 +491,11 @@ defmodule Localize do
     # is resolved, which negotiation against the supported locales does for
     # a locale that matches none of them, sees it rather than resolving
     # again. Storing the resolved default clears what was validated meanwhile.
-    provisional_tag = Localize.LanguageTag.new!("en")
+    provisional_tag =
+      "en"
+      |> Localize.LanguageTag.new!()
+      |> Localize.LanguageTag.put_cldr_locale_id(:en)
+
     :persistent_term.put(@default_locale_key, provisional_tag)
     {:ok, en_tag} = validate_locale(:en)
 
@@ -2096,11 +2100,7 @@ defmodule Localize do
   defp resolve_and_cache_locale(locale_id) do
     result =
       case Localize.LanguageTag.new(locale_id) do
-        {:ok, %Localize.LanguageTag{cldr_locale_id: cldr_locale_id} = language_tag}
-        when not is_nil(cldr_locale_id) ->
-          maybe_restrict_to_supported(language_tag)
-
-        {:ok, %Localize.LanguageTag{cldr_locale_id: nil} = language_tag} ->
+        {:ok, language_tag} ->
           resolve_cldr_locale(language_tag)
 
         {:error, _reason} ->
@@ -2152,12 +2152,20 @@ defmodule Localize do
     end
   end
 
-  defp resolve_cldr_locale(%Localize.LanguageTag{cldr_locale_id: nil} = language_tag) do
-    if restricted_supported_locales?() do
-      negotiate(language_tag)
-    else
-      bundle_locale(language_tag)
+  # A tag with no configured locale yet is served by the locale it resolves
+  # to, or by the configured locale negotiation chooses where the
+  # supported locales are restricted. A parsed tag is resolved first, by
+  # the steps `Localize.LanguageTag.new/1` takes.
+  defp resolve_cldr_locale(%Localize.LanguageTag{resolved_locale_id: nil} = language_tag) do
+    with {:ok, resolved} <- Localize.LanguageTag.from_parsed(language_tag) do
+      resolve_cldr_locale(resolved)
     end
+  end
+
+  defp resolve_cldr_locale(%Localize.LanguageTag{resolved_locale_id: resolved_locale_id} = tag) do
+    tag
+    |> Localize.LanguageTag.put_cldr_locale_id(resolved_locale_id)
+    |> maybe_restrict_to_supported()
   end
 
   # The request as asked for, so that a request for the root matches the
@@ -2165,16 +2173,17 @@ defmodule Localize do
   # request that matches none of the supported locales takes the default
   # locale, as ICU's `LocaleMatcher` takes the default locale set for it.
   defp negotiate(%Localize.LanguageTag{} = language_tag) do
-    desired = language_tag.canonical_locale_id || %{language_tag | cldr_locale_id: nil}
+    desired = language_tag.canonical_locale_id || language_tag
     supported = supported_locales()
     distance = Localize.LanguageTag.default_distance()
 
     case Localize.LanguageTag.best_match(desired, supported, distance) do
       {:ok, cldr_locale_id, _score} ->
-        {:ok, %{language_tag | cldr_locale_id: cldr_locale_id}}
+        {:ok, Localize.LanguageTag.put_cldr_locale_id(language_tag, cldr_locale_id)}
 
       {:error, %Localize.LocaleMatchError{}} ->
-        {:ok, %{language_tag | cldr_locale_id: fallback_locale_id(supported)}}
+        {:ok,
+         Localize.LanguageTag.put_cldr_locale_id(language_tag, fallback_locale_id(supported))}
 
       {:error, _} ->
         locale_id = Localize.LanguageTag.to_string(language_tag)
@@ -2192,15 +2201,6 @@ defmodule Localize do
       default_locale_id
     else
       Enum.find(supported, &(&1 != :und))
-    end
-  end
-
-  defp bundle_locale(%Localize.LanguageTag{} = language_tag) do
-    with {:ok, %Localize.LanguageTag{cldr_locale_id: cldr_locale_id}} <-
-           language_tag
-           |> Localize.LanguageTag.to_string()
-           |> Localize.LanguageTag.new() do
-      {:ok, %{language_tag | cldr_locale_id: cldr_locale_id}}
     end
   end
 

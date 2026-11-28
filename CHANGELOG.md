@@ -6,7 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [1.12.0] — Unreleased
 
+### Breaking changes
+
+* `Localize.LanguageTag.new/1` leaves `cldr_locale_id` `nil` and sets the new `resolved_locale_id`; only `Localize.validate_locale/1` sets `cldr_locale_id`, the configured locale that serves a tag. Resolve a locale with `validate_locale/1`, which carries both.
+
 ### Added
+
+* `Localize.LanguageTag` carries `resolved_locale_id`, the CLDR locale a request resolves to whatever locales are configured, beside `cldr_locale_id`.
 
 * `use Localize.Gettext.Interpolation, bidi: :none` defines an interpolation module with its own bidi strategy, for a Gettext backend's `:interpolation` option.
 

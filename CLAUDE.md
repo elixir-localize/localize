@@ -93,6 +93,8 @@ A public function takes a locale as a string, an atom or a `%Localize.LanguageTa
 
 * When we need to parse or resolve a locale identifier, prefer `Localize.validate_locale/1` over `Localize.LanguageTag.parse/1`. Validation canonicalizes the tag, populates the `LanguageTag.U` struct for `-u-` extensions, resolves likely subtags, and caches the result.
 
+* **`Localize.validate_locale/1` is the resolver; `Localize.LanguageTag.new/1` is called by it and by the constructor chain that must not negotiate, and almost nowhere else.** A validated tag carries both answers: `cldr_locale_id` is the configured locale whose data serves it, and `resolved_locale_id` is the CLDR locale its request resolves to, whatever is configured. Code that needs a locale's identity (a parent, a fallback chain, a download, display names in the locale itself) validates and reads `resolved_locale_id`; it does not call `new/1` or re-resolve. `new/1` sets `resolved_locale_id` only and leaves `cldr_locale_id` `nil`, which only `validate_locale/1` sets (decided 2026-11-29).
+
 ## MessageFormat 2 (MF2) specification
 
 The authoritative, up-to-date MF2 specification for this project is the CLDR repository checkout at:

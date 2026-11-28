@@ -54,7 +54,7 @@ The subtags of a tag as requested (canonical, not maximized) are read by re-pars
 
 ## Tasks
 
-* [ ] **Decide whether a validated tag keeps its CLDR locale id beside the configured one** — the decision shapes every task after it.
+* [x] **A validated tag keeps both ids** — the user decided 2026-11-29: `cldr_locale_id` stays the configured locale whose data serves the tag, and a new `resolved_locale_id` is the CLDR locale its request resolves to. `LanguageTag.new/1` sets only `resolved_locale_id` and leaves `cldr_locale_id` `nil`, since it consults no configuration; only `validate_locale/1` sets `cldr_locale_id`, through `Localize.LanguageTag.put_cldr_locale_id/2`, so its fast path (a tag with a `cldr_locale_id` is returned as it stands) is right by construction (user, 2026-11-29). Identity sites validate and read `resolved_locale_id` rather than call `new/1` or re-resolve; `new/1` stays for code that must not negotiate (user, 2026-11-29).
 
 * [ ] **Download by the CLDR locale id** — `Provider.download_locale/1` through `Localize.Locale.data_load_locale_id/1`, with a test that `fa`, unsupported, downloads and caches `fa`'s data.
 
@@ -62,7 +62,7 @@ The subtags of a tag as requested (canonical, not maximized) are read by re-pars
 
 * [ ] **One mutation API on `Localize.LanguageTag`** — the functions that set a negotiated locale id, carry extensions to a parent, and change `-u-` keywords live in `Localize.LanguageTag`, and every site above uses them.
 
-* [ ] **Rule 2 sites** — `gettext_locale_id/2`, the Gettext migration, the named locale in `Language` and `LocaleDisplay`, `direction/1` and `Inflection.Locale` use `LanguageTag.new/1`.
+* [ ] **Identity sites read `resolved_locale_id`** — `gettext_locale_id/2`, the Gettext migration, the named locale in `Language` and `LocaleDisplay`, `direction/1` and `Inflection.Locale` validate and read `resolved_locale_id`, and the remaining `cldr_tag/1` callers (`parent/2`, `fallback_chain/2`, `:supported`) move off `LanguageTag.new/1`; the aim is that `new/1` is called by `validate_locale/1` and the constructor chain alone (user, 2026-11-29).
 
 * [ ] **Subdivision display names** through `Localize.Locale.display_locale/1`.
 

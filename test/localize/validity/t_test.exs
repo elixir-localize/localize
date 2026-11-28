@@ -127,7 +127,7 @@ defmodule Localize.Validity.TTest do
     end
 
     test "encodes a language tag value as its downcased string form" do
-      {:ok, language_tag} = Localize.LanguageTag.parse("en-US")
+      language_tag = Localize.LanguageTag.new!("en-US")
       assert T.encode(:language, language_tag) == {"language", "en-us"}
     end
   end

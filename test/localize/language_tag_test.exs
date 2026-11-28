@@ -241,7 +241,9 @@ defmodule Localize.LanguageTagTest do
       assert tag.script == :Latn
       assert tag.territory == :US
       assert tag.canonical_locale_id == "en"
-      assert tag.cldr_locale_id == :en
+      assert tag.resolved_locale_id == :en
+      # Choosing the configured locale is `Localize.validate_locale/1`'s.
+      assert is_nil(tag.cldr_locale_id)
     end
 
     test "fully resolves a language with territory" do
@@ -252,18 +254,18 @@ defmodule Localize.LanguageTagTest do
       # canonical_locale_id preserves the caller's explicit subtags in
       # canonical syntax; the fields carry the maximized resolution.
       assert tag.canonical_locale_id == "zh-TW"
-      assert tag.cldr_locale_id != nil
+      assert tag.resolved_locale_id == :"zh-Hant"
     end
 
-    test "populates cldr_locale_id via best_match" do
+    test "resolves a CLDR locale to itself" do
       {:ok, tag} = LanguageTag.new("en-AU")
-      assert tag.cldr_locale_id == :"en-AU"
+      assert tag.resolved_locale_id == :"en-AU"
     end
 
     test "resolves deprecated locale to cldr name" do
       {:ok, tag} = LanguageTag.new("iw")
       assert tag.language == :he
-      assert tag.cldr_locale_id == :he
+      assert tag.resolved_locale_id == :he
     end
 
     # TR35's resource-bundle lookup, as ICU's `ures_open` does it: the
@@ -284,7 +286,7 @@ defmodule Localize.LanguageTagTest do
             {"gsw-LU", :gsw},
             {"ff-NG", :"ff-Latn-NG"}
           ] do
-        assert {:ok, %LanguageTag{cldr_locale_id: ^expected}} = LanguageTag.new(locale_id),
+        assert {:ok, %LanguageTag{resolved_locale_id: ^expected}} = LanguageTag.new(locale_id),
                "#{locale_id} did not resolve to #{expected}"
       end
     end
@@ -293,16 +295,17 @@ defmodule Localize.LanguageTagTest do
     # (`en-QA` gave `en-GB`) or another language (`gsw-LU` gave `de-LU`).
     test "gives the root for a script CLDR has no locale for, never another script's data" do
       for locale_id <- ["ru-Latn", "el-Latn", "uk-Latn", "en-Cyrl", "ja-Latn", "sa-Latn"] do
-        assert {:ok, %LanguageTag{cldr_locale_id: :und}} = LanguageTag.new(locale_id), locale_id
+        assert {:ok, %LanguageTag{resolved_locale_id: :und}} = LanguageTag.new(locale_id),
+               locale_id
       end
     end
 
     test "keeps a variant the caller names with explicit script and territory" do
       # The matcher ignores variants and gave `be` and `el`.
-      assert {:ok, %LanguageTag{cldr_locale_id: :"be-tarask"}} =
+      assert {:ok, %LanguageTag{resolved_locale_id: :"be-tarask"}} =
                LanguageTag.new("be-Cyrl-BY-tarask")
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :"el-polyton"}} =
+      assert {:ok, %LanguageTag{resolved_locale_id: :"el-polyton"}} =
                LanguageTag.new("el-Grek-GR-polyton")
     end
 
@@ -312,13 +315,13 @@ defmodule Localize.LanguageTagTest do
       assert tag.script == :Latn
       assert tag.territory == :US
       assert tag.canonical_locale_id == "en-US-u-ca-gregory"
-      assert tag.cldr_locale_id != nil
+      assert tag.resolved_locale_id == :en
     end
 
     # Extensions choose preferences, not the locale whose data is used, as
     # ICU reads "root@numbers=latn" as the root locale.
     test "takes the data of the same locale without its extensions" do
-      for {locale_id, cldr_locale_id} <- [
+      for {locale_id, resolved_locale_id} <- [
             {"und", :und},
             {"und-u-nu-latn", :und},
             {"und-u-nu-arab", :und},
@@ -328,7 +331,8 @@ defmodule Localize.LanguageTagTest do
             {"de-CH-u-nu-latn", :"de-CH"},
             {"zh-Hant-TW-u-nu-hanidec", :"zh-Hant"}
           ] do
-        assert {:ok, %LanguageTag{cldr_locale_id: ^cldr_locale_id}} = LanguageTag.new(locale_id),
+        assert {:ok, %LanguageTag{resolved_locale_id: ^resolved_locale_id}} =
+                 LanguageTag.new(locale_id),
                locale_id
       end
     end

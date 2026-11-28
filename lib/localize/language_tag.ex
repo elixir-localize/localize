@@ -9,6 +9,24 @@ defmodule Localize.LanguageTag do
   but excludes languages not intended primarily for human
   communication, such as programming languages.
 
+  ## The identifiers a tag carries
+
+  * `requested_locale_id` is the text the tag was asked for with.
+
+  * `canonical_locale_id` is that request in canonical form, not
+    maximized: `"en-AU"` stays `"en-AU"`.
+
+  * `resolved_locale_id` is the CLDR locale the request resolves to by
+    TR35's resource-bundle lookup, whatever locales the application
+    supports: `"fa-IR"` resolves to `:fa`. It names the locale itself,
+    and is what a parent, a fallback chain or a download is found by.
+
+  * `cldr_locale_id` is the locale whose data serves the tag. From
+    `new/1` it is the resolved locale; from `Localize.validate_locale/1`
+    it is the configured locale that best matches the request, which
+    with `:supported_locales` restricted to `en` and `de` is `:en` for
+    `"fa"`.
+
   ## Syntax
 
   A language tag is composed from a sequence of one or more "subtags",
@@ -203,6 +221,7 @@ defmodule Localize.LanguageTag do
             private_use: [],
             requested_locale_id: nil,
             canonical_locale_id: nil,
+            resolved_locale_id: nil,
             cldr_locale_id: nil
 
   # Maximum byte length accepted by `parse/1` and `new/1`. Even the
@@ -234,6 +253,7 @@ defmodule Localize.LanguageTag do
           private_use: [String.t()],
           requested_locale_id: String.t(),
           canonical_locale_id: String.t() | nil,
+          resolved_locale_id: Locale.locale_id() | nil,
           cldr_locale_id: Locale.locale_id()
         }
 
@@ -449,18 +469,18 @@ defmodule Localize.LanguageTag do
   is set to the *canonical syntax* of the caller's request — the
   input with aliases replaced and subtags ordered, but neither
   maximized nor minimized — so `"en"` stays `"en"` and `"en-US"`
-  stays `"en-US"`. Locale identity and data lookup key off
-  `cldr_locale_id`, not `canonical_locale_id`.
+  stays `"en-US"`.
 
-  `cldr_locale_id` is the CLDR locale whose data the tag gets, found
+  `resolved_locale_id` is the CLDR locale the request resolves to, found
   by TR35's resource-bundle lookup over every CLDR locale, as ICU's
   resource lookup finds it: the locale itself where CLDR has it, else
   the first CLDR locale it inherits from (`pt-BR` is `pt`, `zh-TW` is
   `zh-Hant`, `en-QA` is `en`), else the root, `:und`. It is never chosen
   by language matching, so a script CLDR has no locale for gets the
   root's data rather than another script's: `ru-Latn` is `:und`, not
-  `:ru`. Choosing among the locales an application supports is
-  `Localize.validate_locale/1`'s.
+  `:ru`. `cldr_locale_id` is left `nil`: choosing the configured locale
+  whose data serves a tag is `Localize.validate_locale/1`'s, which is the
+  function to resolve a locale with.
 
   ### Arguments
 
@@ -468,7 +488,8 @@ defmodule Localize.LanguageTag do
 
   ### Returns
 
-  * `{:ok, language_tag}` with all fields resolved, or
+  * `{:ok, language_tag}` with its subtags maximized, its canonical id
+    and its `resolved_locale_id` set, and `cldr_locale_id` `nil`, or
 
   * `{:error, reason}` if parsing, canonicalization, or likely
     subtag resolution fails.
@@ -484,11 +505,11 @@ defmodule Localize.LanguageTag do
       :TW
       iex> tag.canonical_locale_id
       "zh-TW"
-      iex> tag.cldr_locale_id
+      iex> tag.resolved_locale_id
       :"zh-Hant"
 
       iex> {:ok, tag} = Localize.LanguageTag.new("ru-Latn")
-      iex> tag.cldr_locale_id
+      iex> tag.resolved_locale_id
       :und
 
   """
@@ -519,7 +540,11 @@ defmodule Localize.LanguageTag do
       locale_id = Localize.Locale.Inheritance.bundle_locale_id(canonical, locale_id_index())
 
       {:ok,
-       %{resolved | canonical_locale_id: canonical.canonical_locale_id, cldr_locale_id: locale_id}}
+       %{
+         resolved
+         | canonical_locale_id: canonical.canonical_locale_id,
+           resolved_locale_id: locale_id
+       }}
     end
   end
 
@@ -532,6 +557,15 @@ defmodule Localize.LanguageTag do
     cached(:locale_id_index, fn ->
       Map.new(SupplementalData.all_locale_ids(), &{locale_id_subtags(&1), &1})
     end)
+  end
+
+  @doc false
+  # Sets the configured locale whose data serves a tag, as
+  # `Localize.validate_locale/1` negotiates it against the supported
+  # locales. The locale the request resolves to is not changed.
+  @spec put_cldr_locale_id(t(), Locale.locale_id()) :: t()
+  def put_cldr_locale_id(%__MODULE__{} = language_tag, locale_id) when is_atom(locale_id) do
+    %{language_tag | cldr_locale_id: locale_id}
   end
 
   @doc false
@@ -562,18 +596,6 @@ defmodule Localize.LanguageTag do
 
   def cldr_locale_id?(_locale_id) do
     false
-  end
-
-  @doc false
-  # The language of a CLDR locale id, read from its subtags: `:zh` for
-  # `:"zh-Hant-HK"` and `:und` for the root; `nil` for anything else.
-  @spec locale_id_language(term()) :: atom() | nil
-  def locale_id_language(locale_id) when is_atom(locale_id) do
-    Map.get(locale_id_languages(), locale_id)
-  end
-
-  def locale_id_language(_locale_id) do
-    nil
   end
 
   defp locale_id_languages do
@@ -1301,6 +1323,10 @@ defmodule Localize.LanguageTag do
     true
   end
 
+  defp root?(%__MODULE__{resolved_locale_id: :und, cldr_locale_id: nil}) do
+    true
+  end
+
   defp root?(%__MODULE__{language: :und, script: nil, territory: nil, language_variants: []}) do
     true
   end
@@ -1327,7 +1353,7 @@ defmodule Localize.LanguageTag do
 
   defp written_root?(locale_id) do
     case parse(locale_id) do
-      {:ok, parsed} -> root?(%{parsed | cldr_locale_id: nil})
+      {:ok, parsed} -> root?(parsed)
       {:error, _reason} -> false
     end
   end
@@ -2342,8 +2368,12 @@ defmodule Localize.LanguageTag do
       "#Localize.LanguageTag<" <> language_tag.requested_locale_id <> " [parsed]>"
     end
 
-    def inspect(%Localize.LanguageTag{cldr_locale_id: nil} = language_tag, _opts) do
+    def inspect(%Localize.LanguageTag{resolved_locale_id: nil} = language_tag, _opts) do
       "#Localize.LanguageTag<" <> language_tag.canonical_locale_id <> " [canonical]>"
+    end
+
+    def inspect(%Localize.LanguageTag{cldr_locale_id: nil} = language_tag, _opts) do
+      "Localize.LanguageTag.new!(" <> inspect(language_tag.canonical_locale_id) <> ")"
     end
 
     def inspect(%Localize.LanguageTag{} = language_tag, _opts) do
