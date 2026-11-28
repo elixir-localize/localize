@@ -7,7 +7,7 @@ defmodule Localize.Collation.Tailoring.LocaleDefaults do
   #
   @moduledoc false
 
-  # Keyed by language subtag, which is also the `cldr_locale_id` of each of
+  # Keyed by language subtag, which is also the CLDR locale id of each of
   # these languages' CLDR locale, so a tag's language and the locales of its
   # collation chain are looked up alike.
   @locale_defaults %{

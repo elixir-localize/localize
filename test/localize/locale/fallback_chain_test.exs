@@ -169,7 +169,7 @@ defmodule Localize.Locale.FallbackChainConfiguredTest do
     :ok = Localize.put_supported_locales([:en, :fr])
     {:ok, tag} = Localize.validate_locale("pt-BR")
 
-    assert tag.cldr_locale_id == :en
+    assert tag.matched_locale_id == :en
     assert Localize.Locale.fallback_chain(tag) == {:ok, [:pt]}
   end
 

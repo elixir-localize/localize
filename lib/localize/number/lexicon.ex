@@ -214,7 +214,7 @@ defmodule Localize.Number.Lexicon do
 
     if is_nil(currency) or is_atom(currency) do
       key =
-        {language_tag.cldr_locale_id, number_system, currency, separators, root?,
+        {language_tag.matched_locale_id, number_system, currency, separators, root?,
          any_digit?(options)}
 
       cached({:lexicon, key}, fn -> build(language_tag, number_system, options) end)
@@ -342,7 +342,7 @@ defmodule Localize.Number.Lexicon do
   # compounds of the general scope name no character and are dropped.
   @spec lenient_sets(Localize.LanguageTag.t()) :: [{String.t(), [String.t()]}]
   def lenient_sets(%Localize.LanguageTag{} = language_tag) do
-    cached({:lenient_sets, language_tag.cldr_locale_id}, fn ->
+    cached({:lenient_sets, language_tag.matched_locale_id}, fn ->
       for scope <- [:number, :general],
           {:ok, sets} <-
             [Localize.Locale.get(language_tag, [:lenient_parse, scope], fallback: true)],
@@ -378,7 +378,7 @@ defmodule Localize.Number.Lexicon do
   # Indian system, where `en-IN` patterns as `#,##,##0.###`.
   @spec grouping_sizes(Localize.LanguageTag.t(), atom()) :: {pos_integer(), pos_integer()}
   def grouping_sizes(%Localize.LanguageTag{} = language_tag, number_system) do
-    cached({:grouping_sizes, language_tag.cldr_locale_id, number_system}, fn ->
+    cached({:grouping_sizes, language_tag.matched_locale_id, number_system}, fn ->
       keys = [:number_formats, number_system, :standard]
 
       case Localize.Locale.get(language_tag, keys, fallback: true) do
@@ -469,7 +469,7 @@ defmodule Localize.Number.Lexicon do
   def currencies(%Localize.LanguageTag{} = language_tag, filters) do
     only = filters |> Keyword.get(:only, :all) |> canonical_filter()
     except = filters |> Keyword.get(:except, []) |> canonical_filter()
-    key = {__MODULE__, {:currencies, language_tag.cldr_locale_id, only, except}}
+    key = {__MODULE__, {:currencies, language_tag.matched_locale_id, only, except}}
     canonical = [only: only, except: except]
 
     if statuses_only?(only) and statuses_only?(except) do
@@ -552,7 +552,7 @@ defmodule Localize.Number.Lexicon do
   end
 
   defp amount_strings(language_tag, own, filters) do
-    locale_id = language_tag.cldr_locale_id
+    locale_id = language_tag.matched_locale_id
 
     with {:ok, strings} <- Localize.Currency.currency_strings(locale_id, filters),
          {:ok, narrow} <- Localize.Currency.narrow_symbol_strings(locale_id, filters),
@@ -612,7 +612,7 @@ defmodule Localize.Number.Lexicon do
   end
 
   defp unlisted(code, string, language_tag, filters) do
-    locale_id = language_tag.cldr_locale_id
+    locale_id = language_tag.matched_locale_id
 
     with {:ok, listed} <- Localize.Currency.currencies_for_locale(locale_id, filters),
          {:ok, fallback} <-
@@ -1012,7 +1012,7 @@ defmodule Localize.Number.Lexicon do
   defp own_number_system(language_tag) do
     extension = Map.get(language_tag.locale, :nu)
 
-    cached({:own_number_system, language_tag.cldr_locale_id, extension}, fn ->
+    cached({:own_number_system, language_tag.matched_locale_id, extension}, fn ->
       case System.number_system_from_locale(language_tag) do
         {:ok, :latn} -> {:latn, nil}
         {:ok, system} -> {system, system_markers(language_tag, system)}

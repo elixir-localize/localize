@@ -185,7 +185,7 @@ defmodule Localize.Number.Rbnf do
   # has it. When none does, return an `UnknownRbnfRuleError` that reports
   # the requested locale.
   defp lookup_and_format(number, rule_name, grammar, language_tag) do
-    with {:ok, requested_id} <- cldr_locale_id_from(language_tag) do
+    with {:ok, requested_id} <- matched_locale_id_from(language_tag) do
       requested_id
       |> locale_chain()
       |> Enum.find_value(&format_in(number, rule_name, grammar, &1, requested_id))
@@ -409,7 +409,7 @@ defmodule Localize.Number.Rbnf do
     end
   end
 
-  # `cldr_locale_id_from/1` always returns an atom locale id.
+  # `matched_locale_id_from/1` always returns an atom locale id.
   defp und?(locale_id), do: locale_id == :und
 
   # The resolved name is always a string: `Resolver.resolve/4` returns one.
@@ -578,7 +578,7 @@ defmodule Localize.Number.Rbnf do
   defp extract_rules(%{"rules" => rules}) when is_list(rules), do: rules
   defp extract_rules(rule_set) when is_map(rule_set), do: Map.get(rule_set, :rules, [])
 
-  defp cldr_locale_id_from(locale), do: Localize.Locale.cldr_locale_id_from(locale)
+  defp matched_locale_id_from(locale), do: Localize.Locale.matched_locale_id_from(locale)
 
   defp to_string_key(key) when is_atom(key), do: Atom.to_string(key)
   defp to_string_key(key) when is_binary(key), do: key

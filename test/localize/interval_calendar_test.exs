@@ -837,7 +837,7 @@ defmodule Localize.IntervalCalendarTest do
     end
 
     test "and are compiled once" do
-      # Keyed by the locale's `cldr_locale_id` and hour cycle
+      # Keyed by the locale's `matched_locale_id` and hour cycle
       # (`Localize.Date.Parser.cache_locale/1`), never the caller's spelling.
       key = {Localize.Date.Parser, :interval_patterns, {:en, nil}, Calendar.ISO}
 

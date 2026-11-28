@@ -498,7 +498,7 @@ defmodule Localize.Unit do
   end
 
   defp resolve_unit_name(name_token, language_tag, options) do
-    with {:ok, locale_id} <- Localize.Locale.cldr_locale_id_from(language_tag),
+    with {:ok, locale_id} <- Localize.Locale.matched_locale_id_from(language_tag),
          {:ok, only} <- unit_filter(options, :only),
          {:ok, except} <- unit_filter(options, :except) do
       candidates =

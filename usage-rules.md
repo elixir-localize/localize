@@ -79,7 +79,7 @@ Localize.Message.format(
 #=> {:ok, "3 items"}
 
 # Validation
-{:ok, %Localize.LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("en-US")
+{:ok, %Localize.LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("en-US")
 
 # Polymorphic formatting via Localize.Chars
 # Same call site, different value types — dispatch is by protocol.

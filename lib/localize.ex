@@ -287,7 +287,7 @@ defmodule Localize do
   ### Examples
 
       iex> %Localize.LanguageTag{} = Localize.default_locale()
-      iex> Localize.default_locale().cldr_locale_id
+      iex> Localize.default_locale().matched_locale_id
       :en
 
   """
@@ -321,9 +321,9 @@ defmodule Localize do
   ### Examples
 
       iex> {:ok, tag} = Localize.put_default_locale(:fr)
-      iex> tag.cldr_locale_id
+      iex> tag.matched_locale_id
       :fr
-      iex> Localize.default_locale().cldr_locale_id
+      iex> Localize.default_locale().matched_locale_id
       :fr
       iex> {:ok, _} = Localize.put_default_locale(:en)
 
@@ -364,7 +364,7 @@ defmodule Localize do
   ### Examples
 
       iex> %Localize.LanguageTag{} = Localize.get_locale()
-      iex> Localize.get_locale().cldr_locale_id
+      iex> Localize.get_locale().matched_locale_id
       :en
 
   """
@@ -399,7 +399,7 @@ defmodule Localize do
   ### Examples
 
       iex> {:ok, _} = Localize.put_locale(:de)
-      iex> Localize.get_locale().cldr_locale_id
+      iex> Localize.get_locale().matched_locale_id
       :de
       iex> {:ok, _} = Localize.put_locale(:en)
 
@@ -440,10 +440,10 @@ defmodule Localize do
 
   ### Examples
 
-      iex> Localize.with_locale(:ja, fn -> Localize.get_locale().cldr_locale_id end)
+      iex> Localize.with_locale(:ja, fn -> Localize.get_locale().matched_locale_id end)
       :ja
 
-      iex> Localize.get_locale().cldr_locale_id
+      iex> Localize.get_locale().matched_locale_id
       :en
 
   """
@@ -494,7 +494,7 @@ defmodule Localize do
     provisional_tag =
       "en"
       |> Localize.LanguageTag.new!()
-      |> Localize.LanguageTag.put_cldr_locale_id(:en)
+      |> Localize.LanguageTag.put_matched_locale_id(:en)
 
     :persistent_term.put(@default_locale_key, provisional_tag)
     {:ok, en_tag} = validate_locale(:en)
@@ -946,7 +946,7 @@ defmodule Localize do
   such as `localize_web`'s `~q` sigil) before the `:localize`
   application has started. Without it, compile-time callers
   would fall through to the full CLDR list and bake the wrong
-  `cldr_locale_id` into generated code (e.g.
+  `matched_locale_id` into generated code (e.g.
   `Localize.validate_locale("de")` resolving to `:de` rather
   than the configured `:"de-CH"`), producing `CaseClauseError`
   at runtime.
@@ -1967,7 +1967,7 @@ defmodule Localize do
   Ensures that the given locale can be resolved to a known CLDR
   locale. When given a binary locale identifier, it is parsed into
   a `t:Localize.LanguageTag.t/0`. When given an existing language tag
-  whose `:cldr_locale_id` is not yet populated, a best-match
+  whose `:matched_locale_id` is not yet populated, a best-match
   resolution is attempted using `Localize.LanguageTag.best_match/3`.
 
   POSIX-style locale names (e.g. `"pt_BR"`, `"zh_Hans"`) are
@@ -1975,7 +1975,7 @@ defmodule Localize do
 
   ## Locale resolution
 
-  The `:cldr_locale_id` field on the returned language tag is the
+  The `:matched_locale_id` field on the returned language tag is the
   CLDR locale whose data the tag gets, found in two steps:
 
   * `Localize.LanguageTag.new/1` finds the CLDR locale by TR35's
@@ -2003,7 +2003,7 @@ defmodule Localize do
   > A syntactically valid language tag always resolves, even when
   > CLDR has no data for the language. For example,
   > `validate_locale("tlh")` (Klingon, a valid ISO 639 code with no
-  > CLDR data) succeeds with a `:cldr_locale_id` of `:und`, not an
+  > CLDR data) succeeds with a `:matched_locale_id` of `:und`, not an
   > error, and `validate_locale("ru-Latn")`, a script CLDR has no
   > Russian locale for, does too. With `:supported_locales`
   > configured, a locale that matches none of them, these included,
@@ -2027,7 +2027,7 @@ defmodule Localize do
   ### Returns
 
   * `{:ok, language_tag}` where `language_tag` is a
-    `t:Localize.LanguageTag.t/0` with a populated `:cldr_locale_id`.
+    `t:Localize.LanguageTag.t/0` with a populated `:matched_locale_id`.
 
   * `{:error, Localize.InvalidLocaleError.t()}` if the locale
     identifier cannot be parsed into a valid language tag, or is
@@ -2041,11 +2041,11 @@ defmodule Localize do
   ### Examples
 
       iex> {:ok, tag} = Localize.validate_locale("en")
-      iex> tag.cldr_locale_id
+      iex> tag.matched_locale_id
       :en
 
       iex> {:ok, tag} = Localize.validate_locale("pt_BR")
-      iex> tag.cldr_locale_id
+      iex> tag.matched_locale_id
       :pt
 
       iex> {:error, %Localize.InvalidLocaleError{}} = Localize.validate_locale(nil)
@@ -2057,24 +2057,24 @@ defmodule Localize do
 
   # A struct built by hand can carry fields of the wrong shape, which are
   # reported as an invalid locale rather than raised on.
-  # A tag that carries a `:cldr_locale_id` is valid at all times and is
+  # A tag that carries a `:matched_locale_id` is valid at all times and is
   # returned as it stands. Validating a locale string or atom restricts it to
   # a supported locale and records that id, so a tag that has one has been
   # through this already; checking it again walked every field and tested the
   # supported set once more on each call, which one
   # `Localize.Interval.to_string/3` did 126 times.
-  def validate_locale(%Localize.LanguageTag{cldr_locale_id: cldr_locale_id} = language_tag)
-      when not is_nil(cldr_locale_id) do
+  def validate_locale(%Localize.LanguageTag{matched_locale_id: matched_locale_id} = language_tag)
+      when not is_nil(matched_locale_id) do
     {:ok, language_tag}
   end
 
-  # `Localize.LanguageTag.parse/1` returns a tag with no `:cldr_locale_id`: it
+  # `Localize.LanguageTag.parse/1` returns a tag with no `:matched_locale_id`: it
   # is the identifier as written, not yet restricted to a locale Localize has
   # data for, and `validate_fields/1` is what turns its string subtags into
   # atoms. Such a tag is resolved here, once, and carries its id afterwards.
   def validate_locale(%Localize.LanguageTag{} = language_tag) do
     case Localize.LanguageTag.validate_fields(language_tag) do
-      {:ok, %Localize.LanguageTag{cldr_locale_id: nil} = tag} -> resolve_cldr_locale(tag)
+      {:ok, %Localize.LanguageTag{matched_locale_id: nil} = tag} -> resolve_matched_locale(tag)
       {:ok, tag} -> maybe_restrict_to_supported(tag)
       {:error, _exception} = error -> error
     end
@@ -2101,7 +2101,7 @@ defmodule Localize do
     result =
       case Localize.LanguageTag.new(locale_id) do
         {:ok, language_tag} ->
-          resolve_cldr_locale(language_tag)
+          resolve_matched_locale(language_tag)
 
         {:error, _reason} ->
           {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
@@ -2156,15 +2156,15 @@ defmodule Localize do
   # to, or by the configured locale negotiation chooses where the
   # supported locales are restricted. A parsed tag is resolved first, by
   # the steps `Localize.LanguageTag.new/1` takes.
-  defp resolve_cldr_locale(%Localize.LanguageTag{resolved_locale_id: nil} = language_tag) do
+  defp resolve_matched_locale(%Localize.LanguageTag{resolved_locale_id: nil} = language_tag) do
     with {:ok, resolved} <- Localize.LanguageTag.from_parsed(language_tag) do
-      resolve_cldr_locale(resolved)
+      resolve_matched_locale(resolved)
     end
   end
 
-  defp resolve_cldr_locale(%Localize.LanguageTag{resolved_locale_id: resolved_locale_id} = tag) do
+  defp resolve_matched_locale(%Localize.LanguageTag{resolved_locale_id: resolved_locale_id} = tag) do
     tag
-    |> Localize.LanguageTag.put_cldr_locale_id(resolved_locale_id)
+    |> Localize.LanguageTag.put_matched_locale_id(resolved_locale_id)
     |> maybe_restrict_to_supported()
   end
 
@@ -2178,12 +2178,12 @@ defmodule Localize do
     distance = Localize.LanguageTag.default_distance()
 
     case Localize.LanguageTag.best_match(desired, supported, distance) do
-      {:ok, cldr_locale_id, _score} ->
-        {:ok, Localize.LanguageTag.put_cldr_locale_id(language_tag, cldr_locale_id)}
+      {:ok, matched_locale_id, _score} ->
+        {:ok, Localize.LanguageTag.put_matched_locale_id(language_tag, matched_locale_id)}
 
       {:error, %Localize.LocaleMatchError{}} ->
         {:ok,
-         Localize.LanguageTag.put_cldr_locale_id(language_tag, fallback_locale_id(supported))}
+         Localize.LanguageTag.put_matched_locale_id(language_tag, fallback_locale_id(supported))}
 
       {:error, _} ->
         locale_id = Localize.LanguageTag.to_string(language_tag)
@@ -2195,7 +2195,7 @@ defmodule Localize do
   # locale that is not the root. Setting the default clears the validations
   # cached before, so none keeps an earlier default.
   defp fallback_locale_id(supported) do
-    %Localize.LanguageTag{cldr_locale_id: default_locale_id} = default_locale()
+    %Localize.LanguageTag{matched_locale_id: default_locale_id} = default_locale()
 
     if default_locale_id != :und and default_locale_id in supported do
       default_locale_id

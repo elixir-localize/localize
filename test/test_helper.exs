@@ -124,7 +124,7 @@ Application.put_env(:localize, :test_locales, test_locales)
 # below fetches anything still missing.
 if Localize.Data.sources_available?() do
   for name <- test_locales,
-      {:ok, locale_id} <- [Localize.Locale.cldr_locale_id_from(name)],
+      {:ok, locale_id} <- [Localize.Locale.matched_locale_id_from(name)],
       Localize.Locale.Provider.Cache.stale?(locale_id) do
     IO.puts("Regenerating #{locale_id} from the CLDR sources")
     Localize.Data.Locale.generate_and_save_locale(Atom.to_string(locale_id))

@@ -1,7 +1,7 @@
 defmodule Localize.DayPeriodRulesTest do
   @moduledoc """
   A locale's `dayPeriodRules` are found along its fallback chain, as a
-  `cldr_locale_id`, never by the first subtag of its text. CLDR's
+  `matched_locale_id`, never by the first subtag of its text. CLDR's
   `common/supplemental/dayPeriods.xml` gives `es` a `morning1`
   (madrugada) from 00:00 to 06:00, and `es_CO` rules of its own in which
   00:00 to 12:00 is `morning2` (mañana).

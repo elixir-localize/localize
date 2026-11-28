@@ -51,7 +51,7 @@ defmodule Localize.LocaleInheritanceTest do
         end)
         |> Enum.to_list()
 
-      assert Enum.map(chain, & &1.cldr_locale_id) == [:"en-001", :en, :und]
+      assert Enum.map(chain, & &1.matched_locale_id) == [:"en-001", :en, :und]
       assert Enum.all?(chain, &(&1.locale.nu == :arab))
     end
 
@@ -153,7 +153,7 @@ defmodule Localize.LocaleInheritanceTest do
   # ar-SA's parent is ar, not ar-SA again.
   describe "parent/1 of a validated tag" do
     # A parent built by stripping subtags from a validated child must not keep
-    # the child's CLDR locale id: `PersistentTerm.get/3` reads `cldr_locale_id`
+    # the child's CLDR locale id: `PersistentTerm.get/3` reads `matched_locale_id`
     # straight out of a tag rather than re-resolving it, so a stale id would
     # read the child's data for the parent (#48). Main resolves this already;
     # these pin it.
@@ -162,7 +162,7 @@ defmodule Localize.LocaleInheritanceTest do
         {:ok, tag} = Localize.validate_locale(locale)
         {:ok, parent} = Locale.parent(tag)
 
-        assert Locale.cldr_locale_id_from(parent) == {:ok, parent_id},
+        assert Locale.matched_locale_id_from(parent) == {:ok, parent_id},
                "the parent of #{locale} did not resolve to #{inspect(parent_id)}"
       end
     end
@@ -437,7 +437,7 @@ defmodule Localize.LocaleInheritanceTest do
     |> Stream.unfold(fn tag ->
       case Locale.parent(tag) do
         {:ok, parent} ->
-          {:ok, locale_id} = Locale.cldr_locale_id_from(parent)
+          {:ok, locale_id} = Locale.matched_locale_id_from(parent)
           {locale_id, parent}
 
         {:error, _reason} ->
@@ -481,7 +481,7 @@ defmodule Localize.LocaleInheritanceConfiguredTest do
     on_exit(fn -> Localize.put_supported_locales(original_supported) end)
   end
 
-  # A parent's `:cldr_locale_id` names a configured locale, so reading a
+  # A parent's `:matched_locale_id` names a configured locale, so reading a
   # tag by it sent RBNF's walk round in a cycle.
   test "every validated tag's parents reach the root under a restricted configuration" do
     :ok = Localize.put_supported_locales([:en, :fr, :nb])
@@ -499,7 +499,7 @@ defmodule Localize.LocaleInheritanceConfiguredTest do
     tag
     |> Stream.unfold(fn tag ->
       case Localize.Locale.parent(tag) do
-        {:ok, parent} -> {parent.cldr_locale_id, parent}
+        {:ok, parent} -> {parent.matched_locale_id, parent}
         {:error, _reason} -> nil
       end
     end)

@@ -1194,7 +1194,7 @@ defmodule Localize.Number.Parser do
     Map.new(entries)
   end
 
-  defp locale_id(%Localize.LanguageTag{cldr_locale_id: id}) when not is_nil(id), do: id
+  defp locale_id(%Localize.LanguageTag{matched_locale_id: id}) when not is_nil(id), do: id
   defp locale_id(%Localize.LanguageTag{}), do: :en
 
   # Parsing reads with a locale's own data or not at all. When a locale is not

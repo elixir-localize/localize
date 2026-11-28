@@ -601,7 +601,7 @@ defmodule Localize.Number.Format.Options do
   # an unknown system name stays an error and leaves nothing.
   defp locale_number_data(language_tag, number_system) do
     key =
-      {:localize, :number_locale_data, language_tag.cldr_locale_id,
+      {:localize, :number_locale_data, language_tag.matched_locale_id,
        system_key(language_tag, number_system)}
 
     case Localize.FormatCache.lookup(key) do

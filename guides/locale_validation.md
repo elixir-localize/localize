@@ -8,13 +8,13 @@ This guide explains how to turn a locale identifier — a string, an atom, or a 
 
 ```elixir
 iex> {:ok, tag} = Localize.validate_locale("en-US")
-iex> tag.cldr_locale_id
+iex> tag.matched_locale_id
 :en
 iex> tag.canonical_locale_id
 "en-US"
 
 iex> {:ok, tag} = Localize.validate_locale(:"fr-CA")
-iex> tag.cldr_locale_id
+iex> tag.matched_locale_id
 :"fr-CA"
 ```
 
@@ -30,13 +30,13 @@ Validation performs, in one pass:
 
 * **Resolved locale** — `:resolved_locale_id` is the CLDR locale the request resolves to, found by TR35's resource-bundle lookup as ICU finds it: the locale itself where CLDR has it, else the first CLDR locale it inherits from (`pt-BR` is `pt`, `zh-TW` is `zh-Hant`, `en-QA` is `en`), else the root `:und`. It does not depend on the locales you configure, and it is what a locale's parent, fallback chain and display names in its own language are found by.
 
-* **Configured locale** — `:cldr_locale_id`, the key used for data lookup, is the locale whose data serves the tag. Without `:supported_locales` it is the resolved locale. Where you configure them, the request itself is negotiated against them as ICU's `LocaleMatcher` negotiates: the nearest supported locale, or when none is near the default locale, if you support it, else the first one you list (`pt-BE` takes `pt-PT` over `pt`, the locale it inherits from, since CLDR rates it nearer).
+* **Configured locale** — `:matched_locale_id`, the key used for data lookup, is the locale whose data serves the tag. Without `:supported_locales` it is the resolved locale. Where you configure them, the request itself is negotiated against them as ICU's `LocaleMatcher` negotiates: the nearest supported locale, or when none is near the default locale, if you support it, else the first one you list (`pt-BE` takes `pt-PT` over `pt`, the locale it inherits from, since CLDR rates it nearer).
 
 * **Caching** — the result is cached in ETS, so repeated validation of the same identifier costs about a microsecond.
 
 ```elixir
 iex> {:ok, tag} = Localize.validate_locale("iw")
-iex> {tag.language, tag.canonical_locale_id, tag.cldr_locale_id}
+iex> {tag.language, tag.canonical_locale_id, tag.matched_locale_id}
 {:he, "he", :he}
 
 iex> {:ok, tag} = Localize.validate_locale("en")
@@ -44,11 +44,11 @@ iex> {tag.language, tag.script, tag.territory}
 {:en, :Latn, :US}
 
 iex> {:ok, tag} = Localize.validate_locale("pt_BR")
-iex> {tag.canonical_locale_id, tag.resolved_locale_id, tag.cldr_locale_id}
+iex> {tag.canonical_locale_id, tag.resolved_locale_id, tag.matched_locale_id}
 {"pt-BR", :pt, :pt}
 ```
 
-Note the last example: `canonical_locale_id` preserves the caller's request in canonical syntax (`"pt-BR"` stays `"pt-BR"`), while `resolved_locale_id` is the CLDR locale it resolves to (`:pt`, because Brazilian Portuguese is CLDR's base `pt`) and `cldr_locale_id` the configured locale that serves it, the same here since every locale is supported. With `:supported_locales` set to `[:en, :de]`, `"fa"` resolves to `:fa` and is served by `:en`. Locale identity keys off `resolved_locale_id`, data lookup off `cldr_locale_id`, and display and round-tripping off `canonical_locale_id`.
+Note the last example: `canonical_locale_id` preserves the caller's request in canonical syntax (`"pt-BR"` stays `"pt-BR"`), while `resolved_locale_id` is the CLDR locale it resolves to (`:pt`, because Brazilian Portuguese is CLDR's base `pt`) and `matched_locale_id` the configured locale that serves it, the same here since every locale is supported. With `:supported_locales` set to `[:en, :de]`, `"fa"` resolves to `:fa` and is served by `:en`. Locale identity keys off `resolved_locale_id`, data lookup off `matched_locale_id`, and display and round-tripping off `canonical_locale_id`.
 
 ### The four id fields
 
@@ -57,7 +57,7 @@ Note the last example: `canonical_locale_id` preserves the caller's request in c
 | `:requested_locale_id` | The input, verbatim. | `"iw-US"` |
 | `:canonical_locale_id` | Canonical syntax: aliases resolved, subtags ordered, neither maximized nor minimized. | `"he-US"` |
 | `:resolved_locale_id` | The CLDR locale the request resolves to, as an atom. | `:he` |
-| `:cldr_locale_id` | The configured locale whose data serves the tag, as an atom. | `:he` |
+| `:matched_locale_id` | The configured locale whose data serves the tag, as an atom. | `:he` |
 
 ### Locales CLDR has no data for resolve to root
 
@@ -65,11 +65,11 @@ When the language is valid but CLDR has no data for it, or CLDR has no locale fo
 
 ```elixir
 iex> {:ok, tag} = Localize.validate_locale("tlh")
-iex> {tag.canonical_locale_id, tag.cldr_locale_id}
+iex> {tag.canonical_locale_id, tag.matched_locale_id}
 {"tlh", :und}
 
 iex> {:ok, tag} = Localize.validate_locale("ru-Latn")
-iex> {tag.canonical_locale_id, tag.cldr_locale_id}
+iex> {tag.canonical_locale_id, tag.matched_locale_id}
 {"ru-Latn", :und}
 ```
 
@@ -135,22 +135,22 @@ Note that decoding canonicalizes values (`"gregory"` decodes to `:gregorian`) an
 | Likely-subtag maximization | No | Yes | Yes |
 | `-u-` keyword decoding into `LanguageTag.U` | No | Yes | Yes |
 | `resolved_locale_id` | No | Yes | Yes |
-| `cldr_locale_id`, the configured locale | No | No | Yes |
+| `matched_locale_id`, the configured locale | No | No | Yes |
 | Respects `:supported_locales` config | No | No | Yes |
 | ETS result cache | No | No | Yes |
 | Accepts atoms and `LanguageTag` structs | No (binary only) | No (binary only) | Yes |
 
 ```elixir
 iex> {:ok, parsed} = Localize.LanguageTag.parse("en-US")
-iex> {parsed.script, parsed.cldr_locale_id}
+iex> {parsed.script, parsed.matched_locale_id}
 {nil, nil}
 
 iex> {:ok, tag} = Localize.LanguageTag.new("zh-TW")
-iex> {tag.language, tag.script, tag.territory, tag.resolved_locale_id, tag.cldr_locale_id}
+iex> {tag.language, tag.script, tag.territory, tag.resolved_locale_id, tag.matched_locale_id}
 {:zh, :Hant, :TW, :"zh-Hant", nil}
 ```
 
-In short: use `validate_locale/1` unless you have a specific reason not to. `parse/1` is the raw syntactic layer, useful when you need to inspect exactly what the caller wrote before any resolution. `new/1` resolves a tag without consulting the supported locales or the cache, and leaves `cldr_locale_id` `nil`: it is what `validate_locale/1` builds on, and suits build tooling that must see every CLDR locale. A validated tag already carries the resolved locale, so reach for `new/1` only where nothing may be negotiated.
+In short: use `validate_locale/1` unless you have a specific reason not to. `parse/1` is the raw syntactic layer, useful when you need to inspect exactly what the caller wrote before any resolution. `new/1` resolves a tag without consulting the supported locales or the cache, and leaves `matched_locale_id` `nil`: it is what `validate_locale/1` builds on, and suits build tooling that must see every CLDR locale. A validated tag already carries the resolved locale, so reach for `new/1` only where nothing may be negotiated.
 
 ## Supported vs available vs known
 

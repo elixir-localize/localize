@@ -7,7 +7,7 @@ defmodule Localize.Locale.Inheritance do
   # go through here, so a parent and a resolution never disagree.
   #
   # Everything here reads a tag's `language`, `script`, `territory` and
-  # `language_variants` only, and returns tags with no `cldr_locale_id`
+  # `language_variants` only, and returns tags with no `matched_locale_id`
   # and no extensions; naming the CLDR locale and carrying extensions is
   # the caller's. Every lookup is keyed by strings or by atoms that
   # already exist, so no atom is made.
@@ -188,7 +188,7 @@ defmodule Localize.Locale.Inheritance do
         extensions: %{},
         private_use: [],
         canonical_locale_id: nil,
-        cldr_locale_id: nil
+        matched_locale_id: nil
     }
   end
 

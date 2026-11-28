@@ -243,7 +243,7 @@ defmodule Localize.LanguageTagTest do
       assert tag.canonical_locale_id == "en"
       assert tag.resolved_locale_id == :en
       # Choosing the configured locale is `Localize.validate_locale/1`'s.
-      assert is_nil(tag.cldr_locale_id)
+      assert is_nil(tag.matched_locale_id)
     end
 
     test "fully resolves a language with territory" do
@@ -520,7 +520,7 @@ defmodule Localize.LanguageTagTest do
       assert tag.extensions == %{}
       assert tag.private_use == []
       assert tag.canonical_locale_id == nil
-      assert tag.cldr_locale_id == nil
+      assert tag.matched_locale_id == nil
     end
 
     test "requested_locale_id preserves original input" do

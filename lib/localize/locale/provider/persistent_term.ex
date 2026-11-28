@@ -55,13 +55,13 @@ defmodule Localize.Locale.Provider.PersistentTerm do
   @spec load(atom() | Localize.LanguageTag.t()) ::
           {:ok, map()} | {:error, Exception.t()}
   def load(locale) do
-    # `cldr_locale_id_from/1` validates and canonicalises non-CLDR forms
+    # `matched_locale_id_from/1` validates and canonicalises non-CLDR forms
     # like `:"pt-BR"` (→ `:pt`), so the cache lookup and any
     # subsequent download/generation work directly on the canonical
     # id. `load_miss/2`'s second arg used to carry the raw input for
     # `to_string/1` reasons; with canonicalisation done upstream the
     # canonical id serves that role too.
-    with {:ok, locale_id} <- cldr_locale_id_from(locale) do
+    with {:ok, locale_id} <- matched_locale_id_from(locale) do
       case Cache.get(locale_id) do
         {:ok, locale_data} -> {:ok, locale_data}
         {:error, cache_error} -> load_miss(locale_id, locale_id, cache_error)
@@ -174,13 +174,13 @@ defmodule Localize.Locale.Provider.PersistentTerm do
   """
   @impl Localize.Locale.Provider
   @spec loaded?(atom() | Localize.LanguageTag.t()) :: boolean()
-  def loaded?(%Localize.LanguageTag{cldr_locale_id: locale_id})
+  def loaded?(%Localize.LanguageTag{matched_locale_id: locale_id})
       when not is_nil(locale_id) do
     !!:persistent_term.get(locale_key(locale_id), nil)
   end
 
   def loaded?(locale) do
-    case cldr_locale_id_from(locale) do
+    case matched_locale_id_from(locale) do
       {:ok, locale_id} -> !!:persistent_term.get(locale_key(locale_id), nil)
       {:error, _} -> false
     end
@@ -244,17 +244,17 @@ defmodule Localize.Locale.Provider.PersistentTerm do
     end
   end
 
-  # A validated locale is a tag whose `:cldr_locale_id` is a locale id or nil,
+  # A validated locale is a tag whose `:matched_locale_id` is a locale id or nil,
   # so the id is read out of it rather than derived. The plumbing of one
   # `Localize.Locale.get/3` used to derive it three times — here, in
   # `loaded?/1` and in the loader — and a date format makes 20 of those.
-  def get(%Localize.LanguageTag{cldr_locale_id: locale_id}, keys, _options)
+  def get(%Localize.LanguageTag{matched_locale_id: locale_id}, keys, _options)
       when not is_nil(locale_id) and is_list(keys) do
     read_item(locale_id, keys)
   end
 
   def get(locale, keys, _options) when is_list(keys) do
-    with {:ok, locale_id} <- cldr_locale_id_from(locale) do
+    with {:ok, locale_id} <- matched_locale_id_from(locale) do
       read_item(locale_id, keys)
     end
   end
@@ -305,7 +305,7 @@ defmodule Localize.Locale.Provider.PersistentTerm do
 
   # A CLDR locale id names its own data; see
   # `Localize.Locale.data_load_locale_id/1`.
-  defp cldr_locale_id_from(locale) do
+  defp matched_locale_id_from(locale) do
     Localize.Locale.data_load_locale_id(locale)
   end
 

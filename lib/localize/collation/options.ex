@@ -299,7 +299,7 @@ defmodule Localize.Collation.Options do
 
   def from_locale(locale), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
 
-  # The tailoring is the tag's CLDR locale's, found by its `cldr_locale_id`
+  # The tailoring is the tag's CLDR locale's, found by its `matched_locale_id`
   # and then its parents'; the defaults are its language's; the keywords
   # are its decoded `-u-` extension. Nothing is read from the locale's text.
   defp from_tag(%Localize.LanguageTag{} = language_tag) do

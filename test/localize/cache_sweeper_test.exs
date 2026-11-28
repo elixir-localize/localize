@@ -96,12 +96,12 @@ defmodule Localize.Locale.CacheSweeperTest do
       end
     end
 
-    # A protected locale is recognised by its validated `cldr_locale_id`, and
+    # A protected locale is recognised by its validated `matched_locale_id`, and
     # one entry of it is kept however many spellings were validated, so
     # callers cannot pin entries without bound.
     test "keeps one validated entry of each protected high-traffic locale" do
       for spelling <- @english_spellings do
-        assert {:ok, %Localize.LanguageTag{cldr_locale_id: :en}} =
+        assert {:ok, %Localize.LanguageTag{matched_locale_id: :en}} =
                  Localize.validate_locale(spelling)
       end
 
@@ -112,7 +112,7 @@ defmodule Localize.Locale.CacheSweeperTest do
 
       english_entries =
         Enum.count(:ets.tab2list(@table), fn
-          {_key, {:ok, %Localize.LanguageTag{cldr_locale_id: :en}}} -> true
+          {_key, {:ok, %Localize.LanguageTag{matched_locale_id: :en}}} -> true
           _other -> false
         end)
 

@@ -18,7 +18,7 @@ defmodule Localize.Test.InstalledLocales do
   @spec all() :: [atom(), ...]
   def all do
     for name <- Application.fetch_env!(:localize, :test_locales),
-        {:ok, locale_id} <- [Localize.Locale.cldr_locale_id_from(name)],
+        {:ok, locale_id} <- [Localize.Locale.matched_locale_id_from(name)],
         File.exists?(Localize.Locale.Provider.Cache.path(locale_id)),
         uniq: true,
         do: locale_id

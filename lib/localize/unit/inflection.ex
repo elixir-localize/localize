@@ -199,9 +199,9 @@ defmodule Localize.Unit.Inflection do
 
   # The gender the lexicon gives the nominative `:one` pattern's text, where
   # it knows the text and records one.
-  # The locale an error names: a tag's `cldr_locale_id`, else the locale
+  # The locale an error names: a tag's `matched_locale_id`, else the locale
   # as given.
-  defp locale_id(%Localize.LanguageTag{cldr_locale_id: locale_id}) do
+  defp locale_id(%Localize.LanguageTag{matched_locale_id: locale_id}) do
     locale_id
   end
 

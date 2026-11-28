@@ -124,7 +124,7 @@ defmodule Localize.Exception do
   pattern matches on, so it holds a locale identifier. Formatting code
   threads a validated `t:Localize.LanguageTag.t/0` rather than an id, and
   hands that tag to the exception; this replaces such a tag with its
-  `:cldr_locale_id` so the binding keeps its contract. Every other binding,
+  `:matched_locale_id` so the binding keeps its contract. Every other binding,
   and a tag that carries no id, is left as it stands.
 
   ### Arguments
@@ -149,7 +149,7 @@ defmodule Localize.Exception do
   @spec normalize_locale_bindings(keyword()) :: keyword()
   def normalize_locale_bindings(bindings) when is_list(bindings) do
     Enum.map(bindings, fn
-      {key, %Localize.LanguageTag{cldr_locale_id: locale_id}}
+      {key, %Localize.LanguageTag{matched_locale_id: locale_id}}
       when key in [:locale, :locale_id] and not is_nil(locale_id) ->
         {key, locale_id}
 
@@ -188,7 +188,7 @@ defmodule Localize.Exception do
 
   """
   @spec locale_name(Localize.locale() | String.t()) :: String.t()
-  def locale_name(%Localize.LanguageTag{cldr_locale_id: locale_id})
+  def locale_name(%Localize.LanguageTag{matched_locale_id: locale_id})
       when not is_nil(locale_id) do
     inspect(locale_id)
   end

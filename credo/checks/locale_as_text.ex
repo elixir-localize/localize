@@ -6,7 +6,7 @@ defmodule Localize.Credo.LocaleAsText do
       check: """
       A locale is validated with `Localize.validate_locale/1` (or
       `Localize.LanguageTag.new/1`) and compared as a language tag: its
-      `cldr_locale_id` atom or its canonical tag. It is never cased,
+      `resolved_locale_id` or `matched_locale_id` atom, or its canonical tag. It is never cased,
       replaced, split, joined, prefix-matched or compared as a string,
       and data is never keyed by locale strings. A Localize locale maps
       to a Gettext backend's locale with
@@ -16,7 +16,7 @@ defmodule Localize.Credo.LocaleAsText do
 
       The check reads a value as a locale by its name: a variable or
       field called `locale`, `locales`, `posix` or containing one of them
-      between underscores (`locale_id`, `cldr_locale_id`,
+      between underscores (`locale_id`, `matched_locale_id`,
       `canonical_locale_id`, `desired_locale`), or `language_tag`; and
       the subtags of one (`language`, `script`, `territory`, `region`,
       `variants`, `subtags`) where a locale is built from them. It
@@ -594,7 +594,7 @@ defmodule Localize.Credo.LocaleAsText do
   end
 
   defp message(:compare) do
-    "Compare locales as validated tags (their `cldr_locale_id` atoms), never as strings."
+    "Compare locales as validated tags (their `resolved_locale_id` or `matched_locale_id` atoms), never as strings."
   end
 
   defp message(:build) do
@@ -602,6 +602,6 @@ defmodule Localize.Credo.LocaleAsText do
   end
 
   defp message(:data) do
-    "Key locale data by `cldr_locale_id` atoms or language-subtag atoms, never by locale strings."
+    "Key locale data by locale id atoms or language-subtag atoms, never by locale strings."
   end
 end

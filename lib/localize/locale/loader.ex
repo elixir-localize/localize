@@ -56,10 +56,10 @@ defmodule Localize.Locale.Loader do
           :ok | {:error, Exception.t()}
   def load_and_store(locale, options \\ [])
 
-  # A validated locale is a tag whose `:cldr_locale_id` is a locale id or nil,
+  # A validated locale is a tag whose `:matched_locale_id` is a locale id or nil,
   # so the id is read out of it and the tag is what the provider is asked
   # with: nothing here derives a locale a second time.
-  def load_and_store(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale, options)
+  def load_and_store(%Localize.LanguageTag{matched_locale_id: locale_id} = locale, options)
       when not is_nil(locale_id) do
     provider = Keyword.get(options, :provider, Localize.Locale.default_provider())
 

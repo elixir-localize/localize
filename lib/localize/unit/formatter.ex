@@ -1289,7 +1289,7 @@ defmodule Localize.Unit.Formatter do
   end
 
   defp extract_locale_id(locale) do
-    Localize.Locale.cldr_locale_id_from(locale)
+    Localize.Locale.matched_locale_id_from(locale)
   end
 
   # ── Fallback formatting ────────────────────────────────────

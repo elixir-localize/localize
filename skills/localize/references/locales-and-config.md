@@ -17,23 +17,23 @@ The single entry point for turning any locale identifier (string, atom, or `Lang
 
 ```elixir
 {:ok, tag} = Localize.validate_locale("pt-br")
-{tag.canonical_locale_id, tag.cldr_locale_id}
+{tag.canonical_locale_id, tag.matched_locale_id}
 #=> {"pt-BR", :pt}
 {:ok, tag} = Localize.validate_locale("iw")                        # deprecated alias resolves
-{tag.language, tag.canonical_locale_id, tag.cldr_locale_id}
+{tag.language, tag.canonical_locale_id, tag.matched_locale_id}
 #=> {:he, "he", :he}
 {:ok, tag} = Localize.validate_locale("en")                        # likely subtags always populated
 {tag.language, tag.script, tag.territory}
 #=> {:en, :Latn, :US}
 ```
 
-Key `LanguageTag` fields: `:language` / `:script` / `:territory` / `:language_variants` (the parsed subtags); `:locale` (a `LanguageTag.U` struct of `-u-` keywords); `:requested_locale_id` (verbatim input); `:canonical_locale_id` (canonical syntax, preserving what the caller asked for); `:cldr_locale_id` (the CLDR data locale actually serving it — the atom to use as a cache/lookup key).
+Key `LanguageTag` fields: `:language` / `:script` / `:territory` / `:language_variants` (the parsed subtags); `:locale` (a `LanguageTag.U` struct of `-u-` keywords); `:requested_locale_id` (verbatim input); `:canonical_locale_id` (canonical syntax, preserving what the caller asked for); `:resolved_locale_id` (the CLDR locale the request resolves to, whatever is configured — the atom a locale's identity is read from); `:matched_locale_id` (the configured locale whose data serves it, named `:cldr_locale_id` before 1.12 — the atom to use as a cache/lookup key).
 
 A real but data-less language resolves to root rather than erroring or guessing wrong; garbage input errors:
 
 ```elixir
 {:ok, tag} = Localize.validate_locale("tlh")                       # Klingon: valid tag, no CLDR data
-{tag.canonical_locale_id, tag.cldr_locale_id}
+{tag.canonical_locale_id, tag.matched_locale_id}
 #=> {"tlh", :und}
 Localize.validate_locale("xyzzy")
 #=> {:error, %Localize.InvalidLocaleError{locale_id: "xyzzy"}}
@@ -77,14 +77,14 @@ Every formatter's `:locale` option defaults to `Localize.get_locale()`. Set it o
 
 ```elixir
 {:ok, _} = Localize.put_locale("fr")
-Localize.get_locale().cldr_locale_id
+Localize.get_locale().matched_locale_id
 #=> :fr
 Localize.with_locale("de", fn -> Localize.Number.to_string(1234.5) end)
 #=> {:ok, "1.234,5"}
-Localize.get_locale().cldr_locale_id                               # with_locale restored :fr
+Localize.get_locale().matched_locale_id                               # with_locale restored :fr
 #=> :fr
 {:ok, _} = Localize.put_locale(:en)                                # back to :en for the rest of this file
-Localize.get_locale().cldr_locale_id
+Localize.get_locale().matched_locale_id
 #=> :en
 ```
 

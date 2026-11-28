@@ -99,10 +99,10 @@ Set the locale for the current process:
 
 ```elixir
 iex> {:ok, _} = Localize.put_locale(:de)
-iex> Localize.get_locale().cldr_locale_id
+iex> Localize.get_locale().matched_locale_id
 :de
 iex> {:ok, _} = Localize.put_locale(:en)
-iex> Localize.get_locale().cldr_locale_id
+iex> Localize.get_locale().matched_locale_id
 :en
 ```
 
@@ -571,7 +571,7 @@ Cldr.validate_locale("en", MyApp.Cldr)
 
 # Localize
 iex> {:ok, tag} = Localize.validate_locale("en")
-iex> tag.cldr_locale_id
+iex> tag.matched_locale_id
 :en
 ```
 

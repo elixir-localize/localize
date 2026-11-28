@@ -36,7 +36,7 @@ defmodule Localize.LanguageTagFieldsTest do
     private_use: "x",
     requested_locale_id: 42,
     canonical_locale_id: 42,
-    cldr_locale_id: :zz_not_a_locale
+    matched_locale_id: :zz_not_a_locale
   ]
 
   # A function rather than an attribute, since the calls capture arguments.
@@ -52,7 +52,7 @@ defmodule Localize.LanguageTagFieldsTest do
       {"Currency.current_currency_from_locale/1",
        &Localize.Currency.current_currency_from_locale/1},
       {"Inflection.Locale.resolve/1", &Localize.Inflection.Locale.resolve/1},
-      {"Locale.cldr_locale_id_from/1", &Localize.Locale.cldr_locale_id_from/1},
+      {"Locale.matched_locale_id_from/1", &Localize.Locale.matched_locale_id_from/1},
       {"Locale.parent/1", &Localize.Locale.parent/1},
       {"Cardinal.plural_rule/2", &Localize.Number.PluralRule.Cardinal.plural_rule(1, &1)},
       {"Cardinal.plural_rules_for/1", &Localize.Number.PluralRule.Cardinal.plural_rules_for/1},
@@ -87,7 +87,7 @@ defmodule Localize.LanguageTagFieldsTest do
 
     %{
       validated: validated,
-      unvalidated: %{validated | cldr_locale_id: nil, canonical_locale_id: nil}
+      unvalidated: %{validated | matched_locale_id: nil, canonical_locale_id: nil}
     }
   end
 

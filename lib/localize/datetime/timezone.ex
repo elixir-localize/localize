@@ -720,7 +720,7 @@ defmodule Localize.DateTime.Timezone do
     `:std_offset` keys (a `t:DateTime.t/0` satisfies this shape).
 
   * `locale_id` is a **resolved** locale identifier atom (e.g., `:en`),
-    such as the `cldr_locale_id` of a validated
+    such as the `matched_locale_id` of a validated
     `t:Localize.LanguageTag.t/0`. It is passed directly to
     `Localize.Locale.get/2` and is not validated or canonicalized
     by this function.
@@ -1077,7 +1077,7 @@ defmodule Localize.DateTime.Timezone do
     `t:DateTime.t/0` satisfies this shape).
 
   * `locale_id` is a **resolved** locale identifier atom (e.g., `:en`),
-    such as the `cldr_locale_id` of a validated
+    such as the `matched_locale_id` of a validated
     `t:Localize.LanguageTag.t/0`. It is passed directly to
     `Localize.Locale.get/2` and is not validated or canonicalized
     by this function.
@@ -2376,7 +2376,7 @@ defmodule Localize.DateTime.Timezone do
   # ── The names a locale writes zones with ─────────────────────
 
   # The names are the locale's, so its index is built once and kept.
-  defp zone_name_index(%Localize.LanguageTag{cldr_locale_id: locale_id} = language_tag) do
+  defp zone_name_index(%Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
     key = {__MODULE__, :zone_name_index, locale_id}
 
     case :persistent_term.get(key, nil) do

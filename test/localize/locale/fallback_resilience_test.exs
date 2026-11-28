@@ -139,12 +139,12 @@ defmodule Localize.Locale.FallbackResilienceTest do
         # Trigger the load+fallback path.
         :ok = Loader.load_and_store(unquote(locale), provider: OnlyEnProvider)
 
-        # `cldr_locale_id_from/1` canonicalizes the input first
+        # `matched_locale_id_from/1` canonicalizes the input first
         # (e.g. `:"pt-BR"` → `:pt`). The loader uses the canonical
         # form as the storage key; the fix for issue #26 ensures
         # that key is the *canonical requested* form, not the
         # *resolved fallback* form (which would be `:en` here).
-        {:ok, canonical_id} = Localize.Locale.cldr_locale_id_from(unquote(locale))
+        {:ok, canonical_id} = Localize.Locale.matched_locale_id_from(unquote(locale))
 
         assert canonical_id in OnlyEnProvider.stored_keys(),
                "fallback data must be stored under the canonicalised requested " <>

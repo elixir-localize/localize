@@ -285,7 +285,7 @@ defmodule Localize.Language do
   @spec names_by_subtags(LanguageTag.t() | atom() | String.t()) ::
           {:ok, %{tuple() => map()}} | {:error, Exception.t()}
   def names_by_subtags(locale) do
-    with {:ok, locale_id} <- Localize.Locale.cldr_locale_id_from(locale) do
+    with {:ok, locale_id} <- Localize.Locale.matched_locale_id_from(locale) do
       key = {:localize, :language_names_by_subtags, locale_id}
 
       case Localize.FormatCache.lookup(key) do

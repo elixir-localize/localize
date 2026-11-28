@@ -73,7 +73,7 @@ The `:en` and `:und` locale ETFs are the only locales committed to the repositor
 
 The complete CLDR update process — source refresh, generation, conformance review, verification gates, CDN upload, hash manifest, release ordering — is documented in `CLDR_UPDATE_INTEGRATION.md` (the CLDR Update Guide). Consult it before any CLDR-version or data-pipeline work.
 
-## Locales: validate at the public API, thread the `%Localize.LanguageTag{}`, and its `cldr_locale_id` is an atom
+## Locales: validate at the public API, thread the `%Localize.LanguageTag{}`, and its locale ids are atoms
 
 A public function takes a locale as a string, an atom or a `%Localize.LanguageTag{}`; all three are fine, in the API and in its docs and tests. What happens next is fixed:
 
@@ -81,11 +81,11 @@ A public function takes a locale as a string, an atom or a `%Localize.LanguageTa
 
 * **The `%Localize.LanguageTag{}` is what is threaded through.** Every internal function below the public entry takes the validated tag, trusts it, and passes it on. Internal code never carries a locale as a string, never re-parses or re-validates one, and never builds a string identifier from a tag's parts to look something up.
 
-* **`cldr_locale_id` is always an atom:** `:en`, `:"en-GB"`, `:und`, `:"zh-Hant"`. It is the identifier locale data is keyed by, and what `Localize.supported_locales/0` holds. Internal code that tests for a locale, keys a cache or table by one, or compares two, uses that atom: `:und`, never `"und"`.
+* **`matched_locale_id` and `resolved_locale_id` are always atoms:** `:en`, `:"en-GB"`, `:und`, `:"zh-Hant"`. `matched_locale_id` (named `cldr_locale_id` before 1.12) is the identifier locale data is keyed by, and what `Localize.supported_locales/0` holds; `resolved_locale_id` is the CLDR locale a request resolves to. Internal code that tests for a locale, keys a cache or table by one, or compares two, uses that atom: `:und`, never `"und"`.
 
 * **A check written against the string form silently misses the canonical one.** `best_match/3` kept the root out of matching only as `"und"`, so the `:und` in the supported locales was matched as `en-Latn-US` and `en` resolved to `:und` (#71). Where a function does take a caller's list of locales in more than one form, test every form in one place, the atom first.
 
-* **A string is never made into an atom with `String.to_atom/1`.** `Localize.validate_locale/1` is the only route from a caller's string to a `cldr_locale_id`.
+* **A string is never made into an atom with `String.to_atom/1`.** `Localize.validate_locale/1` is the only route from a caller's string to a locale id.
 
 * **`mix credo --strict` enforces this** with `Localize.Credo.LocaleAsText` (`credo/checks/locale_as_text.ex`). A site marked `# Known defect, plans/locale-as-text-audit.md: <item>.` is work listed in that plan: fix it and remove the marker, never copy the pattern. Never add a disable for a new site; only the tag parser, canonicaliser and serialiser may carry one, with the reason above it.
 
@@ -93,7 +93,7 @@ A public function takes a locale as a string, an atom or a `%Localize.LanguageTa
 
 * When we need to parse or resolve a locale identifier, prefer `Localize.validate_locale/1` over `Localize.LanguageTag.parse/1`. Validation canonicalizes the tag, populates the `LanguageTag.U` struct for `-u-` extensions, resolves likely subtags, and caches the result.
 
-* **`Localize.validate_locale/1` is the resolver; `Localize.LanguageTag.new/1` is called by it and by the constructor chain that must not negotiate, and almost nowhere else.** A validated tag carries both answers: `cldr_locale_id` is the configured locale whose data serves it, and `resolved_locale_id` is the CLDR locale its request resolves to, whatever is configured. Code that needs a locale's identity (a parent, a fallback chain, a download, display names in the locale itself) validates and reads `resolved_locale_id`; it does not call `new/1` or re-resolve. `new/1` sets `resolved_locale_id` only and leaves `cldr_locale_id` `nil`, which only `validate_locale/1` sets (decided 2026-11-29).
+* **`Localize.validate_locale/1` is the resolver; `Localize.LanguageTag.new/1` is called by it and by the constructor chain that must not negotiate, and almost nowhere else.** A validated tag carries both answers: `matched_locale_id` is the configured locale whose data serves it, and `resolved_locale_id` is the CLDR locale its request resolves to, whatever is configured. Code that needs a locale's identity (a parent, a fallback chain, a download, display names in the locale itself) validates and reads `resolved_locale_id`; it does not call `new/1` or re-resolve. `new/1` sets `resolved_locale_id` only and leaves `matched_locale_id` `nil`, which only `validate_locale/1` sets (decided 2026-11-29; the field was `cldr_locale_id` until the rename the same day).
 
 ## MessageFormat 2 (MF2) specification
 

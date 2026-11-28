@@ -199,7 +199,7 @@ defmodule Localize.Number.System do
   """
   @spec number_systems_for(Localize.LanguageTag.t() | atom() | String.t()) ::
           {:ok, map()} | {:error, Exception.t()}
-  def number_systems_for(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale)
+  def number_systems_for(%Localize.LanguageTag{matched_locale_id: locale_id} = locale)
       when not is_nil(locale_id) do
     with {:ok, systems} <- Localize.Locale.get(locale, [:number_systems]) do
       {:ok, atomized_systems(systems)}

@@ -22,7 +22,7 @@ defmodule Localize.Locale.LocaleDisplay.Extension do
   # As in `Localize.Locale.LocaleDisplay.U` and `.T`: an `:extensions` field
   # that is not the map a tag carries names no extension, so none is displayed
   # rather than raising. `Localize.validate_locale/1` trusts a tag that
-  # carries a `:cldr_locale_id` rather than walking its fields to find this.
+  # carries a `:matched_locale_id` rather than walking its fields to find this.
   def display_name(extensions, _locale_id, _display_names)
       when not is_map(extensions) and not is_list(extensions) do
     []

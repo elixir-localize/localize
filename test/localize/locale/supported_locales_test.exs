@@ -105,7 +105,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
 
       {:ok, tag} = Localize.validate_locale("de")
 
-      assert tag.cldr_locale_id == :"de-CH"
+      assert tag.matched_locale_id == :"de-CH"
 
       Localize.put_supported_locales(context.original_supported)
     end
@@ -116,7 +116,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
       Localize.put_supported_locales([:en, :fr, :de])
 
       {:ok, tag} = Localize.validate_locale("en-AU")
-      assert tag.cldr_locale_id == :en
+      assert tag.matched_locale_id == :en
       Localize.put_supported_locales(context.original_supported)
     end
 
@@ -124,7 +124,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
       Localize.put_supported_locales([:en, :"en-AU", :fr])
 
       {:ok, tag} = Localize.validate_locale("en-AU")
-      assert tag.cldr_locale_id == :"en-AU"
+      assert tag.matched_locale_id == :"en-AU"
       Localize.put_supported_locales(context.original_supported)
     end
 
@@ -132,7 +132,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
       Localize.put_supported_locales([:en, :fr, :de])
 
       {:ok, tag} = Localize.validate_locale("fr-CA")
-      assert tag.cldr_locale_id == :fr
+      assert tag.matched_locale_id == :fr
       Localize.put_supported_locales(context.original_supported)
     end
 
@@ -140,7 +140,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
       Localize.put_supported_locales(Localize.all_locale_ids())
 
       {:ok, tag} = Localize.validate_locale("en-AU")
-      assert tag.cldr_locale_id == :"en-AU"
+      assert tag.matched_locale_id == :"en-AU"
       Localize.put_supported_locales(context.original_supported)
     end
   end
@@ -155,7 +155,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
 
       for locale <- [:en, :"en-US", :"en-AU", :"en-CA", :"en-GB", "en", "en-US", "en_US"] do
         {:ok, tag} = Localize.validate_locale(locale)
-        assert tag.cldr_locale_id == :"en-GB", inspect(locale)
+        assert tag.matched_locale_id == :"en-GB", inspect(locale)
       end
 
       Localize.put_supported_locales(context.original_supported)
@@ -166,7 +166,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
 
       for {locale, expected} <- [sv: :"sv-FI", fi: :fi, de: :"en-GB", und: :und] do
         {:ok, tag} = Localize.validate_locale(locale)
-        assert tag.cldr_locale_id == expected, inspect(locale)
+        assert tag.matched_locale_id == expected, inspect(locale)
       end
 
       Localize.put_supported_locales(context.original_supported)
@@ -186,7 +186,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
 
       for {locale, expected} <- expectations do
         {:ok, tag} = Localize.validate_locale(locale)
-        assert tag.cldr_locale_id == expected, inspect(locale)
+        assert tag.matched_locale_id == expected, inspect(locale)
       end
 
       Localize.put_supported_locales(context.original_supported)
@@ -197,7 +197,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
 
       for locale <- Localize.Test.InstalledLocales.all() -- [:und] do
         {:ok, tag} = Localize.validate_locale(locale)
-        refute tag.cldr_locale_id == :und, inspect(locale)
+        refute tag.matched_locale_id == :und, inspect(locale)
       end
 
       Localize.put_supported_locales(context.original_supported)
@@ -211,7 +211,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
       Localize.put_supported_locales([:en, :ru, :nb])
 
       {:ok, tag} = Localize.validate_locale(:und)
-      assert tag.cldr_locale_id == :und
+      assert tag.matched_locale_id == :und
 
       Localize.put_supported_locales(context.original_supported)
     end
@@ -324,7 +324,7 @@ defmodule Localize.Locale.SupportedLocalesTest do
     |> Stream.unfold(fn tag ->
       case Localize.Locale.parent(tag) do
         {:ok, parent} ->
-          {:ok, locale_id} = Localize.Locale.cldr_locale_id_from(parent)
+          {:ok, locale_id} = Localize.Locale.matched_locale_id_from(parent)
           {locale_id, parent}
 
         {:error, _reason} ->

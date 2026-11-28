@@ -549,10 +549,10 @@ defmodule Localize.DateTime.Formatter do
 
   # A locale already resolved to a tag is read straight: the canonical form of
   # a validated locale is the tag, and every layer below reads its
-  # `:cldr_locale_id` rather than deriving one. `Localize.Locale.get/3` costs
+  # `:matched_locale_id` rather than deriving one. `Localize.Locale.get/3` costs
   # 783 ns for a tag against 1,659 for an id, and a format asks this once for
   # every pair of fields it writes.
-  defp boundary_spacing(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale)
+  defp boundary_spacing(%Localize.LanguageTag{matched_locale_id: locale_id} = locale)
        when not is_nil(locale_id) do
     case Localize.Locale.get(locale, [:placeholder_boundary_spacing, :datetime_digit_digit]) do
       {:ok, spacing} -> spacing
@@ -561,7 +561,7 @@ defmodule Localize.DateTime.Formatter do
   end
 
   # Anything else — an id, a string, or a tag `Localize.LanguageTag.parse/1`
-  # left without a `:cldr_locale_id` — is validated once and read as a tag. A
+  # left without a `:matched_locale_id` — is validated once and read as a tag. A
   # locale that cannot be validated spaces nothing, as one with no data does.
   defp boundary_spacing(locale) do
     case Localize.validate_locale(locale) do

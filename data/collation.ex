@@ -5,7 +5,7 @@ defmodule Localize.Data.Collation do
   Parses all collation XML files from the CLDR repository, extracts
   tailoring rule strings, resolves `[import]` directives, and returns
   a map keyed by `{cldr_locale_id, type}` tuples, the locale id being the
-  atom a validated tag carries as its `cldr_locale_id`.
+  atom a validated tag carries as its `matched_locale_id`.
 
   """
 
@@ -77,7 +77,7 @@ defmodule Localize.Data.Collation do
     |> Enum.map(fn {key, rules} -> {key, resolve_all_imports(rules, raw_map)} end)
     |> Enum.reject(fn {_key, rules} -> not has_ordering_rules?(rules) or rules == "" end)
     # Keyed by the CLDR locale a file is for, as the atom a validated tag
-    # carries in `cldr_locale_id`, so a lookup uses the tag's id and builds
+    # carries in `matched_locale_id`, so a lookup uses the tag's id and builds
     # no identifier. The set is CLDR's and closed, so the atoms are made
     # here, at build time.
     |> Enum.group_by(
@@ -113,7 +113,7 @@ defmodule Localize.Data.Collation do
   `stroke` for `zh-Hant` and its children.
 
   Returns a map with two keys, both keyed by every CLDR locale id as the
-  atom a validated tag carries in `cldr_locale_id`:
+  atom a validated tag carries in `matched_locale_id`:
 
   * `:chains` maps a locale to the locales on its collation chain that
     have collation data, nearest first and ending with `:und`. A locale

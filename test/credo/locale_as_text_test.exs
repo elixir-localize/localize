@@ -100,7 +100,7 @@ defmodule Localize.Credo.LocaleAsTextTest do
 
   describe "does not report" do
     test "comparing validated locale ids as atoms" do
-      refute_issues(issues("def a(tag), do: tag.cldr_locale_id == :und"))
+      refute_issues(issues("def a(tag), do: tag.matched_locale_id == :und"))
       refute_issues(issues("def b(locale_id), do: locale_id in [:en, :fr]"))
       refute_issues(issues("@supported ~w(ar bg bn)a"))
     end

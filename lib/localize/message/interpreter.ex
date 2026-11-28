@@ -2159,7 +2159,7 @@ defmodule Localize.Message.Interpreter do
     with {:ok, code} <- Localize.Currency.validate_currency(currency_code) do
       locale_id =
         case locale do
-          %Localize.LanguageTag{cldr_locale_id: id} when not is_nil(id) -> id
+          %Localize.LanguageTag{matched_locale_id: id} when not is_nil(id) -> id
           _ -> :en
         end
 

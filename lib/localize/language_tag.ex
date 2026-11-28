@@ -21,7 +21,7 @@ defmodule Localize.LanguageTag do
     supports: `"fa-IR"` resolves to `:fa`. It names the locale itself,
     and is what a parent, a fallback chain or a download is found by.
 
-  * `cldr_locale_id` is the locale whose data serves the tag. From
+  * `matched_locale_id` is the locale whose data serves the tag. From
     `new/1` it is the resolved locale; from `Localize.validate_locale/1`
     it is the configured locale that best matches the request, which
     with `:supported_locales` restricted to `en` and `de` is `:en` for
@@ -222,7 +222,7 @@ defmodule Localize.LanguageTag do
             requested_locale_id: nil,
             canonical_locale_id: nil,
             resolved_locale_id: nil,
-            cldr_locale_id: nil
+            matched_locale_id: nil
 
   # Maximum byte length accepted by `parse/1` and `new/1`. Even the
   # most extravagant well-formed BCP-47 tag fits in well under this
@@ -254,7 +254,7 @@ defmodule Localize.LanguageTag do
           requested_locale_id: String.t(),
           canonical_locale_id: String.t() | nil,
           resolved_locale_id: Locale.locale_id() | nil,
-          cldr_locale_id: Locale.locale_id()
+          matched_locale_id: Locale.locale_id()
         }
 
   @doc """
@@ -478,7 +478,7 @@ defmodule Localize.LanguageTag do
   `zh-Hant`, `en-QA` is `en`), else the root, `:und`. It is never chosen
   by language matching, so a script CLDR has no locale for gets the
   root's data rather than another script's: `ru-Latn` is `:und`, not
-  `:ru`. `cldr_locale_id` is left `nil`: choosing the configured locale
+  `:ru`. `matched_locale_id` is left `nil`: choosing the configured locale
   whose data serves a tag is `Localize.validate_locale/1`'s, which is the
   function to resolve a locale with.
 
@@ -489,7 +489,7 @@ defmodule Localize.LanguageTag do
   ### Returns
 
   * `{:ok, language_tag}` with its subtags maximized, its canonical id
-    and its `resolved_locale_id` set, and `cldr_locale_id` `nil`, or
+    and its `resolved_locale_id` set, and `matched_locale_id` `nil`, or
 
   * `{:error, reason}` if parsing, canonicalization, or likely
     subtag resolution fails.
@@ -535,8 +535,8 @@ defmodule Localize.LanguageTag do
       # canonical-syntax id computed by `canonicalize/1` so the field
       # faithfully reflects the caller's request (`en` stays `en`,
       # `en-US` stays `en-US`) rather than collapsing to the minimal
-      # identity form. Locale identity/data lookup keys off
-      # `cldr_locale_id`, not this field.
+      # identity form. Locale identity keys off `resolved_locale_id` and
+      # data lookup off `matched_locale_id`, not this field.
       locale_id = Localize.Locale.Inheritance.bundle_locale_id(canonical, locale_id_index())
 
       {:ok,
@@ -563,9 +563,9 @@ defmodule Localize.LanguageTag do
   # Sets the configured locale whose data serves a tag, as
   # `Localize.validate_locale/1` negotiates it against the supported
   # locales. The locale the request resolves to is not changed.
-  @spec put_cldr_locale_id(t(), Locale.locale_id()) :: t()
-  def put_cldr_locale_id(%__MODULE__{} = language_tag, locale_id) when is_atom(locale_id) do
-    %{language_tag | cldr_locale_id: locale_id}
+  @spec put_matched_locale_id(t(), Locale.locale_id()) :: t()
+  def put_matched_locale_id(%__MODULE__{} = language_tag, locale_id) when is_atom(locale_id) do
+    %{language_tag | matched_locale_id: locale_id}
   end
 
   @doc false
@@ -1319,11 +1319,11 @@ defmodule Localize.LanguageTag do
   # reads "root", "ROOT" and "und-u-nu-latn" as the language `und` alone:
   # extensions choose preferences, not the locale. A CLDR locale id is the
   # root only as `:und`.
-  defp root?(%__MODULE__{cldr_locale_id: :und}) do
+  defp root?(%__MODULE__{matched_locale_id: :und}) do
     true
   end
 
-  defp root?(%__MODULE__{resolved_locale_id: :und, cldr_locale_id: nil}) do
+  defp root?(%__MODULE__{resolved_locale_id: :und, matched_locale_id: nil}) do
     true
   end
 
@@ -1948,7 +1948,7 @@ defmodule Localize.LanguageTag do
   # data does not carry it, so nothing downstream recognises the subtag and
   # `validate_subtags/1` rejects it as an unknown language. Resolving it here
   # keeps every entry point agreeing on what `root` means: it had become
-  # possible for `cldr_locale_id_from("root")` to answer `:und` while
+  # possible for `matched_locale_id_from("root")` to answer `:und` while
   # `validate_locale("root")` returned an error for the same string.
   defp resolve_root_alias(%{language: "root"} = map), do: %{map | language: "und"}
   defp resolve_root_alias(map), do: map
@@ -2372,7 +2372,7 @@ defmodule Localize.LanguageTag do
       "#Localize.LanguageTag<" <> language_tag.canonical_locale_id <> " [canonical]>"
     end
 
-    def inspect(%Localize.LanguageTag{cldr_locale_id: nil} = language_tag, _opts) do
+    def inspect(%Localize.LanguageTag{matched_locale_id: nil} = language_tag, _opts) do
       "Localize.LanguageTag.new!(" <> inspect(language_tag.canonical_locale_id) <> ")"
     end
 

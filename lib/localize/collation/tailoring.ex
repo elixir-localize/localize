@@ -110,7 +110,7 @@ defmodule Localize.Collation.Tailoring do
   # The locales whose collation data a validated tag inherits, nearest
   # first and ending with the root, `:und`.
   @spec collation_chain(Localize.LanguageTag.t()) :: [atom(), ...]
-  def collation_chain(%Localize.LanguageTag{cldr_locale_id: locale_id}) do
+  def collation_chain(%Localize.LanguageTag{matched_locale_id: locale_id}) do
     Map.get(inheritance().chains, locale_id, [:und])
   end
 
@@ -119,7 +119,7 @@ defmodule Localize.Collation.Tailoring do
   # `defaultCollation` of the first locale on its collation chain that
   # declares one, such as `:pinyin` for `zh` and `:stroke` for `zh-Hant`.
   @spec default_type(Localize.LanguageTag.t()) :: atom()
-  def default_type(%Localize.LanguageTag{cldr_locale_id: locale_id}) do
+  def default_type(%Localize.LanguageTag{matched_locale_id: locale_id}) do
     Map.get(inheritance().default_types, locale_id, :standard)
   end
 

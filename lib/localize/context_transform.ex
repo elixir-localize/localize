@@ -197,7 +197,7 @@ defmodule Localize.ContextTransform do
 
   defp transform_for(locale, usage, context) do
     transforms = Localize.SupplementalData.context_transforms()
-    get_in(transforms, [locale.cldr_locale_id, usage, context]) || :no_change
+    get_in(transforms, [locale.matched_locale_id, usage, context]) || :no_change
   end
 
   defp apply_transform(:no_change, name, _language) do

@@ -144,7 +144,7 @@ defmodule Localize.SupplementalData do
   # with none of its own on its chain has none, and formats AM and PM.
   @spec day_period_rules(Localize.LanguageTag.t() | atom() | String.t()) :: map() | nil
   def day_period_rules(locale) do
-    case Localize.Locale.cldr_locale_id_from(locale) do
+    case Localize.Locale.matched_locale_id_from(locale) do
       {:ok, locale_id} -> day_period_rules_on_chain(locale_id)
       {:error, _exception} -> nil
     end
@@ -163,7 +163,7 @@ defmodule Localize.SupplementalData do
     end
   end
 
-  # The `format` rules keyed by `cldr_locale_id` rather than CLDR's text,
+  # The `format` rules keyed by CLDR locale id rather than CLDR's text,
   # built once. Not through `Localize.DataLoader`, whose load function runs
   # in its own process: resolving a key loads other supplemental data
   # through it.

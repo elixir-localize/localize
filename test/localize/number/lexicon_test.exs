@@ -75,7 +75,7 @@ defmodule Localize.Number.LexiconTest do
       %{readings: [de, und]} = lexicon(:de, :latn, root_separators: true)
       assert member?(de.group, ".")
       assert member?(und.group, ",")
-      assert und.tag.cldr_locale_id == :und
+      assert und.tag.matched_locale_id == :und
     end
 
     test "a currency's reading is cached and equal on a second fetch" do

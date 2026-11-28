@@ -253,7 +253,7 @@ defmodule Localize.Number.PluralRule.Cardinal do
   # language's rules where CLDR has them (`ars`, `bal`, `ny`); the root
   # itself, asked for as `und`, takes the root's, although its validated
   # tag carries the likely language `en`.
-  defp rules_locale(%LanguageTag{cldr_locale_id: locale_id} = language_tag) do
+  defp rules_locale(%LanguageTag{matched_locale_id: locale_id} = language_tag) do
     cond do
       locale_id != :und and is_map_key(@rule_locales, locale_id) -> locale_id
       locale_id == :und and requests_root?(language_tag) -> :und

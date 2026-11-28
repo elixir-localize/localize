@@ -42,10 +42,10 @@ defmodule Localize.RootLocaleTest do
     end
   end
 
-  describe "Localize.Locale.cldr_locale_id_from/1" do
+  describe "Localize.Locale.matched_locale_id_from/1" do
     test "is :und for the root however it is written" do
       for root <- @roots do
-        assert {:ok, :und} = Localize.Locale.cldr_locale_id_from(root)
+        assert {:ok, :und} = Localize.Locale.matched_locale_id_from(root)
       end
     end
   end

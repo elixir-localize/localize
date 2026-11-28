@@ -6,7 +6,7 @@ defmodule Localize.Locale.CacheSweeper do
   @table :localize_locale_cache
   @sweep_interval_ms 10_000
 
-  # The top 50 languages by native speaker population, as the `cldr_locale_id`
+  # The top 50 languages by native speaker population, as the `matched_locale_id`
   # of their CLDR locale. One validated entry of each is kept in a sweep, so
   # however many spellings of a locale callers send, at most 50 entries are
   # kept by this.
@@ -120,7 +120,7 @@ defmodule Localize.Locale.CacheSweeper do
   # locale, may be evicted.
   defp pinned_locale(key, kept) do
     case :ets.lookup(@table, key) do
-      [{^key, {:ok, %Localize.LanguageTag{cldr_locale_id: locale_id}}}] ->
+      [{^key, {:ok, %Localize.LanguageTag{matched_locale_id: locale_id}}}] ->
         pin_once(locale_id, kept)
 
       _other ->

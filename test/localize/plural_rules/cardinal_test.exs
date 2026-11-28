@@ -96,7 +96,7 @@ defmodule Localize.Number.PluralRule.CardinalTest do
   # A string locale must resolve its likely subtags (via Localize.validate_locale/1)
   # so that region-specific CLDR rules apply. Portuguese (Portugal) differs from the
   # base `pt` (Brazil) rules at n = 0: pt-PT is :other, pt/pt-BR is :one. A previous
-  # parse-and-canonicalize path left cldr_locale_id nil and silently used base rules.
+  # parse-and-canonicalize path left matched_locale_id nil and silently used base rules.
   test "string locale resolves region-specific rules (pt-PT vs pt)" do
     assert Cardinal.plural_rule(0, "pt-PT") == :other
     assert Cardinal.plural_rule(0, "pt") == :one

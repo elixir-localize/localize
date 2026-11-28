@@ -442,7 +442,7 @@ defmodule Localize.Interval do
   # `MMMd`. One format writes both ends, so they must hold the same fields.
   defp resolve_standard_format(
          format,
-         %{cldr_locale_id: locale_id} = language_tag,
+         %{matched_locale_id: locale_id} = language_tag,
          {from, to},
          options
        ) do
@@ -560,7 +560,7 @@ defmodule Localize.Interval do
     {format_key, requested_skeleton} = skeletons
     skeleton = requested_skeleton || format_key
 
-    with {:ok, %{cldr_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
+    with {:ok, %{matched_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, from) do
       options_map = options |> Map.new() |> Map.put_new(:locale, locale)
       lookup = {locale_id, cldr_calendar_for(from)}
@@ -675,7 +675,7 @@ defmodule Localize.Interval do
   # A format with no interval of its own: both dates in full around the
   # fallback pattern, or one where they differ in no field it writes.
   defp format_date_interval_fallback(from, to, format, locale, options, output) do
-    with {:ok, %{cldr_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
+    with {:ok, %{matched_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, from) do
       field_options = Keyword.put_new(options, :locale, locale)
       difference = calendar_difference(from, to)
@@ -739,7 +739,7 @@ defmodule Localize.Interval do
   # asked for, as `Localize.Time.to_string/2` writes it, and else with the
   # skeleton.
   defp format_time_interval_styled(from, to, {format_key, standard}, locale, options, output) do
-    with {:ok, %{cldr_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
+    with {:ok, %{matched_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, from) do
       difference = calendar_difference(from, to)
       formats_asked = {format_key, standard}

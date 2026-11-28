@@ -134,7 +134,7 @@ defmodule Localize.Number.Symbol do
              # `:context` is rendered with `inspect/1`, so it names the
              # locale rather than carrying the tag that would print as the
              # expression rebuilding it.
-             context: language_tag.cldr_locale_id
+             context: language_tag.matched_locale_id
            )}
 
         symbol ->

@@ -51,14 +51,14 @@ defmodule Localize.Locale.NegotiationTest do
       :ok = Localize.put_supported_locales([:fr, :en, :ru, :sr])
 
       # Matching accepted another language here, the territory's own.
-      assert {:ok, %LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("szl-DE")
-      assert {:ok, %LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("ja")
+      assert {:ok, %LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("szl-DE")
+      assert {:ok, %LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("ja")
     end
 
     test "takes the first supported locale where the default locale is not supported" do
       :ok = Localize.put_supported_locales([:fr, :de])
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :fr}} = Localize.validate_locale("ja")
+      assert {:ok, %LanguageTag{matched_locale_id: :fr}} = Localize.validate_locale("ja")
     end
 
     test "follows a change of default locale, although validations are cached" do
@@ -66,39 +66,40 @@ defmodule Localize.Locale.NegotiationTest do
       on_exit(fn -> Localize.put_default_locale(original_default) end)
       :ok = Localize.put_supported_locales([:fr, :en, :ru])
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("ja")
+      assert {:ok, %LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("ja")
       {:ok, _ru} = Localize.put_default_locale(:ru)
-      assert {:ok, %LanguageTag{cldr_locale_id: :ru}} = Localize.validate_locale("ja")
+      assert {:ok, %LanguageTag{matched_locale_id: :ru}} = Localize.validate_locale("ja")
     end
 
     test "negotiates nothing when every CLDR locale is supported" do
       :ok = Localize.put_supported_locales(Localize.SupplementalData.all_locale_ids())
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :und}} = Localize.validate_locale("tlh")
-      assert {:ok, %LanguageTag{cldr_locale_id: :pt}} = Localize.validate_locale("pt-BE")
+      assert {:ok, %LanguageTag{matched_locale_id: :und}} = Localize.validate_locale("tlh")
+      assert {:ok, %LanguageTag{matched_locale_id: :pt}} = Localize.validate_locale("pt-BE")
     end
 
     test "takes a supported locale within the distance" do
       :ok = Localize.put_supported_locales([:fr, :en, :ru, :sr])
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :sr}} = Localize.validate_locale("sr-Latn")
-      assert {:ok, %LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("en-AU")
+      assert {:ok, %LanguageTag{matched_locale_id: :sr}} = Localize.validate_locale("sr-Latn")
+      assert {:ok, %LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("en-AU")
 
       # CLDR marks Cyrillic Uzbek as close to Russian (34), as ICU matches it.
-      assert {:ok, %LanguageTag{cldr_locale_id: :ru}} = Localize.validate_locale("uz-Cyrl")
+      assert {:ok, %LanguageTag{matched_locale_id: :ru}} = Localize.validate_locale("uz-Cyrl")
     end
 
     test "takes the default locale for a locale CLDR has no data for, and the root only when asked for" do
       :ok = Localize.put_supported_locales([:fr, :en, :ru])
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("ru-Latn")
-      assert {:ok, %LanguageTag{cldr_locale_id: :en}} = Localize.validate_locale("tlh")
-      assert {:ok, %LanguageTag{cldr_locale_id: :und}} = Localize.validate_locale("und")
+      assert {:ok, %LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("ru-Latn")
+      assert {:ok, %LanguageTag{matched_locale_id: :en}} = Localize.validate_locale("tlh")
+      assert {:ok, %LanguageTag{matched_locale_id: :und}} = Localize.validate_locale("und")
 
       # Extensions choose preferences, not the locale.
-      assert {:ok, %LanguageTag{cldr_locale_id: :und}} = Localize.validate_locale("und-u-nu-latn")
+      assert {:ok, %LanguageTag{matched_locale_id: :und}} =
+               Localize.validate_locale("und-u-nu-latn")
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :und}} =
+      assert {:ok, %LanguageTag{matched_locale_id: :und}} =
                Localize.validate_locale("UND-u-ca-gregory")
     end
 
@@ -107,9 +108,9 @@ defmodule Localize.Locale.NegotiationTest do
     test "negotiates the request, not the locale it inherits from" do
       :ok = Localize.put_supported_locales([:en, :"en-GB", :pt, :"pt-PT"])
 
-      assert {:ok, %LanguageTag{cldr_locale_id: :"pt-PT"}} = Localize.validate_locale("pt-BE")
-      assert {:ok, %LanguageTag{cldr_locale_id: :"en-GB"}} = Localize.validate_locale("en-SY")
-      assert {:ok, %LanguageTag{cldr_locale_id: :pt}} = Localize.validate_locale("pt-BR")
+      assert {:ok, %LanguageTag{matched_locale_id: :"pt-PT"}} = Localize.validate_locale("pt-BE")
+      assert {:ok, %LanguageTag{matched_locale_id: :"en-GB"}} = Localize.validate_locale("en-SY")
+      assert {:ok, %LanguageTag{matched_locale_id: :pt}} = Localize.validate_locale("pt-BR")
     end
   end
 

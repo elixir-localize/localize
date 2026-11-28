@@ -336,7 +336,7 @@ defmodule Localize.Locale.Provider do
   # The CLDR locale whose file is downloaded: a CLDR locale id is its own,
   # and anything else (`:"pt-BR"`, `:fr_FR`) is the locale it resolves to,
   # its `resolved_locale_id`. Never the configured locale that would serve
-  # it, `cldr_locale_id`: with only `en` supported that fetched `en.etf` for
+  # it, `matched_locale_id`: with only `en` supported that fetched `en.etf` for
   # `:fr`, and the cache stored it as French. A locale that does not
   # validate is returned unchanged, for the download to report.
   defp resolve_canonical_locale_id(locale_id) do

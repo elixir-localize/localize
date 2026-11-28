@@ -142,7 +142,7 @@ defmodule LocalizeTest do
       capture_log(fn ->
         task = Task.async(fn -> Localize.default_locale() end)
 
-        assert %Localize.LanguageTag{cldr_locale_id: :en} = Task.await(task, 5_000)
+        assert %Localize.LanguageTag{matched_locale_id: :en} = Task.await(task, 5_000)
       end)
     end
 
@@ -163,7 +163,7 @@ defmodule LocalizeTest do
         :persistent_term.erase(@default_locale_key)
         System.put_env("LANG", lang)
 
-        assert %Localize.LanguageTag{cldr_locale_id: ^locale_id} = Localize.default_locale(),
+        assert %Localize.LanguageTag{matched_locale_id: ^locale_id} = Localize.default_locale(),
                "LANG=#{lang}"
       end
     end

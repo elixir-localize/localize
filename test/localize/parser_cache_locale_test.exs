@@ -1,7 +1,7 @@
 defmodule Localize.ParserCacheLocaleTest do
   @moduledoc """
   The date and time parsers validate the locale where a parse begins and
-  key their caches by its `cldr_locale_id` and hour cycle, so every
+  key their caches by its `matched_locale_id` and hour cycle, so every
   spelling of a locale shares one entry and a caller's text cannot grow
   them.
 

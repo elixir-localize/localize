@@ -15,8 +15,8 @@ defmodule Localize.NilLocaleTest do
     assert Localize.get_locale() == french
   end
 
-  test "Locale.cldr_locale_id_from/1 returns an error" do
-    assert {:error, %{__exception__: true}} = Localize.Locale.cldr_locale_id_from(nil)
+  test "Locale.matched_locale_id_from/1 returns an error" do
+    assert {:error, %{__exception__: true}} = Localize.Locale.matched_locale_id_from(nil)
   end
 
   test "LanguageTag.best_match/3 refuses a nil desired locale and skips a nil candidate" do
