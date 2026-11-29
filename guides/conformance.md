@@ -62,7 +62,7 @@ Two areas are explicitly out of scope:
 | Language display names | Implemented | `Localize.Language.display_name/2` with `:standard`, `:short`, `:long`, `:menu`, and `:variant` styles. |
 | Script display names | Implemented | `Localize.Script.display_name/2` with `:prefer` values `:standard`, `:short`, `:stand_alone`, `:variant`. |
 | Territory display names | Implemented | `Localize.Territory.display_name/2` with `:prefer` values `:standard`, `:short`, `:variant`. |
-| Variant display names | Implemented | Rendered as a subtag by `Localize.Locale.LocaleDisplay.display_name/2` — `de-1901` is "German (Traditional German orthography)", `en-US-posix` is "English (United States, Computer)". |
+| Variant display names | Implemented | Rendered as a subtag by `Localize.Locale.LocaleDisplay.display_name/2` — `de-1901` is "German (Traditional German orthography)", `en-US-POSIX`, which TR35 converts to `en-US-u-va-posix`, is "English (United States, POSIX Compliant Locale)". |
 | Key/type display names | Implemented | Drives `Localize.Locale.LocaleDisplay.display_name/2` — `en-u-kn-true` renders "English (Sort Digits Numerically)". `type_value_name/2` returns the localized name of a boolean keyword value ("On"/"Off"), and `key_name/2` and `type_name/3` return the key and type names on their own for menu use. |
 | Locale display names | Implemented | `Localize.Locale.LocaleDisplay.display_name/2` implements the CLDR locale display name algorithm. |
 
@@ -350,7 +350,7 @@ Two areas are explicitly out of scope:
 | Case level (kc) | Implemented | |
 | Case first (kf) | Implemented | `upper` and `lower`. |
 | Numeric collation (kn) | Implemented | Number-aware sorting via the `:numeric` option to `Localize.Collation.sort/3` and `compare/3`, or the `-u-kn` locale extension. |
-| Reorder (kr) | Implemented | Script reordering with weight remapping. |
+| Reorder (kr) | Implemented | Script reordering by whole groups of root weights, Han's implicit weights included. |
 | Max variable (kv) | Implemented | `space`, `punct`, `symbol`, `currency`. |
 | Hiragana quaternary (kh) | Not implemented | Deprecated in recent UCA. |
 
@@ -358,17 +358,17 @@ Two areas are explicitly out of scope:
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Locale-specific tailoring rules | Implemented | 146 locale/type pairs covering 106 languages, extracted from CLDR XML. Provisional and unconfirmed tailorings are left out. |
+| Locale-specific tailoring rules | Implemented | 146 locale/type pairs (two private) extracted from CLDR XML, read with TR35's full rule syntax. Provisional and unconfirmed tailorings are left out. A locale with collation rules but no main data (`cu`, `aa`, `sgs`, `ssy`, `vo`) is found by its subtags, and `-u-va-posix` selects `en_US_POSIX`. |
 | Relation operators (`<`, `<<`, `<<<`, `<<<<`, `=`) | Implemented | |
 | Contractions (multi-character) | Implemented | |
 | Expansions (slash notation) | Implemented | e.g., `ccs/cs` in Hungarian. |
 | Star syntax (`<*`) | Implemented | Used for CJK and other large character sets. |
-| Context before (`\|`) | Not implemented | |
-| `[before N]` positioning | Not implemented | |
+| Context before (`\|`) | Implemented | Tailoring prefixes (`ja`'s length and iteration marks) and the root's middle dot after `l`. |
+| `[before N]` positioning | Implemented | A position before the first letter of a script moves with that script under reordering. |
 | `[suppressContractions]` | Implemented | Used by cu, sr, mk. |
 | `[optimize]` | Not applicable | Advisory hint; intentionally ignored. |
 | `[import]` | Implemented | Resolved at extraction time — imported rules are inlined into the ETF. Supports BCP47 tags (e.g., `und-u-co-search`, `de-u-co-phonebk`) and short locale tags (e.g., `hr`). |
-| `[strength]` directive | Not implemented | Used by ja:private-kana only. |
+| `[strength]` directive | Implemented | Used by `ja`'s private-kana only. |
 
 ### Collation Types
 
@@ -376,7 +376,7 @@ Two areas are explicitly out of scope:
 |---------|--------|-------|
 | Standard collation | Implemented | Default type for all locales. |
 | Search collation | Implemented | Root search rules (Arabic form equivalences, Korean jamo decomposition, `[suppressContractions]`) extracted from CLDR XML. 20 locale-specific search types with resolved imports. Accessed via `type: :search` option. |
-| Phonebook (de), Pinyin (zh), etc. | Partial | Some non-standard types extracted; not all verified. |
+| Phonebook (de), Pinyin (zh), etc. | Implemented | Every type is checked against ICU 79 on the strings its rules name; the `zh` types differ only where ICU 79 ships older rules without the supplementary Han that CLDR 49 tailors. |
 
 ### Collation Features
 

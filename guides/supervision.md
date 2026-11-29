@@ -1,6 +1,6 @@
 # Supervision
 
-Localize runs a small supervision tree at runtime — a data loader, a locale loader (which owns the locale-validation ETS table), a cache sweeper, a format cache, and the collation ICU table. By default this tree is started automatically when the `:localize` OTP application boots, so most consumers do not need to do anything.
+Localize runs a small supervision tree at runtime — a data loader, the record of one-time warnings (`Localize.WarnOnce`), a locale loader (which owns the locale-validation ETS table), a cache sweeper, a format cache, the custom unit registry (`Localize.Unit.CustomRegistry`), the collation table and the inflection dictionaries. By default this tree is started automatically when the `:localize` OTP application boots, so most consumers do not need to do anything.
 
 Some applications prefer to mount Localize under their own supervision tree — typically to control startup ordering relative to other components (a database connection pool that loads locale-specific data, a background worker that formats messages on the first tick), or to run shutdown side-effects in a particular order. This guide describes that pattern.
 
@@ -71,12 +71,13 @@ There are no options today. The `options` argument exists so the tuple form rema
 
 ### Side-effects that run once
 
-`Localize.Supervisor.start_link/1` performs two pieces of one-time post-start work after its children are running:
+`Localize.Supervisor.start_link/1` performs one-time post-start work after its children are running:
 
 1. Resolves `:supported_locales` from application env and caches it.
 2. Reads every bundled supplemental data set so the atoms each one references (`:USD`, `:Latn`, `:arab`, `:gregorian`, …) are interned in the BEAM atom table. The 0.30.0 atom-DOS hardening uses `binary_to_existing_atom` at many lookup sites; without this eager-load valid input like `numberingSystem=arab` could surface as a bogus "unknown numbering system" error on a fresh BEAM.
+3. Builds the tables Localize derives from its bundled data — the language-tag, locale-chain and alias tables, the language-matching trie, the default locale and the rest — so that no call writes `:persistent_term` for them later. `Localize.Collation.Table` builds the tables derived from the collation table when it has loaded. Together they add about 250 ms to start.
 
-Both side-effects are idempotent — starting the supervisor twice (which OTP would not let you do anyway, since the registered name is `Localize.Supervisor`) would not double-load anything.
+These side-effects are idempotent — starting the supervisor twice (which OTP would not let you do anyway, since the registered name is `Localize.Supervisor`) would not double-load anything.
 
 ### Verifying
 

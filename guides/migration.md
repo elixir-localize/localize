@@ -79,7 +79,7 @@ config :localize,
 
 ### Default locale resolution
 
-The default locale is resolved once on first access using this precedence chain:
+The default locale is resolved once, when Localize starts, using this precedence chain:
 
 1. `LOCALIZE_DEFAULT_LOCALE` environment variable.
 
@@ -609,7 +609,7 @@ iex> Localize.Collation.sort(["banana", "apple", "cherry"])
 ["apple", "banana", "cherry"]
 ```
 
-The collation table is loaded into `:persistent_term` on first use. No compile-time configuration is needed.
+The collation table is loaded into `:persistent_term` when Localize starts. No compile-time configuration is needed.
 
 ## Polymorphic formatting
 

@@ -101,7 +101,7 @@ This means:
 
 * Applications can ship with a pre-warmed cache or rely on on-demand download at first use.
 
-Supplemental data (plural rules, territory containment, currency codes, etc.) follows the same in-memory pattern — stored as ETF files in `priv/localize/supplemental_data/`, deserialized on first access, and cached in `:persistent_term`.
+Supplemental data (plural rules, territory containment, currency codes, etc.) follows the same in-memory pattern — stored as ETF files in `priv/localize/supplemental_data/`, read when Localize starts, and kept in `:persistent_term`. So are the tables Localize builds from them, so no call writes `:persistent_term` for them later.
 
 ## Configurable data providers
 
@@ -177,7 +177,7 @@ Applications with multiple backends can have different current locales simultane
 
 There is a single process-wide locale stored in the process dictionary via `Localize.put_locale/1` and `Localize.get_locale/0`. All formatting functions default to this locale.
 
-The default locale is resolved once on first access using a precedence chain:
+The default locale is resolved once, when Localize starts, using a precedence chain:
 
 1. `LOCALIZE_DEFAULT_LOCALE` environment variable.
 2. `Application.get_env(:localize, :default_locale)`.

@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+* Sort keys of numeric, reordered and tailored collations change, as the fixes below change their weights, so stored sort keys for those collations must be generated again.
+
 * Localize builds the tables it derives from its bundled data when it starts, rather than on the first call that needs each, so no call writes `:persistent_term` for them; start takes about 250 ms longer. One-time warnings are recorded by a new supervised process, `Localize.WarnOnce`.
 
 * `Localize.Locale.parent/2` returns the parent as `Localize.validate_locale/1` returns a tag, carrying `resolved_locale_id` and `matched_locale_id`, with its subtag fields maximized; read `resolved_locale_id` for which locale it is. The root has no parent however it is written or validated.

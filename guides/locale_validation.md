@@ -22,11 +22,11 @@ Validation performs, in one pass:
 
 * **Parsing** — the identifier is parsed against the BCP 47 grammar, with POSIX-style underscores normalized to hyphens first (`"pt_BR"` is accepted as `"pt-BR"`).
 
-* **Alias resolution** — deprecated subtags are replaced by their canonical successors per TR35: `"iw"` becomes `"he"`, `"sr-YU"` becomes `"sr-RS"`.
+* **Alias resolution** — deprecated subtags are replaced by their canonical successors per TR35: `"iw"` becomes `"he"`, `"sr-YU"` becomes `"sr-RS"`. The legacy `POSIX` variant becomes `-u-va-posix` (`"en_US_POSIX"` is `"en-US-u-va-posix"`).
 
 * **Likely-subtag resolution** — the `language`, `script`, and `territory` fields are populated with the maximized form, so downstream code can always read them.
 
-* **`-u-` extension parsing** — Unicode extension keywords are validated and decoded into a `Localize.LanguageTag.U` struct on the tag's `:locale` field.
+* **`-u-` extension parsing** — Unicode extension keywords are validated and decoded into a `Localize.LanguageTag.U` struct on the tag's `:locale` field. A type alias is read as its type and a subdivision alias replaced (`-u-ms-imperial` is `-u-ms-uksystem`, `-u-rg-fi01` is `-u-rg-axzzzz`), and the canonical name leaves out a value `true` (`"en-u-kn-true"` is `"en-u-kn"`), as TR35 canonicalizes them.
 
 * **Resolved locale** — `:resolved_locale_id` is the CLDR locale the request resolves to, found by TR35's resource-bundle lookup as ICU finds it: the locale itself where CLDR has it, else the first CLDR locale it inherits from (`pt-BR` is `pt`, `zh-TW` is `zh-Hant`, `en-QA` is `en`), else the root `:und`. It does not depend on the locales you configure, and it is what a locale's parent, fallback chain and display names in its own language are found by.
 
