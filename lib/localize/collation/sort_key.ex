@@ -42,11 +42,12 @@ defmodule Localize.Collation.SortKey do
   """
   @spec build([{Element.t(), non_neg_integer()}], Options.t(), String.t() | nil) :: binary()
   def build(processed_elements, %Options{} = options, original_string \\ nil) do
-    key = build_primary(processed_elements)
+    wide? = wide?(options)
+    key = build_primary(processed_elements, wide?)
 
     key =
       if options.strength in [:secondary, :tertiary, :quaternary, :identical] do
-        key <> @level_separator <> build_secondary(processed_elements, options)
+        key <> @level_separator <> build_secondary(processed_elements, options, wide?)
       else
         key
       end
@@ -60,7 +61,7 @@ defmodule Localize.Collation.SortKey do
             key
           end
 
-        key <> @level_separator <> build_tertiary(processed_elements, options)
+        key <> @level_separator <> build_tertiary(processed_elements, options, wide?)
       else
         if options.case_level do
           key <> @level_separator <> build_case_level(processed_elements)
@@ -89,55 +90,60 @@ defmodule Localize.Collation.SortKey do
     key
   end
 
-  defp build_primary(elements) do
-    elements
-    |> Enum.reduce(<<>>, fn {elem, _q}, acc ->
-      p = Element.primary(elem)
-
-      if p > 0 do
-        acc <> <<p::16>>
-      else
-        acc
-      end
-    end)
+  # A collation with a tailoring writes each weight with its sub-weight
+  # (see `Localize.Collation.Element`), as two 16-bit words, so that a
+  # tailored weight sorts between the root weight it follows and the next.
+  # Other collations write the weight alone.
+  defp wide?(%Options{tailoring: nil}) do
+    false
   end
 
-  defp build_secondary(elements, options) do
-    weights =
-      elements
-      |> Enum.reduce([], fn {elem, _q}, acc ->
-        s = Element.secondary(elem)
+  defp wide?(_options) do
+    true
+  end
 
-        if s > 0 do
-          [s | acc]
-        else
-          acc
-        end
-      end)
-      |> Enum.reverse()
+  defp weight_word(weight, sub, false) when weight > 0 or sub > 0 do
+    <<weight::16>>
+  end
 
-    weights =
+  defp weight_word(weight, sub, true) when weight > 0 or sub > 0 do
+    <<weight::16, sub::16>>
+  end
+
+  defp weight_word(_weight, _sub, _wide?) do
+    <<>>
+  end
+
+  defp build_primary(elements, wide?) do
+    for {element, _q} <- elements, into: <<>> do
+      {sub, _secondary_sub, _tertiary_sub} = Element.subweights(element)
+      weight_word(Element.primary(element), sub, wide?)
+    end
+  end
+
+  defp build_secondary(elements, options, wide?) do
+    words =
+      for {element, _q} <- elements do
+        {_primary_sub, sub, _tertiary_sub} = Element.subweights(element)
+        weight_word(Element.secondary(element), sub, wide?)
+      end
+
+    words =
       if options.backwards do
-        Enum.reverse(weights)
+        Enum.reverse(words)
       else
-        weights
+        words
       end
 
-    weights
-    |> Enum.reduce(<<>>, fn w, acc -> acc <> <<w::16>> end)
+    IO.iodata_to_binary(words)
   end
 
-  defp build_tertiary(elements, options) do
-    elements
-    |> Enum.reduce(<<>>, fn {elem, _q}, acc ->
-      t = apply_case_first(Element.tertiary(elem), options.case_first)
-
-      if t > 0 do
-        acc <> <<t::16>>
-      else
-        acc
-      end
-    end)
+  defp build_tertiary(elements, options, wide?) do
+    for {element, _q} <- elements, into: <<>> do
+      {_primary_sub, _secondary_sub, sub} = Element.subweights(element)
+      tertiary = apply_case_first(Element.tertiary(element), options.case_first)
+      weight_word(tertiary, sub, wide?)
+    end
   end
 
   defp build_case_level(elements) do

@@ -355,6 +355,47 @@ defmodule Localize.Collation.TailoringTest do
     end
   end
 
+  # TR35 Orderings: a tailored weight lies between its position's and the
+  # next weight at its level. The expected values are ICU 79's.
+  describe "tailored weights" do
+    test "a primary relation sorts after every string its position begins" do
+      assert Localize.Collation.sort(["ং", "ঔa", "ঔ"], locale: "bn-u-co-trad", strength: :primary) ==
+               ["ঔ", "ঔa", "ং"]
+
+      assert Localize.Collation.sort(["ٹ", "تھa", "تھ"], locale: "ur", strength: :primary) ==
+               ["تھ", "تھa", "ٹ"]
+
+      assert Localize.Collation.sort(["b", "Á", "A", "Áa"], locale: "is", strength: :primary) ==
+               ["A", "Á", "Áa", "b"]
+    end
+
+    test "a secondary relation sorts between its position and the next secondary" do
+      assert Localize.Collation.sort(["af", "ä", "ae"],
+               locale: "de-u-co-phonebk",
+               strength: :secondary
+             ) == ["ae", "ä", "af"]
+
+      assert Localize.Collation.compare("AE", "ä", locale: "de-u-co-phonebk") == :lt
+    end
+
+    test "a tertiary relation after a reset before a weight sorts below it" do
+      assert Localize.Collation.compare("かゝ", "かか", locale: "ja") == :lt
+      assert Localize.Collation.compare("かゝ", "カヽ", locale: "ja") == :eq
+      assert Localize.Collation.compare("かー", "かぁ", locale: "ja") == :lt
+    end
+
+    test "a reset is mapped with the tailoring's own strings" do
+      assert Localize.Collation.compare("ক", "ক্অ", locale: "bn-u-co-trad") == :eq
+    end
+
+    test "a collation with no tailoring writes weights alone" do
+      assert Localize.Collation.sort_key("a", locale: "en", strength: :primary) ==
+               Localize.Collation.sort_key("a", locale: "und", strength: :primary)
+
+      assert byte_size(Localize.Collation.sort_key("a", locale: "en", strength: :primary)) == 2
+    end
+  end
+
   # TR35 Context Before. The expected values are ICU 79's.
   describe "prefix relations" do
     test "the length mark sorts as the vowel of the kana before it" do

@@ -626,12 +626,12 @@ defmodule Localize.Collation.Tailoring do
 
   defp apply_operation(
          {level, target_cps, extension_cps},
-         _index,
+         index,
          overlay,
          {:after, anchor_elements, insertion}
        )
        when level in [:primary, :secondary, :tertiary, :quaternary] do
-    regular_elements = compute_tailored_elements(anchor_elements, level, insertion)
+    regular_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     key = Parser.codepoints_to_key(target_cps)
     elements = regular_elements ++ extension_elements(extension_cps, overlay)
 
@@ -654,9 +654,9 @@ defmodule Localize.Collation.Tailoring do
     {overlay, nil}
   end
 
-  defp apply_operation({level, cps}, _index, overlay, {:after, anchor_elements, insertion})
+  defp apply_operation({level, cps}, index, overlay, {:after, anchor_elements, insertion})
        when level in [:primary, :secondary, :tertiary, :quaternary] do
-    new_elements = compute_tailored_elements(anchor_elements, level, insertion)
+    new_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     key = Parser.codepoints_to_key(cps)
     {Map.put(overlay, key, new_elements), {:after, new_elements, nil}}
   end
@@ -684,11 +684,11 @@ defmodule Localize.Collation.Tailoring do
 
   defp apply_operation(
          {:prefix, prefix_cps, level, target_cps, extension_cps},
-         _index,
+         index,
          overlay,
          {:after, anchor_elements, insertion}
        ) do
-    regular_elements = compute_tailored_elements(anchor_elements, level, insertion)
+    regular_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     elements = regular_elements ++ optional_extension_elements(extension_cps, overlay)
 
     {Map.put(overlay, {:context, prefix_cps, target_cps}, elements),
@@ -715,30 +715,50 @@ defmodule Localize.Collation.Tailoring do
     {overlay, state}
   end
 
-  # A reset's elements as the rules applied so far map it: the tailored
-  # elements of the string, whose overlay key is its NFD form, or else
-  # those of the base table.
+  # A reset's elements as the rules applied so far map it (TR35 Orderings),
+  # read in NFD, the form of the overlay's keys.
   defp current_elements(cps, overlay) do
-    key =
-      cps
-      |> List.to_string()
-      |> :unicode.characters_to_nfd_binary()
-      |> String.to_charlist()
-      |> Parser.codepoints_to_key()
+    cps
+    |> List.to_string()
+    |> :unicode.characters_to_nfd_binary()
+    |> String.to_charlist()
+    |> mapped_elements(overlay)
+  end
 
-    case Map.get(overlay, key) do
-      nil -> lookup_elements(cps)
-      elements -> elements
+  defp extension_elements(cps, overlay) do
+    mapped_elements(cps, overlay)
+  end
+
+  # A string's elements as the rules applied so far map it: at each
+  # position the longest string the tailoring or the base table maps, so
+  # `&ক্অ=ক` finds the tailored ক্ before অ.
+  defp mapped_elements([], _overlay) do
+    []
+  end
+
+  defp mapped_elements(cps, overlay) do
+    {length, elements} = longest_mapping(cps, length(cps), overlay)
+    elements ++ mapped_elements(Enum.drop(cps, length), overlay)
+  end
+
+  defp longest_mapping([cp | _rest], 1, overlay) do
+    case mapping([cp], overlay) do
+      {:ok, elements} -> {1, elements}
+      :unmapped -> {1, lookup_single_codepoint(cp)}
     end
   end
 
-  # The extension's elements as the tailoring maps them so far: the whole
-  # extension if it is tailored, else each code point's tailored or base
-  # elements.
-  defp extension_elements(cps, overlay) do
+  defp longest_mapping(cps, length, overlay) do
+    case mapping(Enum.take(cps, length), overlay) do
+      {:ok, elements} -> {length, elements}
+      :unmapped -> longest_mapping(cps, length - 1, overlay)
+    end
+  end
+
+  defp mapping(cps, overlay) do
     case Map.get(overlay, Parser.codepoints_to_key(cps)) do
-      nil -> Enum.flat_map(cps, &codepoint_elements(&1, overlay))
-      elements -> elements
+      nil -> Table.lookup(cps)
+      elements -> {:ok, elements}
     end
   end
 
@@ -750,23 +770,6 @@ defmodule Localize.Collation.Tailoring do
     extension_elements(cps, overlay)
   end
 
-  defp codepoint_elements(cp, overlay) do
-    case Map.get(overlay, Parser.codepoints_to_key([cp])) do
-      nil -> lookup_elements([cp])
-      elements -> elements
-    end
-  end
-
-  defp lookup_elements(cps) do
-    case Table.lookup(cps) do
-      {:ok, elements} ->
-        elements
-
-      :unmapped ->
-        Enum.flat_map(cps, &lookup_single_codepoint/1)
-    end
-  end
-
   defp lookup_single_codepoint(cp) do
     case Table.lookup(cp) do
       {:ok, elements} -> elements
@@ -774,68 +777,92 @@ defmodule Localize.Collation.Tailoring do
     end
   end
 
-  defp adjust_before([], _level), do: [Element.new(0, 0x0020, 0x0002)]
-
+  # A reset before a string modifies its last element at least as strong
+  # as the reset, as a relation does (see `modified_element/2`).
   defp adjust_before(elements, level) do
-    {init, [last]} = Enum.split(elements, -1)
+    {init, last} = modified_element(elements, before_level(level))
     init ++ [weight_before(last, level)]
   end
 
-  defp weight_before(element, 1) do
-    {p, s, t, v} = weights(element)
-    {primary_before(p), s, t, v}
+  defp before_level(1) do
+    :primary
   end
 
-  defp weight_before(element, 2) do
-    {p, s, t, v} = weights(element)
-    {p, s - 1, t, v}
+  defp before_level(2) do
+    :secondary
   end
 
-  defp weight_before(element, 3) do
-    {p, s, t, v} = weights(element)
-    {p, s, t - 1, v}
+  defp before_level(3) do
+    :tertiary
   end
 
-  defp compute_tailored_elements([], level, _insertion) do
-    # Fallback for unmapped anchors — use a synthetic element
-    case level do
-      :primary -> [Element.new(1, 0x0020, 0x0002)]
-      :secondary -> [Element.new(0, 0x0021, 0x0002)]
-      :tertiary -> [Element.new(0, 0x0020, 0x0003)]
-      :quaternary -> [Element.put_quaternary(Element.new(0, 0x0020, 0x0002), 1)]
+  defp weight_before(element, level) do
+    element
+    |> weights()
+    |> put_elem(level - 1, position_before(elem(element, level - 1)))
+  end
+
+  # TR35 Orderings: the element a relation modifies is the last whose
+  # strength is at least the operator's, and the elements after it are
+  # removed; with no such element the position is a single completely
+  # ignorable element. `&ae<x` modifies the element of e, and a relation
+  # after a letter with a combining mark drops the mark's element.
+  defp modified_element(elements, level) do
+    reversed_index =
+      elements
+      |> Enum.reverse()
+      |> Enum.find_index(&at_least?(&1, level))
+
+    if is_nil(reversed_index) do
+      {[], Element.new(0, 0, 0)}
+    else
+      index = length(elements) - 1 - reversed_index
+      {Enum.take(elements, index), Enum.at(elements, index)}
     end
+  end
+
+  defp at_least?(element, :primary) do
+    elem(element, 0) != 0
+  end
+
+  defp at_least?(element, :secondary) do
+    elem(element, 0) != 0 or elem(element, 1) != 0
+  end
+
+  defp at_least?(element, _level) do
+    elem(element, 0) != 0 or elem(element, 1) != 0 or elem(element, 2) != 0
   end
 
   # TR35 Orderings: the weight of the relation's level is incremented, and
   # the weights of the lower levels are reset to common.
-  defp compute_tailored_elements(anchor_elements, level, insertion) do
-    {init, [last]} = Enum.split(anchor_elements, -1)
-    init ++ [weight_after(last, level, insertion)]
+  defp compute_tailored_elements(anchor_elements, level, insertion, index) do
+    {init, last} = modified_element(anchor_elements, level)
+    init ++ [weight_after(last, level, insertion, index)]
   end
 
-  defp weight_after(element, :primary, insertion) do
+  defp weight_after(element, :primary, insertion, index) do
     {p, _s, _t, v} = weights(element)
-    {primary_after(p, insertion), 0x0020, 0x0002, v}
+    {position_after(p, insertion, index), 0x0020, 0x0002, v}
   end
 
-  defp weight_after(element, :secondary, _insertion) do
+  defp weight_after(element, :secondary, insertion, index) do
     {p, s, _t, v} = weights(element)
-    {p, s + 1, 0x0002, v}
+    {p, position_after(s, insertion, index), 0x0002, v}
   end
 
-  defp weight_after(element, :tertiary, _insertion) do
+  defp weight_after(element, :tertiary, insertion, index) do
     {p, s, t, v} = weights(element)
-    {p, s, t + 1, v}
+    {p, s, position_after(t, insertion, index), v}
   end
 
-  defp weight_after(element, :quaternary, _insertion) do
+  defp weight_after(element, :quaternary, _insertion, _index) do
     {p, s, t, v} = weights(element)
     {p, s, t, v, quaternary_steps(element) + 1}
   end
 
   # An element's weights above the quaternary level, with its quaternary
-  # weight reset to common. The primary may be a `{:tailored, path}`
-  # position, which `Element` does not read.
+  # weight reset to common. A weight may be a position (see
+  # `position_after/3`), which `Element` does not read.
   defp weights(element) do
     {elem(element, 0), elem(element, 1), elem(element, 2), elem(element, 3)}
   end
@@ -848,34 +875,71 @@ defmodule Localize.Collation.Tailoring do
     0
   end
 
-  # The primary after a position: the next sibling after a relation, a new
-  # child below it after a reset. A base weight is followed by the next.
-  defp primary_after({:tailored, path}, nil) do
-    {init, [last]} = Enum.split(path, -1)
-    {:tailored, init ++ [last + 1]}
+  # TR35 Orderings: a new weight lies above its position's and below the
+  # next weight at its level. So a weight placed after a root weight `w`
+  # is a position `{:sub, w, path}`, which sorts above `w` and below every
+  # root weight above it, and `{:tailored, path}` is the same below the
+  # first regular primary (see `@last_regular_position`). After a relation
+  # the position is the next sibling; after a reset it is a new child,
+  # `path ++ [insertion, 1]`; after a root weight it is a child numbered by
+  # the reset, or by the relation's own index when no reset set one, so a
+  # later insertion at the same place sorts before an earlier one.
+  defp position_after({:tailored, path}, nil, _index) do
+    {:tailored, next_sibling(path)}
   end
 
-  defp primary_after({:tailored, path}, insertion) do
+  defp position_after({:tailored, path}, insertion, _index) do
     {:tailored, path ++ [insertion, 1]}
   end
 
-  defp primary_after(primary, _insertion) do
-    primary + 1
+  defp position_after({:sub, base, path}, nil, _index) do
+    {:sub, base, next_sibling(path)}
   end
 
-  # The primary just before a position: after every descendant of the
+  defp position_after({:sub, base, path}, insertion, _index) do
+    {:sub, base, path ++ [insertion, 1]}
+  end
+
+  defp position_after(weight, nil, index) do
+    {:sub, weight, [-index, 1]}
+  end
+
+  defp position_after(weight, insertion, _index) do
+    {:sub, weight, [insertion, 1]}
+  end
+
+  # The position just before a weight: after every descendant of the
   # previous sibling, which `:infinity`, sorting after every integer, gives.
-  defp primary_before({:tailored, path}) do
+  # Before a root weight `w` that is a position after `w - 1`.
+  defp position_before({:tailored, path}) do
+    {:tailored, previous_sibling(path)}
+  end
+
+  defp position_before({:sub, base, path}) do
+    {:sub, base, previous_sibling(path)}
+  end
+
+  defp position_before(weight) do
+    {:sub, max(weight - 1, 0), [:infinity]}
+  end
+
+  defp next_sibling(path) do
     {init, [last]} = Enum.split(path, -1)
-    {:tailored, init ++ [last - 1, :infinity]}
+    init ++ [last + 1]
   end
 
-  defp primary_before(primary) do
-    primary - 1
+  defp previous_sibling(path) do
+    {init, [last]} = Enum.split(path, -1)
+    init ++ [last - 1, :infinity]
   end
 
-  # Numbers the positions in order and writes each as a lead and a trail.
+  # Writes each position as weights: a `{:sub, w, path}` as the root weight
+  # `w` with a sub-weight, its rank among the positions after `w` at its
+  # level, and a `{:tailored, path}` primary, numbered in order, as a lead
+  # and a trail.
   defp encode_positions(overlay) do
+    ranks = sub_ranks(overlay)
+
     numbers =
       for {_key, elements} <- overlay,
           element <- elements,
@@ -888,8 +952,48 @@ defmodule Localize.Collation.Tailoring do
       |> Map.new()
 
     Map.new(overlay, fn {key, elements} ->
-      {key, Enum.flat_map(elements, &encode_primary(&1, numbers))}
+      {key, Enum.flat_map(elements, &encode_element(&1, ranks, numbers))}
     end)
+  end
+
+  defp encode_element(element, ranks, numbers) do
+    element
+    |> resolve_subs(ranks)
+    |> encode_primary(numbers)
+  end
+
+  defp sub_ranks(overlay) do
+    for {_key, elements} <- overlay,
+        element <- elements,
+        level <- 0..2,
+        {:sub, base, path} <- [elem(element, level)],
+        uniq: true do
+      {level, base, path}
+    end
+    |> Enum.sort()
+    |> Enum.chunk_by(fn {level, base, _path} -> {level, base} end)
+    |> Enum.flat_map(&Enum.with_index(&1, 1))
+    |> Map.new()
+  end
+
+  defp resolve_subs(element, ranks) do
+    {primary, primary_sub} = resolve_sub(elem(element, 0), 0, ranks)
+    {secondary, secondary_sub} = resolve_sub(elem(element, 1), 1, ranks)
+    {tertiary, tertiary_sub} = resolve_sub(elem(element, 2), 2, ranks)
+
+    element
+    |> put_elem(0, primary)
+    |> put_elem(1, secondary)
+    |> put_elem(2, tertiary)
+    |> Element.put_subweights({primary_sub, secondary_sub, tertiary_sub})
+  end
+
+  defp resolve_sub({:sub, base, path}, level, ranks) do
+    {base, Map.fetch!(ranks, {level, base, path})}
+  end
+
+  defp resolve_sub(weight, _level, _ranks) do
+    {weight, 0}
   end
 
   # The lead is bounded so that the pair never reaches the implicit Han

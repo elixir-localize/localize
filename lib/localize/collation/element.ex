@@ -5,8 +5,16 @@ defmodule Localize.Collation.Element do
   # for compact persistent_term storage. A tailoring may add a fifth member,
   # `{primary, secondary, tertiary, variable, quaternary}`, for an element a
   # quaternary relation (`<<<<`) placed: `quaternary` counts the steps above
-  # the common quaternary weight, which a four-member element has. Constructor and accessor functions provide
-  # a readable interface.
+  # the common quaternary weight, which a four-member element has.
+  #
+  # A tailored weight lies between a root weight and the next one at its
+  # level (TR35 Orderings), so a tailored element may carry three more
+  # members, `{primary, secondary, tertiary, variable, quaternary,
+  # primary_sub, secondary_sub, tertiary_sub}`: each weight is the root
+  # weight it follows, and each sub-weight orders it among the weights a
+  # tailoring placed after that root weight. A sort key of a tailored
+  # collation writes both. Constructor and accessor functions provide a
+  # readable interface.
   #
   # Weights follow the CLDR/UCA specification:
   #
@@ -21,6 +29,8 @@ defmodule Localize.Collation.Element do
   @type t ::
           {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()}
           | {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean(), pos_integer()}
+          | {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean(),
+             non_neg_integer(), non_neg_integer(), non_neg_integer(), non_neg_integer()}
 
   @doc """
   Create a new collation element tuple.
@@ -143,8 +153,8 @@ defmodule Localize.Collation.Element do
     0
   end
 
-  def quaternary({_primary, _secondary, _tertiary, _variable, quaternary}) do
-    quaternary
+  def quaternary(element) do
+    elem(element, 4)
   end
 
   @doc """
@@ -171,16 +181,79 @@ defmodule Localize.Collation.Element do
 
   """
   @spec put_quaternary(t(), non_neg_integer()) :: t()
-  def put_quaternary(element, 0) do
-    {primary(element), secondary(element), tertiary(element), variable_flag(element)}
+  def put_quaternary(element, quaternary) do
+    compact(element, quaternary, subweights(element))
   end
 
-  def put_quaternary(element, quaternary) when quaternary > 0 do
-    {primary(element), secondary(element), tertiary(element), variable_flag(element), quaternary}
+  @doc """
+  Get the sub-weights of a collation element.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  ### Returns
+
+  * `{primary_sub, secondary_sub, tertiary_sub}`, each `0` for an element
+    whose weight at that level is a root weight.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.subweights({0x23EC, 0x0020, 0x0008, false})
+      {0, 0, 0}
+
+      iex> Localize.Collation.Element.subweights({0x23EC, 0x0020, 0x0008, false, 0, 1, 0, 2})
+      {1, 0, 2}
+
+  """
+  @spec subweights(t()) :: {non_neg_integer(), non_neg_integer(), non_neg_integer()}
+  def subweights({_primary, _secondary, _tertiary, _variable, _quaternary, sp, ss, st}) do
+    {sp, ss, st}
   end
 
-  defp variable_flag(element) do
-    elem(element, 3)
+  def subweights(_element) do
+    {0, 0, 0}
+  end
+
+  @doc """
+  Set the sub-weights of a collation element.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  * `subweights` - `{primary_sub, secondary_sub, tertiary_sub}`.
+
+  ### Returns
+
+  The element in its most compact form: eight members when any
+  sub-weight is not `0`, otherwise four or five.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.put_subweights({0x23EC, 0x0020, 0x0008, false}, {1, 0, 0})
+      {0x23EC, 0x0020, 0x0008, false, 0, 1, 0, 0}
+
+      iex> Localize.Collation.Element.put_subweights({0x23EC, 0x0020, 0x0008, false, 1, 1, 0, 0}, {0, 0, 0})
+      {0x23EC, 0x0020, 0x0008, false, 1}
+
+  """
+  @spec put_subweights(t(), {non_neg_integer(), non_neg_integer(), non_neg_integer()}) :: t()
+  def put_subweights(element, subweights) do
+    compact(element, quaternary(element), subweights)
+  end
+
+  defp compact(element, 0, {0, 0, 0}) do
+    {elem(element, 0), elem(element, 1), elem(element, 2), elem(element, 3)}
+  end
+
+  defp compact(element, quaternary, {0, 0, 0}) do
+    {elem(element, 0), elem(element, 1), elem(element, 2), elem(element, 3), quaternary}
+  end
+
+  defp compact(element, quaternary, {sp, ss, st}) do
+    {elem(element, 0), elem(element, 1), elem(element, 2), elem(element, 3), quaternary, sp, ss,
+     st}
   end
 
   @doc """
