@@ -8,6 +8,20 @@ defmodule Localize.LanguageTag.Sigil do
   @doc """
   Handles sigil `~l` for language tags.
 
+  The tag is built at compile time as `Localize.LanguageTag.new/1`
+  builds it, not as `Localize.validate_locale/1` does: it is
+  canonicalized, carries its likely subtags and its
+  `resolved_locale_id`, and leaves `matched_locale_id` `nil`. Which
+  configured locale serves a tag depends on `:supported_locales`, which
+  can change at runtime, so it cannot be fixed when the code is
+  compiled.
+
+  Every public Localize function validates a tag it is given, so a
+  `~l` tag can be passed to any of them. Code that reads
+  `matched_locale_id` itself passes the tag through
+  `Localize.validate_locale/1` first, which fills it in against the
+  configuration in force at the time.
+
   ### Arguments
 
   * `locale_id` is a [BCP 47](https://unicode-org.github.io/cldr/ldml/tr35.html#Identifiers)
@@ -15,20 +29,29 @@ defmodule Localize.LanguageTag.Sigil do
 
   ### Options
 
-  * `u` Will parse the locale but will not add
-    likely subtags or resolve the CLDR locale identifier.
+  * `u` parses the locale but does not add likely subtags or resolve
+    its CLDR locale, so `resolved_locale_id` is `nil` as well.
 
   ### Returns
 
-  * a `t:Localize.LanguageTag.t/0` struct or
+  * a `t:Localize.LanguageTag.t/0` struct, or
 
-  * raises an exception.
+  * raises an exception at compile time when `locale_id` is not a valid
+    locale identifier.
 
   ### Examples
 
       iex> import Localize.LanguageTag.Sigil
       iex> tag = ~l(en-US-u-ca-gregory)
       iex> tag.language
+      :en
+
+      iex> import Localize.LanguageTag.Sigil
+      iex> tag = ~l(en)
+      iex> {tag.resolved_locale_id, tag.matched_locale_id}
+      {:en, nil}
+      iex> {:ok, validated} = Localize.validate_locale(tag)
+      iex> validated.matched_locale_id
       :en
 
       iex> import Localize.LanguageTag.Sigil
