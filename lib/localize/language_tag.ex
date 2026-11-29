@@ -21,11 +21,11 @@ defmodule Localize.LanguageTag do
     supports: `"fa-IR"` resolves to `:fa`. It names the locale itself,
     and is what a parent, a fallback chain or a download is found by.
 
-  * `matched_locale_id` is the locale whose data serves the tag. From
-    `new/1` it is the resolved locale; from `Localize.validate_locale/1`
-    it is the configured locale that best matches the request, which
-    with `:supported_locales` restricted to `en` and `de` is `:en` for
-    `"fa"`.
+  * `matched_locale_id` is the configured locale whose data serves the
+    tag: the one that best matches the request, which with
+    `:supported_locales` restricted to `en` and `de` is `:en` for
+    `"fa"`. Only `Localize.validate_locale/1` sets it; `new/1` leaves it
+    `nil`.
 
   ## Syntax
 
