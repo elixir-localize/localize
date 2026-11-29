@@ -29,6 +29,21 @@ defmodule Localize.Data.Collation do
 
   @latin_limit 0x0180
 
+  # An escape in a rule string, in the forms ICU's `UnicodeString::unescape()`
+  # takes; each capture is one form, the last any escaped character.
+  @escape ~r/\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|x\{([0-9A-Fa-f]{1,8})\}|x([0-9A-Fa-f]{1,2})|([0-7]{1,3})|(.))/su
+
+  @control_escapes %{
+    "a" => "\a",
+    "b" => "\b",
+    "e" => "\e",
+    "f" => "\f",
+    "n" => "\n",
+    "r" => "\r",
+    "t" => "\t",
+    "v" => "\v"
+  }
+
   @doc """
   Generates collation tailoring data from CLDR XML collation files.
 
@@ -398,10 +413,36 @@ defmodule Localize.Data.Collation do
     |> decode_escapes()
   end
 
+  # TR35 Collation Rule Syntax: escapes are undone before the rules are
+  # parsed, as ICU's `UnicodeString::unescape()` does: `\uhhhh`,
+  # `\Uhhhhhhhh`, `\x{h…}`, `\xhh`, octal, the common control escapes, and
+  # a backslash before any other character, which stands for it.
   defp decode_escapes(string) do
-    Regex.replace(~r/\\u([0-9A-Fa-f]{4})/, string, fn _full, hex ->
-      <<String.to_integer(hex, 16)::utf8>>
-    end)
+    Regex.replace(@escape, string, &unescape/7)
+  end
+
+  defp unescape(_full, hex, "", "", "", "", "") when hex != "" do
+    <<String.to_integer(hex, 16)::utf8>>
+  end
+
+  defp unescape(_full, "", hex, "", "", "", "") when hex != "" do
+    <<String.to_integer(hex, 16)::utf8>>
+  end
+
+  defp unescape(_full, "", "", hex, "", "", "") when hex != "" do
+    <<String.to_integer(hex, 16)::utf8>>
+  end
+
+  defp unescape(_full, "", "", "", hex, "", "") when hex != "" do
+    <<String.to_integer(hex, 16)::utf8>>
+  end
+
+  defp unescape(_full, "", "", "", "", octal, "") when octal != "" do
+    <<String.to_integer(octal, 8)::utf8>>
+  end
+
+  defp unescape(_full, "", "", "", "", "", character) do
+    Map.get(@control_escapes, character, character)
   end
 
   defp has_ordering_rules?(rules) do

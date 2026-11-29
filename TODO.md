@@ -4,7 +4,13 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Context before in collation tailorings** — TR35's `|` (a prefix such as `う|ゝ`, ゝ after う) is not parsed, so the 47 such rules in `ja`, for the kana iteration marks ゝゞヽヾ, produce keys that never match and the marks stay untailored.
+* [ ] **A locale's URL form, in lower case** — a public function writing a tag, a language subtag or a territory subtag as a URL path segment (`zh-Hant` to `"zh-hant"`, `:US` to `"us"`, `:fr` to `"fr"`); BCP 47 is case-insensitive, so the presentation form is Localize's to own. Asked for by `localize_web`, whose route prefix (`lib/localize/routes/prefix.ex`) and `#{locale}`, `#{language}`, `#{territory}` segments (`lib/localize/routes.ex`) downcase `canonical_locale_id`, `matched_locale_id` and the maximized subtags as text (rule 13). Found 2026-11-29.
+
+* [ ] **A validated tag from subtags** — a public way to resolve `{language, script, territory, variants}`, such as `{:und, nil, :BR, []}` for a country-code TLD: `LanguageTag.from_subtags/1` made public with its subtags validated (it builds an unvalidated parsed tag today and takes any atoms), or `Localize.validate_locale/1` taking the tuple. Asked for by `localize_web`, whose `PutLocale.locale_from_host/2` calls `validate_locale("und-#{territory}")`. Found 2026-11-29.
+
+* [ ] **Tailored collation weights collide with the root's** — a relation takes its position's weight plus one at its level (`primary_after/2`, `weight_after/3` in `Localize.Collation.Tailoring`), which is often a weight the root already gives another character: `ur`'s ت gets 0x2BC1, another letter's primary. TR35 *Orderings* asks for a weight "less than the next weight for the same combination of higher-level weights", made on the last element at least as strong as the operator with the elements after it removed, where Localize always takes the last element. This is most of the remaining ICU differences (`bn` traditional 502 of 1099 adjacent pairs, `zh` pinyin 211, `ar` 87, `da` 39). Found 2026-11-29 by a sweep against ICU 79.
+
+* [ ] **A locale's measurement system, honouring `-u-ms` and `-u-rg`** — a public `Localize.Unit.measurement_system_from_locale/2` (`:default`, `:temperature`, `:paper_size`), asked for by `localize_number_inputs`, whose `Unit.measurement_system/1` reads the tag's territory, so `en-u-ms-metric` and `en-u-rg-gbzzzz` are `:us`. The logic is private in `Localize.Unit.Preference`. Settle one vocabulary (`measurement_system_for_territory/2` returns `:us` and `:uk`, the `-u-ms` values are `:ussystem` and `:uksystem`), and that function's bare-atom success where the convention is `{:ok, _}`. Found 2026-11-29.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
@@ -17,6 +23,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **Message resource support** — read and write the Message Resource format of the Unicode message-resource working group, a file of named MessageFormat 2 messages with their comments and metadata, so a set of messages can be kept and loaded as a unit beside Gettext PO files. Scope to be settled before work starts: which draft of the format, and how a resource reaches `Localize.Message` and the `~t` sigil.
 
 ## In progress
+
+* [ ] **Context before in collation tailorings** — TR35's `p|x` prefixes (`ja`'s length and iteration marks) and the root's four prefix mappings. Landed: the TR35 rule tokenizer, which parses prefixes, and quaternary relations. [plans/collation-context-before.md](plans/collation-context-before.md).
 
 * [ ] **CLDR 49 upgrade** — the plan's items are closed bar item 11; the data is built from the final `release-49` (below). [plans/cldr-49.md](plans/cldr-49.md).
 

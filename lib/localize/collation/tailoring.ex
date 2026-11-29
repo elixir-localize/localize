@@ -23,6 +23,7 @@ defmodule Localize.Collation.Tailoring do
 
   alias Localize.Collation.{Element, Table}
   alias Localize.Collation.Table.Parser
+  alias Localize.Collation.Tailoring.Rules
 
   @bidi_lrm <<0x200E::utf8>>
 
@@ -309,12 +310,11 @@ defmodule Localize.Collation.Tailoring do
     |> Enum.map(&String.trim/1)
     |> Enum.reject(&(&1 == ""))
     # Strip `# ...` inline comments PER LINE, before line-continuation
-    # joining. If we left them in, the subsequent `.*$` regex in
-    # parse_ordering_rules would match the rest of the joined string
-    # (no newlines present after join) and silently eat thousands of
-    # CJK ordering rules. This bug hid the fact that large CJK
-    # tailorings (zh-pinyin, zh-stroke, zh-zhuyin) weren't producing
-    # overlay entries for Han characters.
+    # joining. If we left them in, the relation parser would read the
+    # rest of the joined string (no newlines present after join) as
+    # rules, and silently eat thousands of CJK ordering rules. This bug
+    # hid the fact that large CJK tailorings (zh-pinyin, zh-stroke,
+    # zh-zhuyin) weren't producing overlay entries for Han characters.
     |> Enum.map(&strip_inline_comment/1)
     |> Enum.reject(&(&1 == ""))
     |> join_continuation_lines()
@@ -458,8 +458,7 @@ defmodule Localize.Collation.Tailoring do
 
       # Ordering rules — strip bidi marks before checking
       String.starts_with?(line, "&") or String.starts_with?(strip_bidi_marks(line), "&") ->
-        cleaned = strip_bidi_marks(line) |> String.trim_leading("&")
-        parse_reset_and_rules(cleaned)
+        Rules.parse_chain(line)
 
       true ->
         []
@@ -507,141 +506,6 @@ defmodule Localize.Collation.Tailoring do
     else
       String.to_charlist(token)
     end
-  end
-
-  defp parse_reset_and_rules(str) do
-    {reset_op, after_reset} =
-      cond do
-        # [before N] reset
-        match = Regex.run(~r/^\[before (\d)\](.+)$/, str) ->
-          [_, level_str, remainder] = match
-          level = String.to_integer(level_str)
-          {first_char, rest} = split_first_char_sequence(remainder)
-          {{:reset_before, level, first_char}, rest}
-
-        # Special reset positions: [last regular], [first primary ignorable], etc.
-        match =
-            Regex.run(
-              ~r/^\[(last|first) (regular|primary ignorable|secondary ignorable|tertiary ignorable)\](.*)$/,
-              str
-            ) ->
-          [_, _pos, _level, rest] = match
-          # These are positional anchors — we handle them as a reset to
-          # a synthetic position. For now, skip the reset and just parse
-          # the ordering rules that follow.
-          {{:reset_special, str}, rest}
-
-        true ->
-          {first_char, rest} = split_first_char_sequence(str)
-          {{:reset, first_char}, rest}
-      end
-
-    ordering_ops = parse_ordering_rules(after_reset)
-    [reset_op | ordering_ops]
-  end
-
-  defp split_first_char_sequence(str) do
-    case Regex.run(~r/^(.+?)(<<<\*|<<\*|<\*|<<<|<<|<|=)(.*)$/, str) do
-      [_, chars, op, rest] ->
-        cps = anchor_to_codepoints(chars)
-        {cps, op <> rest}
-
-      nil ->
-        cps = anchor_to_codepoints(str)
-        {cps, ""}
-    end
-  end
-
-  defp parse_ordering_rules(""), do: []
-
-  defp parse_ordering_rules(str) do
-    # Strip inline comments (# ...) but preserve # inside character data
-    str = Regex.replace(~r/\s+#\s.*$/, str, "")
-
-    # Match star syntax, regular operators, or equivalence (=)
-    case Regex.run(
-           ~r/^(<<<\*|<<\*|<\*|<<<|<<|<|=)(.+?)(?=(<<<\*|<<\*|<\*|<<<|<<|<|=)|$)/,
-           str
-         ) do
-      [full, op, chars | _] ->
-        {level, star?} = parse_operator(op)
-        rest = String.trim_leading(str, full)
-        parse_rule_targets(star?, level, chars, rest)
-
-      nil ->
-        []
-    end
-  end
-
-  # Star syntax: each grapheme cluster gets its own entry
-  defp parse_rule_targets(true, level, chars, rest) do
-    entries =
-      chars
-      |> String.trim()
-      |> String.graphemes()
-      |> Enum.map(fn grapheme ->
-        cps = target_to_codepoints(grapheme)
-        {level, cps}
-      end)
-
-    entries ++ parse_ordering_rules(rest)
-  end
-
-  # Regular syntax — handle slash expansion
-  defp parse_rule_targets(false, level, chars, rest) do
-    {target_chars, expansion} = split_expansion(chars)
-    cps = target_to_codepoints(target_chars)
-
-    if expansion do
-      expansion_cps = target_to_codepoints(expansion)
-      [{level, cps, expansion_cps} | parse_ordering_rules(rest)]
-    else
-      [{level, cps} | parse_ordering_rules(rest)]
-    end
-  end
-
-  defp parse_operator("<<<*"), do: {:tertiary, true}
-  defp parse_operator("<<*"), do: {:secondary, true}
-  defp parse_operator("<*"), do: {:primary, true}
-  defp parse_operator("<<<"), do: {:tertiary, false}
-  defp parse_operator("<<"), do: {:secondary, false}
-  defp parse_operator("<"), do: {:primary, false}
-  defp parse_operator("="), do: {:identical, false}
-
-  # Splits "chars/extension" into the relation string and its extension
-  # string (TR35 "Expansions").
-  defp split_expansion(str) do
-    str = String.trim(str)
-
-    case String.split(str, "/", parts: 2) do
-      [target, expansion] -> {target, expansion}
-      [target] -> {target, nil}
-    end
-  end
-
-  # Convert rule characters to codepoints. Both anchors and
-  # ordering targets use NFC form. The collation table stores
-  # entries for precomposed characters, and the overlay keys
-  # must match what the engine looks up after normalising input
-  # to NFD and then matching against the table/overlay.
-  #
-  # The collation engine normalises input to NFD, but the table
-  # has entries keyed by precomposed codepoints. The overlay
-  # lookup in `longest_match_with_overlay` checks the overlay
-  # map using `Parser.codepoints_to_key`, which produces a
-  # single integer for one codepoint or a tuple for sequences.
-  # Since the engine decomposes input to NFD, we store overlay
-  # keys in NFD form so they match the decomposed input stream.
-  # Anchors (reset characters) use NFC for table lookup since
-  # the base collation table has entries for precomposed chars.
-  defp anchor_to_codepoints(str) do
-    str |> String.trim() |> :unicode.characters_to_nfc_binary() |> String.to_charlist()
-  end
-
-  # Targets (ordering characters) use NFD since the collation
-  # engine normalises input to NFD before overlay lookup.
-  defp target_to_codepoints(str) do
-    str |> String.trim() |> :unicode.characters_to_nfd_binary() |> String.to_charlist()
   end
 
   defp apply_operations(ops) do
@@ -704,7 +568,7 @@ defmodule Localize.Collation.Tailoring do
          overlay,
          {:after, anchor_elements, insertion}
        )
-       when level in [:primary, :secondary, :tertiary] do
+       when level in [:primary, :secondary, :tertiary, :quaternary] do
     regular_elements = compute_tailored_elements(anchor_elements, level, insertion)
     key = Parser.codepoints_to_key(target_cps)
     elements = regular_elements ++ extension_elements(extension_cps, overlay)
@@ -713,7 +577,7 @@ defmodule Localize.Collation.Tailoring do
   end
 
   defp apply_operation({level, _target_cps, _extension_cps}, _index, overlay, nil)
-       when level in [:primary, :secondary, :tertiary, :identical] do
+       when level in [:primary, :secondary, :tertiary, :quaternary, :identical] do
     {overlay, nil}
   end
 
@@ -729,14 +593,44 @@ defmodule Localize.Collation.Tailoring do
   end
 
   defp apply_operation({level, cps}, _index, overlay, {:after, anchor_elements, insertion})
-       when level in [:primary, :secondary, :tertiary] do
+       when level in [:primary, :secondary, :tertiary, :quaternary] do
     new_elements = compute_tailored_elements(anchor_elements, level, insertion)
     key = Parser.codepoints_to_key(cps)
     {Map.put(overlay, key, new_elements), {:after, new_elements, nil}}
   end
 
   defp apply_operation({level, _cps}, _index, overlay, nil)
-       when level in [:primary, :secondary, :tertiary] do
+       when level in [:primary, :secondary, :tertiary, :quaternary] do
+    {overlay, nil}
+  end
+
+  # A relation with a prefix (TR35 "Context Before") is placed as any
+  # relation is, and the next relation is placed after it, but its mapping
+  # holds only after the prefix, so it is not written to the overlay.
+  defp apply_operation(
+         {:prefix, _prefix_cps, :identical, _target_cps, _extension_cps},
+         _index,
+         overlay,
+         state
+       ) do
+    {overlay, state}
+  end
+
+  defp apply_operation(
+         {:prefix, _prefix_cps, level, _target_cps, _extension_cps},
+         _index,
+         overlay,
+         {:after, anchor_elements, insertion}
+       ) do
+    {overlay, {:after, compute_tailored_elements(anchor_elements, level, insertion), nil}}
+  end
+
+  defp apply_operation(
+         {:prefix, _prefix_cps, _level, _target_cps, _extension_cps},
+         _index,
+         overlay,
+         nil
+       ) do
     {overlay, nil}
   end
 
@@ -805,16 +699,23 @@ defmodule Localize.Collation.Tailoring do
   defp adjust_before([], _level), do: [Element.new(0, 0x0020, 0x0002)]
 
   defp adjust_before(elements, level) do
-    {init, [{p, s, t, v}]} = Enum.split(elements, -1)
+    {init, [last]} = Enum.split(elements, -1)
+    init ++ [weight_before(last, level)]
+  end
 
-    adjusted =
-      case level do
-        1 -> {primary_before(p), s, t, v}
-        2 -> {p, s - 1, t, v}
-        3 -> {p, s, t - 1, v}
-      end
+  defp weight_before(element, 1) do
+    {p, s, t, v} = weights(element)
+    {primary_before(p), s, t, v}
+  end
 
-    init ++ [adjusted]
+  defp weight_before(element, 2) do
+    {p, s, t, v} = weights(element)
+    {p, s - 1, t, v}
+  end
+
+  defp weight_before(element, 3) do
+    {p, s, t, v} = weights(element)
+    {p, s, t - 1, v}
   end
 
   defp compute_tailored_elements([], level, _insertion) do
@@ -823,22 +724,50 @@ defmodule Localize.Collation.Tailoring do
       :primary -> [Element.new(1, 0x0020, 0x0002)]
       :secondary -> [Element.new(0, 0x0021, 0x0002)]
       :tertiary -> [Element.new(0, 0x0020, 0x0003)]
+      :quaternary -> [Element.put_quaternary(Element.new(0, 0x0020, 0x0002), 1)]
     end
   end
 
-  defp compute_tailored_elements(anchor_elements, :primary, insertion) do
-    {init, [{p, _s, _t, v}]} = Enum.split(anchor_elements, -1)
-    init ++ [{primary_after(p, insertion), 0x0020, 0x0002, v}]
+  # TR35 Orderings: the weight of the relation's level is incremented, and
+  # the weights of the lower levels are reset to common.
+  defp compute_tailored_elements(anchor_elements, level, insertion) do
+    {init, [last]} = Enum.split(anchor_elements, -1)
+    init ++ [weight_after(last, level, insertion)]
   end
 
-  defp compute_tailored_elements(anchor_elements, :secondary, _insertion) do
-    {init, [{p, s, _t, v}]} = Enum.split(anchor_elements, -1)
-    init ++ [{p, s + 1, 0x0002, v}]
+  defp weight_after(element, :primary, insertion) do
+    {p, _s, _t, v} = weights(element)
+    {primary_after(p, insertion), 0x0020, 0x0002, v}
   end
 
-  defp compute_tailored_elements(anchor_elements, :tertiary, _insertion) do
-    {init, [{p, s, t, v}]} = Enum.split(anchor_elements, -1)
-    init ++ [{p, s, t + 1, v}]
+  defp weight_after(element, :secondary, _insertion) do
+    {p, s, _t, v} = weights(element)
+    {p, s + 1, 0x0002, v}
+  end
+
+  defp weight_after(element, :tertiary, _insertion) do
+    {p, s, t, v} = weights(element)
+    {p, s, t + 1, v}
+  end
+
+  defp weight_after(element, :quaternary, _insertion) do
+    {p, s, t, v} = weights(element)
+    {p, s, t, v, quaternary_steps(element) + 1}
+  end
+
+  # An element's weights above the quaternary level, with its quaternary
+  # weight reset to common. The primary may be a `{:tailored, path}`
+  # position, which `Element` does not read.
+  defp weights(element) do
+    {elem(element, 0), elem(element, 1), elem(element, 2), elem(element, 3)}
+  end
+
+  defp quaternary_steps(element) when tuple_size(element) == 5 do
+    elem(element, 4)
+  end
+
+  defp quaternary_steps(_element) do
+    0
   end
 
   # The primary after a position: the next sibling after a relation, a new
@@ -871,7 +800,8 @@ defmodule Localize.Collation.Tailoring do
   defp encode_positions(overlay) do
     numbers =
       for {_key, elements} <- overlay,
-          {{:tailored, path}, _secondary, _tertiary, _variable} <- elements,
+          element <- elements,
+          {:tailored, path} <- [elem(element, 0)],
           uniq: true do
         path
       end
@@ -885,16 +815,22 @@ defmodule Localize.Collation.Tailoring do
   end
 
   # The lead is bounded so that the pair never reaches the implicit Han
+  # weights. The lead carries the secondary, tertiary and quaternary
   # weights.
-  defp encode_primary({{:tailored, path}, secondary, tertiary, variable}, numbers) do
+  defp encode_primary(element, numbers) do
+    encode_primary(elem(element, 0), element, numbers)
+  end
+
+  defp encode_primary({:tailored, path}, element, numbers) do
     number = Map.fetch!(numbers, path)
     lead = min(@tailored_first_lead + div(number, @tailored_trail_span), @tailored_last_lead)
     trail = @tailored_trail_base + rem(number, @tailored_trail_span)
+    variable = elem(element, 3)
 
-    [{lead, secondary, tertiary, variable}, {trail, 0, 0, variable}]
+    [put_elem(element, 0, lead), {trail, 0, 0, variable}]
   end
 
-  defp encode_primary(element, _numbers) do
+  defp encode_primary(_primary, element, _numbers) do
     [element]
   end
 

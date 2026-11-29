@@ -80,6 +80,7 @@ defmodule Localize.Collation do
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
   alias Localize.Collation.{
+    Element,
     FastLatin,
     Han,
     ImplicitWeights,
@@ -355,8 +356,8 @@ defmodule Localize.Collation do
           processed
 
         mapping_fn ->
-          Enum.map(processed, fn {{p, s, t, v}, q} ->
-            {{mapping_fn.(p), s, t, v}, q}
+          Enum.map(processed, fn {element, q} ->
+            {put_elem(element, 0, mapping_fn.(Element.primary(element))), q}
           end)
       end
 

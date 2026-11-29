@@ -70,7 +70,7 @@ defmodule Localize.Collation.SortKey do
       end
 
     key =
-      if options.strength in [:quaternary, :identical] and options.alternate == :shifted do
+      if options.strength in [:quaternary, :identical] do
         key <> @level_separator <> build_quaternary(processed_elements)
       else
         key

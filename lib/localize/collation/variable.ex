@@ -9,6 +9,10 @@ defmodule Localize.Collation.Variable do
   #
   # * `:shifted` - Variable CEs have L1/L2/L3 zeroed, original L1 moves to L4.
   #
+  # Every other element with a primary weight, or with a quaternary weight a
+  # tailoring gave it, has the common quaternary weight plus its tailored
+  # steps, under either setting.
+  #
   @moduledoc false
 
   alias Localize.Collation.Element
@@ -29,6 +33,12 @@ defmodule Localize.Collation.Variable do
     "CURRENCY" => {0x0D, 0xA3},
     "DIGIT" => {0x0F, 0x02}
   }
+
+  # The common quaternary weight. UTS #10 writes it FFFF; it is lower here so
+  # that the weights of a tailoring's quaternary relations (`<<<<`) fit above
+  # it in 16 bits. Every variable primary, which `:shifted` writes at the
+  # quaternary level, lies far below it.
+  @common_quaternary 0xFF00
 
   # The group that bounds each max_variable setting from above.
   @group_after %{
@@ -59,13 +69,13 @@ defmodule Localize.Collation.Variable do
       iex> elems = [{0x23EC, 0x0020, 0x0002, false}]
       iex> [{elem, q}] = Localize.Collation.Variable.process(elems, :non_ignorable, {0x0209, 0x0B61})
       iex> {Localize.Collation.Element.primary(elem), q}
-      {0x23EC, 0}
+      {0x23EC, 0xFF00}
 
   """
   @spec process([Element.t()], :non_ignorable | :shifted, {pos_integer(), non_neg_integer()}) ::
           [{Element.t(), non_neg_integer()}]
   def process(elements, :non_ignorable, _primary_range) do
-    Enum.map(elements, fn elem -> {elem, 0} end)
+    Enum.map(elements, fn elem -> {elem, default_quaternary(elem)} end)
   end
 
   def process(elements, :shifted, primary_range) do
@@ -150,6 +160,12 @@ defmodule Localize.Collation.Variable do
   end
 
   defp default_quaternary(elem) do
-    if Element.primary(elem) > 0, do: 0xFFFF, else: 0
+    steps = Element.quaternary(elem)
+
+    if Element.primary(elem) > 0 or steps > 0 do
+      @common_quaternary + steps
+    else
+      0
+    end
   end
 end

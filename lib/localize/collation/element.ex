@@ -2,7 +2,10 @@ defmodule Localize.Collation.Element do
   # A Collation Element (CE) with primary, secondary, and tertiary weights.
   #
   # Elements are represented as `{primary, secondary, tertiary, variable}` tuples
-  # for compact persistent_term storage. Constructor and accessor functions provide
+  # for compact persistent_term storage. A tailoring may add a fifth member,
+  # `{primary, secondary, tertiary, variable, quaternary}`, for an element a
+  # quaternary relation (`<<<<`) placed: `quaternary` counts the steps above
+  # the common quaternary weight, which a four-member element has. Constructor and accessor functions provide
   # a readable interface.
   #
   # Weights follow the CLDR/UCA specification:
@@ -15,7 +18,9 @@ defmodule Localize.Collation.Element do
   #
   @moduledoc false
 
-  @type t :: {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()}
+  @type t ::
+          {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()}
+          | {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean(), pos_integer()}
 
   @doc """
   Create a new collation element tuple.
@@ -63,7 +68,9 @@ defmodule Localize.Collation.Element do
 
   """
   @spec primary(t()) :: non_neg_integer()
-  def primary({p, _, _, _}), do: p
+  def primary(element) do
+    elem(element, 0)
+  end
 
   @doc """
   Get the secondary weight of a collation element.
@@ -83,7 +90,9 @@ defmodule Localize.Collation.Element do
 
   """
   @spec secondary(t()) :: non_neg_integer()
-  def secondary({_, s, _, _}), do: s
+  def secondary(element) do
+    elem(element, 1)
+  end
 
   @doc """
   Get the tertiary weight of a collation element.
@@ -103,7 +112,76 @@ defmodule Localize.Collation.Element do
 
   """
   @spec tertiary(t()) :: non_neg_integer()
-  def tertiary({_, _, t, _}), do: t
+  def tertiary(element) do
+    elem(element, 2)
+  end
+
+  @doc """
+  Get the tailored quaternary steps of a collation element.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  ### Returns
+
+  The number of steps the element's quaternary weight lies above the
+  common quaternary weight: `0` for a four-member element, and the
+  fifth member of an element a quaternary relation placed.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.quaternary({0x23EC, 0x0020, 0x0008, false})
+      0
+
+      iex> Localize.Collation.Element.quaternary({0x23EC, 0x0020, 0x0008, false, 1})
+      1
+
+  """
+  @spec quaternary(t()) :: non_neg_integer()
+  def quaternary({_primary, _secondary, _tertiary, _variable}) do
+    0
+  end
+
+  def quaternary({_primary, _secondary, _tertiary, _variable, quaternary}) do
+    quaternary
+  end
+
+  @doc """
+  Set the tailored quaternary steps of a collation element.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  * `quaternary` - the steps above the common quaternary weight.
+
+  ### Returns
+
+  A four-member element when `quaternary` is `0`, otherwise a
+  five-member element carrying it.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.put_quaternary({0x23EC, 0x0020, 0x0008, false}, 1)
+      {0x23EC, 0x0020, 0x0008, false, 1}
+
+      iex> Localize.Collation.Element.put_quaternary({0x23EC, 0x0020, 0x0008, false, 1}, 0)
+      {0x23EC, 0x0020, 0x0008, false}
+
+  """
+  @spec put_quaternary(t(), non_neg_integer()) :: t()
+  def put_quaternary(element, 0) do
+    {primary(element), secondary(element), tertiary(element), variable_flag(element)}
+  end
+
+  def put_quaternary(element, quaternary) when quaternary > 0 do
+    {primary(element), secondary(element), tertiary(element), variable_flag(element), quaternary}
+  end
+
+  defp variable_flag(element) do
+    elem(element, 3)
+  end
 
   @doc """
   Check if a collation element is completely ignorable.
@@ -131,8 +209,9 @@ defmodule Localize.Collation.Element do
 
   """
   @spec ignorable?(t()) :: boolean()
-  def ignorable?({0, 0, 0, _}), do: true
-  def ignorable?(_), do: false
+  def ignorable?(element) do
+    primary(element) == 0 and secondary(element) == 0 and tertiary(element) == 0
+  end
 
   @doc """
   Check if a collation element is primary-ignorable.
@@ -160,8 +239,9 @@ defmodule Localize.Collation.Element do
 
   """
   @spec primary_ignorable?(t()) :: boolean()
-  def primary_ignorable?({0, _, _, _}), do: true
-  def primary_ignorable?(_), do: false
+  def primary_ignorable?(element) do
+    primary(element) == 0
+  end
 
   @doc """
   Check if a collation element is a variable element.
@@ -195,7 +275,8 @@ defmodule Localize.Collation.Element do
 
   """
   @spec variable?(t(), {pos_integer(), non_neg_integer()}) :: boolean()
-  def variable?({p, _, _, _}, {min_primary, max_primary}) do
-    p >= min_primary and p <= max_primary
+  def variable?(element, {min_primary, max_primary}) do
+    primary = primary(element)
+    primary >= min_primary and primary <= max_primary
   end
 end

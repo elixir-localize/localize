@@ -3,6 +3,7 @@ defmodule Localize.Collation.TailoringTest do
 
   doctest Localize.Collation.Tailoring
   doctest Localize.Collation.Tailoring.LocaleDefaults
+  doctest Localize.Collation.Tailoring.Rules
 
   # ===================================================================
   # Rule Parser Unit Tests
@@ -80,6 +81,63 @@ defmodule Localize.Collation.TailoringTest do
     test "parses expansion rules with slash syntax" do
       assert [{:reset, ~c"x"}, {:primary, ~c"y", ~c"e"}] =
                Localize.Collation.Tailoring.parse_rules("&x<y/e")
+    end
+
+    test "parses quaternary relations and their starred form" do
+      assert [{:reset, ~c"a"}, {:quaternary, ~c"b"}] =
+               Localize.Collation.Tailoring.parse_rules("&a<<<<b")
+
+      assert [{:reset, ~c"k"}, {:quaternary, ~c"q"}, {:quaternary, ~c"Q"}] =
+               Localize.Collation.Tailoring.parse_rules("&k<<<<*qQ")
+    end
+
+    test "parses the starred identical relation" do
+      assert [{:reset, ~c"v"}, {:identical, ~c"V"}, {:identical, ~c"w"}, {:identical, ~c"W"}] =
+               Localize.Collation.Tailoring.parse_rules("&v=*VwW")
+    end
+
+    test "expands code point ranges in starred relations" do
+      assert [{:reset, ~c"a"} | relations] =
+               Localize.Collation.Tailoring.parse_rules("&a<*bcd-gp-s")
+
+      assert Enum.map(relations, fn {:primary, [codepoint]} -> codepoint end) == ~c"bcdefgpqrs"
+    end
+
+    test "reads quoted text as literal characters" do
+      assert [{:reset, ~c"="}, {:primary, [?=, 0x0338]}] =
+               Localize.Collation.Tailoring.parse_rules("&'='<'≠'")
+
+      assert [{:reset, [0x20]}, {:primary, [0x20, 0x2F]}] =
+               Localize.Collation.Tailoring.parse_rules("&' '<' /'")
+    end
+
+    test "reads two adjacent apostrophes as one apostrophe, quoted or not" do
+      assert [{:reset, ~c"C"}, {:primary, ~c"c'h"}] =
+               Localize.Collation.Tailoring.parse_rules("&C<c''h")
+
+      assert [{:reset, ~c"a"}, {:primary, ~c"'b"}] =
+               Localize.Collation.Tailoring.parse_rules("&a<'''b'")
+    end
+
+    test "reads a quoted range bound in a starred relation" do
+      assert [{:reset, ~c"A"} | relations] =
+               Localize.Collation.Tailoring.parse_rules("&A<*' '-'/'")
+
+      assert Enum.map(relations, fn {:primary, [codepoint]} -> codepoint end) ==
+               Enum.to_list(0x20..0x2F)
+    end
+
+    test "ignores unquoted white space between tokens" do
+      assert [{:reset, ~c"a"}, {:primary, ~c"b"}, {:tertiary, ~c"B"}] =
+               Localize.Collation.Tailoring.parse_rules("& a < b <<< B")
+    end
+
+    test "parses a prefix before a relation string, decomposed" do
+      assert [{:reset_before, 3, ~c"ぁ"}, {:prefix, ~c"ぁ", :tertiary, ~c"ー", nil}] =
+               Localize.Collation.Tailoring.parse_rules("&[before 3]ぁ<<<ぁ|ー")
+
+      assert [{:reset, ~c"う"}, {:prefix, ~c"う", :tertiary, [0x309D, 0x3099], [0x3099]}] =
+               Localize.Collation.Tailoring.parse_rules("&う<<<う|ゞ/゙")
     end
 
     test "parses before resets at levels 2 and 3" do
@@ -240,6 +298,60 @@ defmodule Localize.Collation.TailoringTest do
       assert {:de, :phonebook} in locales
       assert {:sv, :standard} in locales
       assert {:"fr-CA", :standard} in locales
+    end
+  end
+
+  # Expected orders are ICU 79's (CLDR 49), from a harness sorting with
+  # `Collator::createInstance` at the strength and alternate setting named.
+  describe "orderings of rules the TR35 syntax makes" do
+    test "quaternary relations are equal at ja's own strength" do
+      for {kana, katakana} <- [{"あ", "ア"}, {"ゝ", "ヽ"}, {"ゞ", "ヾ"}],
+          alternate <- [:non_ignorable, :shifted] do
+        assert Localize.Collation.compare(kana, katakana, locale: "ja", alternate: alternate) ==
+                 :eq
+      end
+    end
+
+    test "quaternary relations order at quaternary strength" do
+      expected = ["ゝ", "ヽ", "ゞ", "ヾ", "あ", "ア"]
+
+      for alternate <- [:non_ignorable, :shifted] do
+        assert Localize.Collation.sort(Enum.reverse(expected),
+                 locale: "ja",
+                 strength: :quaternary,
+                 alternate: alternate
+               ) == expected
+      end
+    end
+
+    test "a starred identical relation makes each character identical" do
+      assert Localize.Collation.compare(" ", "\u3000", locale: "ja") == :eq
+      assert Localize.Collation.compare(" ", "￣", locale: "ja") == :eq
+    end
+
+    test "a quoted reset in the search collations" do
+      assert Localize.Collation.compare("=", "≠", locale: "de-u-co-search", strength: :primary) ==
+               :lt
+    end
+
+    test "an escaped backslash is a backslash" do
+      assert Localize.Collation.compare("\\", "＼", locale: "ja") == :eq
+    end
+
+    test "apostrophes in relation strings" do
+      assert Localize.Collation.sort(["d", "c'h", "CH"], locale: "br") == ["CH", "c'h", "d"]
+      assert Localize.Collation.compare("c'h", "cʼh", locale: "br") == :eq
+      assert Localize.Collation.compare("c'h", "c’h", locale: "br") == :eq
+
+      assert Localize.Collation.sort(["'y", "ʼy", "ƴ", "Y"], locale: "ha") == [
+               "Y",
+               "ƴ",
+               "ʼy",
+               "'y"
+             ]
+
+      assert Localize.Collation.compare("o'", "oʻ", locale: "uz") == :eq
+      assert Localize.Collation.sort(["K'", "ĸ", "q", "K"], locale: "kl") == ["K", "q", "ĸ", "K'"]
     end
   end
 end
