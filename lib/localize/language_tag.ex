@@ -241,6 +241,16 @@ defmodule Localize.LanguageTag do
   # distance between two languages.
   @no_match_distance 80
 
+  # The parts of a validated tag `url_segment/2` writes.
+  @url_segment_parts [
+    :canonical_locale_id,
+    :matched_locale_id,
+    :resolved_locale_id,
+    :language,
+    :script,
+    :territory
+  ]
+
   @type t :: %__MODULE__{
           language: Locale.language(),
           language_subtags: [String.t()],
@@ -630,6 +640,79 @@ defmodule Localize.LanguageTag do
 
   def requested_subtags(language_tag) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(language_tag))}
+  end
+
+  @doc """
+  Writes a part of a locale as a URL path segment, in lower case.
+
+  BCP 47 tags are case-insensitive and URL paths are conventionally lower
+  case, so a locale's path segment is its identifier or subtag in lower
+  case: `zh-Hant` is written `"zh-hant"` and the territory `:US` is
+  written `"us"`. This is the one place a locale is lower-cased; a caller
+  never lower-cases a locale itself.
+
+  ### Arguments
+
+  * `locale` is a locale identifier string or atom, a
+    `t:Localize.LanguageTag.t/0`, or anything else
+    `Localize.validate_locale/1` takes. It is validated with
+    `Localize.validate_locale/1`.
+
+  * `part` is the part of the validated locale to write:
+    `:canonical_locale_id` (the default), `:matched_locale_id`,
+    `:resolved_locale_id`, `:language`, `:script` or `:territory`.
+
+  ### Returns
+
+  * `{:ok, segment}` where `segment` is a lower-case string, or
+
+  * `{:error, exception}` when the locale is not valid, or `part` is not
+    one of the parts above.
+
+  ### Examples
+
+      iex> Localize.LanguageTag.url_segment("zh-Hant")
+      {:ok, "zh-hant"}
+
+      iex> Localize.LanguageTag.url_segment("en-US", :territory)
+      {:ok, "us"}
+
+      iex> Localize.LanguageTag.url_segment("fr", :language)
+      {:ok, "fr"}
+
+      iex> Localize.LanguageTag.url_segment({:und, nil, :BR, []}, :matched_locale_id)
+      {:ok, "pt"}
+
+  """
+  @spec url_segment(t() | String.t() | atom() | tuple(), atom()) ::
+          {:ok, String.t()} | {:error, Exception.t()}
+  def url_segment(locale, part \\ :canonical_locale_id)
+
+  def url_segment(locale, part) when part in @url_segment_parts do
+    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+      language_tag
+      |> Map.fetch!(part)
+      |> lower_case_segment(part)
+    end
+  end
+
+  def url_segment(_locale, part) do
+    {:error, Localize.Utils.Helpers.invalid_value(part, "one of #{inspect(@url_segment_parts)}")}
+  end
+
+  # BCP 47 subtags are case-insensitive, so the lower-case form names the
+  # same locale; it is written for a URL and never read back as a locale.
+  # credo:disable-for-lines:8 Localize.Credo.LocaleAsText
+  defp lower_case_segment(value, _part) when is_atom(value) and not is_nil(value) do
+    {:ok, String.downcase(Atom.to_string(value))}
+  end
+
+  defp lower_case_segment(value, _part) when is_binary(value) do
+    {:ok, String.downcase(value)}
+  end
+
+  defp lower_case_segment(nil, part) do
+    {:error, Localize.Utils.Helpers.invalid_value(nil, "a locale with a #{part}")}
   end
 
   @doc false

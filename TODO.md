@@ -4,11 +4,11 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **A locale's URL form, in lower case** — a public function writing a tag, a language subtag or a territory subtag as a URL path segment (`zh-Hant` to `"zh-hant"`, `:US` to `"us"`, `:fr` to `"fr"`); BCP 47 is case-insensitive, so the presentation form is Localize's to own. Asked for by `localize_web`, whose route prefix (`lib/localize/routes/prefix.ex`) and `#{locale}`, `#{language}`, `#{territory}` segments (`lib/localize/routes.ex`) downcase `canonical_locale_id`, `matched_locale_id` and the maximized subtags as text (rule 13). Found 2026-11-29.
+* [ ] **Case bits are not recomputed for tailored strings** — TR35 *Orderings* says that "in all cases, even for `=`, the case bits are recomputed according to Case Parameters", and *Case Parameters: Tailored Strings* says how. Localize keeps the case bits of the position, so under `[caseFirst upper]` `da` orders bđ before bĐ where ICU 79 orders bĐ first (37 of 98 adjacent pairs), and `mt` (18 of 50) and `no` (6 of 101) the same. Found 2026-11-29 by a sweep against ICU 79.
 
-* [ ] **A validated tag from subtags** — a public way to resolve `{language, script, territory, variants}`, such as `{:und, nil, :BR, []}` for a country-code TLD: `LanguageTag.from_subtags/1` made public with its subtags validated (it builds an unvalidated parsed tag today and takes any atoms), or `Localize.validate_locale/1` taking the tuple. Asked for by `localize_web`, whose `PutLocale.locale_from_host/2` calls `validate_locale("und-#{territory}")`. Found 2026-11-29.
+* [ ] **`-u-va-posix` does not select the `en-US-POSIX` collation** — `en-US-u-va-posix` and `en-US-POSIX` both validate to `en`, whose collation chain has no tailoring, so neither gets CLDR's POSIX rules (28 of 286 adjacent pairs differ from ICU 79). The tailoring source should come from the tag's variant, as ICU does. Found 2026-11-29.
 
-* [ ] **Tailored collation weights collide with the root's** — a relation takes its position's weight plus one at its level (`primary_after/2`, `weight_after/3` in `Localize.Collation.Tailoring`), which is often a weight the root already gives another character: `ur`'s ت gets 0x2BC1, another letter's primary. TR35 *Orderings* asks for a weight "less than the next weight for the same combination of higher-level weights", made on the last element at least as strong as the operator with the elements after it removed, where Localize always takes the last element. This is most of the remaining ICU differences (`bn` traditional 502 of 1099 adjacent pairs, `zh` pinyin 211, `ar` 87, `da` 39). The same holds below the primary level: `&[before 3]か<<<か|ゝ` takes か's tertiary weight less one plus one, か's own, so `ja` orders かゝ equal to かか at tertiary where ICU orders it before (24 of 2551 kana pairs at tertiary and at quaternary; none at primary or secondary). Found 2026-11-29 by a sweep against ICU 79.
+* [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa). Each needs a look at its rules and data version. Found 2026-11-29.
 
 * [ ] **A locale's measurement system, honouring `-u-ms` and `-u-rg`** — a public `Localize.Unit.measurement_system_from_locale/2` (`:default`, `:temperature`, `:paper_size`), asked for by `localize_number_inputs`, whose `Unit.measurement_system/1` reads the tag's territory, so `en-u-ms-metric` and `en-u-rg-gbzzzz` are `:us`. The logic is private in `Localize.Unit.Preference`. Settle one vocabulary (`measurement_system_for_territory/2` returns `:us` and `:uk`, the `-u-ms` values are `:ussystem` and `:uksystem`), and that function's bare-atom success where the convention is `{:ok, _}`. Found 2026-11-29.
 
@@ -77,6 +77,12 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **A locale's URL form, in lower case** — `Localize.LanguageTag.url_segment/2` writes a validated locale's id, language, script or territory as a lower-case path segment, for `localize_web`. 2026-11-29.
+
+* [x] **A validated tag from subtags** — `Localize.validate_locale/1` takes `{language, script, territory, variants}`, each subtag checked by the parser in its own place, for `localize_web`. 2026-11-29.
+
+* [x] **Tailored collation weights collide with the root's** — a tailored weight is now a position between its root weight and the next, written as the root weight and a sub-weight, on the last element at least as strong as the operator; resets and extensions are mapped with the tailoring's own strings. Against ICU 79, `bn` and `kn` traditional, `ko`, `km`, `th`, `ur`, `is` and `ja` agree on every swept pair, `ar` from 87 to 3, `my` from 341 to 6. 2026-11-29.
 
 * [x] **Build structs with `struct/2`, never a literal** — all 218 struct literals outside patterns fixed, in `lib` with constructors or `struct!/2` and in `test` with `struct!/2`; `Localize.Credo.StructLiteral` enforces it in `mix credo --strict`. 2026-11-29.
 

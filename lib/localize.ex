@@ -2021,8 +2021,14 @@ defmodule Localize do
 
   ### Arguments
 
-  * `locale` is a locale identifier binary, an atom, or a
-    `t:Localize.LanguageTag.t/0`.
+  * `locale` is a locale identifier binary, an atom, a
+    `t:Localize.LanguageTag.t/0`, or the subtags of a locale as
+    `{language, script, territory, variants}`: canonical language,
+    script and territory atoms such as `:und`, `:Latn` and `:BR`, `nil`
+    for a script or territory not named, and a list of variant strings.
+    The subtags form lets a caller that holds subtags, such as a
+    territory read from a host name, resolve a locale without
+    assembling its text.
 
   ### Returns
 
@@ -2032,7 +2038,8 @@ defmodule Localize do
   * `{:error, Localize.InvalidLocaleError.t()}` if the locale
     identifier cannot be parsed into a valid language tag, or is
     `nil`. The language code `nil` (Nila) is refused too, since its
-    atom is `nil`.
+    atom is `nil`. Subtags are refused unless each is a valid subtag
+    in its own place, written as Localize writes it.
 
   * `{:error, Localize.UnknownLocaleError.t()}` if the locale
     parses successfully but does not match any known CLDR locale
@@ -2050,8 +2057,20 @@ defmodule Localize do
 
       iex> {:error, %Localize.InvalidLocaleError{}} = Localize.validate_locale(nil)
 
+      iex> {:ok, tag} = Localize.validate_locale({:und, nil, :BR, []})
+      iex> {tag.canonical_locale_id, tag.matched_locale_id}
+      {"und-BR", :pt}
+
+      iex> {:error, %Localize.InvalidLocaleError{}} =
+      ...>   Localize.validate_locale({:en, nil, :"US-x-foo", []})
+
   """
-  @spec validate_locale(Localize.LanguageTag.t() | String.t() | atom()) ::
+  @spec validate_locale(
+          Localize.LanguageTag.t()
+          | String.t()
+          | atom()
+          | {atom(), atom() | nil, atom() | nil, [String.t()]}
+        ) ::
           {:ok, Localize.LanguageTag.t()} | {:error, Exception.t()}
   def validate_locale(locale)
 
@@ -2093,8 +2112,45 @@ defmodule Localize do
     validate_locale(Atom.to_string(locale_id))
   end
 
+  # A locale given by its subtags, such as a territory read from a host
+  # name, is resolved from the name `Localize.LanguageTag` writes for those
+  # subtags, so the parser checks each subtag as it checks any locale and
+  # the caller assembles no text. Parsing that name must give back the same
+  # subtags, so each is one subtag in its own place, as Localize writes it.
+  def validate_locale({language, script, territory, variants} = subtags)
+      when is_atom(language) and not is_nil(language) and is_atom(script) and
+             is_atom(territory) and is_list(variants) do
+    name = subtags_name(subtags)
+
+    if parsed_subtags(name) == {:ok, subtags} do
+      validate_locale(name)
+    else
+      {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(subtags))}
+    end
+  end
+
   def validate_locale(invalid) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(invalid))}
+  end
+
+  # Variants that are not strings have no name, and no parse gives them back.
+  defp subtags_name({_language, _script, _territory, variants} = subtags) do
+    if Enum.all?(variants, &is_binary/1) do
+      Localize.LanguageTag.from_subtags(subtags).requested_locale_id
+    else
+      nil
+    end
+  end
+
+  defp parsed_subtags(name) when is_binary(name) do
+    case Localize.LanguageTag.parse(name) do
+      {:ok, parsed} -> Localize.LanguageTag.requested_subtags(parsed)
+      {:error, _exception} = error -> error
+    end
+  end
+
+  defp parsed_subtags(nil) do
+    :error
   end
 
   defp resolve_and_cache_locale(locale_id) do

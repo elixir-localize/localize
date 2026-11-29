@@ -584,3 +584,79 @@ defmodule Localize.LanguageTagTest do
     end
   end
 end
+
+defmodule Localize.LanguageTag.SubtagsAndSegmentsTest do
+  use ExUnit.Case, async: true
+
+  alias Localize.LanguageTag
+
+  describe "Localize.validate_locale/1 with subtags" do
+    test "resolves subtags as the same locale's text resolves" do
+      for {subtags, text} <- [
+            {{:und, nil, :BR, []}, "und-BR"},
+            {{:und, nil, :JP, []}, "und-JP"},
+            {{:und, nil, :"419", []}, "und-419"},
+            {{:sr, :Latn, nil, []}, "sr-Latn"},
+            {{:zh, :Hant, :TW, []}, "zh-Hant-TW"},
+            {{:de, nil, :CH, ["1901"]}, "de-CH-1901"},
+            {{:und, nil, nil, []}, "und"}
+          ] do
+        assert {:ok, from_subtags} = Localize.validate_locale(subtags)
+        assert {:ok, from_text} = Localize.validate_locale(text)
+        assert from_subtags.matched_locale_id == from_text.matched_locale_id
+        assert from_subtags.resolved_locale_id == from_text.resolved_locale_id
+        assert from_subtags.canonical_locale_id == from_text.canonical_locale_id
+      end
+    end
+
+    test "refuses anything but one valid subtag in each place" do
+      for subtags <- [
+            {:xyzzy, nil, nil, []},
+            {:"en us", nil, nil, []},
+            {:"en-US", nil, nil, []},
+            {:en, :Latn, :ZZZZ, []},
+            {:en, nil, :"US-x-foo", []},
+            {:en, nil, nil, ["!!"]},
+            {:en, nil, nil, ["POSIX"]},
+            {:en, nil, nil, [<<0xFF>>]},
+            {:en, nil, nil, [:posix]},
+            {:en, "Latn", nil, []},
+            {:EN, nil, :br, []},
+            {:"", nil, nil, []},
+            {nil, nil, :US, []},
+            {true, nil, nil, []},
+            {:en, nil, :US},
+            {:en, nil, :US, nil}
+          ] do
+        assert {:error, %Localize.InvalidLocaleError{}} = Localize.validate_locale(subtags)
+      end
+    end
+  end
+
+  describe "url_segment/2" do
+    test "writes each part of a validated locale in lower case" do
+      assert LanguageTag.url_segment("zh-Hant") == {:ok, "zh-hant"}
+      assert LanguageTag.url_segment(:"zh-Hant") == {:ok, "zh-hant"}
+      assert LanguageTag.url_segment("zh-Hant-HK", :matched_locale_id) == {:ok, "zh-hant-hk"}
+      assert LanguageTag.url_segment("en-US", :territory) == {:ok, "us"}
+      assert LanguageTag.url_segment("es-419", :territory) == {:ok, "419"}
+      assert LanguageTag.url_segment("sr-Latn", :script) == {:ok, "latn"}
+      assert LanguageTag.url_segment("fr", :language) == {:ok, "fr"}
+    end
+
+    test "takes a validated tag" do
+      {:ok, tag} = Localize.validate_locale("pt-BR")
+      assert LanguageTag.url_segment(tag) == {:ok, "pt-br"}
+      assert LanguageTag.url_segment(tag, :territory) == {:ok, "br"}
+    end
+
+    test "refuses an invalid locale or part" do
+      assert {:error, %Localize.InvalidLocaleError{}} = LanguageTag.url_segment("xyzzy")
+      assert {:error, %Localize.InvalidLocaleError{}} = LanguageTag.url_segment(nil, :language)
+      assert {:error, %Localize.InvalidLocaleError{}} = LanguageTag.url_segment("", :language)
+
+      assert {:error, %Localize.InvalidValueError{}} = LanguageTag.url_segment("en", :bogus)
+      assert {:error, %Localize.InvalidValueError{}} = LanguageTag.url_segment("en", "territory")
+    end
+  end
+end

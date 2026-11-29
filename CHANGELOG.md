@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+* `Localize.LanguageTag.url_segment/2` writes a locale's id, language, script or territory as a lower-case URL path segment: `zh-Hant` is `"zh-hant"`.
+
+* `Localize.validate_locale/1` takes a locale's subtags, `{language, script, territory, variants}`, such as `{:und, nil, :BR, []}`, so a caller holding subtags never assembles a locale's text.
+
 * `Localize.LanguageTag.requested_subtags/1` returns a tag's subtags as they were asked for, canonicalized but not maximized: a validated `fr-CA` is `{:fr, nil, :CA, []}` where its fields hold `fr-Latn-CA`.
 
 * `Localize.LanguageTag` carries `resolved_locale_id`, the CLDR locale a request resolves to whatever locales are configured, beside `matched_locale_id`.
@@ -41,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * Collation tailorings are read with TR35's full rule syntax: quoted text and apostrophes, escapes, starred ranges, `=*` and `<<<<`. Rules the old parser dropped or misread now apply in every `search` collation, `br`, `ha`, `uz`, `kl`, `ar`, `ur`, `en-US-POSIX` and `ja`.
 
 * A quaternary relation (`<<<<`) gives a tailored quaternary weight, so `ja` orders あ and ア equal at its own strength and apart at `strength: :quaternary`, which now writes a quaternary level under either `:alternate`.
+
+* A tailored collation weight lies between its position's weight and the next, as TR35 Orderings asks, where it took the next weight and collided with another character's: `bn` and `kn` traditional, `ko`, `ur`, `is`, `my`, `ar`, `th` and many more now order as ICU does. Reset strings are mapped with the tailoring's own contractions.
 
 * Collation tailorings apply TR35 prefix relations (`p|x`, Context Before), so in `ja` the length mark ー sorts as the vowel of the kana before it and ゝゞヽヾ as that kana repeated.
 
