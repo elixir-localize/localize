@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `en-US-u-va-posix` sorts with CLDR's `en_US_POSIX` collation rules, and the legacy variant in `en-US-POSIX` and `en_US_POSIX` becomes `-u-va-posix` as TR35 Legacy Variants asks, so those take the rules too.
+
 * Collation tailorings are read with TR35's full rule syntax: quoted text and apostrophes, escapes, starred ranges, `=*` and `<<<<`. Rules the old parser dropped or misread now apply in every `search` collation, `br`, `ha`, `uz`, `kl`, `ar`, `ur`, `en-US-POSIX` and `ja`.
 
 * A quaternary relation (`<<<<`) gives a tailored quaternary weight, so `ja` orders あ and ア equal at its own strength and apart at `strength: :quaternary`, which now writes a quaternary level under either `:alternate`.

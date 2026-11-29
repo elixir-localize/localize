@@ -534,4 +534,46 @@ defmodule Localize.Collation.TailoringTest do
       end
     end
   end
+
+  # CLDR keeps the POSIX rules in `en_US_POSIX`, which `en-US-u-va-posix`
+  # names (TR35 Legacy Variants). Expected orders from ICU 79.
+  describe "the POSIX variant" do
+    test "orders ASCII in code point order" do
+      strings = ["a", "B", "b", "A", "_", "~", "1", "@", " ", "Z", "é"]
+      expected = [" ", "1", "@", "A", "B", "Z", "_", "a", "b", "é", "~"]
+
+      for locale <- [
+            "en-US-u-va-posix",
+            "en-US-POSIX",
+            "en_US_POSIX",
+            "en-US-u-kf-upper-va-posix"
+          ] do
+        assert Localize.Collation.sort(strings, locale: locale) == expected
+      end
+    end
+
+    test "takes the POSIX chain only for the locale CLDR has POSIX rules for" do
+      strings = ["a", "B", "b", "A", "_", "~", "1", "@", " ", "Z", "é"]
+      expected = [" ", "_", "@", "~", "1", "a", "A", "b", "B", "é", "Z"]
+
+      for locale <- [
+            "en-US",
+            "en-GB-u-va-posix",
+            "en-CA-u-va-posix",
+            "de-u-va-posix",
+            "en-US-u-co-search-va-posix"
+          ] do
+        assert Localize.Collation.sort(strings, locale: locale) == expected
+      end
+    end
+
+    test "is the collation chain of a tag with the variant" do
+      {:ok, posix} = Localize.validate_locale("en-US-u-va-posix")
+      {:ok, english} = Localize.validate_locale("en-US")
+
+      assert Localize.Collation.Tailoring.collation_chain(posix) == [:"en-US-POSIX", :und]
+      assert Localize.Collation.Tailoring.collation_chain(english) == [:und]
+      assert Localize.Collation.Tailoring.default_type(posix) == :standard
+    end
+  end
 end

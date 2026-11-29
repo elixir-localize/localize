@@ -110,9 +110,17 @@ defmodule Localize.Collation.Tailoring do
   @doc false
   # The locales whose collation data a validated tag inherits, nearest
   # first and ending with the root, `:und`.
+  # A tag with a `-u-va-` variant whose locale has collation data of its
+  # own takes that chain: `en-US-u-va-posix`, and `en-US-POSIX`, which
+  # TR35 converts to it, take `en_US_POSIX`'s rules.
   @spec collation_chain(Localize.LanguageTag.t()) :: [atom(), ...]
-  def collation_chain(%Localize.LanguageTag{matched_locale_id: locale_id}) do
-    Map.get(inheritance().chains, locale_id, [:und])
+  def collation_chain(%Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
+    inheritance = inheritance()
+
+    case Map.fetch(inheritance.variant_chains, {locale_id, locale_variant(language_tag)}) do
+      {:ok, chain} -> chain
+      :error -> Map.get(inheritance.chains, locale_id, [:und])
+    end
   end
 
   @doc false
@@ -120,8 +128,23 @@ defmodule Localize.Collation.Tailoring do
   # `defaultCollation` of the first locale on its collation chain that
   # declares one, such as `:pinyin` for `zh` and `:stroke` for `zh-Hant`.
   @spec default_type(Localize.LanguageTag.t()) :: atom()
-  def default_type(%Localize.LanguageTag{matched_locale_id: locale_id}) do
-    Map.get(inheritance().default_types, locale_id, :standard)
+  def default_type(%Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
+    inheritance = inheritance()
+    variant_key = {locale_id, locale_variant(language_tag)}
+
+    if Map.has_key?(inheritance.variant_chains, variant_key) do
+      Map.get(inheritance.variant_default_types, variant_key, :standard)
+    else
+      Map.get(inheritance.default_types, locale_id, :standard)
+    end
+  end
+
+  defp locale_variant(%Localize.LanguageTag{locale: %Localize.LanguageTag.U{va: variant}}) do
+    variant
+  end
+
+  defp locale_variant(%Localize.LanguageTag{}) do
+    nil
   end
 
   @doc """

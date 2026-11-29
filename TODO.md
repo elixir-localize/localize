@@ -4,7 +4,9 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`-u-va-posix` does not select the `en-US-POSIX` collation** — `en-US-u-va-posix` and `en-US-POSIX` both validate to `en`, whose collation chain has no tailoring, so neither gets CLDR's POSIX rules (28 of 286 adjacent pairs differ from ICU 79). The tailoring source should come from the tag's variant, as ICU does. Found 2026-11-29.
+* [ ] **Numeric collation weights sit below the currency symbols** — `Localize.Collation.Numeric` gives a digit run primaries from 0x21E6, below `$` (8768) and `€` (8798), where TR35 puts them "at the start of the digit reordering group", so `en-u-kn` orders `0` before `$` and `€` and ICU 79 after (`: @ / $ € 0 9 10 a A`). The digit group has no room for the length-prefixed weights below `⓪`, which shares `0`'s primary, so the encoding needs its own range. Found 2026-11-29.
+
+* [ ] **A `-u-` value `true` stays in the canonical name** — TR35 Canonical Unicode Locale Identifiers removes any `ufield` value "true", so `en-US-POSIX-u-kn-true` is `en-US-u-kn-va-posix`, but `canonical_locale_id` is `en-US-u-kn-true-va-posix`. Found 2026-11-29.
 
 * [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa), and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
 
@@ -75,6 +77,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`-u-va-posix` selects the `en-US-POSIX` collation** — the legacy `POSIX` variant converts to `-u-va-posix` as TR35 Legacy Variants asks, and a tag with the variant takes `en_US_POSIX`'s collation chain. Against ICU 79, 0 of 193 adjacent pairs differ at every strength, bar one under `kn` (the numeric weights item). 2026-11-29.
 
 * [x] **Context before in collation** — TR35's `p|x` prefixes in tailorings (`ja`'s length and iteration marks) and the root's four (`L|·`, `l|·` and the ano teleia), which were contractions and missed after a tailored `ll` in `cy`, `sq` and traditional Spanish. [plans/collation-context-before.md](plans/collation-context-before.md). 2026-11-29.
 

@@ -137,6 +137,11 @@ defmodule Localize.Data.Collation do
   * `:default_types` maps a locale to its default collation type, for
     the locales whose default is not `:standard`.
 
+  * `:variant_chains` and `:variant_default_types` are the same for a
+    locale with a variant, keyed by `{locale, variant}`: `en_US_POSIX`'s
+    rules serve `en-US-u-va-posix`, so `{:en, :posix}` maps to
+    `[:"en-US-POSIX", :und]`.
+
   """
   def generate_collation_inheritance do
     collation_dir = collation_source_dir()
@@ -177,8 +182,49 @@ defmodule Localize.Data.Collation do
             type not in [nil, "standard"],
             into: %{} do
           {locale, String.to_atom(type)}
-        end
+        end,
+      variant_chains: variant_chains(data_locales, chains),
+      variant_default_types: variant_default_types(data_locales, chains, defaults)
     }
+  end
+
+  # A collation file for a locale with a variant, `en_US_POSIX` alone in
+  # CLDR 49, holds the data of the locale the tag `en-US-u-va-posix` names
+  # (TR35 Legacy Variants). Its chain is the file's locale, then the chain
+  # of the locale it is a variant of, keyed by that locale's CLDR id and
+  # the variant, as a validated tag carries them in `matched_locale_id` and
+  # `locale.va`.
+  defp variant_chains(data_locales, chains) do
+    for {key, chain} <- variant_locale_chains(data_locales, chains), into: %{} do
+      data_chain = Enum.filter(chain, &MapSet.member?(data_locales, &1))
+      {key, Enum.map(data_chain, &String.to_atom/1)}
+    end
+  end
+
+  defp variant_default_types(data_locales, chains, defaults) do
+    for {key, chain} <- variant_locale_chains(data_locales, chains),
+        type = Enum.find_value(chain, &Map.get(defaults, &1)),
+        type not in [nil, "standard"],
+        into: %{} do
+      {key, String.to_atom(type)}
+    end
+  end
+
+  defp variant_locale_chains(data_locales, chains) do
+    Enum.flat_map(data_locales, fn locale ->
+      {:ok, language_tag} = Localize.LanguageTag.new(locale)
+      variant_locale_chain(locale, language_tag, chains)
+    end)
+  end
+
+  defp variant_locale_chain(locale, %Localize.LanguageTag{locale: %{va: variant}} = tag, chains)
+       when not is_nil(variant) do
+    base = tag.resolved_locale_id
+    [{{base, variant}, [locale | Map.get(chains, base, ["und"])]}]
+  end
+
+  defp variant_locale_chain(_locale, _language_tag, _chains) do
+    []
   end
 
   # A file's `defaultCollation`, keyed by its locale as a chain names it.

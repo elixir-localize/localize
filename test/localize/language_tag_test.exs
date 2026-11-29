@@ -498,6 +498,25 @@ defmodule Localize.LanguageTagTest do
       assert "alalc97" in canonical.language_variants
     end
 
+    # TR35 Legacy Variants: `en_US_POSIX` is `en-US-u-va-posix`.
+    test "converts the legacy POSIX variant to -u-va-posix" do
+      for locale <- ["en-US-POSIX", "en_US_POSIX", "en-us-posix"] do
+        {:ok, tag} = LanguageTag.new(locale)
+        assert tag.language_variants == []
+        assert tag.locale.va == :posix
+        assert tag.canonical_locale_id == "en-US-u-va-posix"
+      end
+    end
+
+    test "keeps the other keywords beside a converted POSIX variant" do
+      for locale <- ["en-US-POSIX-u-kn-true", "en-US-POSIX-u-kn-va-posix"] do
+        {:ok, tag} = LanguageTag.new(locale)
+        assert tag.language_variants == []
+        assert tag.locale.va == :posix
+        assert tag.locale.kn == :yes
+      end
+    end
+
     test "aliases resolved via new/1 pipeline" do
       {:ok, tag} = LanguageTag.new("iw")
       assert tag.language == :he

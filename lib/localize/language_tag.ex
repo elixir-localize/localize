@@ -2103,7 +2103,8 @@ defmodule Localize.LanguageTag do
   # → "nl" get rewritten before the validity gate, which only knows
   # about current CLDR-registered codes.
   #
-  # The order follows TR35 Locale ID Canonicalization:
+  # The order follows TR35 Locale ID Canonicalization, after the
+  # conversion of the legacy `POSIX` variant that TR35 asks for first:
   # 0. Resolve grandfathered tags to their modern replacements
   # 1. Resolve territory aliases (numeric codes, deprecated codes)
   # 2. Resolve simple language aliases (3-letter codes, deprecated codes)
@@ -2114,6 +2115,7 @@ defmodule Localize.LanguageTag do
   # 6. Resolve variant aliases
   defp resolve_aliases(%{} = map) do
     map
+    |> resolve_posix_variant()
     |> resolve_root_alias()
     |> resolve_grandfathered_tag()
     |> resolve_territory_alias()
@@ -2194,6 +2196,25 @@ defmodule Localize.LanguageTag do
   # `validate_locale("root")` returned an error for the same string.
   defp resolve_root_alias(%{language: "root"} = map), do: %{map | language: "und"}
   defp resolve_root_alias(map), do: map
+
+  # TR35 Legacy Variants: the variant `POSIX` (`en_US_POSIX`) is converted
+  # to the Unicode locale extension `-u-va-posix` before canonicalization,
+  # so `en-US-POSIX-u-kn-true` is `en-US-u-kn-va-posix`. The other legacy
+  # variants are CLDR alias data; this one is not. The parser has already
+  # lower-cased the variant.
+  defp resolve_posix_variant(%{language_variants: variants, locale: keywords} = map)
+       when is_map(keywords) do
+    if "posix" in variants do
+      remaining = List.delete(variants, "posix")
+      %{map | language_variants: remaining, locale: Map.put_new(keywords, "va", "posix")}
+    else
+      map
+    end
+  end
+
+  defp resolve_posix_variant(map) do
+    map
+  end
 
   # Step 3: Compound language+territory alias (e.g., "sgn-US" → "ase")
   defp resolve_language_territory_alias(%{territory: nil} = map), do: map
