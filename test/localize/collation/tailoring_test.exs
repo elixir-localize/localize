@@ -576,4 +576,61 @@ defmodule Localize.Collation.TailoringTest do
       assert Localize.Collation.Tailoring.default_type(posix) == :standard
     end
   end
+
+  # A locale with CLDR collation rules but no main data in Localize, such as
+  # `cu`, validates to the root, and its collation is found by the subtags
+  # it names, as TR35's resource bundle lookup finds it. ICU 79 ships none
+  # of them: the expected orders are ICU's from the same CLDR rules
+  # compiled as a `RuleBasedCollator`.
+  describe "collation data without main data" do
+    test "is found by the requested subtags" do
+      for locale <- ["cu", "cu-RU", "aa-ET"] do
+        {:ok, language_tag} = Localize.validate_locale(locale)
+        [first | _rest] = Localize.Collation.Tailoring.collation_chain(language_tag)
+        assert {locale, first} == {locale, language_tag.language}
+      end
+    end
+
+    test "applies the rules and settings of cu" do
+      assert Localize.Collation.sort(["а", "А", "б", "є", "ё", "е"], locale: "cu") ==
+               ["А", "а", "б", "е", "є", "ё"]
+
+      assert Localize.Collation.sort(["a", "҅a", "꙾a"], locale: "cu", strength: :secondary) ==
+               ["a", "꙾a", "҅a"]
+
+      assert Localize.Collation.compare("꙾a", "a", locale: "cu", strength: :secondary) == :eq
+    end
+
+    test "applies the rules of aa and vo" do
+      assert Localize.Collation.sort(["c", "b", "d", "x", "q"], locale: "aa") == [
+               "b",
+               "c",
+               "x",
+               "d",
+               "q"
+             ]
+
+      assert Localize.Collation.sort(["z", "b", "ä", "a"], locale: "vo") == ["a", "ä", "b", "z"]
+    end
+  end
+
+  # TR35 Logical Reset Positions: "Each of these special reset positions
+  # always maps to a single collation element", the root's for the
+  # ignorable positions. Expected orders from ICU 79.
+  describe "logical reset positions" do
+    test "[last primary ignorable] is a primary ignorable" do
+      assert Localize.Collation.compare("ـa", "a", locale: "und-u-co-search", strength: :primary) ==
+               :eq
+
+      assert Localize.Collation.sort(["b", "ـa", "a"],
+               locale: "de-u-co-search",
+               strength: :primary
+             ) ==
+               ["ـa", "a", "b"]
+    end
+
+    test "[last secondary ignorable] is a secondary ignorable" do
+      assert Localize.Collation.sort(["ࣥ", "ﳳ", "ࣤ", "ﳲ"], locale: "ar") == ["ﳲ", "ࣤ", "ﳳ", "ࣥ"]
+    end
+  end
 end

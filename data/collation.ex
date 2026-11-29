@@ -142,6 +142,11 @@ defmodule Localize.Data.Collation do
     rules serve `en-US-u-va-posix`, so `{:en, :posix}` maps to
     `[:"en-US-POSIX", :und]`.
 
+  * `:subtag_chains` and `:subtag_default_types` are the same for a
+    locale with collation data but no main data, keyed by its requested
+    `{language, script, territory}`: `{:cu, nil, nil}` maps to
+    `[:cu, :und]`.
+
   """
   def generate_collation_inheritance do
     collation_dir = collation_source_dir()
@@ -184,7 +189,9 @@ defmodule Localize.Data.Collation do
           {locale, String.to_atom(type)}
         end,
       variant_chains: variant_chains(data_locales, chains),
-      variant_default_types: variant_default_types(data_locales, chains, defaults)
+      variant_default_types: variant_default_types(data_locales, chains, defaults),
+      subtag_chains: subtag_chains(data_locales, chains),
+      subtag_default_types: subtag_default_types(data_locales, chains, defaults)
     }
   end
 
@@ -225,6 +232,54 @@ defmodule Localize.Data.Collation do
 
   defp variant_locale_chain(_locale, _language_tag, _chains) do
     []
+  end
+
+  # A collation file for a locale Localize has no main data for (`cu`, `aa`,
+  # `sgs`, `ssy`, `vo` in CLDR 49) is found as TR35's resource bundle
+  # lookup finds it, by the subtags a request names: a validated `cu`
+  # matches the root, which has none of these rules. Its chain is the
+  # file's locale, then the chain of the CLDR locale it resolves to, keyed
+  # by its requested `{language, script, territory}`. A locale with a
+  # variant is one of `variant_chains/2`'s.
+  defp subtag_chains(data_locales, chains) do
+    for {key, chain} <- subtag_locale_chains(data_locales, chains), into: %{} do
+      data_chain = Enum.filter(chain, &MapSet.member?(data_locales, &1))
+      {key, Enum.map(data_chain, &String.to_atom/1)}
+    end
+  end
+
+  defp subtag_default_types(data_locales, chains, defaults) do
+    for {key, chain} <- subtag_locale_chains(data_locales, chains),
+        type = Enum.find_value(chain, &Map.get(defaults, &1)),
+        type not in [nil, "standard"],
+        into: %{} do
+      {key, String.to_atom(type)}
+    end
+  end
+
+  defp subtag_locale_chains(data_locales, chains) do
+    Enum.flat_map(data_locales, fn locale ->
+      {:ok, language_tag} = Localize.LanguageTag.new(locale)
+      subtag_locale_chain(locale, language_tag, chains)
+    end)
+  end
+
+  defp subtag_locale_chain(_locale, %Localize.LanguageTag{locale: %{va: variant}}, _chains)
+       when not is_nil(variant) do
+    []
+  end
+
+  defp subtag_locale_chain(locale, %Localize.LanguageTag{} = language_tag, chains) do
+    # Every CLDR locale id is an atom already, and keys `chains`.
+    if Map.has_key?(chains, String.to_atom(locale)) do
+      []
+    else
+      {:ok, {language, script, territory, _variants}} =
+        Localize.LanguageTag.requested_subtags(language_tag)
+
+      parent = Map.get(chains, language_tag.resolved_locale_id, ["und"])
+      [{{language, script, territory}, [locale | parent]}]
+    end
   end
 
   # A file's `defaultCollation`, keyed by its locale as a chain names it.

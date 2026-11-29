@@ -65,17 +65,30 @@ defmodule Localize.Collation.Tailoring do
 
   @synthetic_first_regular 0x0300
 
-  @synthetic_last_primary_ignorable 0x02FF
+  # The logical reset positions a reset may name.
+  @logical_positions [
+    "first tertiary ignorable",
+    "last tertiary ignorable",
+    "first secondary ignorable",
+    "last secondary ignorable",
+    "first primary ignorable",
+    "last primary ignorable",
+    "first regular",
+    "last regular"
+  ]
 
-  @synthetic_first_primary_ignorable 0x0100
+  # `FractionalUCA.txt` constructs the secondary ignorable positions as
+  # `[,, 3D 02]`, a tertiary weight above that of every primary and secondary
+  # element (UCA well-formedness condition 2); the root's tertiary weights
+  # end at 0x1F.
+  @secondary_ignorable_tertiary 0x0020
 
-  @synthetic_last_secondary_ignorable 0x00
+  # The highest secondary weight of a primary element (the common weight)
+  # and the highest tertiary weight of a primary or secondary element in
+  # the root, the floors a weight after a weight of 0 is placed above.
+  @secondary_floor 0x0020
 
-  @synthetic_first_secondary_ignorable 0x00
-
-  @synthetic_last_tertiary_ignorable 0x00
-
-  @synthetic_first_tertiary_ignorable 0x00
+  @tertiary_floor 0x001F
 
   # The tailoring table (~500KB of rule strings) is loaded at runtime
   # on first use rather than embedded at compile time — embedding it
@@ -112,14 +125,18 @@ defmodule Localize.Collation.Tailoring do
   # first and ending with the root, `:und`.
   # A tag with a `-u-va-` variant whose locale has collation data of its
   # own takes that chain: `en-US-u-va-posix`, and `en-US-POSIX`, which
-  # TR35 converts to it, take `en_US_POSIX`'s rules.
+  # TR35 converts to it, take `en_US_POSIX`'s rules. A tag naming a locale
+  # that has collation data but no main data in Localize, such as `cu`,
+  # which validates to the root, takes that locale's chain, found by its
+  # requested subtags as TR35's resource bundle lookup finds it.
   @spec collation_chain(Localize.LanguageTag.t()) :: [atom(), ...]
-  def collation_chain(%Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
+  def collation_chain(%Localize.LanguageTag{} = language_tag) do
     inheritance = inheritance()
 
-    case Map.fetch(inheritance.variant_chains, {locale_id, locale_variant(language_tag)}) do
-      {:ok, chain} -> chain
-      :error -> Map.get(inheritance.chains, locale_id, [:und])
+    case chain_key(inheritance, language_tag) do
+      {:variant, key} -> Map.fetch!(inheritance.variant_chains, key)
+      {:subtags, key} -> Map.fetch!(inheritance.subtag_chains, key)
+      {:locale, locale_id} -> Map.get(inheritance.chains, locale_id, [:und])
     end
   end
 
@@ -128,14 +145,55 @@ defmodule Localize.Collation.Tailoring do
   # `defaultCollation` of the first locale on its collation chain that
   # declares one, such as `:pinyin` for `zh` and `:stroke` for `zh-Hant`.
   @spec default_type(Localize.LanguageTag.t()) :: atom()
-  def default_type(%Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
+  def default_type(%Localize.LanguageTag{} = language_tag) do
     inheritance = inheritance()
+
+    case chain_key(inheritance, language_tag) do
+      {:variant, key} -> Map.get(inheritance.variant_default_types, key, :standard)
+      {:subtags, key} -> Map.get(inheritance.subtag_default_types, key, :standard)
+      {:locale, locale_id} -> Map.get(inheritance.default_types, locale_id, :standard)
+    end
+  end
+
+  defp chain_key(inheritance, %Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
     variant_key = {locale_id, locale_variant(language_tag)}
 
     if Map.has_key?(inheritance.variant_chains, variant_key) do
-      Map.get(inheritance.variant_default_types, variant_key, :standard)
+      {:variant, variant_key}
     else
-      Map.get(inheritance.default_types, locale_id, :standard)
+      subtag_or_locale_key(inheritance.subtag_chains, language_tag)
+    end
+  end
+
+  defp subtag_or_locale_key(subtag_chains, language_tag) do
+    case subtag_key(subtag_chains, language_tag) do
+      nil -> {:locale, language_tag.matched_locale_id}
+      key -> {:subtags, key}
+    end
+  end
+
+  # Only a tag whose language has such a locale reads its requested
+  # subtags, which are then truncated as the bundle lookup truncates them:
+  # `cu-RU` finds `cu`.
+  defp subtag_key(subtag_chains, %Localize.LanguageTag{language: language} = language_tag) do
+    if Enum.any?(Map.keys(subtag_chains), &match?({^language, _script, _territory}, &1)) do
+      requested_subtag_key(subtag_chains, language_tag)
+    end
+  end
+
+  defp requested_subtag_key(subtag_chains, language_tag) do
+    case Localize.LanguageTag.requested_subtags(language_tag) do
+      {:ok, {language, script, territory, _variants}} ->
+        [
+          {language, script, territory},
+          {language, nil, territory},
+          {language, script, nil},
+          {language, nil, nil}
+        ]
+        |> Enum.find(&Map.has_key?(subtag_chains, &1))
+
+      {:error, _reason} ->
+        nil
     end
   end
 
@@ -961,17 +1019,31 @@ defmodule Localize.Collation.Tailoring do
 
   defp weight_after(element, :secondary, insertion, index) do
     {p, s, _t, v} = weights(element)
-    {p, position_after(s, insertion, index), 0x0002, v}
+    {p, position_after(weight_floor(s, @secondary_floor), insertion, index), 0x0002, v}
   end
 
   defp weight_after(element, :tertiary, insertion, index) do
     {p, s, t, v} = weights(element)
-    {p, s, position_after(t, insertion, index), v}
+    {p, s, position_after(weight_floor(t, @tertiary_floor), insertion, index), v}
   end
 
   defp weight_after(element, :quaternary, _insertion, _index) do
     {p, s, t, v} = weights(element)
     {p, s, t, v, quaternary_steps(element) + 1}
+  end
+
+  # UCA well-formedness condition 2: a secondary weight of an element with
+  # no primary weight is above that of every primary element, and a
+  # tertiary weight of one with no secondary weight above that of every
+  # primary and secondary element. So a weight placed after a weight of 0,
+  # as after `[first secondary ignorable]` or `[last tertiary ignorable]`,
+  # is placed after the floor of its level instead, as ICU places it.
+  defp weight_floor(0, floor) do
+    floor
+  end
+
+  defp weight_floor(weight, _floor) do
+    weight
   end
 
   # An element's weights above the quaternary level, with its quaternary
@@ -1138,40 +1210,45 @@ defmodule Localize.Collation.Tailoring do
     [element]
   end
 
-  # One branch per CLDR logical-position anchor ([first/last regular,
-  # primary/secondary/tertiary ignorable]).
-  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
+  # The element a logical reset position stands for (TR35 Collation,
+  # Logical Reset Positions: "Each of these special reset positions always
+  # maps to a single collation element"). The ignorable positions are the
+  # root's: no weights for the tertiary ignorables, a tertiary weight alone
+  # for the secondary ignorables, and the first and last primary ignorable
+  # elements for those. `[last regular]` is a position below the implicit
+  # Han weights; see `@last_regular_position`.
   defp synthetic_anchor_elements(str) do
-    primary =
-      cond do
-        String.contains?(str, "[last regular]") ->
-          @last_regular_position
+    position = Enum.find(@logical_positions, &String.contains?(str, "[#{&1}]"))
+    logical_position_elements(position)
+  end
 
-        String.contains?(str, "[first regular]") ->
-          @synthetic_first_regular
+  defp logical_position_elements("first regular") do
+    [Element.new(@synthetic_first_regular, 0x0020, 0x0002)]
+  end
 
-        String.contains?(str, "[last primary ignorable]") ->
-          @synthetic_last_primary_ignorable
+  defp logical_position_elements("first primary ignorable") do
+    {first, _last} = Table.primary_ignorable_secondaries()
+    [Element.new(0, first, 0x0002)]
+  end
 
-        String.contains?(str, "[first primary ignorable]") ->
-          @synthetic_first_primary_ignorable
+  defp logical_position_elements("last primary ignorable") do
+    {_first, last} = Table.primary_ignorable_secondaries()
+    [Element.new(0, last, 0x0002)]
+  end
 
-        String.contains?(str, "[last secondary ignorable]") ->
-          @synthetic_last_secondary_ignorable
+  defp logical_position_elements(position)
+       when position in ["first secondary ignorable", "last secondary ignorable"] do
+    [Element.new(0, 0, @secondary_ignorable_tertiary)]
+  end
 
-        String.contains?(str, "[first secondary ignorable]") ->
-          @synthetic_first_secondary_ignorable
+  defp logical_position_elements(position)
+       when position in ["first tertiary ignorable", "last tertiary ignorable"] do
+    [Element.new(0, 0, 0)]
+  end
 
-        String.contains?(str, "[last tertiary ignorable]") ->
-          @synthetic_last_tertiary_ignorable
-
-        String.contains?(str, "[first tertiary ignorable]") ->
-          @synthetic_first_tertiary_ignorable
-
-        true ->
-          @last_regular_position
-      end
-
-    [Element.new(primary, 0x0020, 0x0002)]
+  # A position rather than a weight, which `Element` does not take, as
+  # `weight_after/4` writes one.
+  defp logical_position_elements(_last_regular_or_unknown) do
+    [{@last_regular_position, 0x0020, 0x0002, false}]
   end
 end

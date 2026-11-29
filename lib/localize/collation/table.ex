@@ -350,6 +350,41 @@ defmodule Localize.Collation.Table do
   end
 
   @doc false
+  # The secondary weights of the root's first and last primary ignorable
+  # elements, the logical reset positions `[first primary ignorable]` and
+  # `[last primary ignorable]` (TR35 Collation, Logical Reset Positions):
+  # U+0332's and the middle dot's after `l`, as `FractionalUCA.txt` names
+  # them. Only a mapping's first element counts, since the root writes a
+  # secondary of a primary element (U+05F4) as a second element with no
+  # primary weight, and prefix mappings count too.
+  @spec primary_ignorable_secondaries() :: {pos_integer(), pos_integer()}
+  def primary_ignorable_secondaries do
+    ensure_loaded()
+
+    standalone =
+      for {_key, [first | _rest]} <- :persistent_term.get(@table_name),
+          Element.primary(first) == 0,
+          Element.secondary(first) > 0 do
+        Element.secondary(first)
+      end
+
+    prefixed =
+      case contexts() do
+        {_longest, table} ->
+          for {_codepoint, mappings} <- table,
+              {_prefix, _string, [first | _rest]} <- mappings do
+            Element.secondary(first)
+          end
+
+        nil ->
+          []
+      end
+
+    secondaries = standalone ++ prefixed
+    {Enum.min(secondaries), Enum.max(secondaries)}
+  end
+
+  @doc false
   # Prefix mappings as element production reads them: `{longest_prefix,
   # table}`, where `table` maps the first code point of a mapping's string to
   # its `{reversed_prefix, string, elements}` entries, longest prefix first

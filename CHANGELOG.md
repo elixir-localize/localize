@@ -46,6 +46,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* Collation finds the rules CLDR gives a locale Localize has no main data for, so `cu`, `aa`, `sgs`, `ssy` and `vo` sort with their own collations rather than the root's.
+
+* A collation reset to an ignorable logical position (`[last primary ignorable]`, `[first secondary ignorable]`, `[last tertiary ignorable]`) uses the root's element, so every `search` collation ignores the tatweel at the primary level and `ar` orders its presentation forms as ICU does.
+
 * A `-u-` type alias is read as its type and canonicalized to it, as TR35 asks (`en-u-ms-imperial` is `en-u-ms-uksystem`, `en-u-ks-primary` is `en-u-ks-level1`), and a `-u-` value `true` is left out of `canonical_locale_id`, so `en-u-kn-true` is `en-u-kn`.
 
 * `Localize.Collation.Options.from_locale/1` builds its options as the `:locale` option does, so a tailored locale sorts alike either way: it gave `["å", "z"]` for Swedish and put Oman before Österreich in German phonebook order.

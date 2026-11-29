@@ -8,7 +8,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
 
-* [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa), and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
+* [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (152) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `my` 6, `bo` 2, `kk` 2, `th` 3 at quaternary, and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
@@ -19,8 +19,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **Two German words, and the indefinite article in the plural** — `Localize.Inflection.inflect/3` reads an adjective and a noun alone as the upstream project does, the number singular unless asked for, so "kleine Häuser" in the dative is "kleinem Häusern", and an adjective form it does not read stays as it is, "alter Mann" in the genitive and "guter Wein" in the dative; and "ein kleines Haus" in the plural keeps "ein", which German drops. Three or more words agree throughout. Found by the 1.7.0 release review, 2026-11-09.
 
 * [ ] **Message resource support** — read and write the Message Resource format of the Unicode message-resource working group, a file of named MessageFormat 2 messages with their comments and metadata, so a set of messages can be kept and loaded as a unit beside Gettext PO files. Scope to be settled before work starts: which draft of the format, and how a resource reaches `Localize.Message` and the `~t` sigil.
-
-* [ ] **The `cu` collation is never used** — `cu` validates to `und`, so its CLDR rules (`[caseLevel on]`, `[caseFirst upper]`, `[backwards 2]`, `[reorder Cyrl]` and the Church Slavic ordering) never apply; a hard-coded `[caseFirst upper]` stood in for them alone until 2026-11-29. ICU 79 has no `cu` collation either. Found 2026-11-29.
 
 ## In progress
 
@@ -75,6 +73,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **The `cu` collation, and logical reset positions** — a locale with CLDR collation rules but no main data (`cu`, `aa`, `sgs`, `ssy`, `vo`) is found by its requested subtags, as TR35's bundle lookup finds it; the ignorable logical reset positions are the root's elements, and a weight placed after a weight of 0 starts at its level's floor (UCA WF2). Against ICU 79 compiling the same rules the five agree at every strength, and the rule-string sweep lost every `search` collation's pair and `ar`'s 3. 2026-11-29.
 
 * [x] **`-u-` type aliases and `true` values canonicalized** — `Localize.Validity.U` reads a well-formed `bcp47` type alias as its type (`en-u-ms-imperial` ⇒ `en-u-ms-uksystem`, `ks-primary`, `kb-yes`, `ca-ethiopic-amete-alem`), and `LanguageTag.U.to_string/1` drops a value `true` (`en-u-kn-true` ⇒ `en-u-kn`), as TR35 Annex C asks; `U.encode/1` still gives `{"kn", "true"}`. 423 tags over every key and type agree with ICU 79's canonicalization (41 differed). 2026-11-29.
 
