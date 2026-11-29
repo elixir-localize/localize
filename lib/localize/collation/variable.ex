@@ -178,4 +178,16 @@ defmodule Localize.Collation.Variable do
       0
     end
   end
+
+  @doc false
+  # Builds the tables this module keeps from the collation table, which
+  # `Localize.Collation.Table` calls once it has loaded, at start.
+  @spec warm() :: :ok
+  def warm do
+    for max_variable <- [:space, :punct, :symbol, :currency] do
+      primary_range(max_variable)
+    end
+
+    :ok
+  end
 end

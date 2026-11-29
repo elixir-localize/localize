@@ -2271,4 +2271,14 @@ defmodule Localize do
     configured and
       length(supported_locales()) < length(Localize.SupplementalData.all_locale_ids())
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = known_calendar_strings()
+    _ = known_number_system_strings()
+    :ok
+  end
 end

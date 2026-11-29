@@ -24,8 +24,8 @@ defmodule Localize.Locale.StaleLocaleWarningTest do
   @warned_key {{:localize, :stale_locale_warned}, :"de-CH"}
 
   setup do
-    :persistent_term.erase(@warned_key)
-    on_exit(fn -> :persistent_term.erase(@warned_key) end)
+    Localize.WarnOnce.forget(@warned_key)
+    on_exit(fn -> Localize.WarnOnce.forget(@warned_key) end)
     :ok
   end
 

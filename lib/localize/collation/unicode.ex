@@ -79,4 +79,14 @@ defmodule Localize.Collation.Unicode do
       true -> range
     end
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = load_combining_classes()
+    _ = load_decimal_digit_ranges()
+    :ok
+  end
 end

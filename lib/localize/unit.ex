@@ -2952,4 +2952,14 @@ defmodule Localize.Unit do
   defp to_float(%Decimal{} = d), do: Decimal.to_float(d)
   defp to_float(n) when is_number(n), do: n * 1.0
   defp to_float(n), do: n
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = valid_usages()
+    _ = known_base_units()
+    :ok
+  end
 end

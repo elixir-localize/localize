@@ -264,10 +264,7 @@ defmodule Localize.Locale.Provider do
   # the command that refreshes it, so an upgrade that leaves the cache
   # behind is visible.
   defp warn_stale_locale(locale_id, {:error, %Localize.LocaleIsStaleError{} = stale}) do
-    key = {@stale_locale_warned_key, locale_id}
-
-    unless :persistent_term.get(key, false) do
-      :persistent_term.put(key, true)
+    if Localize.WarnOnce.first?({@stale_locale_warned_key, locale_id}) do
       Logger.warning(Exception.message(stale), domain: [:localize])
     end
   end
@@ -782,7 +779,7 @@ defmodule Localize.Locale.Provider do
   @doc false
   def reset_locale_hashes do
     :persistent_term.erase(@locale_hashes_key)
-    :persistent_term.erase(@locale_hashes_warned_key)
+    Localize.WarnOnce.forget(@locale_hashes_warned_key)
     :ok
   end
 
@@ -820,9 +817,7 @@ defmodule Localize.Locale.Provider do
   end
 
   defp warn_missing_hash_manifest do
-    unless :persistent_term.get(@locale_hashes_warned_key, false) do
-      :persistent_term.put(@locale_hashes_warned_key, true)
-
+    if Localize.WarnOnce.first?(@locale_hashes_warned_key) do
       Logger.warning(
         "No locale hash manifest found (priv/localize/locale_hashes.etf). " <>
           "Downloaded locale files will not be integrity-verified. " <>

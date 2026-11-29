@@ -305,4 +305,16 @@ defmodule Localize.Locale.Inheritance do
   defp truncated(_subtags) do
     @root
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    for component <- [:main, :collations, :grammatical_features, :plurals, :segmentations] do
+      parent_locales_by_subtags(component)
+    end
+
+    :ok
+  end
 end

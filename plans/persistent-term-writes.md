@@ -1,6 +1,6 @@
 # Runtime `:persistent_term` writes
 
-**Status:** in progress, 2026-11-10
+**Status:** in progress, 2026-11-29
 
 Rule 14 of the house standards says no code writes `:persistent_term` while it serves calls: no lazy caches, no tables that grow, no configuration mirrors refreshed when they change. Localize writes it at runtime in about forty places. This document lists every `put` and `erase` in `lib/` as of `d5e2111f`, what each costs as measured on Elixir 1.20.5 and OTP 29.1.2, three defects the audit found, and the options. No code has been changed.
 
@@ -164,10 +164,10 @@ Recommended: 1, with 2 for applications that configure `:supported_locales`, aft
 
 * [x] **Keep locale chains in ETS** — kept in `Localize.Locale.Loader`'s locale cache, which `put_supported_locales/1` already cleared, so `Rbnf.clear_locale_chains/0` is gone. 2026-11-10.
 
-* [ ] **Warn once with `:ets.insert_new/2`** — for `Localize.Macros.warn_once/3` and the four flags.
+* [x] **Warn once with `:ets.insert_new/2`** — `Localize.WarnOnce` owns a protected table under `Localize.Supervisor`; a first sighting is recorded with `:ets.insert_new/2` through it, so exactly one of several processes logs. `warn_once/3` and the four flags use it, and `Helpers.get_term/2` and `put_term/2` are gone. 2026-11-29.
 
-* [ ] **Compute the constant tables at start** — in `after_start/0`, with the start time measured; the download-only ones in `Localize.Locale.Loader`'s state.
+* [x] **Compute the constant tables at start** — `after_start/0` calls `warm/0` in each module that keeps one (supplemental and validity files, language-tag, locale-chain and inheritance tables, the distance trie, lexicon, parser, unit, currency and Unicode tables, the default locale, the hash manifests), and `Localize.Collation.Table` builds the variable ranges and reorder blocks when it loads. Start grows from about 90 ms to about 340 ms. A broad workload then writes no constant table; the CA trust option stays with the first download, since resolving it at start would stop an application on a host with no certificate store. 2026-11-29.
 
 * [ ] **Decide the per-locale data question** — option 1, 2, 3, 4 or 5 above, and the configuration setters.
 
-* [ ] **Count the key's size in `Localize.LiteralMemory`** — `room_for/1` checks only the value.
+* [x] **Count the key's size in `Localize.LiteralMemory`** — `put/3` and `cache/2` check the room for the key and the term together. 2026-11-29.

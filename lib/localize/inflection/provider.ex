@@ -240,19 +240,13 @@ defmodule Localize.Inflection.Provider do
   end
 
   defp warn_missing_manifest do
-    case :persistent_term.get({:localize, :inflection_hashes_warned}, false) do
-      false ->
-        require Logger
+    if Localize.WarnOnce.first?({:localize, :inflection_hashes_warned}) do
+      require Logger
 
-        Logger.warning(
-          "No inflection hash manifest found; downloaded inflection data will not be integrity-checked. " <>
-            "Run mix localize.inflection.generate_hashes and rebuild."
-        )
-
-        :persistent_term.put({:localize, :inflection_hashes_warned}, true)
-
-      true ->
-        :ok
+      Logger.warning(
+        "No inflection hash manifest found; downloaded inflection data will not be integrity-checked. " <>
+          "Run mix localize.inflection.generate_hashes and rebuild."
+      )
     end
   end
 
@@ -266,7 +260,16 @@ defmodule Localize.Inflection.Provider do
   @doc false
   def reset_inflection_hashes do
     :persistent_term.erase(@manifest_key)
-    :persistent_term.erase({:localize, :inflection_hashes_warned})
+    Localize.WarnOnce.forget({:localize, :inflection_hashes_warned})
+    :ok
+  end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = manifest()
     :ok
   end
 end

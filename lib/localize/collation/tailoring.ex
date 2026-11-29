@@ -1269,4 +1269,14 @@ defmodule Localize.Collation.Tailoring do
   defp logical_position_elements(_last_regular_or_unknown) do
     [{@last_regular_position, 0x0020, 0x0002, false}]
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = tailorings()
+    _ = inheritance()
+    :ok
+  end
 end

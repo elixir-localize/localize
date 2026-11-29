@@ -1139,4 +1139,13 @@ defmodule Localize.Number.Lexicon do
   defp keep(key, value) do
     Localize.LiteralMemory.cache(key, value)
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = decimal_digits()
+    :ok
+  end
 end

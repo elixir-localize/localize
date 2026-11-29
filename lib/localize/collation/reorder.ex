@@ -454,4 +454,13 @@ defmodule Localize.Collation.Reorder do
           non_neg_integer()
   def apply_mapping(nil, primary), do: primary
   def apply_mapping(mapping_fn, primary), do: mapping_fn.(primary)
+
+  @doc false
+  # Builds the tables this module keeps from the collation table, which
+  # `Localize.Collation.Table` calls once it has loaded, at start.
+  @spec warm() :: :ok
+  def warm do
+    _ = root_blocks(load_script_ranges())
+    :ok
+  end
 end

@@ -180,7 +180,7 @@ defmodule Localize.MixProject do
       Collation: ~r/Localize.Collation(?!\w*Error)/,
       Utilities: ~r/Localize.Util(?!\w*Error)/,
       NIF: ~r/Localize.Nif(?!\w*Error)/,
-      Application: ~r/^(Localize\.Supervisor$|Mix\.Tasks\.Localize)/,
+      Application: ~r/^(Localize\.(Supervisor|WarnOnce)$|Mix\.Tasks\.Localize)/,
       Exceptions: ~r/^Localize\.(\w+Error|Exception)$/
     ]
   end

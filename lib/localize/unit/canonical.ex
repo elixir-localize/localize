@@ -351,4 +351,13 @@ defmodule Localize.Unit.Canonical do
   defp integer_to_power(2), do: :square
   defp integer_to_power(3), do: :cubic
   defp integer_to_power(n), do: {:pow, n}
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = canonical_order()
+    :ok
+  end
 end

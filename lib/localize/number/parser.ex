@@ -1407,4 +1407,13 @@ defmodule Localize.Number.Parser do
       context: "Localize.Number.Parser"
     )
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = locales_by_territory()
+    :ok
+  end
 end

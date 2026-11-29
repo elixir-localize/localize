@@ -19,16 +19,4 @@ defmodule Localize.Utils.HelpersTest do
       assert Helpers.existing_atom(nil) == nil
     end
   end
-
-  describe "get_term/2 and put_term/2" do
-    test "round-trips a value through persistent_term" do
-      key = {__MODULE__, :probe}
-
-      on_exit(fn -> :persistent_term.erase(key) end)
-
-      assert Helpers.get_term(key, :default) == :default
-      assert Helpers.put_term(key, :stored) == :ok
-      assert Helpers.get_term(key, :default) == :stored
-    end
-  end
 end

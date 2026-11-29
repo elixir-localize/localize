@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+* Localize builds the tables it derives from its bundled data when it starts, rather than on the first call that needs each, so no call writes `:persistent_term` for them; start takes about 250 ms longer. One-time warnings are recorded by a new supervised process, `Localize.WarnOnce`.
+
 * `Localize.Locale.parent/2` returns the parent as `Localize.validate_locale/1` returns a tag, carrying `resolved_locale_id` and `matched_locale_id`, with its subtag fields maximized; read `resolved_locale_id` for which locale it is. The root has no parent however it is written or validated.
 
 * The inflection functions validate their locale, so a locale that does not validate is an `InvalidLocaleError` rather than `InflectionNotSupportedError`; `PronounConcept`'s `table_locale` is a `{language, script, territory}` tuple.
@@ -45,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
 
 ### Fixed
+
+* `Localize.LiteralMemory` counts a key with its term when it checks the literal area's room, so a small value under a large key no longer overfills it.
 
 * A tailored position before the first letter of a script moves with that script when it is reordered, so `bo`'s marks before ཀ sort with Tibetan under `[reorder Tibt]`.
 

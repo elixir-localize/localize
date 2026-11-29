@@ -42,16 +42,6 @@ defmodule Localize.Utils.Helpers do
   def empty?(nil), do: true
   def empty?(_), do: false
 
-  @doc false
-  def get_term(key, default) do
-    :persistent_term.get(key, default)
-  end
-
-  @doc false
-  def put_term(key, value) do
-    :persistent_term.put(key, value)
-  end
-
   @doc """
   Converts a string to an existing atom, returning `nil` if the atom
   does not already exist in the atom table.

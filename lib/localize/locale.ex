@@ -1854,4 +1854,16 @@ defmodule Localize.Locale do
       {:error, _} -> false
     end
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    for component <- [:main, :collations, :grammatical_features, :plurals, :segmentations] do
+      locale_chains(component)
+    end
+
+    :ok
+  end
 end

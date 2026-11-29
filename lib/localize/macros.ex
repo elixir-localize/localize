@@ -22,9 +22,9 @@ defmodule Localize.Macros do
   @doc """
   Logs a warning message only once per key per module.
 
-  Uses `:persistent_term` to track whether the message
-  has already been logged. Subsequent calls with the same
-  key from the same module are silently ignored.
+  Uses `Localize.WarnOnce` to record that the message has
+  been logged. Subsequent calls with the same key from the
+  same module are silently ignored.
   """
   defmacro warn_once(key, message, level \\ :warning) do
     caller = __CALLER__.module
@@ -32,9 +32,8 @@ defmodule Localize.Macros do
     quote do
       require Logger
 
-      if Localize.Utils.Helpers.get_term({unquote(caller), unquote(key)}, true) do
+      if Localize.WarnOnce.first?({unquote(caller), unquote(key)}) do
         Logger.unquote(level)(unquote(message))
-        Localize.Utils.Helpers.put_term({unquote(caller), unquote(key)}, nil)
       end
     end
   end

@@ -573,6 +573,11 @@ defmodule Localize.Collation.Table do
         # Store Han radical data for Localize.Collation.Han
         :persistent_term.put({:localize, :collation_han_radicals}, data.han_radicals)
 
+        # The tables derived from these are built now, at start, rather than
+        # by the first comparison (rule 14).
+        :ok = Localize.Collation.Variable.warm()
+        :ok = Localize.Collation.Reorder.warm()
+
       {:lacking, needed, free} ->
         require Logger
 

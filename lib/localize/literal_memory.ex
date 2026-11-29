@@ -31,10 +31,11 @@ defmodule Localize.LiteralMemory do
   @doc false
   # Keeps `term` under `key` in `:persistent_term`, or returns an error
   # naming `what` where the VM reports no room for it: for data a caller
-  # cannot do without, a locale.
+  # cannot do without, a locale. The key is copied into
+  # the literal area with the term, so the room is for both.
   @spec put(term(), term(), String.t()) :: :ok | {:error, Exception.t()}
   def put(key, term, what) do
-    case room_for(term) do
+    case room_for({key, term}) do
       :ok ->
         :persistent_term.put(key, term)
 
@@ -49,7 +50,7 @@ defmodule Localize.LiteralMemory do
   # is not found, a parser's compiled patterns.
   @spec cache(term(), term()) :: :ok
   def cache(key, term) do
-    case room_for(term) do
+    case room_for({key, term}) do
       :ok -> :persistent_term.put(key, term)
       {:lacking, _needed, _free} -> :ok
     end

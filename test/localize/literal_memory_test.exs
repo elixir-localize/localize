@@ -101,6 +101,19 @@ defmodule Localize.LiteralMemoryTest do
       assert :peer.call(peer, LiteralMemory, :cache, [{:cache, :small}, small]) == :ok
       assert :peer.call(peer, :persistent_term, :get, [{:cache, :small}, nil]) == small
     end
+
+    # `:persistent_term` copies the key into the literal area with the value,
+    # so a small value under a large key needs the key's room too.
+    test "a key counts toward the room a term needs", %{peer: peer} do
+      {_kept, _error} = fill(peer, two_megabytes())
+      large_key = {:key, two_megabytes()}
+
+      assert :peer.call(peer, LiteralMemory, :cache, [large_key, :small]) == :ok
+      assert :peer.call(peer, :persistent_term, :get, [large_key, nil]) == nil
+
+      assert {:error, %Localize.LiteralMemoryError{}} =
+               :peer.call(peer, LiteralMemory, :put, [large_key, :small, "a large key"])
+    end
   end
 
   # A list of integers: two words a cell, so 131,072 cells are two megabytes

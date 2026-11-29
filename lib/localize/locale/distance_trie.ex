@@ -588,4 +588,13 @@ defmodule Localize.Locale.DistanceTrie do
     updated_lang_node = Map.put(lang_node, :script, updated_script_table)
     Map.put(trie, lang_key, updated_lang_node)
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = ensure_loaded()
+    :ok
+  end
 end

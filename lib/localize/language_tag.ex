@@ -2646,4 +2646,21 @@ defmodule Localize.LanguageTag do
       # "#Localize.LanguageTag<" <> language_tag.canonical_locale_id <> " [validated]>"
     end
   end
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = locale_id_index()
+    _ = subtags_by_locale_id()
+    _ = paradigm_locales()
+    _ = supported_tag_index()
+    _ = language_aliases()
+    _ = region_aliases()
+    _ = script_aliases()
+    _ = variant_aliases()
+    _ = grandfathered_aliases()
+    :ok
+  end
 end

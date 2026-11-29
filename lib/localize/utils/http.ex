@@ -705,26 +705,20 @@ defmodule Localize.Utils.Http do
   end
 
   # Emit a single Logger.warning per BEAM lifetime when peer
-  # verification has been disabled. The first call records itself in
-  # `:persistent_term` so subsequent calls are silent — without the
+  # verification has been disabled. The first call records itself with
+  # `Localize.WarnOnce` so subsequent calls are silent — without the
   # one-shot the warning would spam the log on every download.
   # Operators see the policy downgrade in their logs and can choose
   # to investigate, while the volume stays manageable.
   defp warn_unsafe_https_once do
-    case :persistent_term.get(@unsafe_https_warned_key, :__not_warned__) do
-      :__not_warned__ ->
-        Logger.warning(
-          "Localize.Utils.Http: peer certificate verification is DISABLED " <>
-            "(LOCALIZE_UNSAFE_HTTPS is set). HTTPS connections are vulnerable " <>
-            "to man-in-the-middle attacks. This setting is intended for " <>
-            "development behind corporate proxies with self-signed certificates; " <>
-            "remove it in production."
-        )
-
-        :persistent_term.put(@unsafe_https_warned_key, true)
-
-      _ ->
-        :ok
+    if Localize.WarnOnce.first?(@unsafe_https_warned_key) do
+      Logger.warning(
+        "Localize.Utils.Http: peer certificate verification is DISABLED " <>
+          "(LOCALIZE_UNSAFE_HTTPS is set). HTTPS connections are vulnerable " <>
+          "to man-in-the-middle attacks. This setting is intended for " <>
+          "development behind corporate proxies with self-signed certificates; " <>
+          "remove it in production."
+      )
     end
   end
 

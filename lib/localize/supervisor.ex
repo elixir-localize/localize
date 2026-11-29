@@ -5,8 +5,9 @@ defmodule Localize.Supervisor do
   Owns the small set of processes the library needs at runtime — the
   data loader, the locale loader (which owns the locale-validation
   ETS table), the cache sweeper, the format cache, the collation
-  ICU table, the custom unit registry (`Localize.Unit.CustomRegistry`)
-  and the inflection dictionaries — and runs the one-time
+  ICU table, the custom unit registry (`Localize.Unit.CustomRegistry`),
+  the inflection dictionaries and the record of one-time warnings
+  (`Localize.WarnOnce`) — and runs the one-time
   post-start work that interns
   every supplemental atom and resolves the configured
   `:supported_locales`.
@@ -53,6 +54,25 @@ defmodule Localize.Supervisor do
 
   require Logger
 
+  # The modules whose tables `warm_constant_tables/0` builds at start.
+  @warmed_modules [
+    Localize.SupplementalData,
+    Localize,
+    Localize.LanguageTag,
+    Localize.Locale,
+    Localize.Locale.Inheritance,
+    Localize.Currency,
+    Localize.Collation.Unicode,
+    Localize.Locale.DistanceTrie,
+    Localize.Number.Lexicon,
+    Localize.Number.Parser,
+    Localize.Unit,
+    Localize.Unit.BaseUnit,
+    Localize.Unit.Canonical,
+    Localize.Collation.Tailoring,
+    Localize.Inflection.Provider
+  ]
+
   @doc """
   Starts the Localize supervisor.
 
@@ -90,6 +110,8 @@ defmodule Localize.Supervisor do
   def start_link(options \\ []) when is_list(options) do
     children = [
       Localize.DataLoader,
+      # Owns the record of one-time warnings, which any child may log.
+      Localize.WarnOnce,
       # `Localize.Locale.Loader` owns the `:localize_locale_cache`
       # ETS table (created in its `init/1`); it must start before any
       # supervisor child that may need the table.
@@ -158,6 +180,27 @@ defmodule Localize.Supervisor do
     resolve_supported_locales()
     intern_supplemental_atoms()
     Localize.Number.Format.Compiler.precompile_regexes()
+    warm_constant_tables()
+    :ok
+  end
+
+  # Rule 14: nothing writes `:persistent_term` while it serves calls. The
+  # tables Localize builds from its bundled data, which every application
+  # reaches, are built here once instead of by the first call that needs
+  # each; `Localize.Collation.Table` builds the ones derived from the
+  # collation table when it has loaded. The CA trust option is left to the
+  # first download, which alone needs it: resolving it here would stop an
+  # application that never downloads on a host with no certificate store.
+  defp warm_constant_tables do
+    _ = Localize.version()
+    _ = Localize.cldr_repo_ref()
+    _ = Localize.default_locale()
+    _ = Localize.Locale.Provider.locale_hashes()
+
+    for module <- @warmed_modules do
+      :ok = module.warm()
+    end
+
     :ok
   end
 

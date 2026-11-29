@@ -368,4 +368,14 @@ defmodule Localize.Unit.BaseUnit do
   defp format_powered_unit(unit, 2), do: "square-#{unit}"
   defp format_powered_unit(unit, 3), do: "cubic-#{unit}"
   defp format_powered_unit(unit, n), do: "pow#{n}-#{unit}"
+
+  @doc false
+  # Builds the tables this module keeps, at start (`Localize.Supervisor`),
+  # so that no call writes them later.
+  @spec warm() :: :ok
+  def warm do
+    _ = simple_base_units()
+    _ = simple_unit_order()
+    :ok
+  end
 end

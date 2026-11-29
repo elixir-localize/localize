@@ -1,6 +1,44 @@
 defmodule Localize.SupplementalData do
   @moduledoc false
 
+  # The supplemental files read at runtime, which `warm/0` loads at start.
+  @supplemental_files [
+    "aliases.etf",
+    "all_locale_names.etf",
+    "calendar_preferences.etf",
+    "calendars.etf",
+    "context_transforms.etf",
+    "coverage_levels.etf",
+    "currency_codes.etf",
+    "day_periods.etf",
+    "known_territories.etf",
+    "language_matching.etf",
+    "likely_subtags.etf",
+    "measurement_data.etf",
+    "measurement_systems.etf",
+    "metazones.etf",
+    "parent_locales.etf",
+    "plural_ranges.etf",
+    "plural_rules_cardinal.etf",
+    "plural_rules_ordinal.etf",
+    "primary_zones.etf",
+    "rbnf_locales.etf",
+    "rtl_scripts.etf",
+    "territories.etf",
+    "territory_codes.etf",
+    "territory_containers.etf",
+    "territory_containment.etf",
+    "territory_currencies.etf",
+    "territory_subdivision_containment.etf",
+    "territory_subdivisions.etf",
+    "timezones.etf",
+    "unicode_script_to_subtag_mapping.etf",
+    "unit_grammatical_derivations.etf",
+    "weeks.etf"
+  ]
+
+  @validity_files ~w(languages scripts territories variants subdivisions units t u)a
+
   # ── Private helpers ─────────────────────────────────────────────
 
   defp localize_dir do
@@ -335,5 +373,15 @@ defmodule Localize.SupplementalData do
     |> plural_rules()
     |> Map.keys()
     |> Enum.sort()
+  end
+
+  @doc false
+  # Loads every supplemental and validity file this module reads, at start
+  # (`Localize.Supervisor`), so that no call loads one later.
+  @spec warm() :: :ok
+  def warm do
+    Enum.each(@supplemental_files, &load_supplemental/1)
+    Enum.each(@validity_files, &validity/1)
+    :ok
   end
 end
