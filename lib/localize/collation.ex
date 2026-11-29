@@ -579,102 +579,198 @@ defmodule Localize.Collation do
   end
 
   # The tailoring as element production reads it: `nil`, or the overlay with
-  # its contraction index. An overlay given without one, in options built by
-  # hand, has its index built here, once per string.
+  # its contraction index and its prefix mappings. An overlay given without
+  # an index, in options built by hand, has its index built here, once per
+  # string.
   defp tailoring_lookup(%Options{tailoring: nil}) do
     nil
   end
 
-  defp tailoring_lookup(%Options{tailoring: overlay, contractions: nil}) do
-    {overlay, Table.contraction_index(overlay)}
+  defp tailoring_lookup(%Options{tailoring: overlay, contractions: nil, contexts: contexts}) do
+    {overlay, Table.contraction_index(overlay), contexts}
   end
 
-  defp tailoring_lookup(%Options{tailoring: overlay, contractions: contractions}) do
-    {overlay, contractions}
+  defp tailoring_lookup(%Options{tailoring: overlay, contractions: contractions} = options) do
+    {overlay, contractions, options.contexts}
   end
 
   defp match_with_tailoring(codepoints, nil) do
     Table.longest_match(codepoints)
   end
 
-  defp match_with_tailoring(codepoints, {overlay, contractions}) do
+  defp match_with_tailoring(codepoints, {overlay, contractions, _contexts}) do
     Table.longest_match_with_overlay(codepoints, overlay, contractions)
   end
 
-  defp produce_standard(codepoints, overlay, suppress, han_ordering) do
-    do_produce(codepoints, [], overlay, suppress, han_ordering)
+  # TR35 "Context Before": the first prefix mapping, longest prefix first,
+  # whose prefix ends the code points already consumed and whose string
+  # begins the remaining text, as `{string, elements, remaining}`, or `nil`.
+  # The history holds the consumed code points most recent first.
+  defp context_match(_codepoints, nil, _history) do
+    nil
   end
 
-  defp do_produce([], acc, _overlay, _suppress, _han_ordering),
-    do: Enum.reverse(acc) |> List.flatten()
+  defp context_match(_codepoints, {_overlay, _contractions, nil}, _history) do
+    nil
+  end
 
-  # FastLatin shortcut: only when there is no tailoring overlay,
-  # since overlays may remap characters in the Latin range.
-  defp do_produce([cp | rest], acc, nil, suppress, han_ordering) when cp < 0x0180 do
-    case FastLatin.lookup(cp) do
-      nil ->
-        do_produce_full([cp | rest], acc, nil, suppress, han_ordering)
+  defp context_match([first | _rest] = codepoints, {_overlay, _contractions, contexts}, history) do
+    {_longest_prefix, table} = contexts
 
-      elements ->
-        do_produce(rest, [elements | acc], nil, suppress, han_ordering)
+    table
+    |> Map.get(first, [])
+    |> Enum.find_value(&context_mapping_match(&1, codepoints, history))
+  end
+
+  defp context_mapping_match({reversed_prefix, string, elements}, codepoints, history) do
+    case {drop_leading(history, reversed_prefix), drop_leading(codepoints, string)} do
+      {{:ok, _earlier}, {:ok, remaining}} -> {string, elements, remaining}
+      _no_match -> nil
     end
   end
 
-  defp do_produce(codepoints, acc, overlay, suppress, han_ordering) do
-    do_produce_full(codepoints, acc, overlay, suppress, han_ordering)
+  defp drop_leading(list, []) do
+    {:ok, list}
   end
 
-  defp do_produce_full([cp | rest] = codepoints, acc, overlay, suppress, han_ordering) do
+  defp drop_leading([codepoint | list], [codepoint | leading]) do
+    drop_leading(list, leading)
+  end
+
+  defp drop_leading(_list, _leading) do
+    :error
+  end
+
+  # The history only a tailoring with prefix mappings reads, bounded by its
+  # longest prefix.
+  defp remember(history, codepoints, {_overlay, _contractions, {longest_prefix, _table}}) do
+    codepoints
+    |> Enum.reverse(history)
+    |> Enum.take(longest_prefix)
+  end
+
+  defp remember(_history, _codepoints, _tailoring) do
+    []
+  end
+
+  defp produce_standard(codepoints, overlay, suppress, han_ordering) do
+    do_produce(codepoints, [], overlay, suppress, han_ordering, [])
+  end
+
+  defp do_produce([], acc, _overlay, _suppress, _han_ordering, _history) do
+    acc
+    |> Enum.reverse()
+    |> List.flatten()
+  end
+
+  # FastLatin shortcut: only when there is no tailoring overlay,
+  # since overlays may remap characters in the Latin range.
+  defp do_produce([cp | rest], acc, nil, suppress, han_ordering, history) when cp < 0x0180 do
+    case FastLatin.lookup(cp) do
+      nil ->
+        do_produce_full([cp | rest], acc, nil, suppress, han_ordering, history)
+
+      elements ->
+        do_produce(rest, [elements | acc], nil, suppress, han_ordering, history)
+    end
+  end
+
+  defp do_produce(codepoints, acc, overlay, suppress, han_ordering, history) do
+    do_produce_full(codepoints, acc, overlay, suppress, han_ordering, history)
+  end
+
+  # A prefix mapping is matched before contractions, as TR35 has it.
+  defp do_produce_full(codepoints, acc, overlay, suppress, han_ordering, history) do
+    case context_match(codepoints, overlay, history) do
+      {matched, elements, remaining} ->
+        history = remember(history, matched, overlay)
+        do_produce(remaining, [elements | acc], overlay, suppress, han_ordering, history)
+
+      nil ->
+        produce_unconditional(codepoints, acc, overlay, suppress, han_ordering, history)
+    end
+  end
+
+  defp produce_unconditional(
+         [cp | rest] = codepoints,
+         acc,
+         overlay,
+         suppress,
+         han_ordering,
+         history
+       ) do
     # When a codepoint is in the suppress list, skip contraction
     # lookup and look up only the single codepoint.
     if suppress != [] and cp in suppress do
-      case Table.lookup(cp) do
-        {:ok, elements} ->
-          do_produce(rest, [elements | acc], overlay, suppress, han_ordering)
-
-        :unmapped ->
-          elements = resolve_unmapped(cp, han_ordering)
-          do_produce(rest, [elements | acc], overlay, suppress, han_ordering)
-      end
+      elements = suppressed_elements(cp, han_ordering)
+      history = remember(history, [cp], overlay)
+      do_produce(rest, [elements | acc], overlay, suppress, han_ordering, history)
     else
       case match_with_tailoring(codepoints, overlay) do
         {matched, elements, remaining} when is_list(elements) ->
-          {final_elements, final_remaining} =
+          {final_elements, final_remaining, consumed} =
             try_discontiguous_match(matched, elements, remaining)
 
-          do_produce(final_remaining, [final_elements | acc], overlay, suppress, han_ordering)
+          history = remember(history, consumed, overlay)
+
+          do_produce(
+            final_remaining,
+            [final_elements | acc],
+            overlay,
+            suppress,
+            han_ordering,
+            history
+          )
 
         {:unmapped, cp, remaining} ->
           elements = resolve_unmapped(cp, han_ordering)
 
-          {final_elements, final_remaining} =
+          {final_elements, final_remaining, consumed} =
             try_discontiguous_match([cp], elements, remaining)
 
-          do_produce(final_remaining, [final_elements | acc], overlay, suppress, han_ordering)
+          history = remember(history, consumed, overlay)
+
+          do_produce(
+            final_remaining,
+            [final_elements | acc],
+            overlay,
+            suppress,
+            han_ordering,
+            history
+          )
 
         :done ->
-          Enum.reverse(acc) |> List.flatten()
+          acc
+          |> Enum.reverse()
+          |> List.flatten()
       end
     end
   end
 
+  defp suppressed_elements(cp, han_ordering) do
+    case Table.lookup(cp) do
+      {:ok, elements} -> elements
+      :unmapped -> resolve_unmapped(cp, han_ordering)
+    end
+  end
+
+  # Returns the elements, the remaining code points, and the code points
+  # consumed, in order, the matched ones and any combining marks the
+  # discontiguous match took.
+  defp try_discontiguous_match(matched_cps, elements, []) do
+    {elements, [], matched_cps}
+  end
+
   defp try_discontiguous_match(matched_cps, elements, remaining) do
-    case remaining do
-      [] ->
-        {elements, remaining}
+    case collect_combining(remaining, []) do
+      {[], _rest} ->
+        {elements, remaining, matched_cps}
 
-      _ ->
-        {combiners, rest} = collect_combining(remaining, [])
+      {combiners, rest} ->
+        {new_elements, consumed, unconsumed} =
+          extend_with_combiners(matched_cps, elements, combiners)
 
-        if combiners == [] do
-          {elements, remaining}
-        else
-          {new_elements, _consumed, unconsumed} =
-            extend_with_combiners(matched_cps, elements, combiners)
-
-          new_remaining = unconsumed ++ rest
-          {new_elements, new_remaining}
-        end
+        {new_elements, unconsumed ++ rest, consumed}
     end
   end
 
@@ -691,7 +787,7 @@ defmodule Localize.Collation do
   defp collect_combining([], acc), do: {Enum.reverse(acc), []}
 
   defp extend_with_combiners(base_cps, base_elements, combiners) do
-    {final_elements, consumed_set, _last_ccc, _current_base} =
+    {final_elements, consumed_set, _last_ccc, final_base} =
       Enum.reduce(combiners, {base_elements, MapSet.new(), 0, base_cps}, fn
         {cp, ccc}, {elems, consumed, last_ccc, current_base} ->
           if ccc > 0 and (last_ccc == 0 or ccc > last_ccc) do
@@ -705,7 +801,7 @@ defmodule Localize.Collation do
       Enum.reject(combiners, fn {cp, _ccc} -> MapSet.member?(consumed_set, cp) end)
       |> Enum.map(fn {cp, _ccc} -> cp end)
 
-    {final_elements, consumed_set, unconsumed}
+    {final_elements, final_base, unconsumed}
   end
 
   defp extend_with_combiner(candidate, cp, ccc, elements, consumed, current_base) do
@@ -724,20 +820,35 @@ defmodule Localize.Collation do
 
   # Numeric collation reads the tailoring as the standard path does.
   defp produce_with_numeric(codepoints, options) do
-    pairs = collect_ce_pairs(codepoints, [], tailoring_lookup(options), options.han_ordering)
+    pairs = collect_ce_pairs(codepoints, [], tailoring_lookup(options), options.han_ordering, [])
     Localize.Collation.Numeric.process_elements(pairs)
   end
 
-  defp collect_ce_pairs([], acc, _tailoring, _han_ordering), do: Enum.reverse(acc)
+  defp collect_ce_pairs([], acc, _tailoring, _han_ordering, _history) do
+    Enum.reverse(acc)
+  end
 
-  defp collect_ce_pairs(codepoints, acc, tailoring, han_ordering) do
+  defp collect_ce_pairs(codepoints, acc, tailoring, han_ordering, history) do
+    case context_match(codepoints, tailoring, history) do
+      {matched, elements, remaining} ->
+        history = remember(history, matched, tailoring)
+        collect_ce_pairs(remaining, [{matched, elements} | acc], tailoring, han_ordering, history)
+
+      nil ->
+        collect_unconditional_pairs(codepoints, acc, tailoring, han_ordering, history)
+    end
+  end
+
+  defp collect_unconditional_pairs(codepoints, acc, tailoring, han_ordering, history) do
     case match_with_tailoring(codepoints, tailoring) do
       {matched, elements, remaining} when is_list(elements) ->
-        collect_ce_pairs(remaining, [{matched, elements} | acc], tailoring, han_ordering)
+        history = remember(history, matched, tailoring)
+        collect_ce_pairs(remaining, [{matched, elements} | acc], tailoring, han_ordering, history)
 
       {:unmapped, cp, remaining} ->
         elements = resolve_unmapped(cp, han_ordering)
-        collect_ce_pairs(remaining, [{[cp], elements} | acc], tailoring, han_ordering)
+        history = remember(history, [cp], tailoring)
+        collect_ce_pairs(remaining, [{[cp], elements} | acc], tailoring, han_ordering, history)
 
       :done ->
         Enum.reverse(acc)
@@ -869,6 +980,7 @@ defmodule Localize.Collation do
         |> Map.put(:type, type)
         |> Map.put(:tailoring, tailoring_overlay)
         |> Map.put(:contractions, Tailoring.contraction_lengths(tag, type, resolved_extra.prefer))
+        |> Map.put(:contexts, Tailoring.contexts(tag, type, resolved_extra.prefer))
         |> Map.put(:han_ordering, han_ordering_for(type))
 
       reorder_mapping =

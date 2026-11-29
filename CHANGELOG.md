@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A quaternary relation (`<<<<`) gives a tailored quaternary weight, so `ja` orders あ and ア equal at its own strength and apart at `strength: :quaternary`, which now writes a quaternary level under either `:alternate`.
 
+* Collation tailorings apply TR35 prefix relations (`p|x`, Context Before), so in `ja` the length mark ー sorts as the vowel of the kana before it and ゝゞヽヾ as that kana repeated.
+
 * `Localize.Gettext.Migration` takes a catalogue's plural categories from its own language whatever locales are supported: French catalogues in an application configured for `en` alone took English rules.
 
 * `Localize.Territory.Subdivision.display_name/2` and `subdivision_names_for/1` write names in a loaded locale that is not supported, as the other display functions do.

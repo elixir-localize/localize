@@ -4,7 +4,7 @@
 
 TR35 Collation, *Context-Sensitive Mappings* and *Context Before*: a relation `p|x` maps `x` to its tailored position only where `x` follows `p` in text already consumed. The mapping of `p` is unchanged, and the prefix matches characters a contraction consumed. Matching takes the longest prefix first; where a prefix matches but none of its strings does, it falls back to the next-longest prefix and finally to the mappings with no prefix. Prefixes are matched before contractions (`ぐ|ゞ`), and prefix matching is contiguous.
 
-Localize supports none of it. The tailoring parser reads `ぁ|ー` as a three-character contraction that no text contains, so `ja`'s 121 rule lines with prefixes (the length mark ー after each vowel and the iteration marks ゝゞヽヾ) and `ko`'s change nothing. The root's four prefix mappings, `L|·` and `l|·` for the middle dot and the Greek ano teleia, are parsed from `FractionalUCA.txt` and dropped by the generator of `priv/localize/collation_table.etf`.
+Localize supported none of it. The tailoring parser read `ぁ|ー` as a three-character contraction that no text contains, so `ja`'s 121 rule lines with prefixes (the length mark ー after each vowel and the iteration marks ゝゞヽヾ, 633 relations once starred ones are expanded) changed nothing. `ja` is the only CLDR 49 tailoring with prefixes. The root's four prefix mappings, `L|·` and `l|·` for the middle dot and the Greek ano teleia, are parsed from `FractionalUCA.txt` and dropped by the generator of `priv/localize/collation_table.etf`.
 
 ## Design
 
@@ -16,7 +16,7 @@ Localize supports none of it. The tailoring parser reads `ぁ|ー` as a three-ch
 
 * **Producing elements.** Element production carries the codepoints already consumed, bounded by the longest prefix. Before contraction matching, the first context entry whose prefix ends the history and whose string starts the remaining text wins; otherwise matching is as before. The numeric path does the same.
 
-* **The oracle** is ICU, through the NIF, which implements TR35's prefix matching.
+* **The oracle** is ICU 79, through a C++ harness: the NIF never runs a tailored collation, so it cannot check one.
 
 ## The quaternary operator, found on the way
 
@@ -34,6 +34,6 @@ TR35 *Orderings*: `<<<<` makes a string sort after its position "as a quaternary
 
 * [x] **Quaternary relations and the rule tokenizer** — `Localize.Collation.Tailoring.Rules` reads TR35's rule syntax (quoting, starred ranges, `=*`, `<<<<`, prefixes and extensions), the data pipeline undoes every ICU escape, tailored elements carry quaternary steps, and the quaternary level is written under both alternate settings. Against ICU 79 every tailoring agrees as well or better, `ja` from 849 differing adjacent pairs of 1099 to 56, all of them prefixes; `ur` reads 60 rules it dropped, which meet the weight collisions in `TODO.md`. 2026-11-29.
 
-* [ ] **Tailoring prefixes** — the parser, the contexts table, the `Options` field and the production loop; `ja`'s length and iteration marks and `ko`'s prefixes ordered as ICU orders them.
+* [x] **Tailoring prefixes** — prefix relations go to a contexts table cached with the tailoring and carried in `Options`' `:contexts`; element production, the numeric path included, keeps the consumed code points (combining marks a discontiguous match took among them) and matches the longest prefix first, before contractions. A sweep of every kana alone and before each length mark, iteration mark and vowel (2551 adjacent pairs) against ICU 79 went from 331, 627, 2085 and 1127 differing pairs at strengths 1 to 4 to 0, 0, 24 and 24; the 24 are the tertiary collision in `TODO.md` (`&[before 3]か<<<か|ゝ` lands on か's own weight). The rule-string sweep's 56 `ja` differences are gone, and no other tailoring changed. 2026-11-29.
 
 * [ ] **Root prefixes** — the generator keeps the four context mappings in `collation_table.etf`, the table loads them, and the fast Latin path keeps the history; `L·` sorts as ICU sorts it. The regenerated file must be byte-identical apart from the contexts.

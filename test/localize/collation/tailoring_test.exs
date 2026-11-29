@@ -354,4 +354,54 @@ defmodule Localize.Collation.TailoringTest do
       assert Localize.Collation.sort(["K'", "ĸ", "q", "K"], locale: "kl") == ["K", "q", "ĸ", "K'"]
     end
   end
+
+  # TR35 Context Before. The expected values are ICU 79's.
+  describe "prefix relations" do
+    test "the length mark sorts as the vowel of the kana before it" do
+      for {with_mark, with_vowel} <- [{"かー", "かあ"}, {"きー", "きい"}, {"ｶー", "ｶｱ"}] do
+        assert Localize.Collation.compare(with_mark, with_vowel, locale: "ja", strength: :primary) ==
+                 :eq
+      end
+    end
+
+    test "a length mark with no kana before it keeps its own weight" do
+      assert Localize.Collation.compare("ー", "あー", locale: "ja", strength: :primary) == :lt
+    end
+
+    test "an iteration mark sorts as the kana before it" do
+      for {iterated, repeated} <- [{"かゝ", "かか"}, {"かゞ", "かが"}, {"ぐゞ", "ぐぐ"}] do
+        assert Localize.Collation.compare(iterated, repeated, locale: "ja", strength: :primary) ==
+                 :eq
+      end
+    end
+
+    test "a voiced iteration mark differs at the secondary level" do
+      assert Localize.Collation.compare("かゝ", "かゞ", locale: "ja", strength: :secondary) == :lt
+      assert Localize.Collation.compare("きゝ", "きぎ", locale: "ja", strength: :secondary) == :lt
+      assert Localize.Collation.compare("きゞ", "きぎ", locale: "ja", strength: :secondary) == :eq
+    end
+
+    test "a prefix relation at the quaternary level" do
+      for {hiragana, katakana} <- [{"かー", "カー"}, {"ぐゞ", "グヾ"}] do
+        assert Localize.Collation.compare(hiragana, katakana, locale: "ja") == :eq
+
+        assert Localize.Collation.compare(hiragana, katakana, locale: "ja", strength: :quaternary) ==
+                 :lt
+      end
+    end
+
+    test "numeric collation reads prefixes too" do
+      assert Localize.Collation.compare("かー2", "かあ10",
+               locale: "ja",
+               strength: :primary,
+               numeric: true
+             ) == :lt
+
+      assert Localize.Collation.compare("かー10", "かあ10",
+               locale: "ja",
+               strength: :primary,
+               numeric: true
+             ) == :eq
+    end
+  end
 end

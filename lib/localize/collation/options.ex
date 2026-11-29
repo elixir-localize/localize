@@ -23,6 +23,7 @@ defmodule Localize.Collation.Options do
             prefer: :standard,
             tailoring: nil,
             contractions: nil,
+            contexts: nil,
             reorder_mapping: nil,
             han_ordering: :implicit,
             backend: :elixir
@@ -60,6 +61,7 @@ defmodule Localize.Collation.Options do
           prefer: :standard | :short,
           tailoring: map() | nil,
           contractions: map() | nil,
+          contexts: {pos_integer(), map()} | nil,
           reorder_mapping: (non_neg_integer() -> non_neg_integer()) | nil,
           han_ordering: :implicit | :radical_stroke,
           backend: backend()
@@ -316,6 +318,7 @@ defmodule Localize.Collation.Options do
       end
 
     contractions = Localize.Collation.Tailoring.contraction_lengths(language_tag, type, :standard)
+    contexts = Localize.Collation.Tailoring.contexts(language_tag, type, :standard)
 
     options =
       new()
@@ -324,6 +327,7 @@ defmodule Localize.Collation.Options do
       |> struct(u_options)
       |> Map.put(:tailoring, tailoring_overlay)
       |> Map.put(:contractions, contractions)
+      |> Map.put(:contexts, contexts)
 
     Map.put(
       options,

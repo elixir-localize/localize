@@ -151,8 +151,11 @@ defmodule Localize.Collation.Tailoring do
 
   def get_tailoring(%Localize.LanguageTag{} = language_tag, type, prefer) when prefer in @forms do
     case cached_tailoring(language_tag, type, prefer) do
-      {overlay, option_overrides, _contractions, _reorder_mapping} -> {overlay, option_overrides}
-      nil -> nil
+      {overlay, option_overrides, _contractions, _reorder_mapping, _contexts} ->
+        {overlay, option_overrides}
+
+      nil ->
+        nil
     end
   end
 
@@ -175,7 +178,7 @@ defmodule Localize.Collation.Tailoring do
   def contraction_lengths(%Localize.LanguageTag{} = language_tag, type, prefer)
       when prefer in @forms do
     case cached_tailoring(language_tag, type, prefer) do
-      {_overlay, _option_overrides, contractions, _reorder_mapping} -> contractions
+      {_overlay, _option_overrides, contractions, _reorder_mapping, _contexts} -> contractions
       nil -> nil
     end
   end
@@ -191,12 +194,30 @@ defmodule Localize.Collation.Tailoring do
   def reorder_mapping(%Localize.LanguageTag{} = language_tag, type, prefer)
       when prefer in @forms do
     case cached_tailoring(language_tag, type, prefer) do
-      {_overlay, _option_overrides, _contractions, reorder_mapping} -> reorder_mapping
+      {_overlay, _option_overrides, _contractions, reorder_mapping, _contexts} -> reorder_mapping
       nil -> nil
     end
   end
 
   def reorder_mapping(_language_tag, _type, _prefer) do
+    nil
+  end
+
+  @doc false
+  # The tailoring's prefix mappings (TR35 "Context Before"), built once with
+  # it: `{longest_prefix, table}`, where `table` maps the first code point
+  # of a mapping's string to `{reversed_prefix, string, elements}` entries,
+  # longest prefix first. `nil` when the tailoring has none, or there is no
+  # tailoring.
+  @spec contexts(Localize.LanguageTag.t(), atom(), atom()) :: {pos_integer(), map()} | nil
+  def contexts(%Localize.LanguageTag{} = language_tag, type, prefer) when prefer in @forms do
+    case cached_tailoring(language_tag, type, prefer) do
+      {_overlay, _option_overrides, _contractions, _reorder_mapping, contexts} -> contexts
+      nil -> nil
+    end
+  end
+
+  def contexts(_language_tag, _type, _prefer) do
     nil
   end
 
@@ -235,11 +256,11 @@ defmodule Localize.Collation.Tailoring do
     result
   end
 
-  defp with_contraction_index({overlay, option_overrides}) do
+  defp with_contraction_index({overlay, option_overrides, contexts}) do
     reorder = Keyword.get(option_overrides, :reorder, [])
 
     {overlay, option_overrides, Table.contraction_index(overlay),
-     Localize.Collation.Reorder.build_mapping(reorder)}
+     Localize.Collation.Reorder.build_mapping(reorder), contexts}
   end
 
   # The data is keyed by the CLDR locale a tailoring file is for, and holds
@@ -389,12 +410,53 @@ defmodule Localize.Collation.Tailoring do
     option_overrides =
       Enum.map(option_ops, fn {:option, key, value} -> {key, value} end)
 
-    overlay =
+    {contexts, overlay} =
       ordering_ops
       |> apply_operations()
       |> encode_positions()
+      |> Map.split_with(&context_entry?/1)
 
-    {overlay, option_overrides}
+    {overlay, option_overrides, context_table(contexts)}
+  end
+
+  defp context_entry?({{:context, _prefix, _string}, _elements}) do
+    true
+  end
+
+  defp context_entry?(_entry) do
+    false
+  end
+
+  # The prefix mappings by the first code point of their string, each with
+  # its prefix reversed so that it is matched against the reversed history
+  # of consumed code points, longest prefix first and then longest string,
+  # beside the length of the longest prefix, which bounds the history.
+  # `nil` when there are none.
+  defp context_table(contexts) when map_size(contexts) == 0 do
+    nil
+  end
+
+  defp context_table(contexts) do
+    entries =
+      for {{:context, prefix, [first | _rest] = string}, elements} <- contexts do
+        {first, {Enum.reverse(prefix), string, elements}}
+      end
+
+    table =
+      entries
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Map.new(fn {first, mappings} -> {first, Enum.sort_by(mappings, &context_order/1)} end)
+
+    longest_prefix =
+      entries
+      |> Enum.map(fn {_first, {prefix, _string, _elements}} -> length(prefix) end)
+      |> Enum.max()
+
+    {longest_prefix, table}
+  end
+
+  defp context_order({prefix, string, _elements}) do
+    {-length(prefix), -length(string)}
   end
 
   # CLDR collation rule dispatch: one branch per [option] directive
@@ -606,23 +668,31 @@ defmodule Localize.Collation.Tailoring do
 
   # A relation with a prefix (TR35 "Context Before") is placed as any
   # relation is, and the next relation is placed after it, but its mapping
-  # holds only after the prefix, so it is not written to the overlay.
+  # holds only after the prefix, so it is written under a context key that
+  # `build_tailoring/1` moves to the contexts table once positions are
+  # encoded.
   defp apply_operation(
-         {:prefix, _prefix_cps, :identical, _target_cps, _extension_cps},
+         {:prefix, prefix_cps, :identical, target_cps, extension_cps},
          _index,
          overlay,
-         state
+         {:after, anchor_elements, _insertion} = state
        ) do
-    {overlay, state}
+    elements = anchor_elements ++ optional_extension_elements(extension_cps, overlay)
+
+    {Map.put(overlay, {:context, prefix_cps, target_cps}, elements), state}
   end
 
   defp apply_operation(
-         {:prefix, _prefix_cps, level, _target_cps, _extension_cps},
+         {:prefix, prefix_cps, level, target_cps, extension_cps},
          _index,
          overlay,
          {:after, anchor_elements, insertion}
        ) do
-    {overlay, {:after, compute_tailored_elements(anchor_elements, level, insertion), nil}}
+    regular_elements = compute_tailored_elements(anchor_elements, level, insertion)
+    elements = regular_elements ++ optional_extension_elements(extension_cps, overlay)
+
+    {Map.put(overlay, {:context, prefix_cps, target_cps}, elements),
+     {:after, regular_elements, nil}}
   end
 
   defp apply_operation(
@@ -670,6 +740,14 @@ defmodule Localize.Collation.Tailoring do
       nil -> Enum.flat_map(cps, &codepoint_elements(&1, overlay))
       elements -> elements
     end
+  end
+
+  defp optional_extension_elements(nil, _overlay) do
+    []
+  end
+
+  defp optional_extension_elements(cps, overlay) do
+    extension_elements(cps, overlay)
   end
 
   defp codepoint_elements(cp, overlay) do
