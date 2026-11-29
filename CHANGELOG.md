@@ -46,6 +46,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* A subdivision alias in a `-u-rg` or `-u-sd` value is replaced as TR35 asks, so `en-u-rg-fi01` is `en-u-rg-axzzzz` and its region is Åland.
+
 * Collation reordering keeps every weight's place within its script and moves the Han characters with `Hani`, so `kk`, `my`, `zh` and `ja` order as ICU does and `en-u-kr-hani-latn` puts Han first. A shifted tailored element's quaternary weight keeps its sub-weight (`th`).
 
 * Collation finds the rules CLDR gives a locale Localize has no main data for, so `cu`, `aa`, `sgs`, `ssy` and `vo` sort with their own collations rather than the root's.

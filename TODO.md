@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`-u-rg` and `-u-sd` subdivision aliases are not replaced** — TR35 Annex C replaces a subdivision alias in those values by its replacement, appending `zzzz` to a region (`en-u-rg-fi01` ⇒ `en-u-rg-axzzzz`, as ICU 79 does), but `canonical_locale_id` keeps `rg-fi01`. Found 2026-11-29.
-
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
 
 * [ ] **`bo`: a position before the first letter of a reordered script** — `&[before 1]ཀ<།…` places marks just before ཀ, the first Tibetan primary, at ཀ−1 with a sub-weight; ཀ−1 is the previous lead byte's last primary, so `[reorder Tibt]` leaves them with that script (2 of 826 rule-string pairs differ from ICU 79). `FractionalUCA.txt` gives each script a first-primary boundary that ICU tailors after; Localize's dense weights cannot tell "before the first letter" from "after the previous script's last" by the weight alone, so the position needs its own encoding. Found 2026-11-29.
@@ -71,6 +69,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`-u-rg` and `-u-sd` subdivision aliases replaced** — as TR35 Annex C asks, a subdivision alias in an `rg` or `sd` value is replaced, `zzzz` after a region, the first of several (`en-u-rg-fi01` ⇒ `en-u-rg-axzzzz`, `lud` ⇒ `lucl`, as ICU 79). 292 of the 294 alias values agree with ICU; `cn15` and `cz611` name replacements that are not subdivisions, which Localize does not take (`cldr_issues/subdivision-alias-replacements-not-valid.md`). 2026-11-29.
 
 * [x] **Remaining collation differences from ICU 79** — reordering kept only two bytes of a fractional primary, so letters within a lead byte and tailored weights in a gap collapsed (`kk`, `my`), and Han's implicit weights never moved; it now moves whole blocks of root weights, Han and Tangut included, leaving implicit trails alone. A shifted quaternary weight keeps its primary sub-weight (`th`). The `zh` differences are ICU 79's older rules, which leave out the supplementary Han CLDR 49 tailors (U+3135B, U+2016C, U+2A6D9 among them); `bo` is its own item. 2026-11-29.
 

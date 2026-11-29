@@ -524,6 +524,33 @@ defmodule Localize.LanguageTagTest do
       end
     end
 
+    # TR35 Annex C: a subdivision alias in an `rg` or `sd` value is replaced,
+    # with `zzzz` after a region. Expected names from TR35's example and
+    # ICU 79.
+    test "replaces a subdivision alias in -u-rg and -u-sd" do
+      for {locale, expected} <- [
+            {"en-u-rg-fi01", "en-u-rg-axzzzz"},
+            {"en-u-sd-fi01", "en-u-sd-axzzzz"},
+            {"en-u-sd-cn11", "en-u-sd-cnbj"},
+            {"en-u-rg-lud", "en-u-rg-lucl"},
+            {"en-u-sd-usca", "en-u-sd-usca"}
+          ] do
+        {:ok, tag} = LanguageTag.new(locale)
+        assert {locale, tag.canonical_locale_id} == {locale, expected}
+      end
+
+      {:ok, tag} = Localize.validate_locale("en-u-rg-fi01")
+      assert tag.locale.rg == :AX
+      assert Localize.Territory.territory_from_locale(tag) == {:ok, :AX}
+    end
+
+    # CLDR 49 replaces `cn15` and `cz611` by codes that are not subdivisions
+    # (cldr_issues/subdivision-alias-replacements-not-valid.md).
+    test "keeps a subdivision whose alias names no valid subdivision" do
+      {:ok, tag} = LanguageTag.new("en-u-sd-cn15")
+      assert tag.canonical_locale_id == "en-u-sd-cn15"
+    end
+
     test "removes a -u- value true from the canonical name" do
       for {locale, expected} <- [
             {"en-u-nu-thai-ca-buddhist-kk-true", "en-u-ca-buddhist-kk-nu-thai"},

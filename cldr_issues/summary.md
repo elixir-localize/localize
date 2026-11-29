@@ -38,15 +38,17 @@ File two or three at a time, and wait for the maintainers to respond before fili
 
 16. **[generic-formats-and-the-gregorian-calendar.md](generic-formats-and-the-gregorian-calendar.md)** — TR35 says the generic calendar's formats inherit the Gregorian calendar's, and `root.xml` does not make it so. Data or specification.
 
-17. **[compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md)** — TR35's compact-number steps give other results than CLDR's test data (generated from ICU): "1000K" where it has "1M". Specification.
+17. **[subdivision-alias-replacements-not-valid.md](subdivision-alias-replacements-not-valid.md)** — `cn15` and `cz611` are replaced by `cnmn` and `cz663`, which are not subdivisions; `cnnm` and `cz631` are meant. Data.
 
-18. **[rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md)** — TR35's rule for RBNF's optional text omits it where CLDR's test data writes it: Afrikaans 1100 is "elf honderd nul". Specification.
+18. **[compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md)** — TR35's compact-number steps give other results than CLDR's test data (generated from ICU): "1000K" where it has "1M". Specification.
 
-19. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
+19. **[rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md)** — TR35's rule for RBNF's optional text omits it where CLDR's test data writes it: Afrikaans 1100 is "elf honderd nul". Specification.
 
-20. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
+20. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
 
-21. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
+21. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
+
+22. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
 
 ## Filed
 

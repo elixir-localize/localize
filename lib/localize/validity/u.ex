@@ -260,14 +260,14 @@ defmodule Localize.Validity.U do
 
   defp valid("rg", value) do
     case Localize.Validity.Subdivision.validate(value) do
-      {:ok, subdivision, _status} -> {:ok, subdivision}
+      {:ok, subdivision, _status} -> {:ok, rg_value(subdivision_replacement(subdivision))}
       other -> other
     end
   end
 
   defp valid("sd", value) do
     case Localize.Validity.Subdivision.validate(value) do
-      {:ok, subdivision, _status} -> {:ok, subdivision}
+      {:ok, subdivision, _status} -> {:ok, sd_value(subdivision_replacement(subdivision))}
       other -> other
     end
   end
@@ -319,6 +319,53 @@ defmodule Localize.Validity.U do
 
   defp valid(key, _value) do
     {:error, invalid_key_error(key)}
+  end
+
+  # TR35 Annex C replaces a subdivision alias in an `rg` or `sd` value by
+  # its replacement, "where the replacement value is a two-letter region
+  # code, also append zzzz": `en-u-rg-fi01` is `en-u-rg-axzzzz`. Of several
+  # replacements the first is taken, as ICU takes it (`lud` is `lucl`).
+  defp subdivision_replacement(subdivision) do
+    aliases = Localize.SupplementalData.aliases()[:subdivision] || %{}
+
+    case Map.get(aliases, Atom.to_string(subdivision)) do
+      nil -> {:subdivision, subdivision}
+      replacement -> replacement_value(replacement, subdivision)
+    end
+  end
+
+  defp replacement_value([first | _rest], subdivision) do
+    replacement_value(first, subdivision)
+  end
+
+  defp replacement_value(region, _subdivision) when is_atom(region) do
+    {:region, region}
+  end
+
+  defp replacement_value(replacement, subdivision) when is_binary(replacement) do
+    case Localize.Validity.Subdivision.validate(replacement) do
+      {:ok, replacement_subdivision, _status} -> {:subdivision, replacement_subdivision}
+      {:error, _replacement} -> {:subdivision, subdivision}
+    end
+  end
+
+  # An `rg` value holds a region as its atom, which encodes with `zzzz`.
+  defp rg_value({:region, region}), do: region
+  defp rg_value({:subdivision, subdivision}), do: subdivision
+
+  # An `sd` value is always a subdivision id; a region's is the region and
+  # `zzzz`, which the validity data holds.
+  defp sd_value({:subdivision, subdivision}) do
+    subdivision
+  end
+
+  defp sd_value({:region, region}) do
+    region_subdivision = String.downcase(Atom.to_string(region)) <> @region_subtag_filler
+
+    case Localize.Validity.Subdivision.validate(region_subdivision) do
+      {:ok, subdivision, _status} -> subdivision
+      {:error, _code} -> region
+    end
   end
 
   defp get_value(values_map, "cu", value) do
