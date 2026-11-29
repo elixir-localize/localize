@@ -498,6 +498,48 @@ defmodule Localize.LanguageTagTest do
       assert "alalc97" in canonical.language_variants
     end
 
+    # TR35 Annex C: "Use the bcp47 data to replace keys, types, tfields,
+    # and tvalues by their canonical forms", and "Remove any uvalue (aka
+    # type) equal to 'true'". Expected names from TR35's examples and
+    # ICU 79's UTS #35 canonicalization.
+    test "replaces a -u- type alias by its type" do
+      for {locale, expected} <- [
+            {"en-u-ms-imperial", "en-u-ms-uksystem"},
+            {"en-u-ks-primary", "en-u-ks-level1"},
+            {"en-u-ca-ethiopic-amete-alem", "en-u-ca-ethioaa"},
+            {"en-u-kb-yes", "en-u-kb"}
+          ] do
+        {:ok, tag} = LanguageTag.new(locale)
+        assert {locale, tag.canonical_locale_id} == {locale, expected}
+      end
+
+      {:ok, alias_tag} = Localize.validate_locale("en-u-ms-imperial")
+      {:ok, type_tag} = Localize.validate_locale("en-u-ms-uksystem")
+      assert alias_tag.locale == type_tag.locale
+    end
+
+    test "refuses a -u- type alias that is not a well-formed type" do
+      for locale <- ["en-u-ca-gregorian", "en-u-co-phonebook", "en-u-kn-no"] do
+        assert {:error, _exception} = LanguageTag.new(locale)
+      end
+    end
+
+    test "removes a -u- value true from the canonical name" do
+      for {locale, expected} <- [
+            {"en-u-nu-thai-ca-buddhist-kk-true", "en-u-ca-buddhist-kk-nu-thai"},
+            {"en-u-kn-true", "en-u-kn"},
+            {"en-u-kn", "en-u-kn"},
+            {"en-u-kn-false", "en-u-kn-false"},
+            {"en-US-POSIX-u-kn-true", "en-US-u-kn-va-posix"}
+          ] do
+        {:ok, tag} = LanguageTag.new(locale)
+        assert {locale, tag.canonical_locale_id} == {locale, expected}
+      end
+
+      {:ok, tag} = Localize.validate_locale("en-u-kn-true")
+      assert tag.locale.kn == :yes
+    end
+
     # TR35 Legacy Variants: `en_US_POSIX` is `en-US-u-va-posix`.
     test "converts the legacy POSIX variant to -u-va-posix" do
       for locale <- ["en-US-POSIX", "en_US_POSIX", "en-us-posix"] do

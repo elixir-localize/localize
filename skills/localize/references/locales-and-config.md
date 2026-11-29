@@ -162,9 +162,11 @@ Localize.Territory.territory_from_locale("en-GB")
 Localize.Territory.territory_from_locale("en-u-rg-dezzzz")         # region-override key
 #=> {:ok, :DE}
 Localize.Unit.measurement_system_for_territory(:US)                # also :temperature, :paper_size categories
-#=> :us
+#=> {:ok, :us}
 Localize.Unit.measurement_system_for_territory(:DE)
-#=> :metric
+#=> {:ok, :metric}
+Localize.Unit.measurement_system_from_locale("en-u-ms-metric")      # honours -u-mu, -u-ms and -u-rg
+#=> {:ok, :metric}
 Localize.Calendar.first_day_for_territory(:DE)                     # ISO day number: 1 = Monday
 #=> 1
 Localize.Calendar.first_day_for_territory(:US)

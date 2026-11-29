@@ -192,12 +192,23 @@ defmodule Localize.LanguageTag.U do
   def to_string(%__MODULE__{} = u_extension) do
     u_extension
     |> encode()
-    |> Enum.map_join("-", fn {k, v} -> "#{k}-#{v}" end)
+    |> Enum.map_join("-", &format_keyword/1)
   end
 
   @doc false
   def to_string(locale) when locale == %{} do
     ""
+  end
+
+  # TR35 Annex C canonicalizes the syntax: "Remove any uvalue (aka type)
+  # equal to 'true'", so `-u-kn-true` is written `-u-kn`. A `-t-` value
+  # keeps it.
+  defp format_keyword({key, "true"}) do
+    key
+  end
+
+  defp format_keyword({key, value}) do
+    "#{key}-#{value}"
   end
 
   defimpl String.Chars do

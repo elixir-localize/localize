@@ -191,6 +191,27 @@ defmodule Localize.Validity.U do
     end
   end
 
+  # TR35 Annex C replaces a type alias by its type, "the matches are in the
+  # `alias` attribute value": `en-u-ms-imperial` is `en-u-ms-uksystem`. A
+  # type decodes to its alias, so an alias decodes to itself and encodes as
+  # the type. A multi-subtag alias is stored underscored, as `ca` values
+  # are read (`ethiopic-amete-alem`).
+  for {key, values} <- @validity_data,
+      key in (@process_keys -- ["tz"]),
+      aliases =
+        for(
+          {_type, type_alias} <- values,
+          alias_name <- List.wrap(type_alias),
+          is_binary(alias_name),
+          into: %{},
+          do: {alias_name, type_alias |> List.wrap() |> hd()}
+        ),
+      aliases != %{} do
+    defp valid(unquote(key), value) when is_map_key(unquote(Macro.escape(aliases)), value) do
+      {:ok, Map.fetch!(unquote(Macro.escape(aliases)), value)}
+    end
+  end
+
   # Guarded on the value being a known id so that an unknown one falls through
   # to the error clause below rather than failing the `case`.
   defp valid("tz", value) when is_map_key(@tz_values, value) do

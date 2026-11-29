@@ -4,11 +4,9 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`-u-` type aliases are refused, not canonicalized** — TR35 Annex C replaces a type alias with its type (`en-u-ms-imperial` ⇒ `en-u-ms-uksystem`), but `validate_locale/1` refuses `ms-imperial`, `ca-gregorian` and `co-phonebook`; `Localize.Validity.U` reads `bcp47`'s `alias` attribute only as the decoded value. Found 2026-11-29.
+* [ ] **`-u-rg` and `-u-sd` subdivision aliases are not replaced** — TR35 Annex C replaces a subdivision alias in those values by its replacement, appending `zzzz` to a region (`en-u-rg-fi01` ⇒ `en-u-rg-axzzzz`, as ICU 79 does), but `canonical_locale_id` keeps `rg-fi01`. Found 2026-11-29.
 
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
-
-* [ ] **A `-u-` value `true` stays in the canonical name** — TR35 Canonical Unicode Locale Identifiers removes any `ufield` value "true", so `en-US-POSIX-u-kn-true` is `en-US-u-kn-va-posix`, but `canonical_locale_id` is `en-US-u-kn-true-va-posix`. Found 2026-11-29.
 
 * [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa), and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
 
@@ -77,6 +75,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`-u-` type aliases and `true` values canonicalized** — `Localize.Validity.U` reads a well-formed `bcp47` type alias as its type (`en-u-ms-imperial` ⇒ `en-u-ms-uksystem`, `ks-primary`, `kb-yes`, `ca-ethiopic-amete-alem`), and `LanguageTag.U.to_string/1` drops a value `true` (`en-u-kn-true` ⇒ `en-u-kn`), as TR35 Annex C asks; `U.encode/1` still gives `{"kn", "true"}`. 423 tags over every key and type agree with ICU 79's canonicalization (41 differed). 2026-11-29.
 
 * [x] **`measurement_system_for_territory/2` returns `{:ok, _}`** — a breaking change in 1.12 (user), with its territory validated by `Localize.validate_territory/1`. Callers to update when they move to 1.12: `localize_number_inputs` (briefed), `localize_playground`'s `units_live.ex` and `unity`'s `interpreter.ex`. 2026-11-29.
 
