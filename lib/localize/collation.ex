@@ -908,68 +908,10 @@ defmodule Localize.Collation do
     end
   end
 
+  # The one construction `Options.from_locale/1` shares.
   defp options_from_language_tag(%Localize.LanguageTag{} = tag, extra_options) do
-    alias Localize.Collation.Tailoring
-    alias Localize.Collation.Tailoring.LocaleDefaults
-
-    u_options = Options.u_options(tag.locale)
-
-    # The options the caller gave, with the shorthands (`casing:`,
-    # `ignore_accents:`, `ignore_case:`, `ignore_punctuation:`) resolved to
-    # the fields they set. They take precedence over the locale's `-u-`
-    # keywords and its tailoring's settings, as the guide says, whatever
-    # their value: `strength: :tertiary` overrides `-u-ks-level2`.
-    with {:ok, explicit} <- Options.explicit(extra_options) do
-      defaults = Options.new()
-
-      type =
-        Keyword.get(explicit, :type) ||
-          Keyword.get(u_options, :type) ||
-          LocaleDefaults.default_type(tag)
-
-      prefer = Keyword.get(explicit, :prefer, defaults.prefer)
-
-      # The tailoring is the tag's CLDR locale's — `fr-CA` carries
-      # `[backwards 2]` where plain `fr` has no tailoring — or the first
-      # on its collation chain, in the preferred form.
-      {tailoring_overlay, tailoring_option_overrides} =
-        case Tailoring.get_tailoring(tag, type, prefer) do
-          {overlay, overrides} -> {overlay, overrides}
-          nil -> {nil, []}
-        end
-
-      # A tailoring's overlay is keyed by NFD strings, so input is always
-      # decomposed when there is one, whatever the options say.
-      normalization =
-        if tailoring_overlay != nil, do: [normalization: true], else: []
-
-      options =
-        defaults
-        |> struct(tailoring_option_overrides)
-        |> struct(u_options)
-        |> struct(explicit)
-        |> struct(normalization)
-        |> Map.put(:type, type)
-        |> Map.put(:tailoring, tailoring_overlay)
-        |> Map.put(:contractions, Tailoring.contraction_lengths(tag, type, prefer))
-        |> Map.put(:contexts, Tailoring.contexts(tag, type, prefer))
-        |> Map.put(:han_ordering, han_ordering_for(type))
-
-      reorder_mapping =
-        Options.resolve_reorder_mapping(options.reorder, tailoring_option_overrides, fn ->
-          Tailoring.reorder_mapping(tag, type, prefer)
-        end)
-
-      {:ok, Map.put(options, :reorder_mapping, reorder_mapping)}
-    end
+    Options.from_language_tag(tag, extra_options)
   end
-
-  # Radical-stroke ordering for Han characters applies only when the
-  # collation type specifically requests it. CLDR's root collation and
-  # all other tailored locales use UCA implicit weights (codepoint
-  # order) for Han, matching the reference behaviour.
-  defp han_ordering_for(:unihan), do: :radical_stroke
-  defp han_ordering_for(_type), do: :implicit
 
   defp use_nif?(%Options{backend: :nif} = options) do
     Nif.available?() and Options.nif_compatible?(options)

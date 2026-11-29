@@ -4,13 +4,15 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **`measurement_system_for_territory/2` returns a bare atom** — it answers `:us` where the convention is `{:ok, :us}`, beside an `{:error, exception}`; changing it breaks callers (`localize_number_inputs` among them), so it needs the user's decision: change it in 1.12 as a breaking change, or leave it. Found 2026-11-29.
+
+* [ ] **`-u-` type aliases are refused, not canonicalized** — TR35 Annex C replaces a type alias with its type (`en-u-ms-imperial` ⇒ `en-u-ms-uksystem`), but `validate_locale/1` refuses `ms-imperial`, `ca-gregorian` and `co-phonebook`; `Localize.Validity.U` reads `bcp47`'s `alias` attribute only as the decoded value. Found 2026-11-29.
+
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
 
 * [ ] **A `-u-` value `true` stays in the canonical name** — TR35 Canonical Unicode Locale Identifiers removes any `ufield` value "true", so `en-US-POSIX-u-kn-true` is `en-US-u-kn-va-posix`, but `canonical_locale_id` is `en-US-u-kn-true-va-posix`. Found 2026-11-29.
 
 * [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa), and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
-
-* [ ] **A locale's measurement system, honouring `-u-ms` and `-u-rg`** — a public `Localize.Unit.measurement_system_from_locale/2` (`:default`, `:temperature`, `:paper_size`), asked for by `localize_number_inputs`, whose `Unit.measurement_system/1` reads the tag's territory, so `en-u-ms-metric` and `en-u-rg-gbzzzz` are `:us`. The logic is private in `Localize.Unit.Preference`. Settle one vocabulary (`measurement_system_for_territory/2` returns `:us` and `:uk`, the `-u-ms` values are `:ussystem` and `:uksystem`), and that function's bare-atom success where the convention is `{:ok, _}`. Found 2026-11-29.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
@@ -77,6 +79,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`Options.from_locale/1` and the keyword path share one construction** — `Options.from_language_tag/2` builds the options for both, so `from_locale/1` now forces normalization with a tailoring and takes the type and Han ordering; 46 of 130 tailored locale settings gave other sort keys through `from_locale/1`, and none does. Reported by the localize_web session. 2026-11-29.
+
+* [x] **A locale's measurement system, honouring `-u-mu`, `-u-ms` and `-u-rg`** — `Localize.Unit.measurement_system_from_locale/2` (`:default`, `:temperature`, `:paper_size`) returns `{:ok, :metric | :us | :uk}` or a paper size, in TR35's order; the vocabulary is the canonical `:metric`, `:us`, `:uk`, `-u-ms` values mapped by `validate_measurement_system/1`. Against ICU 79's `ulocdata` 719 of 747 locales agree, the 28 others all `-u-ms`, which ICU ignores and TR35 has override the region. 2026-11-29.
 
 * [x] **Explicit collation options take precedence over the locale** — the options a caller gives, shorthands resolved by `Options.explicit/1`, are laid over the `-u-` keywords and the tailoring's settings by key, so `strength: :tertiary` overrides `-u-ks-level2` and `type:` overrides `-u-co`, as the guide says; a tailoring still forces normalization. Against ICU 79 given the locale with the keyword replaced, 16 cases agree on 70 adjacent pairs at strengths 3 and 4 (1 to 27 differed). 2026-11-29.
 

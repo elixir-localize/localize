@@ -92,6 +92,7 @@ Two areas are explicitly out of scope:
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Measurement system per territory | Implemented | `Localize.validate_measurement_system/1` and supplemental data. |
+| Measurement system per locale | Implemented | `Localize.Unit.measurement_system_from_locale/2` honours `-u-mu`, `-u-ms` and `-u-rg` in TR35's order. |
 | Paper size per territory | Implemented | `Localize.Unit.measurement_system_for_territory(:US, :paper_size)` returns `:us_letter`, `:FR` returns `:a4`. |
 
 ### Unit Elements

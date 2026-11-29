@@ -334,6 +334,27 @@ iex> result.name
 "mile"
 ```
 
+### A locale's measurement system
+
+`Localize.Unit.measurement_system_from_locale/2` returns the system a locale prefers, as TR35 decides it: the `-u-mu` key (for temperature), then `-u-ms`, then the `-u-rg` region override, then the locale's region or its likely region. The category is `:default`, `:temperature` or `:paper_size`; a paper size depends on the region alone.
+
+```elixir
+iex> Localize.Unit.measurement_system_from_locale("en")
+{:ok, :us}
+
+iex> Localize.Unit.measurement_system_from_locale("en-u-ms-metric")
+{:ok, :metric}
+
+iex> Localize.Unit.measurement_system_from_locale("en-u-rg-gbzzzz")
+{:ok, :uk}
+
+iex> Localize.Unit.measurement_system_from_locale("en-LR", :temperature)
+{:ok, :metric}
+
+iex> Localize.Unit.measurement_system_from_locale("en-CA", :paper_size)
+{:ok, :us_letter}
+```
+
 ### Usage preferences
 
 The optional `:usage` parameter on `new/3` records a unit's *context* (e.g. `"person-height"`, `"road"`, `"food"`) so that conversions can pick a locale-appropriate target. The usage field round-trips on the struct:

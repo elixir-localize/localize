@@ -319,48 +319,76 @@ defmodule Localize.Collation.Options do
     # Validation resolves legacy aliases (`"iw"` → `"he"`), POSIX separators
     # and the `-u-` keywords, so a string, an atom and an equivalent tag all
     # yield the same options, read from the tag and never from its text.
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      from_tag(language_tag)
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, options} <- from_language_tag(language_tag, []) do
+      options
     end
   end
 
   def from_locale(locale), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
 
-  # The tailoring is the tag's CLDR locale's, found by its `matched_locale_id`
-  # and then its parents'; the defaults are its language's; the keywords
-  # are its decoded `-u-` extension. Nothing is read from the locale's text.
-  defp from_tag(%Localize.LanguageTag{} = language_tag) do
+  @doc false
+  # The resolved options for a validated tag and the options a caller gave:
+  # the one construction `from_locale/1` and the `:locale` option of
+  # `Localize.Collation` share. The tailoring is the tag's CLDR locale's, or
+  # the first on its collation chain's, in the preferred form; the type is
+  # the explicit one, then `-u-co`, then the locale's default. The options
+  # a caller gave (shorthands resolved) take precedence over the `-u-`
+  # keywords and the tailoring's settings, whatever their value.
+  @spec from_language_tag(Localize.LanguageTag.t(), keyword()) ::
+          {:ok, t()} | {:error, Exception.t()}
+  def from_language_tag(%Localize.LanguageTag{} = language_tag, extra_options) do
+    alias Localize.Collation.Tailoring
+
     u_options = u_options(language_tag.locale)
 
-    type =
-      Keyword.get(u_options, :type) ||
-        Localize.Collation.Tailoring.LocaleDefaults.default_type(language_tag)
+    with {:ok, explicit} <- explicit(extra_options) do
+      defaults = new()
 
-    {tailoring_overlay, tailoring_option_overrides} =
-      case Localize.Collation.Tailoring.get_tailoring(language_tag, type) do
-        {overlay, overrides} -> {overlay, overrides}
-        nil -> {nil, []}
-      end
+      type =
+        Keyword.get(explicit, :type) ||
+          Keyword.get(u_options, :type) ||
+          Tailoring.LocaleDefaults.default_type(language_tag)
 
-    contractions = Localize.Collation.Tailoring.contraction_lengths(language_tag, type, :standard)
-    contexts = Localize.Collation.Tailoring.contexts(language_tag, type, :standard)
+      prefer = Keyword.get(explicit, :prefer, defaults.prefer)
 
-    options =
-      new()
-      |> struct(tailoring_option_overrides)
-      |> struct(u_options)
-      |> Map.put(:tailoring, tailoring_overlay)
-      |> Map.put(:contractions, contractions)
-      |> Map.put(:contexts, contexts)
+      {tailoring_overlay, tailoring_option_overrides} =
+        case Tailoring.get_tailoring(language_tag, type, prefer) do
+          {overlay, overrides} -> {overlay, overrides}
+          nil -> {nil, []}
+        end
 
-    Map.put(
-      options,
-      :reorder_mapping,
-      resolve_reorder_mapping(options.reorder, tailoring_option_overrides, fn ->
-        Localize.Collation.Tailoring.reorder_mapping(language_tag, type, :standard)
-      end)
-    )
+      # A tailoring's overlay is keyed by NFD strings, so input is always
+      # decomposed when there is one, whatever the options say.
+      normalization =
+        if tailoring_overlay != nil, do: [normalization: true], else: []
+
+      options =
+        defaults
+        |> struct(tailoring_option_overrides)
+        |> struct(u_options)
+        |> struct(explicit)
+        |> struct(normalization)
+        |> Map.put(:type, type)
+        |> Map.put(:tailoring, tailoring_overlay)
+        |> Map.put(:contractions, Tailoring.contraction_lengths(language_tag, type, prefer))
+        |> Map.put(:contexts, Tailoring.contexts(language_tag, type, prefer))
+        |> Map.put(:han_ordering, han_ordering_for(type))
+
+      reorder_mapping =
+        resolve_reorder_mapping(options.reorder, tailoring_option_overrides, fn ->
+          Tailoring.reorder_mapping(language_tag, type, prefer)
+        end)
+
+      {:ok, Map.put(options, :reorder_mapping, reorder_mapping)}
+    end
   end
+
+  # Radical-stroke ordering for Han characters applies only when the
+  # collation type asks for it; the root and every other tailoring use
+  # the UCA implicit weights (code point order) for Han.
+  defp han_ordering_for(:unihan), do: :radical_stroke
+  defp han_ordering_for(_type), do: :implicit
 
   @doc false
   # The mapping for the resolved `:reorder` codes: none for none, the one

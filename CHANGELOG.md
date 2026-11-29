@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+* `Localize.Unit.measurement_system_from_locale/2` returns a locale's measurement system for `:default`, `:temperature` or `:paper_size`, honouring `-u-mu`, `-u-ms` and the `-u-rg` region override in TR35's order.
+
 * `Localize.LanguageTag.url_segment/2` writes a locale's id, language, script or territory as a lower-case URL path segment: `zh-Hant` is `"zh-hant"`.
 
 * `Localize.validate_locale/1` takes a locale's subtags, `{language, script, territory, variants}`, such as `{:und, nil, :BR, []}`, so a caller holding subtags never assembles a locale's text.
@@ -41,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
 
 ### Fixed
+
+* `Localize.Collation.Options.from_locale/1` builds its options as the `:locale` option does, so a tailored locale sorts alike either way: it gave `["å", "z"]` for Swedish and put Oman before Österreich in German phonebook order.
 
 * An option given to `Localize.Collation` takes precedence over the locale's `-u-` keywords and its tailoring's settings even when its value is the default, so `strength: :tertiary` overrides `-u-ks-level2`, and `:type` overrides `-u-co`, as the collation guide says.
 

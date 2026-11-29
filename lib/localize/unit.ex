@@ -40,6 +40,12 @@ defmodule Localize.Unit do
   # Measurement system to CLDR region code mapping.
   @system_regions %{metric: "001", us: "US", uk: "GB"}
 
+  # The categories of CLDR's measurement data.
+  @measurement_categories [:default, :temperature, :paper_size]
+
+  # The measurement system of each `-u-mu` temperature unit, as decoded.
+  @temperature_unit_systems %{celsius: :metric, kelvin: :metric, fahrenhe: :us}
+
   # Quantity names that differ between unitQuantity and unitPreferences.
   @quantity_to_preference_category %{
     "length" => "length",
@@ -2804,12 +2810,115 @@ defmodule Localize.Unit do
   end
 
   def measurement_system_for_territory(_territory, category) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: category,
-       expected: :measurement_category,
-       allowed_values: [:default, :temperature, :paper_size]
-     )}
+    {:error, invalid_measurement_category(category)}
+  end
+
+  @doc """
+  Returns the measurement system a locale prefers.
+
+  TR35 has a locale's `-u-mu` key, then its `-u-ms` key, then its
+  `-u-rg` region override, then its region, and then its likely region
+  decide. `-u-ms` overrides the measurement system of the region, for
+  temperature too, and `-u-mu` names a temperature unit, so it decides
+  the system for temperature alone. A paper size depends on the region
+  only.
+
+  ### Arguments
+
+  * `locale` is a locale identifier string or atom, or a
+    `t:Localize.LanguageTag.t/0`.
+
+  * `category` is `:default`, `:temperature` or `:paper_size`. The
+    default is `:default`.
+
+  ### Returns
+
+  * `{:ok, system}` where `system` is `:metric`, `:us` or `:uk` for the
+    `:default` and `:temperature` categories.
+
+  * `{:ok, paper_size}` where `paper_size` is `:a4` or `:us_letter`
+    for the `:paper_size` category.
+
+  * `{:error, exception}` if the locale is not valid or the category is
+    not known.
+
+  ### Examples
+
+      iex> Localize.Unit.measurement_system_from_locale("en")
+      {:ok, :us}
+
+      iex> Localize.Unit.measurement_system_from_locale("en-u-ms-metric")
+      {:ok, :metric}
+
+      iex> Localize.Unit.measurement_system_from_locale("en-u-rg-gbzzzz")
+      {:ok, :uk}
+
+      iex> Localize.Unit.measurement_system_from_locale("en-u-mu-celsius", :temperature)
+      {:ok, :metric}
+
+      iex> Localize.Unit.measurement_system_from_locale("en-CA", :paper_size)
+      {:ok, :us_letter}
+
+  """
+  @spec measurement_system_from_locale(
+          Localize.LanguageTag.t() | atom() | String.t(),
+          :default | :temperature | :paper_size
+        ) :: {:ok, :metric | :us | :uk | :a4 | :us_letter} | {:error, Exception.t()}
+  def measurement_system_from_locale(locale, category \\ :default)
+
+  def measurement_system_from_locale(locale, category) when category in @measurement_categories do
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, territory} <- Localize.Territory.territory_from_locale(language_tag) do
+      {:ok, locale_measurement_system(language_tag, territory, category)}
+    end
+  end
+
+  def measurement_system_from_locale(_locale, category) do
+    {:error, invalid_measurement_category(category)}
+  end
+
+  defp locale_measurement_system(language_tag, territory, :default) do
+    keyword_measurement_system(language_tag) || default_system_for(territory)
+  end
+
+  defp locale_measurement_system(language_tag, territory, :temperature) do
+    temperature_unit_system(language_tag) ||
+      keyword_measurement_system(language_tag) ||
+      lookup_with_default_fallback(:measurement_system_temperature, territory)
+  end
+
+  defp locale_measurement_system(_language_tag, territory, :paper_size) do
+    measurement_system_for_territory(territory, :paper_size)
+  end
+
+  # `-u-ms` decodes to `:metric`, `:ussystem` or `:imperial` (for
+  # `uksystem`), each of which names one of the systems.
+  defp keyword_measurement_system(%Localize.LanguageTag{locale: %{ms: system}})
+       when not is_nil(system) do
+    case Localize.validate_measurement_system(system) do
+      {:ok, measurement_system} -> measurement_system
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp keyword_measurement_system(_language_tag) do
+    nil
+  end
+
+  defp temperature_unit_system(%Localize.LanguageTag{locale: %{mu: unit}}) do
+    Map.get(@temperature_unit_systems, unit)
+  end
+
+  defp temperature_unit_system(_language_tag) do
+    nil
+  end
+
+  defp invalid_measurement_category(category) do
+    Localize.InvalidValueError.exception(
+      value: category,
+      expected: :measurement_category,
+      allowed_values: @measurement_categories
+    )
   end
 
   defp default_system_for(territory) do

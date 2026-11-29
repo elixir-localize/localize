@@ -283,4 +283,33 @@ defmodule Localize.Collation.OptionsTest do
       assert Options.nif_compatible?(Options.new(reorder: [:Grek, :Latn]))
     end
   end
+
+  # `from_locale/1` and the `:locale` option share one construction.
+  # Expected orders from ICU 79.
+  describe "from_locale/1 and the :locale option" do
+    test "sort a tailored locale alike" do
+      for {locale, strings, expected} <- [
+            {:sv, ["å", "z"], ["z", "å"]},
+            {"de-u-co-phonebk", ["Oman", "Österreich"], ["Österreich", "Oman"]},
+            {"es-u-co-trad", ["cz", "ch", "d"], ["cz", "ch", "d"]},
+            {"da", ["b", "B", "a"], ["a", "B", "b"]}
+          ] do
+        assert {locale, Localize.Collation.sort(strings, Options.from_locale(locale))} ==
+                 {locale, expected}
+
+        assert {locale, Localize.Collation.sort(strings, locale: locale)} == {locale, expected}
+      end
+    end
+
+    test "give the same options apart from the reorder function" do
+      for locale <- [:sv, "de-u-co-phonebk", "zh-u-co-stroke", "ja-u-co-unihan", "el", "fr-CA"] do
+        {:ok, language_tag} = Localize.validate_locale(locale)
+        {:ok, resolved} = Options.from_language_tag(language_tag, [])
+        from_locale = Options.from_locale(locale)
+
+        assert {locale, Map.delete(from_locale, :reorder_mapping)} ==
+                 {locale, Map.delete(resolved, :reorder_mapping)}
+      end
+    end
+  end
 end
