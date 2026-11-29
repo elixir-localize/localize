@@ -40,7 +40,16 @@ defmodule Localize.Inflection.PhraseProperties do
     end
   end
 
-  defp french?(locale), do: match?("fr" <> _rest, Atom.to_string(locale))
+  # The locale is the language atom the inflection data is keyed by, as
+  # in `vowels/1`, so it is matched as an atom: a prefix of its text also
+  # took `frr`, `frp` and `fro` for French.
+  defp french?(:fr) do
+    true
+  end
+
+  defp french?(_locale) do
+    false
+  end
 
   @doc """
   Returns true when the codepoint is in the default vowel set.

@@ -50,6 +50,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* Plural rules are the requested locale's whatever locales are supported, found on the `plurals` chain of its `resolved_locale_id`, so `ru` in an application configured for `en` alone no longer takes English rules.
+
 * `Localize.LiteralMemory` counts a key with its term when it checks the literal area's room, so a small value under a large key no longer overfills it.
 
 * A tailored position before the first letter of a script moves with that script when it is reordered, so `bo`'s marks before ཀ sort with Tibetan under `[reorder Tibt]`.

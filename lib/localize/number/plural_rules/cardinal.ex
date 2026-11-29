@@ -247,29 +247,10 @@ defmodule Localize.Number.PluralRule.Cardinal do
   def plural_rules_for(locale),
     do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
 
-  # The locale whose rules apply. TR35 gives plural rules their own
-  # inheritance, by truncation: the CLDR locale where it has rules, else
-  # its language. A locale whose data is the root's still takes its
-  # language's rules where CLDR has them (`ars`, `bal`, `ny`); the root
-  # itself, asked for as `und`, takes the root's, although its validated
-  # tag carries the likely language `en`.
-  defp rules_locale(%LanguageTag{matched_locale_id: locale_id} = language_tag) do
-    cond do
-      locale_id != :und and is_map_key(@rule_locales, locale_id) -> locale_id
-      locale_id == :und and requests_root?(language_tag) -> :und
-      is_map_key(@rule_locales, language_tag.language) -> language_tag.language
-      true -> locale_id
-    end
-  end
-
-  # A validated tag carries the likely subtags of the root, `en-Latn-US`;
-  # its canonical id is what was asked for, "und" or "und-u-nu-latn".
-  defp requests_root?(%LanguageTag{canonical_locale_id: canonical}) when is_binary(canonical) do
-    LanguageTag.root_locale?(canonical)
-  end
-
-  defp requests_root?(%LanguageTag{}) do
-    false
+  # The locale whose rules apply, found on the plurals chain of the locale
+  # the request resolves to (`Localize.Number.PluralRule.rules_locale/2`).
+  defp rules_locale(%LanguageTag{} = language_tag) do
+    Localize.Number.PluralRule.rules_locale(language_tag, @rule_locales)
   end
 
   # ── Plural rule function: public API ──────────────────────────

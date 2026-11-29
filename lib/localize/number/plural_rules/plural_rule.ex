@@ -172,6 +172,60 @@ defmodule Localize.Number.PluralRule do
      )}
   end
 
+  @doc false
+  # The locale whose plural rules apply to a tag, given the locales that
+  # have rules. TR35 gives plural rules their own inheritance, the
+  # `plurals` component of `parentLocales`, so this is the first locale on
+  # the tag's plurals chain that has rules. The chain starts from the CLDR
+  # locale the request resolves to, never the configured locale that
+  # serves its data: CLDR has plural rules for every locale, and `ru` in
+  # an application configured for `en` alone took English rules.
+  #
+  # A request that resolves to the root still takes its language's rules
+  # where CLDR has them (`ars`, `bal`, `ny`); the root itself, asked for as
+  # `und`, takes the root's, although its validated tag carries the likely
+  # language `en`.
+  @spec rules_locale(LanguageTag.t(), %{atom() => true}) :: atom()
+  def rules_locale(%LanguageTag{resolved_locale_id: locale_id} = language_tag, rule_locales) do
+    chain_locale = chain_rules_locale(locale_id, rule_locales)
+
+    if is_nil(chain_locale) do
+      root_rules_locale(language_tag, rule_locales)
+    else
+      chain_locale
+    end
+  end
+
+  defp chain_rules_locale(locale_id, rule_locales)
+       when is_atom(locale_id) and not is_nil(locale_id) do
+    case Localize.Locale.fallback_chain(locale_id, component: :plurals) do
+      {:ok, chain} -> Enum.find(chain, &(&1 != :und and is_map_key(rule_locales, &1)))
+      {:error, _exception} -> nil
+    end
+  end
+
+  defp chain_rules_locale(_locale_id, _rule_locales) do
+    nil
+  end
+
+  defp root_rules_locale(%LanguageTag{language: language} = language_tag, rule_locales) do
+    cond do
+      requests_root?(language_tag) -> :und
+      is_map_key(rule_locales, language) -> language
+      true -> :und
+    end
+  end
+
+  # A validated tag carries the likely subtags of the root, `en-Latn-US`;
+  # its canonical id is what was asked for, "und" or "und-u-nu-latn".
+  defp requests_root?(%LanguageTag{canonical_locale_id: canonical}) when is_binary(canonical) do
+    LanguageTag.root_locale?(canonical)
+  end
+
+  defp requests_root?(%LanguageTag{}) do
+    false
+  end
+
   # ── Compile-time data loading ─────────────────────────────────
   #
   # Moved to `Localize.Number.PluralRule.Loader` so that the
