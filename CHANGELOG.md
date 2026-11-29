@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* An option given to `Localize.Collation` takes precedence over the locale's `-u-` keywords and its tailoring's settings even when its value is the default, so `strength: :tertiary` overrides `-u-ks-level2`, and `:type` overrides `-u-co`, as the collation guide says.
+
 * Numeric collation sorts numbers at the start of the digit group, after the currency symbols, as TR35 asks, keeps them with the digits under reordering (`kr`, and tailorings such as `ja` and `el`), and splits runs over 254 digits as ICU does.
 
 * `en-US-u-va-posix` sorts with CLDR's `en_US_POSIX` collation rules, and the legacy variant in `en-US-POSIX` and `en_US_POSIX` becomes `-u-va-posix` as TR35 Legacy Variants asks, so those take the rules too.

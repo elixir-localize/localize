@@ -130,13 +130,38 @@ defmodule Localize.Collation.Options do
   def new(options \\ [])
 
   def new(options) when is_keyword_list(options) do
-    with {:ok, options} <- resolve_casing(resolve_shorthands(options)),
-         :ok <- validate_values(options) do
-      struct(__MODULE__, Keyword.update(options, :reorder, [], &List.wrap/1))
+    with {:ok, options} <- explicit(options) do
+      struct(__MODULE__, options)
     end
   end
 
   def new(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+
+  @doc false
+  # The options a caller gave, as the fields they set: the shorthands
+  # resolved to the options the guide gives as their equivalents, and the
+  # values validated. They are laid over a locale's options by key, so an
+  # option given explicitly takes precedence even when its value is the
+  # default, as `strength: :tertiary` does over `-u-ks-level2`.
+  @spec explicit(keyword()) :: {:ok, keyword()} | {:error, Exception.t()}
+  def explicit(options) when is_keyword_list(options) do
+    with {:ok, options} <- resolve_casing(resolve_shorthands(options)),
+         :ok <- validate_values(options) do
+      {:ok, wrap_reorder(options)}
+    end
+  end
+
+  def explicit(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
+
+  defp wrap_reorder(options) do
+    if Keyword.has_key?(options, :reorder) do
+      Keyword.update!(options, :reorder, &List.wrap/1)
+    else
+      options
+    end
+  end
 
   # An option with a closed set of values must take one of them and
   # `:reorder` must be script codes. Other entries pass through to

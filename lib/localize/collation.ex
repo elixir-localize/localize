@@ -227,7 +227,8 @@ defmodule Localize.Collation do
   * `:locale` - a BCP47 locale string, atom, or a `Localize.LanguageTag` struct.
     The default is `Localize.get_locale/0`. Collation settings from the locale's
     `-u-` extension (e.g. `-u-ks-level2`) and its CLDR tailoring are combined
-    with the explicitly given options.
+    with the explicitly given options, which take precedence over both
+    whatever their value: `strength: :tertiary` overrides `-u-ks-level2`.
 
   * `:strength` - comparison level: `:primary`, `:secondary`, `:tertiary` (default),
     `:quaternary`, or `:identical`.
@@ -405,7 +406,8 @@ defmodule Localize.Collation do
   * `:locale` - a BCP47 locale string, atom, or a `Localize.LanguageTag` struct.
     The default is `Localize.get_locale/0`. Collation settings from the locale's
     `-u-` extension (e.g. `-u-ks-level2`) and its CLDR tailoring are combined
-    with the explicitly given options.
+    with the explicitly given options, which take precedence over both
+    whatever their value: `strength: :tertiary` overrides `-u-ks-level2`.
 
   * `:strength` - comparison level: `:primary`, `:secondary`, `:tertiary` (default),
     `:quaternary`, or `:identical`.
@@ -912,57 +914,50 @@ defmodule Localize.Collation do
 
     u_options = Options.u_options(tag.locale)
 
-    # Determine collation type
-    type =
-      Keyword.get(u_options, :type) ||
-        Keyword.get(extra_options, :type) ||
-        LocaleDefaults.default_type(tag)
+    # The options the caller gave, with the shorthands (`casing:`,
+    # `ignore_accents:`, `ignore_case:`, `ignore_punctuation:`) resolved to
+    # the fields they set. They take precedence over the locale's `-u-`
+    # keywords and its tailoring's settings, as the guide says, whatever
+    # their value: `strength: :tertiary` overrides `-u-ks-level2`.
+    with {:ok, explicit} <- Options.explicit(extra_options) do
+      defaults = Options.new()
 
-    # Resolve shorthand options (`casing:`, `ignore_accents:`,
-    # `ignore_case:`, `ignore_punctuation:`) into their canonical
-    # struct fields (`:strength`, `:alternate`, etc.) by running
-    # them through `Options.new/1`, which also validates `:prefer`
-    # before it chooses a tailoring. Then extract only the fields
-    # that differ from the defaults so we don't overwrite locale,
-    # U-extension, or tailoring-derived values.
-    with %Options{} = resolved_extra <- Options.new(extra_options) do
+      type =
+        Keyword.get(explicit, :type) ||
+          Keyword.get(u_options, :type) ||
+          LocaleDefaults.default_type(tag)
+
+      prefer = Keyword.get(explicit, :prefer, defaults.prefer)
+
       # The tailoring is the tag's CLDR locale's — `fr-CA` carries
       # `[backwards 2]` where plain `fr` has no tailoring — or the first
       # on its collation chain, in the preferred form.
       {tailoring_overlay, tailoring_option_overrides} =
-        case Tailoring.get_tailoring(tag, type, resolved_extra.prefer) do
+        case Tailoring.get_tailoring(tag, type, prefer) do
           {overlay, overrides} -> {overlay, overrides}
           nil -> {nil, []}
         end
 
-      # When a tailoring overlay is present, normalization must be
-      # enabled so input is decomposed to NFD — the form used for
-      # overlay keys.
+      # A tailoring's overlay is keyed by NFD strings, so input is always
+      # decomposed when there is one, whatever the options say.
       normalization =
         if tailoring_overlay != nil, do: [normalization: true], else: []
-
-      defaults = Options.new()
-
-      extra_overrides =
-        resolved_extra
-        |> Map.from_struct()
-        |> Enum.reject(fn {key, value} -> Map.get(defaults, key) == value end)
 
       options =
         defaults
         |> struct(tailoring_option_overrides)
-        |> struct(normalization)
         |> struct(u_options)
-        |> struct(extra_overrides)
+        |> struct(explicit)
+        |> struct(normalization)
         |> Map.put(:type, type)
         |> Map.put(:tailoring, tailoring_overlay)
-        |> Map.put(:contractions, Tailoring.contraction_lengths(tag, type, resolved_extra.prefer))
-        |> Map.put(:contexts, Tailoring.contexts(tag, type, resolved_extra.prefer))
+        |> Map.put(:contractions, Tailoring.contraction_lengths(tag, type, prefer))
+        |> Map.put(:contexts, Tailoring.contexts(tag, type, prefer))
         |> Map.put(:han_ordering, han_ordering_for(type))
 
       reorder_mapping =
         Options.resolve_reorder_mapping(options.reorder, tailoring_option_overrides, fn ->
-          Tailoring.reorder_mapping(tag, type, resolved_extra.prefer)
+          Tailoring.reorder_mapping(tag, type, prefer)
         end)
 
       {:ok, Map.put(options, :reorder_mapping, reorder_mapping)}

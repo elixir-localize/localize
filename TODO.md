@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **An explicit collation option equal to its default does not override the locale** — `Localize.Collation` keeps only the explicit options that differ from `Options.new/0`, so `compare("a", "ⓐ", locale: "en-u-ks-level2", strength: :tertiary)` is `:eq`, where ICU, whose attributes set after the locale win, gives `:lt`. Found 2026-11-29.
-
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
 
 * [ ] **A `-u-` value `true` stays in the canonical name** — TR35 Canonical Unicode Locale Identifiers removes any `ufield` value "true", so `en-US-POSIX-u-kn-true` is `en-US-u-kn-va-posix`, but `canonical_locale_id` is `en-US-u-kn-true-va-posix`. Found 2026-11-29.
@@ -79,6 +77,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Explicit collation options take precedence over the locale** — the options a caller gives, shorthands resolved by `Options.explicit/1`, are laid over the `-u-` keywords and the tailoring's settings by key, so `strength: :tertiary` overrides `-u-ks-level2` and `type:` overrides `-u-co`, as the guide says; a tailoring still forces normalization. Against ICU 79 given the locale with the keyword replaced, 16 cases agree on 70 adjacent pairs at strengths 3 and 4 (1 to 27 differed). 2026-11-29.
 
 * [x] **Numeric collation weights at the start of the digit group** — a numeric segment starts with an element just before the first digit's weight (a sub-weight), after every currency symbol as TR35 `kn` asks, and moves with the digit group when reordered; its length and digits are sub-weights that reordering leaves alone, and runs over 254 digits are split as ICU does. Against ICU 79, 28 locale settings at five strengths agree on 114 adjacent pairs, bar runs mixing digit systems, which ICU's tailored collations split and its root and TR35 do not. 2026-11-29.
 

@@ -51,4 +51,66 @@ defmodule Localize.CollationOptionsTest do
                {locale, string_a, string_b, expected}
     end
   end
+
+  # An option given explicitly takes precedence over the locale's `-u-`
+  # keywords and its tailoring's settings, whatever its value, as an ICU
+  # attribute set after the locale does. Expected orders from ICU 79, given
+  # the locale with the keyword replaced.
+  describe "explicit options take precedence over the locale" do
+    test "a default strength overrides -u-ks" do
+      assert Localize.Collation.sort(["ⓐ", "A", "a"],
+               locale: "en-u-ks-level2",
+               strength: :tertiary
+             ) ==
+               ["a", "ⓐ", "A"]
+    end
+
+    test "a default case_first overrides the tailoring's and -u-kf" do
+      assert Localize.Collation.sort(~w(B b A a), locale: "da", case_first: false) == ~w(a A b B)
+
+      assert Localize.Collation.sort(~w(B b A a), locale: "en-u-kf-upper", case_first: false) ==
+               ~w(a A b B)
+    end
+
+    test "a default backwards overrides the tailoring's" do
+      assert Localize.Collation.sort(~w(côte coté cote côté), locale: "fr-CA", backwards: false) ==
+               ~w(cote coté côte côté)
+    end
+
+    test "default numeric, alternate and reorder override -u-kn, -u-ka and -u-kr" do
+      assert Localize.Collation.sort(~w(a2 2 a10 10), locale: "en-u-kn", numeric: false) ==
+               ~w(10 2 a10 a2)
+
+      assert Localize.Collation.compare("ab", "a-b",
+               locale: "en-u-ka-shifted",
+               alternate: :non_ignorable
+             ) ==
+               :gt
+
+      assert Localize.Collation.sort(["α", "z", "a"], locale: "en-u-kr-grek", reorder: []) == [
+               "a",
+               "z",
+               "α"
+             ]
+    end
+
+    test "a type overrides -u-co" do
+      assert Localize.Collation.sort(~w(cz ch d c), locale: "es-u-co-trad", type: :standard) ==
+               ~w(c ch cz d)
+    end
+
+    test "a shorthand overrides -u-ks as the options it stands for" do
+      assert Localize.Collation.sort(["ab", "a-b", "Ab"],
+               locale: "en-u-ks-level2",
+               ignore_punctuation: true
+             ) ==
+               ["ab", "a-b", "Ab"]
+
+      assert Localize.Collation.compare("ab", "Ab",
+               locale: "en-u-ks-level2",
+               ignore_punctuation: true
+             ) ==
+               :lt
+    end
+  end
 end
