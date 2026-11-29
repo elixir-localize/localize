@@ -2743,47 +2743,62 @@ defmodule Localize.Unit do
 
   ### Arguments
 
-  * `territory` is a territory code atom (e.g., `:US`, `:GB`).
+  * `territory` is a territory code atom or string (e.g., `:US`,
+    `"GB"`), validated by `Localize.validate_territory/1`.
 
   * `category` is `:default`, `:temperature` or `:paper_size`. The
     default is `:default`.
 
   ### Returns
 
-  * `:metric`, `:us`, or `:uk` for the `:default` and `:temperature`
-    categories.
+  * `{:ok, system}` where `system` is `:metric`, `:us` or `:uk` for the
+    `:default` and `:temperature` categories.
 
-  * `:a4` or `:us_letter` for the `:paper_size` category.
+  * `{:ok, paper_size}` where `paper_size` is `:a4` or `:us_letter`
+    for the `:paper_size` category.
 
-  * `{:error, exception}` if the territory is not an atom or the
+  * `{:error, exception}` if the territory is not valid or the
     category is not known.
 
   ### Examples
 
       iex> Localize.Unit.measurement_system_for_territory(:US)
-      :us
+      {:ok, :us}
 
       iex> Localize.Unit.measurement_system_for_territory(:FR)
-      :metric
+      {:ok, :metric}
 
       iex> Localize.Unit.measurement_system_for_territory(:US, :temperature)
-      :us
+      {:ok, :us}
 
       iex> Localize.Unit.measurement_system_for_territory(:LR, :temperature)
-      :metric
+      {:ok, :metric}
 
       iex> Localize.Unit.measurement_system_for_territory(:US, :paper_size)
-      :us_letter
+      {:ok, :us_letter}
 
-      iex> Localize.Unit.measurement_system_for_territory(:FR, :paper_size)
-      :a4
+      iex> Localize.Unit.measurement_system_for_territory("fr", :paper_size)
+      {:ok, :a4}
 
   """
-  @spec measurement_system_for_territory(atom(), :default | :temperature | :paper_size) ::
-          atom() | {:error, Exception.t()}
+  @spec measurement_system_for_territory(
+          atom() | String.t(),
+          :default | :temperature | :paper_size
+        ) :: {:ok, :metric | :us | :uk | :a4 | :us_letter} | {:error, Exception.t()}
   def measurement_system_for_territory(territory, category \\ :default)
 
-  def measurement_system_for_territory(territory, :default) when is_atom(territory) do
+  def measurement_system_for_territory(territory, category)
+      when category in @measurement_categories do
+    with {:ok, territory} <- Localize.validate_territory(territory) do
+      {:ok, territory_measurement_system(territory, category)}
+    end
+  end
+
+  def measurement_system_for_territory(_territory, category) do
+    {:error, invalid_measurement_category(category)}
+  end
+
+  defp territory_measurement_system(territory, :default) do
     default_system_for(territory)
   end
 
@@ -2793,24 +2808,15 @@ defmodule Localize.Unit do
   # territory not in the category map, the answer is the territory's
   # default system (e.g. US/temperature isn't listed because Fahrenheit
   # falls out naturally from US/default = :us).
-  def measurement_system_for_territory(territory, :temperature) when is_atom(territory) do
+  defp territory_measurement_system(territory, :temperature) do
     lookup_with_default_fallback(:measurement_system_temperature, territory)
   end
 
-  def measurement_system_for_territory(territory, :paper_size) when is_atom(territory) do
+  defp territory_measurement_system(territory, :paper_size) do
     case category_lookup(:paper_size, territory) do
       nil -> Map.get(category_map(:paper_size), :"001", :a4)
       explicit -> explicit
     end
-  end
-
-  def measurement_system_for_territory(territory, category)
-      when category in [:default, :temperature, :paper_size] do
-    {:error, Localize.Utils.Helpers.invalid_value(territory, "a territory code atom")}
-  end
-
-  def measurement_system_for_territory(_territory, category) do
-    {:error, invalid_measurement_category(category)}
   end
 
   @doc """
@@ -2878,17 +2884,17 @@ defmodule Localize.Unit do
   end
 
   defp locale_measurement_system(language_tag, territory, :default) do
-    keyword_measurement_system(language_tag) || default_system_for(territory)
+    keyword_measurement_system(language_tag) || territory_measurement_system(territory, :default)
   end
 
   defp locale_measurement_system(language_tag, territory, :temperature) do
     temperature_unit_system(language_tag) ||
       keyword_measurement_system(language_tag) ||
-      lookup_with_default_fallback(:measurement_system_temperature, territory)
+      territory_measurement_system(territory, :temperature)
   end
 
   defp locale_measurement_system(_language_tag, territory, :paper_size) do
-    measurement_system_for_territory(territory, :paper_size)
+    territory_measurement_system(territory, :paper_size)
   end
 
   # `-u-ms` decodes to `:metric`, `:ussystem` or `:imperial` (for

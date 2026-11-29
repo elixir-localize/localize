@@ -91,4 +91,31 @@ defmodule Localize.Unit.MeasurementSystemTest do
                Unit.measurement_system_from_locale("en", nil)
     end
   end
+
+  # Expected values from CLDR 49's measurementData.
+  describe "measurement_system_for_territory/2" do
+    test "returns the territory's system in an ok tuple" do
+      assert Unit.measurement_system_for_territory(:US) == {:ok, :us}
+      assert Unit.measurement_system_for_territory(:GB) == {:ok, :uk}
+      assert Unit.measurement_system_for_territory(:"001") == {:ok, :metric}
+      assert Unit.measurement_system_for_territory("fr") == {:ok, :metric}
+    end
+
+    test "returns the temperature exceptions and the paper size" do
+      assert Unit.measurement_system_for_territory(:LR, :temperature) == {:ok, :metric}
+      assert Unit.measurement_system_for_territory(:BS, :temperature) == {:ok, :us}
+      assert Unit.measurement_system_for_territory(:CA, :paper_size) == {:ok, :us_letter}
+      assert Unit.measurement_system_for_territory(:DE, :paper_size) == {:ok, :a4}
+    end
+
+    test "returns an error for an invalid territory or category" do
+      for territory <- [nil, :"", "", 42, "not a territory"] do
+        assert {:error, %Localize.UnknownTerritoryError{}} =
+                 Unit.measurement_system_for_territory(territory)
+      end
+
+      assert {:error, %Localize.InvalidValueError{value: :bogus}} =
+               Unit.measurement_system_for_territory(:US, :bogus)
+    end
+  end
 end

@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`measurement_system_for_territory/2` returns a bare atom** — it answers `:us` where the convention is `{:ok, :us}`, beside an `{:error, exception}`; changing it breaks callers (`localize_number_inputs` among them), so it needs the user's decision: change it in 1.12 as a breaking change, or leave it. Found 2026-11-29.
-
 * [ ] **`-u-` type aliases are refused, not canonicalized** — TR35 Annex C replaces a type alias with its type (`en-u-ms-imperial` ⇒ `en-u-ms-uksystem`), but `validate_locale/1` refuses `ms-imperial`, `ca-gregorian` and `co-phonebook`; `Localize.Validity.U` reads `bcp47`'s `alias` attribute only as the decoded value. Found 2026-11-29.
 
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
@@ -79,6 +77,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`measurement_system_for_territory/2` returns `{:ok, _}`** — a breaking change in 1.12 (user), with its territory validated by `Localize.validate_territory/1`. Callers to update when they move to 1.12: `localize_number_inputs` (briefed), `localize_playground`'s `units_live.ex` and `unity`'s `interpreter.ex`. 2026-11-29.
 
 * [x] **`Options.from_locale/1` and the keyword path share one construction** — `Options.from_language_tag/2` builds the options for both, so `from_locale/1` now forces normalization with a tailoring and takes the type and Han ordering; 46 of 130 tailored locale settings gave other sort keys through `from_locale/1`, and none does. Reported by the localize_web session. 2026-11-29.
 
