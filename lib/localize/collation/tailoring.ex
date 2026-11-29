@@ -132,14 +132,14 @@ defmodule Localize.Collation.Tailoring do
   # TR35 converts to it, take `en_US_POSIX`'s rules. A tag naming a locale
   # that has collation data but no main data in Localize, such as `cu`,
   # which validates to the root, takes that locale's chain, found by its
-  # requested subtags as TR35's resource bundle lookup finds it.
+  # requested language as TR35's resource bundle lookup finds it.
   @spec collation_chain(Localize.LanguageTag.t()) :: [atom(), ...]
   def collation_chain(%Localize.LanguageTag{} = language_tag) do
     inheritance = inheritance()
 
     case chain_key(inheritance, language_tag) do
       {:variant, key} -> Map.fetch!(inheritance.variant_chains, key)
-      {:subtags, key} -> Map.fetch!(inheritance.subtag_chains, key)
+      {:language, key} -> Map.fetch!(inheritance.language_chains, key)
       {:locale, locale_id} -> Map.get(inheritance.chains, locale_id, [:und])
     end
   end
@@ -154,7 +154,7 @@ defmodule Localize.Collation.Tailoring do
 
     case chain_key(inheritance, language_tag) do
       {:variant, key} -> Map.get(inheritance.variant_default_types, key, :standard)
-      {:subtags, key} -> Map.get(inheritance.subtag_default_types, key, :standard)
+      {:language, key} -> Map.get(inheritance.language_default_types, key, :standard)
       {:locale, locale_id} -> Map.get(inheritance.default_types, locale_id, :standard)
     end
   end
@@ -165,40 +165,28 @@ defmodule Localize.Collation.Tailoring do
     if Map.has_key?(inheritance.variant_chains, variant_key) do
       {:variant, variant_key}
     else
-      subtag_or_locale_key(inheritance.subtag_chains, language_tag)
+      language_or_locale_key(inheritance.language_chains, language_tag)
     end
   end
 
-  defp subtag_or_locale_key(subtag_chains, language_tag) do
-    case subtag_key(subtag_chains, language_tag) do
-      nil -> {:locale, language_tag.matched_locale_id}
-      key -> {:subtags, key}
-    end
-  end
-
-  # Only a tag whose language has such a locale reads its requested
-  # subtags, which are then truncated as the bundle lookup truncates them:
-  # `cu-RU` finds `cu`.
-  defp subtag_key(subtag_chains, %Localize.LanguageTag{language: language} = language_tag) do
-    if Enum.any?(Map.keys(subtag_chains), &match?({^language, _script, _territory}, &1)) do
-      requested_subtag_key(subtag_chains, language_tag)
-    end
-  end
-
-  defp requested_subtag_key(subtag_chains, language_tag) do
+  # A locale with collation data but no main data names a language alone,
+  # so the data pass keyed its chain by that language: the request's own
+  # language, not its likely one, finds it, as TR35's bundle lookup
+  # truncates `cu-RU` to `cu` while `und-Glag`, whose likely language is
+  # `cu`, truncates to the root.
+  defp language_or_locale_key(
+         language_chains,
+         %Localize.LanguageTag{language: language} = language_tag
+       )
+       when is_map_key(language_chains, language) do
     case Localize.LanguageTag.requested_subtags(language_tag) do
-      {:ok, {language, script, territory, _variants}} ->
-        [
-          {language, script, territory},
-          {language, nil, territory},
-          {language, script, nil},
-          {language, nil, nil}
-        ]
-        |> Enum.find(&Map.has_key?(subtag_chains, &1))
-
-      {:error, _reason} ->
-        nil
+      {:ok, {^language, _script, _territory, _variants}} -> {:language, language}
+      _other -> {:locale, language_tag.matched_locale_id}
     end
+  end
+
+  defp language_or_locale_key(_language_chains, %Localize.LanguageTag{} = language_tag) do
+    {:locale, language_tag.matched_locale_id}
   end
 
   defp locale_variant(%Localize.LanguageTag{locale: %Localize.LanguageTag.U{va: variant}}) do

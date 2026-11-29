@@ -578,17 +578,25 @@ defmodule Localize.Collation.TailoringTest do
   end
 
   # A locale with CLDR collation rules but no main data in Localize, such as
-  # `cu`, validates to the root, and its collation is found by the subtags
-  # it names, as TR35's resource bundle lookup finds it. ICU 79 ships none
-  # of them: the expected orders are ICU's from the same CLDR rules
-  # compiled as a `RuleBasedCollator`.
+  # `cu`, validates to the root, and its collation is found by the language
+  # it names, as TR35's resource bundle lookup finds it by truncation. ICU
+  # 79 ships none of them: the expected orders are ICU's from the same CLDR
+  # rules compiled as a `RuleBasedCollator`.
   describe "collation data without main data" do
-    test "is found by the requested subtags" do
-      for locale <- ["cu", "cu-RU", "aa-ET"] do
+    test "is found by the requested language, whatever else is requested" do
+      for locale <- ["cu", "cu-RU", "cu-Latn", "aa-ET", "sgs-LT", "vo-001"] do
         {:ok, language_tag} = Localize.validate_locale(locale)
         [first | _rest] = Localize.Collation.Tailoring.collation_chain(language_tag)
         assert {locale, first} == {locale, language_tag.language}
       end
+    end
+
+    # `und-Glag` has the likely language `cu`, but the bundle lookup
+    # truncates what was requested, `und-Glag`, to the root.
+    test "is not found by a likely language" do
+      {:ok, language_tag} = Localize.validate_locale("und-Glag")
+      assert language_tag.language == :cu
+      assert Localize.Collation.Tailoring.collation_chain(language_tag) == [:und]
     end
 
     test "applies the rules and settings of cu" do
