@@ -379,13 +379,13 @@ defmodule Localize.Collation do
     {{element, quaternary}, false}
   end
 
-  # A numeric segment's first element sits just before the first digit's
-  # weight, at the start of the digit group (TR35 `kn`), so it moves with
-  # the digit group: just before the first digit's reordered weight.
+  # A position just before a root weight (a tailored `&[before 1]`, or a
+  # numeric segment's first element, before the first digit) moves with the
+  # group of that weight: just before its reordered weight.
   defp reorder_element(element, quaternary, mapping_fn, false) do
     primary = Element.primary(element)
 
-    if Element.numeric_lead?(element) do
+    if Element.before_next_primary?(element) do
       {{put_elem(element, 0, mapping_fn.(primary + 1) - 1), quaternary}, false}
     else
       {{put_elem(element, 0, mapping_fn.(primary)), quaternary}, Reorder.implicit_lead?(primary)}

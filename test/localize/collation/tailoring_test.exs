@@ -649,6 +649,21 @@ defmodule Localize.Collation.TailoringTest do
       assert Localize.Collation.sort(["一", "ア", "a", "𠀀"], locale: "ja") == ["a", "ア", "一", "𠀀"]
     end
 
+    # `&[before 1]ཀ<།…` places marks before ཀ, the first Tibetan weight, so
+    # they move with Tibetan under `[reorder Tibt]`.
+    test "keeps a position before the first letter of a script with that script" do
+      assert Localize.Collation.sort(["༌a", "ཀ", "b༌", "bཀ", "།", "ka"], locale: "bo") ==
+               ["།", "༌a", "ཀ", "b༌", "bཀ", "ka"]
+    end
+
+    # ICU 79 sorts Latin-1 ² before `a` under `kr-latn-digit` while it is
+    # equal to 2 at the primary level, and 2 after `a`; TR35 puts it with
+    # the digits, as ICU does ₂.
+    test "moves a digit-group character with the digits" do
+      assert Localize.Collation.sort(["²", "a", "2", "b", "₂"], locale: "en-u-kr-latn-digit") ==
+               ["a", "b", "2", "²", "₂"]
+    end
+
     test "moves a script ahead of the others" do
       assert Localize.Collation.sort(~w(ь і ы a), locale: "en-u-kr-cyrl") == ~w(і ы ь a)
     end

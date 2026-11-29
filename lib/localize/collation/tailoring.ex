@@ -90,6 +90,10 @@ defmodule Localize.Collation.Tailoring do
 
   @tertiary_floor 0x001F
 
+  # Added to the rank of a primary position before a root weight; see
+  # `before_rank/1`.
+  @before_primary_rank 0x8000
+
   # The tailoring table (~500KB of rule strings) is loaded at runtime
   # on first use rather than embedded at compile time — embedding it
   # made this the largest beam in the library (~1.7MB) for data that
@@ -1167,7 +1171,21 @@ defmodule Localize.Collation.Tailoring do
     |> Enum.sort()
     |> Enum.chunk_by(fn {level, base, _path} -> {level, base} end)
     |> Enum.flat_map(&Enum.with_index(&1, 1))
-    |> Map.new()
+    |> Map.new(&before_rank/1)
+  end
+
+  # A primary position before a root weight `w` is a position after `w - 1`
+  # whose path starts with `:infinity`, so it ranks after every position
+  # after `w - 1` itself. Its rank is raised by `@before_primary_rank`, which
+  # keeps that order and marks it, so that reordering moves it with `w`'s
+  # group, not `w - 1`'s: `&[before 1]ཀ<།` stays with Tibetan when `ཀ` is
+  # the first Tibetan weight (see `Localize.Collation.Element.before_next_primary?/1`).
+  defp before_rank({{0, _base, [:infinity | _rest]} = key, rank}) do
+    {key, rank + @before_primary_rank}
+  end
+
+  defp before_rank(key_and_rank) do
+    key_and_rank
   end
 
   defp resolve_subs(element, ranks) do

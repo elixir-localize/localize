@@ -48,6 +48,10 @@ defmodule Localize.Collation.Element do
   # sub-weights, which no tailoring makes, so that it can be told apart.
   @numeric_marker 0xFFFF
 
+  # A primary sub-weight from here up marks a position before the next root
+  # primary weight; see `before_next_primary?/1`.
+  @before_next_primary 0x8000
+
   @type case_value :: :lower | :mixed | :upper
 
   @type t ::
@@ -436,6 +440,40 @@ defmodule Localize.Collation.Element do
   @spec numeric_weight(pos_integer()) :: {0, 0, 0, false, 0, pos_integer(), 0, 0}
   def numeric_weight(weight) do
     {0, 0, 0, false, 0, weight, 0, 0}
+  end
+
+  @doc """
+  Whether a collation element's primary weight is a position just before
+  the next root primary weight rather than after its own.
+
+  A tailored position before a root weight `w` is written as `w - 1` with a
+  primary sub-weight of 0x8000 or more, as is a numeric segment's first
+  element (`numeric_lead/1`). Reordering moves such an element with `w`'s
+  group.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  ### Returns
+
+  * `true` if the element's primary sub-weight is 0x8000 or more.
+
+  * `false` otherwise.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.before_next_primary?({0x2277, 0x0020, 0x0002, false, 0, 0x8001, 0, 0})
+      true
+
+      iex> Localize.Collation.Element.before_next_primary?({0x2277, 0x0020, 0x0002, false, 0, 3, 0, 0})
+      false
+
+  """
+  @spec before_next_primary?(t()) :: boolean()
+  def before_next_primary?(element) do
+    {primary_sub, _secondary_sub, _tertiary_sub} = subweights(element)
+    primary_sub >= @before_next_primary
   end
 
   @doc """

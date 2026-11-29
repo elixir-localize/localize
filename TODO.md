@@ -4,10 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
-
-* [ ] **`bo`: a position before the first letter of a reordered script** — `&[before 1]ཀ<།…` places marks just before ཀ, the first Tibetan primary, at ཀ−1 with a sub-weight; ཀ−1 is the previous lead byte's last primary, so `[reorder Tibt]` leaves them with that script (2 of 826 rule-string pairs differ from ICU 79). `FractionalUCA.txt` gives each script a first-primary boundary that ICU tailors after; Localize's dense weights cannot tell "before the first letter" from "after the previous script's last" by the weight alone, so the position needs its own encoding. Found 2026-11-29.
-
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
 * [ ] **Read CLDR's JSON in place of its XML wherever the JSON carries the data** (next release) — `data/xml_extractors.ex` reads XML for data the CLDR 49 JSON has with every attribute used: `pluralRanges`, `primaryZones` (`metaZones.xml`), the BCP 47 `timezone` (`_alias`, `_region`, `_preferred`) and `measure` files, `subdivisionContainment` (`subdivisions.xml`'s `subgroup`), `units` (`convertUnits` with `_special` and `_systems`, `unitConstants` with `_status`, `unitPrefixes`, `unitQuantities`) and `unitIdComponents`, and the grammatical derivations in `grammaticalFeatures`. `data/validity.ex` reads the BCP 47 XML for the `-u-` and `-t-` keys, which `cldr-bcp47` also carries. Add `bcp47` to `Localize.Data.CldrJson`'s converter types, then move each reader. Only these stay XML, having no JSON: `common/validity/*.xml`, the collation tailorings in `common/collation/` and `common/uca/FractionalUCA.txt`. Gate: every supplemental ETF and the locale hash manifest regenerate byte-identical, which deterministic encoding makes a direct comparison.
@@ -69,6 +65,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **A position before the first letter of a reordered script** — a primary position before a root weight is ranked above 0x8000, and reordering moves such an element with the group of the weight it comes before (`Element.before_next_primary?/1`, as the numeric lead does), so `bo`'s `&[before 1]ཀ<།…` stays with Tibetan under `[reorder Tibt]`, as ICU 79 orders it. 2026-11-29.
+
+* [x] **`²` under `kr-latn-digit`** — Localize puts ² with the digits, as TR35 has a digit-group character reorder; ICU 79 sorts Latin-1 ² and ³ before `a` while it orders ² equal to 2 at the primary level and 2 after `a`, so its order is not consistent, and ₂ follows the digits there. Nothing to change. 2026-11-29.
 
 * [x] **`-u-rg` and `-u-sd` subdivision aliases replaced** — as TR35 Annex C asks, a subdivision alias in an `rg` or `sd` value is replaced, `zzzz` after a region, the first of several (`en-u-rg-fi01` ⇒ `en-u-rg-axzzzz`, `lud` ⇒ `lucl`, as ICU 79). 292 of the 294 alias values agree with ICU; `cn15` and `cz611` name replacements that are not subdivisions, which Localize does not take (`cldr_issues/subdivision-alias-replacements-not-valid.md`). 2026-11-29.
 
