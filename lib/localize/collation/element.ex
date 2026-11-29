@@ -44,6 +44,10 @@ defmodule Localize.Collation.Element do
   @case_bits %{lower: 0x0000, mixed: 0x2000, upper: 0x4000}
   @case_values %{0x0000 => :lower, 0x2000 => :mixed, 0x4000 => :upper}
 
+  # Numeric collation's first element carries this in all three
+  # sub-weights, which no tailoring makes, so that it can be told apart.
+  @numeric_marker 0xFFFF
+
   @type case_value :: :lower | :mixed | :upper
 
   @type t ::
@@ -75,7 +79,8 @@ defmodule Localize.Collation.Element do
       {0x23EC, 0x0020, 0x0008, false}
 
   """
-  @spec new(non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()) :: t()
+  @spec new(non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()) ::
+          {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()}
   def new(primary \\ 0, secondary \\ 0, tertiary \\ 0, variable \\ false) do
     {primary, secondary, tertiary, variable}
   end
@@ -340,6 +345,100 @@ defmodule Localize.Collation.Element do
   end
 
   @doc """
+  The first collation element of a numeric segment (TR35 `kn`).
+
+  TR35 puts numeric primary weights "at the start of the digit reordering
+  group", after every currency symbol and before the first digit, where the
+  root has no weight free. So the element takes the weight before the
+  first digit's with the greatest sub-weight, which sorts it after that
+  weight and before the next.
+
+  ### Arguments
+
+  * `first_digit_primary` - the root primary weight of the first digit,
+    U+0030.
+
+  ### Returns
+
+  An eight-member element that `numeric_lead?/1` recognises.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.numeric_lead(0x2278)
+      {0x2277, 0x0020, 0x0002, false, 0, 0xFFFF, 0xFFFF, 0xFFFF}
+
+  """
+  @spec numeric_lead(pos_integer()) ::
+          {non_neg_integer(), 0x0020, 0x0002, false, 0, 0xFFFF, 0xFFFF, 0xFFFF}
+  def numeric_lead(first_digit_primary) do
+    {first_digit_primary - 1, 0x0020, 0x0002, false, 0, @numeric_marker, @numeric_marker,
+     @numeric_marker}
+  end
+
+  @doc """
+  Whether a collation element is the first element of a numeric segment.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  ### Returns
+
+  * `true` for an element `numeric_lead/1` made.
+
+  * `false` otherwise.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.numeric_lead?(Localize.Collation.Element.numeric_lead(0x2278))
+      true
+
+      iex> Localize.Collation.Element.numeric_lead?({0x2278, 0x0020, 0x0002, false})
+      false
+
+  """
+  @spec numeric_lead?(t()) :: boolean()
+  def numeric_lead?(
+        {_primary, _secondary, _tertiary, _variable, _quaternary, @numeric_marker,
+         @numeric_marker, @numeric_marker}
+      ) do
+    true
+  end
+
+  def numeric_lead?(_element) do
+    false
+  end
+
+  @doc """
+  A collation element that follows a numeric segment's first element.
+
+  It carries the segment's length or one of its digits as a primary
+  sub-weight on a primary weight of `0`. It is only ever compared with the
+  element in the same place of another numeric segment, since the first
+  elements and the lengths of two segments are equal before their digits
+  are compared, so its weight needs no place among the root's, and
+  reordering, which remaps primary weights, leaves it as it is.
+
+  ### Arguments
+
+  * `weight` - a positive integer below `0x10000`.
+
+  ### Returns
+
+  An eight-member element.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.numeric_weight(3)
+      {0, 0, 0, false, 0, 3, 0, 0}
+
+  """
+  @spec numeric_weight(pos_integer()) :: {0, 0, 0, false, 0, pos_integer(), 0, 0}
+  def numeric_weight(weight) do
+    {0, 0, 0, false, 0, weight, 0, 0}
+  end
+
+  @doc """
   Check if a collation element is completely ignorable.
 
   A completely ignorable element has all weights (primary, secondary, tertiary)
@@ -407,7 +506,9 @@ defmodule Localize.Collation.Element do
   `{min, max}` range computed by `Localize.Collation.Variable.primary_range/1`
   for the configured `max_variable` setting. The table's parsed variable
   flag is not consulted — it only reflects the default (punctuation)
-  boundary and cannot express the other settings.
+  boundary and cannot express the other settings. The first element of a
+  numeric segment (`numeric_lead/1`) is in the digit group, and is never
+  variable.
 
   ### Arguments
 
@@ -431,6 +532,14 @@ defmodule Localize.Collation.Element do
 
   """
   @spec variable?(t(), {pos_integer(), non_neg_integer()}) :: boolean()
+  def variable?(
+        {_primary, _secondary, _tertiary, _variable, _quaternary, @numeric_marker,
+         @numeric_marker, @numeric_marker},
+        _primary_range
+      ) do
+    false
+  end
+
   def variable?(element, {min_primary, max_primary}) do
     primary = primary(element)
     primary >= min_primary and primary <= max_primary

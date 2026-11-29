@@ -4,12 +4,16 @@ defmodule Localize.Collation.Numeric do
   # When enabled, sequences of decimal digits are treated as numeric values
   # for primary sorting, ensuring "file2" sorts before "file10".
   #
-  # The numeric value is encoded as a length-prefixed big-endian number
-  # in the primary weight.
+  # A number sorts at the start of the digit group, after the currency
+  # symbols, as TR35 asks, by its length and then its digits.
   @moduledoc false
 
   alias Localize.Collation.Element
+  alias Localize.Collation.Table
   alias Localize.Collation.Unicode
+
+  # ICU splits a longer digit sequence into segments of this many digits.
+  @max_segment_digits 254
 
   @doc """
   Process codepoint/element pairs, replacing digit sequence CEs with
@@ -29,16 +33,18 @@ defmodule Localize.Collation.Numeric do
       iex> pairs = [{[0x31], [{0x21E7, 0x0020, 0x0002, false}]}, {[0x30], [{0x21E6, 0x0020, 0x0002, false}]}]
       iex> result = Localize.Collation.Numeric.process_elements(pairs)
       iex> length(result)
-      3
+      4
 
   """
   @spec process_elements([{[non_neg_integer()], [Element.t()]}]) :: [Element.t()]
   def process_elements(ce_pairs) do
+    lead = numeric_lead()
+
     ce_pairs
     |> group_digit_runs()
     |> Enum.flat_map(fn
       {:digits, codepoints} ->
-        encode_numeric_value(codepoints)
+        encode_digits(codepoints, lead)
 
       {:other, elements} ->
         elements
@@ -81,43 +87,69 @@ defmodule Localize.Collation.Numeric do
   @doc """
   Encode a sequence of digit codepoints as numeric collation elements.
 
+  As TR35 `kn` and ICU do, leading zeros are dropped, keeping one digit,
+  and a sequence longer than 254 significant digits is split into
+  segments of at most 254, each of which drops its own leading zeros.
+  A segment is a first element at the start of the digit group
+  (`Localize.Collation.Element.numeric_lead/1`), then its length, then
+  its digits (`Localize.Collation.Element.numeric_weight/1`), so a
+  shorter number sorts first and numbers of one length by their digits.
+
   ### Arguments
 
   * `codepoints` - a list of integer codepoints representing decimal digits.
 
   ### Returns
 
-  A list of elements: one length-prefix CE followed by one CE per significant digit.
+  A list of elements: for each segment, its first element, its length
+  and one element per digit.
 
   ### Examples
 
-      iex> result = Localize.Collation.Numeric.encode_numeric_value([0x31, 0x30])
+      iex> result = Localize.Collation.Numeric.encode_numeric_value([0x30, 0x31, 0x30])
       iex> length(result)
-      3
+      4
 
   """
   def encode_numeric_value(codepoints) do
-    digits =
-      Enum.map(codepoints, fn cp ->
-        if cp >= 0x0030 and cp <= 0x0039 do
-          cp - 0x0030
-        else
-          numeric_digit_value(cp)
-        end
-      end)
+    encode_digits(codepoints, numeric_lead())
+  end
 
-    digits = strip_leading_zeros(digits)
-    len = length(digits)
-    digit_base = 0x21E6
+  defp encode_digits(codepoints, lead) do
+    codepoints
+    |> Enum.map(&numeric_digit_value/1)
+    |> segments()
+    |> Enum.flat_map(&segment_elements(&1, lead))
+  end
 
-    length_ce = Element.new(digit_base + len, 0x0020, 0x0002)
+  defp segments(digits) do
+    {segment, rest} =
+      digits
+      |> strip_leading_zeros()
+      |> Enum.split(@max_segment_digits)
 
-    digit_ces =
-      Enum.map(digits, fn d ->
-        Element.new(digit_base + d, 0x0020, 0x0002)
-      end)
+    [segment | more_segments(rest)]
+  end
 
-    [length_ce | digit_ces]
+  defp more_segments([]) do
+    []
+  end
+
+  defp more_segments(digits) do
+    segments(digits)
+  end
+
+  defp segment_elements(digits, lead) do
+    digit_elements = Enum.map(digits, &Element.numeric_weight(&1 + 1))
+    [lead, Element.numeric_weight(length(digits)) | digit_elements]
+  end
+
+  # The first element of a segment, before the root primary weight of
+  # U+0030, the first digit.
+  defp numeric_lead do
+    Table.ensure_loaded()
+    {:ok, [element | _rest]} = Table.lookup(0x30)
+    Element.numeric_lead(Element.primary(element))
   end
 
   defp strip_leading_zeros([0]), do: [0]

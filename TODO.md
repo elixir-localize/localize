@@ -4,7 +4,9 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Numeric collation weights sit below the currency symbols** — `Localize.Collation.Numeric` gives a digit run primaries from 0x21E6, below `$` (8768) and `€` (8798), where TR35 puts them "at the start of the digit reordering group", so `en-u-kn` orders `0` before `$` and `€` and ICU 79 after (`: @ / $ € 0 9 10 a A`). The digit group has no room for the length-prefixed weights below `⓪`, which shares `0`'s primary, so the encoding needs its own range. Found 2026-11-29.
+* [ ] **An explicit collation option equal to its default does not override the locale** — `Localize.Collation` keeps only the explicit options that differ from `Options.new/0`, so `compare("a", "ⓐ", locale: "en-u-ks-level2", strength: :tertiary)` is `:eq`, where ICU, whose attributes set after the locale win, gives `:lt`. Found 2026-11-29.
+
+* [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
 
 * [ ] **A `-u-` value `true` stays in the canonical name** — TR35 Canonical Unicode Locale Identifiers removes any `ufield` value "true", so `en-US-POSIX-u-kn-true` is `en-US-u-kn-va-posix`, but `canonical_locale_id` is `en-US-u-kn-true-va-posix`. Found 2026-11-29.
 
@@ -77,6 +79,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Numeric collation weights at the start of the digit group** — a numeric segment starts with an element just before the first digit's weight (a sub-weight), after every currency symbol as TR35 `kn` asks, and moves with the digit group when reordered; its length and digits are sub-weights that reordering leaves alone, and runs over 254 digits are split as ICU does. Against ICU 79, 28 locale settings at five strengths agree on 114 adjacent pairs, bar runs mixing digit systems, which ICU's tailored collations split and its root and TR35 do not. 2026-11-29.
 
 * [x] **`-u-va-posix` selects the `en-US-POSIX` collation** — the legacy `POSIX` variant converts to `-u-va-posix` as TR35 Legacy Variants asks, and a tag with the variant takes `en_US_POSIX`'s collation chain. Against ICU 79, 0 of 193 adjacent pairs differ at every strength, bar one under `kn` (the numeric weights item). 2026-11-29.
 

@@ -1077,10 +1077,11 @@ defmodule Localize.Collation.Tailoring do
     [Element.put_case(lead, case_value) | trail]
   end
 
+  # The primary is encoded first: a `{:tailored, path}` primary becomes a
+  # lead weight, which carries the sub-weights, and a trail.
   defp encode_element(element, ranks, numbers) do
-    element
-    |> resolve_subs(ranks)
-    |> encode_primary(numbers)
+    [lead | trail] = encode_primary(element, numbers)
+    [resolve_subs(lead, ranks) | trail]
   end
 
   defp sub_ranks(overlay) do

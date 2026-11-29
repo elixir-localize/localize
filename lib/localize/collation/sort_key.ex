@@ -93,7 +93,12 @@ defmodule Localize.Collation.SortKey do
   # A collation with a tailoring writes each weight with its sub-weight
   # (see `Localize.Collation.Element`), as two 16-bit words, so that a
   # tailored weight sorts between the root weight it follows and the next.
-  # Other collations write the weight alone.
+  # So does numeric collation, whose elements carry sub-weights too. Other
+  # collations write the weight alone.
+  defp wide?(%Options{numeric: true}) do
+    true
+  end
+
   defp wide?(%Options{tailoring: nil}) do
     false
   end

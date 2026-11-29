@@ -356,12 +356,23 @@ defmodule Localize.Collation do
           processed
 
         mapping_fn ->
-          Enum.map(processed, fn {element, q} ->
-            {put_elem(element, 0, mapping_fn.(Element.primary(element))), q}
-          end)
+          Enum.map(processed, fn {element, q} -> {reorder_element(element, mapping_fn), q} end)
       end
 
     SortKey.build(processed, options, original_string)
+  end
+
+  # A numeric segment's first element sits just before the first digit's
+  # weight, at the start of the digit group (TR35 `kn`), so it moves with
+  # the digit group: just before the first digit's reordered weight.
+  defp reorder_element(element, mapping_fn) do
+    primary = Element.primary(element)
+
+    if Element.numeric_lead?(element) do
+      put_elem(element, 0, mapping_fn.(primary + 1) - 1)
+    else
+      put_elem(element, 0, mapping_fn.(primary))
+    end
   end
 
   # The mapping resolved with the options, or, for options built by hand,
