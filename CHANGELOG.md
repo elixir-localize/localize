@@ -54,6 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Collation tailorings apply TR35 prefix relations (`p|x`, Context Before), so in `ja` the length mark ー sorts as the vowel of the kana before it and ゝゞヽヾ as that kana repeated.
 
+* The root collation's middle dot after `l` is a prefix mapping, not a contraction, so it is a secondary difference after a tailored `ll` too, in `cy`, `sq` and traditional Spanish, as ICU sorts it.
+
 * `Localize.Gettext.Migration` takes a catalogue's plural categories from its own language whatever locales are supported: French catalogues in an application configured for `en` alone took English rules.
 
 * `Localize.Territory.Subdivision.display_name/2` and `subdivision_names_for/1` write names in a loaded locale that is not supported, as the other display functions do.

@@ -1,10 +1,10 @@
 # Collation context before
 
-**Status:** in progress, 2026-11-29
+**Status:** implemented (v1.12.0), 2026-11-29
 
 TR35 Collation, *Context-Sensitive Mappings* and *Context Before*: a relation `p|x` maps `x` to its tailored position only where `x` follows `p` in text already consumed. The mapping of `p` is unchanged, and the prefix matches characters a contraction consumed. Matching takes the longest prefix first; where a prefix matches but none of its strings does, it falls back to the next-longest prefix and finally to the mappings with no prefix. Prefixes are matched before contractions (`ぐ|ゞ`), and prefix matching is contiguous.
 
-Localize supported none of it. The tailoring parser read `ぁ|ー` as a three-character contraction that no text contains, so `ja`'s 121 rule lines with prefixes (the length mark ー after each vowel and the iteration marks ゝゞヽヾ, 633 relations once starred ones are expanded) changed nothing. `ja` is the only CLDR 49 tailoring with prefixes. The root's four prefix mappings, `L|·` and `l|·` for the middle dot and the Greek ano teleia, are parsed from `FractionalUCA.txt` and dropped by the generator of `priv/localize/collation_table.etf`.
+Localize supported none of it. The tailoring parser read `ぁ|ー` as a three-character contraction that no text contains, so `ja`'s 121 rule lines with prefixes (the length mark ー after each vowel and the iteration marks ゝゞヽヾ, 633 relations once starred ones are expanded) changed nothing. `ja` is the only CLDR 49 tailoring with prefixes. The root's four prefix mappings, `L|·` and `l|·` for the middle dot and the Greek ano teleia, were parsed from `FractionalUCA.txt` into the contractions `L·` and `l·`, which give the same elements except where a tailoring has a mapping of its own beginning with `l`: after a tailored `ll` (`cy`, `sq`, traditional Spanish) the dot kept its primary weight.
 
 ## Design
 
@@ -36,4 +36,4 @@ TR35 *Orderings*: `<<<<` makes a string sort after its position "as a quaternary
 
 * [x] **Tailoring prefixes** — prefix relations go to a contexts table cached with the tailoring and carried in `Options`' `:contexts`; element production, the numeric path included, keeps the consumed code points (combining marks a discontiguous match took among them) and matches the longest prefix first, before contractions. A sweep of every kana alone and before each length mark, iteration mark and vowel (2551 adjacent pairs) against ICU 79 went from 331, 627, 2085 and 1127 differing pairs at strengths 1 to 4 to 0, 0, 24 and 24; the 24 are the tertiary collision in `TODO.md` (`&[before 3]か<<<か|ゝ` lands on か's own weight). The rule-string sweep's 56 `ja` differences are gone, and no other tailoring changed. 2026-11-29.
 
-* [ ] **Root prefixes** — the generator keeps the four context mappings in `collation_table.etf`, the table loads them, and the fast Latin path keeps the history; `L·` sorts as ICU sorts it. The regenerated file must be byte-identical apart from the contexts.
+* [x] **Root prefixes** — the parser returns the four mappings apart, `collation_table.etf` carries them as a contexts table (identical apart from that table, the four contractions it replaces, and the fast Latin entries of `L`, `l` and `·`), a tailoring's contexts include them, and element production reads them once per string, the fast Latin path keeping the last code point. A tailoring reads relation strings such as `ca`'s `L·L` through them too. A middle-dot sweep (478 adjacent pairs, 14 locale settings, strengths 1 to 4) against ICU 79 went from 2 to 4 differing pairs in `cy`, `sq` and `es-u-co-trad` to 0; the rule-string and kana sweeps are unchanged. Root sort keys are unchanged. 2026-11-29.

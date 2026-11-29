@@ -21,6 +21,7 @@ defmodule Localize.Collation.Table do
   @table_name {:localize, :collation_table}
   @contractions_table {:localize, :collation_contractions}
   @fast_latin_key {:localize, :collation_fast_latin}
+  @contexts_key {:localize, :collation_contexts}
 
   @collation_etf "collation_table.etf"
 
@@ -45,8 +46,9 @@ defmodule Localize.Collation.Table do
     table_loaded? = :persistent_term.get(@table_name, nil) != nil
     contractions_loaded? = :persistent_term.get(@contractions_table, nil) != nil
     fast_latin_loaded? = :persistent_term.get(@fast_latin_key, nil) != nil
+    contexts_loaded? = :persistent_term.get(@contexts_key, :unset) != :unset
 
-    if table_loaded? and contractions_loaded? and fast_latin_loaded? do
+    if table_loaded? and contractions_loaded? and fast_latin_loaded? and contexts_loaded? do
       :ok
     else
       GenServer.call(__MODULE__, :load, :infinity)
@@ -337,6 +339,122 @@ defmodule Localize.Collation.Table do
     index
   end
 
+  @doc false
+  # The root collation's prefix mappings (TR35 "Context Before"), as
+  # `context_table/1` makes them: the middle dot and the Greek ano teleia
+  # after `L` or `l` are secondary differences, for Catalan `l·l`. `nil`
+  # before the table is loaded.
+  @spec contexts() :: {pos_integer(), map()} | nil
+  def contexts do
+    :persistent_term.get(@contexts_key, nil)
+  end
+
+  @doc false
+  # Prefix mappings as element production reads them: `{longest_prefix,
+  # table}`, where `table` maps the first code point of a mapping's string to
+  # its `{reversed_prefix, string, elements}` entries, longest prefix first
+  # and then longest string. The prefix is reversed so that it is matched
+  # against the reversed history of consumed code points, and the longest
+  # prefix bounds that history. `nil` when there are none.
+  @spec context_table([{[non_neg_integer()], [non_neg_integer()], [Element.t()]}]) ::
+          {pos_integer(), map()} | nil
+  def context_table([]) do
+    nil
+  end
+
+  def context_table(mappings) do
+    entries =
+      for {prefix, [first | _rest] = string, elements} <- mappings do
+        {first, {Enum.reverse(prefix), string, elements}}
+      end
+
+    table =
+      entries
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Map.new(fn {first, entries} -> {first, Enum.sort_by(entries, &context_order/1)} end)
+
+    longest_prefix =
+      entries
+      |> Enum.map(fn {_first, {prefix, _string, _elements}} -> length(prefix) end)
+      |> Enum.max()
+
+    {longest_prefix, table}
+  end
+
+  defp context_order({prefix, string, _elements}) do
+    {-length(prefix), -length(string)}
+  end
+
+  @doc false
+  # A tailoring's prefix mappings with the root's, which a tailoring keeps
+  # as it keeps every root mapping it does not change. A tailored mapping of
+  # the same prefix and string replaces the root's.
+  @spec merge_contexts({pos_integer(), map()} | nil, {pos_integer(), map()} | nil) ::
+          {pos_integer(), map()} | nil
+  def merge_contexts(nil, root_contexts) do
+    root_contexts
+  end
+
+  def merge_contexts(contexts, nil) do
+    contexts
+  end
+
+  def merge_contexts({longest, table}, {root_longest, root_table}) do
+    merged =
+      Map.merge(root_table, table, fn _first, root_entries, entries ->
+        tailored = MapSet.new(entries, fn {prefix, string, _elements} -> {prefix, string} end)
+
+        kept =
+          Enum.reject(root_entries, fn {prefix, string, _elements} ->
+            MapSet.member?(tailored, {prefix, string})
+          end)
+
+        Enum.sort_by(entries ++ kept, &context_order/1)
+      end)
+
+    {max(longest, root_longest), merged}
+  end
+
+  @doc false
+  # TR35 "Context Before": the first prefix mapping, longest prefix first,
+  # whose prefix ends the code points already consumed and whose string
+  # begins the remaining text, as `{string, elements, remaining}`, or `nil`.
+  # The history holds the consumed code points most recent first.
+  @spec context_match([non_neg_integer()], {pos_integer(), map()} | nil, [non_neg_integer()]) ::
+          {[non_neg_integer()], [Element.t()], [non_neg_integer()]} | nil
+  def context_match(_codepoints, nil, _history) do
+    nil
+  end
+
+  def context_match([], _contexts, _history) do
+    nil
+  end
+
+  def context_match([first | _rest] = codepoints, {_longest_prefix, table}, history) do
+    table
+    |> Map.get(first, [])
+    |> Enum.find_value(&context_mapping_match(&1, codepoints, history))
+  end
+
+  defp context_mapping_match({reversed_prefix, string, elements}, codepoints, history) do
+    case {drop_leading(history, reversed_prefix), drop_leading(codepoints, string)} do
+      {{:ok, _earlier}, {:ok, remaining}} -> {string, elements, remaining}
+      _no_match -> nil
+    end
+  end
+
+  defp drop_leading(list, []) do
+    {:ok, list}
+  end
+
+  defp drop_leading([codepoint | list], [codepoint | leading]) do
+    drop_leading(list, leading)
+  end
+
+  defp drop_leading(_list, _leading) do
+    :error
+  end
+
   # GenServer
 
   def start_link(options \\ []) do
@@ -371,7 +489,8 @@ defmodule Localize.Collation.Table do
   defp fully_loaded? do
     :persistent_term.get(@table_name, nil) != nil and
       :persistent_term.get(@contractions_table, nil) != nil and
-      :persistent_term.get(@fast_latin_key, nil) != nil
+      :persistent_term.get(@fast_latin_key, nil) != nil and
+      :persistent_term.get(@contexts_key, :unset) != :unset
   end
 
   defp load_table do
@@ -410,6 +529,7 @@ defmodule Localize.Collation.Table do
         :persistent_term.put(@table_name, data.entries)
         :persistent_term.put(@contractions_table, data.contractions)
         :persistent_term.put(@fast_latin_key, data.fast_latin)
+        :persistent_term.put(@contexts_key, Map.get(data, :contexts))
 
         # Store reorder data for Localize.Collation.Reorder
         :persistent_term.put({:localize, :collation_primary_to_frac}, data.primary_to_frac)

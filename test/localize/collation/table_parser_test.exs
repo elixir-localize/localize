@@ -127,14 +127,14 @@ defmodule Localize.Collation.Table.ParserTest do
       assert [{0x0209, 0x0020, 0x0002, true}] = parsed.entries[0x0020]
     end
 
-    test "resolves context entries into contractions prefixed by the context", %{parsed: parsed} do
-      context_elements = parsed.entries[0x004C]
-      contraction = parsed.entries[{0x004C, 0x00B7}]
-
-      assert contraction == context_elements ++ [{0x0000, 0x011F, 0x0002, false}]
+    test "returns context entries as prefix mappings, not contractions", %{parsed: parsed} do
+      assert {[0x004C], [0x00B7], [{0x0000, 0x011F, 0x0002, false}]} in parsed.contexts
+      refute Map.has_key?(parsed.entries, {0x004C, 0x00B7})
+      assert [{0x2528, 0x0020, 0x0008, false}] = parsed.entries[0x004C]
     end
 
-    test "drops context entries whose context codepoint has no entry", %{parsed: parsed} do
+    test "keeps a prefix mapping whose prefix has no entry of its own", %{parsed: parsed} do
+      assert {[0x0058], [0x0059], [{0x0000, 0x0120, 0x0002, false}]} in parsed.contexts
       refute Map.has_key?(parsed.entries, {0x0058, 0x0059})
     end
 

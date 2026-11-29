@@ -11,9 +11,9 @@ defmodule Localize.Collation.Table.Parser do
   #
   # * Context entry: `004C | 00B7; [, FB B6, 05]  # Zyyy Po  [0000.011F.0002]  * MIDDLE DOT`.
   #
-  # Context entries represent CLDR-specific contractions where a target codepoint's weights
-  # change depending on the preceding context codepoint. These are converted to explicit
-  # contraction entries (e.g., `{0x004C, 0x00B7} => L's CEs ++ modified CEs`).
+  # Context entries are prefix mappings (TR35 "Context Before"): the target codepoint has
+  # other weights where it follows the context codepoint, which keeps its own mapping. They
+  # are returned apart, as `{prefix, string, elements}` under `:contexts`.
   #
   # Variable status (spaces, punctuation, symbols, currency) is derived from the
   # `[first variable]` and `[last variable]` header lines rather than per-entry
@@ -50,10 +50,13 @@ defmodule Localize.Collation.Table.Parser do
 
   ### Returns
 
-  A map with two keys:
+  A map with three keys:
 
   * `:entries` - `%{integer() | tuple() => [Element.t()]}` mapping codepoints
     (integers for single, tuples for contractions) to collation elements.
+
+  * `:contexts` - the prefix mappings, as `{prefix, string, elements}`, the prefix and
+    the string lists of codepoints.
 
   * `:version` - the UCA version string from the file header, or `nil`.
 
@@ -78,9 +81,9 @@ defmodule Localize.Collation.Table.Parser do
 
     variable_range = variable_primary_range(acc)
     entries = apply_variable_flags(acc.entries, variable_range)
-    entries = resolve_context_entries(acc.contexts, entries, variable_range)
+    contexts = context_mappings(acc.contexts, variable_range)
 
-    %{entries: entries, version: acc.version}
+    %{entries: entries, contexts: contexts, version: acc.version}
   end
 
   # FractionalUCA.txt line dispatch: one branch per directive or entry
@@ -374,18 +377,13 @@ defmodule Localize.Collation.Table.Parser do
     end)
   end
 
-  defp resolve_context_entries(contexts, entries, variable_range) do
-    Enum.reduce(contexts, entries, fn {context_cp, target_cp, modified_elements}, acc ->
-      case Map.get(acc, context_cp) do
-        nil ->
-          acc
-
-        context_elements ->
-          flagged = flag_variable_elements(modified_elements, variable_range)
-          contraction_key = {context_cp, target_cp}
-          contraction_elements = context_elements ++ flagged
-          Map.put(acc, contraction_key, contraction_elements)
-      end
+  # TR35 "Context Before": a line `004C | 00B7` maps U+00B7 after U+004C,
+  # and leaves the mapping of U+004C alone. In file order.
+  defp context_mappings(contexts, variable_range) do
+    contexts
+    |> Enum.reverse()
+    |> Enum.map(fn {context_cp, target_cp, elements} ->
+      {[context_cp], [target_cp], flag_variable_elements(elements, variable_range)}
     end)
   end
 

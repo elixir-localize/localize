@@ -24,8 +24,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## In progress
 
-* [ ] **Context before in collation tailorings** — TR35's `p|x` prefixes (`ja`'s length and iteration marks) and the root's four prefix mappings. Landed: the TR35 rule tokenizer, which parses prefixes, quaternary relations, and tailoring prefixes; the root's four remain. [plans/collation-context-before.md](plans/collation-context-before.md).
-
 * [ ] **CLDR 49 upgrade** — the plan's items are closed bar item 11; the data is built from the final `release-49` (below). [plans/cldr-49.md](plans/cldr-49.md).
 
 ## Blocked
@@ -77,6 +75,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Context before in collation** — TR35's `p|x` prefixes in tailorings (`ja`'s length and iteration marks) and the root's four (`L|·`, `l|·` and the ano teleia), which were contractions and missed after a tailored `ll` in `cy`, `sq` and traditional Spanish. [plans/collation-context-before.md](plans/collation-context-before.md). 2026-11-29.
 
 * [x] **Case values for tailored strings** — computed from the string's root elements as TR35 Case Parameters asks; untailored case values from TR35's list of upper-case tertiary weights; caseFirst and caseLevel as TR35's table. `da`, `mt` and `no` agree with ICU 79. 2026-11-29.
 

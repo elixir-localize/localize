@@ -207,8 +207,9 @@ defmodule Localize.Collation.Tailoring do
   # The tailoring's prefix mappings (TR35 "Context Before"), built once with
   # it: `{longest_prefix, table}`, where `table` maps the first code point
   # of a mapping's string to `{reversed_prefix, string, elements}` entries,
-  # longest prefix first. `nil` when the tailoring has none, or there is no
-  # tailoring.
+  # longest prefix first. They include the root's (`Table.merge_contexts/2`).
+  # `nil` when there is no tailoring, where element production reads the
+  # root's.
   @spec contexts(Localize.LanguageTag.t(), atom(), atom()) :: {pos_integer(), map()} | nil
   def contexts(%Localize.LanguageTag{} = language_tag, type, prefer) when prefer in @forms do
     case cached_tailoring(language_tag, type, prefer) do
@@ -427,36 +428,17 @@ defmodule Localize.Collation.Tailoring do
     false
   end
 
-  # The prefix mappings by the first code point of their string, each with
-  # its prefix reversed so that it is matched against the reversed history
-  # of consumed code points, longest prefix first and then longest string,
-  # beside the length of the longest prefix, which bounds the history.
-  # `nil` when there are none.
-  defp context_table(contexts) when map_size(contexts) == 0 do
-    nil
-  end
-
+  # The tailoring's prefix mappings with the root's, which it keeps as it
+  # keeps every root mapping it does not change (`Table.context_table/1`).
   defp context_table(contexts) do
-    entries =
-      for {{:context, prefix, [first | _rest] = string}, elements} <- contexts do
-        {first, {Enum.reverse(prefix), string, elements}}
+    mappings =
+      for {{:context, prefix, string}, elements} <- contexts do
+        {prefix, string, elements}
       end
 
-    table =
-      entries
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Map.new(fn {first, mappings} -> {first, Enum.sort_by(mappings, &context_order/1)} end)
-
-    longest_prefix =
-      entries
-      |> Enum.map(fn {_first, {prefix, _string, _elements}} -> length(prefix) end)
-      |> Enum.max()
-
-    {longest_prefix, table}
-  end
-
-  defp context_order({prefix, string, _elements}) do
-    {-length(prefix), -length(string)}
+    mappings
+    |> Table.context_table()
+    |> Table.merge_contexts(Table.contexts())
   end
 
   # CLDR collation rule dispatch: one branch per [option] directive
@@ -827,13 +809,27 @@ defmodule Localize.Collation.Tailoring do
   # A string's elements as the rules applied so far map it: at each
   # position the longest string the tailoring or the base table maps, so
   # `&ক্অ=ক` finds the tailored ক্ before অ.
-  defp mapped_elements([], _overlay) do
+  defp mapped_elements(cps, overlay) do
+    mapped_elements(cps, overlay, [])
+  end
+
+  # A root prefix mapping applies before the longest mapping, as it does in
+  # element production: in `L·L` the middle dot after `L` is a secondary
+  # difference. The history holds the consumed code points most recent
+  # first.
+  defp mapped_elements([], _overlay, _history) do
     []
   end
 
-  defp mapped_elements(cps, overlay) do
-    {length, elements} = longest_mapping(cps, length(cps), overlay)
-    elements ++ mapped_elements(Enum.drop(cps, length), overlay)
+  defp mapped_elements(cps, overlay, history) do
+    {length, elements} =
+      case Table.context_match(cps, Table.contexts(), history) do
+        {string, elements, _remaining} -> {length(string), elements}
+        nil -> longest_mapping(cps, length(cps), overlay)
+      end
+
+    {consumed, remaining} = Enum.split(cps, length)
+    elements ++ mapped_elements(remaining, overlay, Enum.reverse(consumed, history))
   end
 
   defp longest_mapping([cp | _rest], 1, overlay) do

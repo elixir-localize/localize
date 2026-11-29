@@ -29,11 +29,12 @@ defmodule Localize.Collation.FastLatinTest do
       assert [_ | _] = FastLatin.lookup(0x00E9)
     end
 
-    test "returns nil for contraction starters" do
-      # L and l start the CLDR L·/l· contractions, so they are
-      # excluded from the fast table.
-      assert FastLatin.lookup(?L) == nil
-      assert FastLatin.lookup(?l) == nil
+    test "returns nil for the string of a prefix mapping" do
+      # The middle dot after L or l is a root prefix mapping, so it
+      # takes the full path; L and l themselves stay in the fast table.
+      assert FastLatin.lookup(0x00B7) == nil
+      assert [_ | _] = FastLatin.lookup(?L)
+      assert [_ | _] = FastLatin.lookup(?l)
     end
   end
 
@@ -43,7 +44,7 @@ defmodule Localize.Collation.FastLatinTest do
 
       assert :ok = FastLatin.build()
       assert FastLatin.lookup(?a) == before_rebuild
-      assert FastLatin.lookup(?L) == nil
+      assert FastLatin.lookup(0x00B7) == nil
 
       # Restore the ETF-provided table so other tests see the
       # canonical persistent_term contents.
@@ -66,8 +67,8 @@ defmodule Localize.Collation.FastLatinTest do
   describe "fast path and full path agree" do
     test "pure Latin sorting matches sorting that bails to the full path" do
       # "coop" vs "co-op": the hyphen is fast-path; "l·l" bails out
-      # (contraction starter); "nöel" stays in Latin-1; "śpiew" has
-      # a codepoint ≥ 0x0180 companion via combining mark forms.
+      # at the middle dot (a prefix mapping); "nöel" stays in Latin-1;
+      # "śpiew" has a codepoint ≥ 0x0180 companion via combining mark forms.
       words = ["coop", "co-op", "nöel", "noel", "l·la", "lza", "zebra"]
 
       sorted = Localize.Collation.sort(words, backend: :elixir)

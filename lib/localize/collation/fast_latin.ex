@@ -6,9 +6,10 @@ defmodule Localize.Collation.FastLatin do
   # the full contraction-checking path in `Localize.Collation.Table` for the
   # most commonly encountered characters.
   #
-  # Codepoints that are contraction starters (e.g., `L` and `l` for Catalan
-  # l·l) or combining marks (CCC > 0) are excluded from the fast table and
-  # fall back to the normal lookup path.
+  # Codepoints that are contraction starters, that begin the string of a
+  # prefix mapping (the middle dot, which follows `L` or `l` in Catalan
+  # l·l), or that are combining marks (CCC > 0) are excluded from the fast
+  # table and fall back to the normal lookup path.
   #
   @moduledoc false
 
@@ -34,11 +35,15 @@ defmodule Localize.Collation.FastLatin do
   def build do
     table = :persistent_term.get({:localize, :collation_table})
     contractions = :persistent_term.get({:localize, :collation_contractions})
+    context_starters = context_starters(Localize.Collation.Table.contexts())
 
     entries =
       for cp <- 0..(@latin_limit - 1) do
         cond do
           Map.has_key?(contractions, cp) ->
+            nil
+
+          MapSet.member?(context_starters, cp) ->
             nil
 
           combining_mark?(cp) ->
@@ -90,6 +95,16 @@ defmodule Localize.Collation.FastLatin do
       tuple ->
         tuple
     end
+  end
+
+  defp context_starters(nil) do
+    MapSet.new()
+  end
+
+  defp context_starters({_longest_prefix, table}) do
+    table
+    |> Map.keys()
+    |> MapSet.new()
   end
 
   defp combining_mark?(cp) do

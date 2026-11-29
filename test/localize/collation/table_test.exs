@@ -14,20 +14,22 @@ defmodule Localize.Collation.TableTest do
 
   describe "lookup/1 with codepoint lists" do
     test "finds a contraction entry for a codepoint sequence" do
-      # L + MIDDLE DOT is a CLDR context contraction in the root table.
-      assert {:ok, elements} = Table.lookup([0x004C, 0x00B7])
-      assert is_list(elements)
-      assert [_, _ | _] = elements
+      # U+0438 + COMBINING BREVE is U+0439, a contraction in the root table.
+      assert {:ok, [{_primary, _secondary, _tertiary, false}]} = Table.lookup([0x0438, 0x0306])
     end
 
     test "returns :unmapped for a sequence with no entry" do
       assert :unmapped = Table.lookup([0x004C, 0x0041])
     end
+
+    test "has no contraction for L + MIDDLE DOT, which is a prefix mapping" do
+      assert :unmapped = Table.lookup([0x004C, 0x00B7])
+    end
   end
 
   describe "contraction_starters/1" do
     test "returns contraction lengths for a contraction starter" do
-      lengths = Table.contraction_starters(0x004C)
+      lengths = Table.contraction_starters(0x0438)
       assert 2 in lengths
     end
 
@@ -38,12 +40,12 @@ defmodule Localize.Collation.TableTest do
 
   describe "longest_match/1" do
     test "matches the longest contraction first" do
-      assert {[0x004C, 0x00B7], elements, [?a]} = Table.longest_match([0x004C, 0x00B7, ?a])
+      assert {[0x0438, 0x0306], elements, [?a]} = Table.longest_match([0x0438, 0x0306, ?a])
       assert is_list(elements)
     end
 
     test "falls back to a single codepoint when no contraction completes" do
-      assert {[0x004C], _elements, [?x]} = Table.longest_match([0x004C, ?x])
+      assert {[0x0438], _elements, [?x]} = Table.longest_match([0x0438, ?x])
     end
 
     test "reports an unmapped codepoint" do

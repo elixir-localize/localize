@@ -446,6 +446,50 @@ defmodule Localize.Collation.TailoringTest do
     end
   end
 
+  # The root's prefix mappings `L|·` and `l|·` (the Greek ano teleia
+  # decomposes to the middle dot) make the dot after L or l a secondary
+  # difference, for Catalan l·l. They are prefixes, not contractions, so
+  # they apply after a tailored `ll` too. Expected orders from ICU 79.
+  describe "root prefix mappings" do
+    test "make the middle dot after l a secondary difference" do
+      assert Localize.Collation.compare("l·l", "ll", strength: :primary) == :eq
+      assert Localize.Collation.compare("l·l", "ll", strength: :primary) == :eq
+      assert Localize.Collation.compare("ll", "l·l", strength: :secondary) == :lt
+
+      assert Localize.Collation.sort(["lm", "l·l", "ab", "LL", "L·L", "a·b", "l·", "ll"]) ==
+               ["a·b", "ab", "l·", "ll", "LL", "l·l", "L·L", "lm"]
+    end
+
+    test "leave the middle dot after another letter its own weight" do
+      assert Localize.Collation.compare("a·b", "ab", strength: :primary) == :lt
+    end
+
+    test "apply after a tailored ll" do
+      assert Localize.Collation.compare("Ll·", "ll", locale: "es-u-co-trad", strength: :primary) ==
+               :eq
+
+      assert Localize.Collation.sort(["lz", "ll·a", "lla", "Ll·", "ll", "lb", "m"],
+               locale: "es-u-co-trad"
+             ) ==
+               ["lb", "lz", "ll", "Ll·", "lla", "ll·a", "m"]
+
+      assert Localize.Collation.sort(["lly", "ll·y", "llz", "ly"], locale: "cy") ==
+               ["ly", "lly", "ll·y", "llz"]
+
+      assert Localize.Collation.sort(["lla", "ll·a", "lz", "Lla"], locale: "sq") ==
+               ["lz", "lla", "Lla", "ll·a"]
+    end
+
+    test "leave Catalan's tailored l·l as the tailoring places it" do
+      assert Localize.Collation.sort(["colla", "col·la", "coll", "colm", "Col·la"], locale: "ca") ==
+               ["coll", "colla", "col·la", "Col·la", "colm"]
+    end
+
+    test "apply in numeric collation" do
+      assert Localize.Collation.compare("l·l10", "ll10", strength: :primary, numeric: true) == :eq
+    end
+  end
+
   # Expected orders from ICU 79, which follows TR35 Case Parameters here.
   describe "case values" do
     test "a tailored string takes the case of its root elements, not of its position" do

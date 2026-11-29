@@ -226,6 +226,9 @@ defmodule Localize.Data.Collation do
 
   * `:contractions` — contraction starter index.
 
+  * `:contexts` — the prefix mappings (TR35 "Context Before"), as
+    `Localize.Collation.Table.context_table/1` makes them.
+
   * `:fast_latin` — pre-built fast lookup tuple for U+0000..U+017F.
 
   * `:primary_to_frac` — primary weight to fractional lead byte mapping (for script reordering).
@@ -245,13 +248,17 @@ defmodule Localize.Data.Collation do
     end
 
     IO.puts("Parsing FractionalUCA.txt...")
-    %{entries: entries} = Localize.Collation.Table.Parser.parse(source_path)
+
+    %{entries: entries, contexts: context_mappings} =
+      Localize.Collation.Table.Parser.parse(source_path)
+
+    contexts = Localize.Collation.Table.context_table(context_mappings)
 
     IO.puts("Building contraction index...")
     contractions = build_contractions(entries)
 
     IO.puts("Building fast Latin table...")
-    fast_latin = build_fast_latin(entries, contractions)
+    fast_latin = build_fast_latin(entries, contractions, contexts)
 
     IO.puts("Parsing reorder data...")
     primary_to_frac = Localize.Collation.Reorder.parse_primary_to_frac(source_path)
@@ -263,6 +270,7 @@ defmodule Localize.Data.Collation do
     data = %{
       entries: entries,
       contractions: contractions,
+      contexts: contexts,
       fast_latin: fast_latin,
       primary_to_frac: primary_to_frac,
       script_ranges: script_ranges,
@@ -304,15 +312,30 @@ defmodule Localize.Data.Collation do
     |> Map.new(fn {cp, lengths} -> {cp, MapSet.to_list(lengths)} end)
   end
 
-  defp build_fast_latin(entries, contractions) do
+  # A code point that begins a contraction, or the string of a prefix
+  # mapping, takes the full path, which matches both.
+  defp build_fast_latin(entries, contractions, contexts) do
+    context_starters = context_starters(contexts)
+
     for cp <- 0..(@latin_limit - 1) do
       cond do
         Map.has_key?(contractions, cp) -> nil
+        MapSet.member?(context_starters, cp) -> nil
         combining_mark?(cp) -> nil
         true -> Map.get(entries, cp)
       end
     end
     |> List.to_tuple()
+  end
+
+  defp context_starters(nil) do
+    MapSet.new()
+  end
+
+  defp context_starters({_longest_prefix, table}) do
+    table
+    |> Map.keys()
+    |> MapSet.new()
   end
 
   defp combining_mark?(cp) do

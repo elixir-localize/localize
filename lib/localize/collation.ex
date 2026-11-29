@@ -578,71 +578,37 @@ defmodule Localize.Collation do
     end
   end
 
-  # The tailoring as element production reads it: `nil`, or the overlay with
-  # its contraction index and its prefix mappings. An overlay given without
-  # an index, in options built by hand, has its index built here, once per
-  # string.
+  # The tailoring as element production reads it, once per string: the
+  # overlay (`nil` for the root collation) with its contraction index and its
+  # prefix mappings (TR35 "Context Before"). A cached tailoring's mappings
+  # include the root's; without a tailoring, or in options built by hand that
+  # carry none, they are the root's. An overlay given without an index has
+  # its index built here.
   defp tailoring_lookup(%Options{tailoring: nil}) do
-    nil
+    {nil, nil, Table.contexts()}
   end
 
-  defp tailoring_lookup(%Options{tailoring: overlay, contractions: nil, contexts: contexts}) do
-    {overlay, Table.contraction_index(overlay), contexts}
-  end
-
-  defp tailoring_lookup(%Options{tailoring: overlay, contractions: contractions} = options) do
-    {overlay, contractions, options.contexts}
-  end
-
-  defp match_with_tailoring(codepoints, nil) do
-    Table.longest_match(codepoints)
+  defp tailoring_lookup(%Options{tailoring: overlay} = options) do
+    contractions = options.contractions || Table.contraction_index(overlay)
+    {overlay, contractions, options.contexts || Table.contexts()}
   end
 
   defp match_with_tailoring(codepoints, {overlay, contractions, _contexts}) do
     Table.longest_match_with_overlay(codepoints, overlay, contractions)
   end
 
-  # TR35 "Context Before": the first prefix mapping, longest prefix first,
-  # whose prefix ends the code points already consumed and whose string
-  # begins the remaining text, as `{string, elements, remaining}`, or `nil`.
-  # The history holds the consumed code points most recent first.
-  defp context_match(_codepoints, nil, _history) do
-    nil
+  # The prefix mapping that applies at this point (`Table.context_match/3`).
+  defp context_match(codepoints, {_overlay, _contractions, contexts}, history) do
+    Table.context_match(codepoints, contexts, history)
   end
 
-  defp context_match(_codepoints, {_overlay, _contractions, nil}, _history) do
-    nil
+  # The consumed code points, most recent first, bounded by the longest
+  # prefix of the mappings in use. The first clause is the common case, the
+  # root's prefixes being one code point long.
+  defp remember(_history, [codepoint], {_overlay, _contractions, {1, _table}}) do
+    [codepoint]
   end
 
-  defp context_match([first | _rest] = codepoints, {_overlay, _contractions, contexts}, history) do
-    {_longest_prefix, table} = contexts
-
-    table
-    |> Map.get(first, [])
-    |> Enum.find_value(&context_mapping_match(&1, codepoints, history))
-  end
-
-  defp context_mapping_match({reversed_prefix, string, elements}, codepoints, history) do
-    case {drop_leading(history, reversed_prefix), drop_leading(codepoints, string)} do
-      {{:ok, _earlier}, {:ok, remaining}} -> {string, elements, remaining}
-      _no_match -> nil
-    end
-  end
-
-  defp drop_leading(list, []) do
-    {:ok, list}
-  end
-
-  defp drop_leading([codepoint | list], [codepoint | leading]) do
-    drop_leading(list, leading)
-  end
-
-  defp drop_leading(_list, _leading) do
-    :error
-  end
-
-  # The history only a tailoring with prefix mappings reads, bounded by its
-  # longest prefix.
   defp remember(history, codepoints, {_overlay, _contractions, {longest_prefix, _table}}) do
     codepoints
     |> Enum.reverse(history)
@@ -665,13 +631,15 @@ defmodule Localize.Collation do
 
   # FastLatin shortcut: only when there is no tailoring overlay,
   # since overlays may remap characters in the Latin range.
-  defp do_produce([cp | rest], acc, nil, suppress, han_ordering, history) when cp < 0x0180 do
+  defp do_produce([cp | rest], acc, {nil, _, _} = root, suppress, han_ordering, history)
+       when cp < 0x0180 do
     case FastLatin.lookup(cp) do
       nil ->
-        do_produce_full([cp | rest], acc, nil, suppress, han_ordering, history)
+        do_produce_full([cp | rest], acc, root, suppress, han_ordering, history)
 
       elements ->
-        do_produce(rest, [elements | acc], nil, suppress, han_ordering, history)
+        history = remember(history, [cp], root)
+        do_produce(rest, [elements | acc], root, suppress, han_ordering, history)
     end
   end
 
