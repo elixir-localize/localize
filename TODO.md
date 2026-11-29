@@ -8,7 +8,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **`²` under `kr-latn-digit`** — ICU 79 orders `²` before `a` but `a²` before `2` in `en-u-kr-latn-digit`, and Localize puts `²` after `2` with the digits; it needs TR35 Collation Reordering read for characters of the digit group that are not `Nd`. Found 2026-11-29.
 
-* [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (152) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `my` 6, `bo` 2, `kk` 2, `th` 3 at quaternary, and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
+* [ ] **`bo`: a position before the first letter of a reordered script** — `&[before 1]ཀ<།…` places marks just before ཀ, the first Tibetan primary, at ཀ−1 with a sub-weight; ཀ−1 is the previous lead byte's last primary, so `[reorder Tibt]` leaves them with that script (2 of 826 rule-string pairs differ from ICU 79). `FractionalUCA.txt` gives each script a first-primary boundary that ICU tailors after; Localize's dense weights cannot tell "before the first letter" from "after the previous script's last" by the weight alone, so the position needs its own encoding. Found 2026-11-29.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — about forty sites write at runtime: per-locale data and caches, constants computed on first use, configuration setters and warn-once flags. Needs a decision on per-locale data; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
@@ -71,6 +71,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Remaining collation differences from ICU 79** — reordering kept only two bytes of a fractional primary, so letters within a lead byte and tailored weights in a gap collapsed (`kk`, `my`), and Han's implicit weights never moved; it now moves whole blocks of root weights, Han and Tangut included, leaving implicit trails alone. A shifted quaternary weight keeps its primary sub-weight (`th`). The `zh` differences are ICU 79's older rules, which leave out the supplementary Han CLDR 49 tailors (U+3135B, U+2016C, U+2A6D9 among them); `bo` is its own item. 2026-11-29.
 
 * [x] **Key the locale display-name data by the parts of a locale** — `Localize.Language.names_by_subtags/1` parses each locale's `languages` codes once into `{language, script, territory, variants}` keys, kept in `Localize.FormatCache`, and `LocaleDisplay` and its `-t-` names look display names up through it, so no locale text is built from a tag's parts. The ETFs are re-keyed when loaded rather than regenerated, so no data-version release was needed. 2026-11-28, in `3bb32c91`.
 
