@@ -24,7 +24,27 @@ defmodule Localize.Collation.Element do
   #
   # * Tertiary: case/width/variant differences (0x0000-0x003F).
   #
+  # TR35 Case Parameters gives each element a case value. A root element's
+  # is read from its tertiary weight (Untailored Characters). A tailoring
+  # computes a tailored string's case values from the string's root
+  # elements (Tailored Strings), which the tertiary weight of its position
+  # does not show, so a tailored element carries its case value in the
+  # tertiary member's high bits: `0x8000` marks it, and `0x6000` holds it.
+  # `tertiary/1` returns the weight without them.
+  #
   @moduledoc false
+
+  import Bitwise
+
+  # TR35 Case Parameters: the root tertiary weights of upper case.
+  @upper_tertiaries [0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0E, 0x11, 0x12, 0x1D]
+  @case_marker 0x8000
+  @case_mask 0x6000
+  @weight_mask 0x1FFF
+  @case_bits %{lower: 0x0000, mixed: 0x2000, upper: 0x4000}
+  @case_values %{0x0000 => :lower, 0x2000 => :mixed, 0x4000 => :upper}
+
+  @type case_value :: :lower | :mixed | :upper
 
   @type t ::
           {non_neg_integer(), non_neg_integer(), non_neg_integer(), boolean()}
@@ -123,7 +143,70 @@ defmodule Localize.Collation.Element do
   """
   @spec tertiary(t()) :: non_neg_integer()
   def tertiary(element) do
-    elem(element, 2)
+    elem(element, 2) &&& @weight_mask
+  end
+
+  @doc """
+  Get the case value of a collation element (TR35 Case Parameters).
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  ### Returns
+
+  * `:upper`, `:mixed` or `:lower` (which stands for lower case and
+    uncased alike): the value a tailoring gave the element, or else the
+    one its root tertiary weight has.
+
+  ### Examples
+
+      iex> Localize.Collation.Element.case_value({0x23EC, 0x0020, 0x0008, false})
+      :upper
+
+      iex> Localize.Collation.Element.case_value({0x23EC, 0x0020, 0x000D, false})
+      :lower
+
+      iex> Localize.Collation.Element.case_value({0x23EC, 0x0020, 0xC002, false})
+      :upper
+
+  """
+  @spec case_value(t()) :: case_value()
+  def case_value(element) do
+    tertiary = elem(element, 2)
+
+    cond do
+      (tertiary &&& @case_marker) != 0 -> Map.fetch!(@case_values, tertiary &&& @case_mask)
+      tertiary in @upper_tertiaries -> :upper
+      true -> :lower
+    end
+  end
+
+  @doc """
+  Give a collation element a case value, as a tailoring does.
+
+  ### Arguments
+
+  * `element` - a collation element tuple.
+
+  * `case_value` - `:upper`, `:mixed` or `:lower`.
+
+  ### Returns
+
+  The element with its tertiary weight unchanged and carrying
+  `case_value`.
+
+  ### Examples
+
+      iex> element = Localize.Collation.Element.put_case({0x23EC, 0x0020, 0x0002, false}, :upper)
+      iex> {Localize.Collation.Element.tertiary(element), Localize.Collation.Element.case_value(element)}
+      {0x0002, :upper}
+
+  """
+  @spec put_case(t(), case_value()) :: t()
+  def put_case(element, case_value) do
+    tertiary = (elem(element, 2) &&& @weight_mask) ||| @case_marker ||| @case_bits[case_value]
+    put_elem(element, 2, tertiary)
   end
 
   @doc """

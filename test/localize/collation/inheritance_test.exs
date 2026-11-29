@@ -79,16 +79,21 @@ defmodule Localize.Collation.InheritanceTest do
     end
   end
 
-  describe "the collation option defaults" do
-    test "are found along the collation chain" do
-      for locale <- ["da", "da-GL", "nb", "nb-SJ", "nn", "no", "mt", "cu", "nb_NO", "DA", :da] do
-        assert {locale, LocaleDefaults.options_for(locale)} == {locale, [case_first: :upper]}
+  describe "a collation's settings" do
+    # Expected values from the CLDR 49 rules, which ICU 79 follows: `da` and
+    # `mt` carry `[caseFirst upper]`, the Norwegian rules and
+    # `da`'s search collation do not.
+    test "come from the tailoring found along the collation chain" do
+      for locale <- ["da", "da-GL", "mt", "DA", :da] do
+        assert {locale, Localize.Collation.Options.from_locale(locale).case_first} ==
+                 {locale, :upper}
       end
     end
 
-    test "are empty where nothing on the chain has any" do
-      for locale <- ["en", "hi-Latn", "sv", "und", "not a locale!"] do
-        assert {locale, LocaleDefaults.options_for(locale)} == {locale, []}
+    test "are the defaults where the tailoring has none" do
+      for locale <- ["nb", "nb-SJ", "nn", "no", "nb_NO", "da-u-co-search", "en", "sv", "und"] do
+        assert {locale, Localize.Collation.Options.from_locale(locale).case_first} ==
+                 {locale, false}
       end
     end
   end

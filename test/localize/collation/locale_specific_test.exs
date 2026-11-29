@@ -452,7 +452,8 @@ defmodule Localize.Collation.LocaleTest do
   end
 
   # ===================================================================
-  # Norwegian (nb/nn) — same rules as Danish
+  # Norwegian (nb/nn) — Danish's letters, but lower case first: the
+  # Norwegian rules have no `[caseFirst upper]` (ICU 79 agrees)
   # ===================================================================
 
   describe "Norwegian Bokmal (nb) locale" do
@@ -467,9 +468,10 @@ defmodule Localize.Collation.LocaleTest do
       assert Localize.Collation.compare("\u00F8", "\u00E5", locale: "nb") == :lt
     end
 
-    test "Norwegian Bokmal sets case_first to upper" do
+    test "Norwegian Bokmal sorts lower case first" do
       opts = Localize.Collation.Options.from_locale("nb")
-      assert opts.case_first == :upper
+      assert opts.case_first == false
+      assert Localize.Collation.sort(["A", "a", "B", "b"], locale: "nb") == ["a", "A", "b", "B"]
     end
   end
 
@@ -480,9 +482,10 @@ defmodule Localize.Collation.LocaleTest do
       assert Localize.Collation.compare("\u00E5", "z", locale: "nn") == :gt
     end
 
-    test "Norwegian Nynorsk sets case_first to upper" do
+    test "Norwegian Nynorsk sorts lower case first" do
       opts = Localize.Collation.Options.from_locale("nn")
-      assert opts.case_first == :upper
+      assert opts.case_first == false
+      assert Localize.Collation.sort(["A", "a", "B", "b"], locale: "nn") == ["a", "A", "b", "B"]
     end
   end
 

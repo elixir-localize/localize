@@ -323,7 +323,6 @@ defmodule Localize.Collation.Options do
     options =
       new()
       |> struct(tailoring_option_overrides)
-      |> struct(Localize.Collation.Tailoring.LocaleDefaults.options_for(language_tag))
       |> struct(u_options)
       |> Map.put(:tailoring, tailoring_overlay)
       |> Map.put(:contractions, contractions)

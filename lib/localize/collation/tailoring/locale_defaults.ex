@@ -1,70 +1,9 @@
 defmodule Localize.Collation.Tailoring.LocaleDefaults do
-  # Preset collation option defaults for common locales.
-  #
-  # Maps languages to their standard collation option overrides as
-  # defined by CLDR. These defaults are applied before any explicit
-  # BCP47 `-u-` extension keys.
+  # The default collation type of a locale. A collation's settings, such
+  # as `[caseFirst upper]`, come from its tailoring's rules alone (TR35
+  # Setting Options), so `da-u-co-search` keeps its `[caseFirst off]`.
   #
   @moduledoc false
-
-  # Keyed by language subtag, which is also the CLDR locale id of each of
-  # these languages' CLDR locale, so a tag's language and the locales of its
-  # collation chain are looked up alike.
-  @locale_defaults %{
-    cu: [case_first: :upper],
-    da: [case_first: :upper],
-    mt: [case_first: :upper],
-    nb: [case_first: :upper],
-    nn: [case_first: :upper],
-    no: [case_first: :upper]
-  }
-
-  @doc """
-  Get option overrides for a locale.
-
-  ### Arguments
-
-  * `locale` - a `t:Localize.LanguageTag.t/0`, or a locale name as an
-    atom or a binary, which is validated first.
-
-  ### Returns
-
-  A keyword list of option overrides, or an empty list if no defaults exist
-  for the locale's language or any of its parents'.
-
-  ### Examples
-
-      iex> Localize.Collation.Tailoring.LocaleDefaults.options_for("da")
-      [case_first: :upper]
-
-      iex> Localize.Collation.Tailoring.LocaleDefaults.options_for("en")
-      []
-
-  """
-  @spec options_for(Localize.LanguageTag.t() | atom() | String.t()) :: keyword()
-  def options_for(%Localize.LanguageTag{} = language_tag) do
-    language_tag
-    |> collation_locales()
-    |> Enum.find_value([], &Map.get(@locale_defaults, &1))
-  end
-
-  def options_for(locale) do
-    case Localize.validate_locale(locale) do
-      {:ok, language_tag} -> options_for(language_tag)
-      {:error, _reason} -> []
-    end
-  end
-
-  # The tag's language, then the locales of its collation chain: collation
-  # data inherits along TR35's `collations` component, not the main
-  # parents. The language comes first so a language that is not a CLDR
-  # locale, such as `cu`, still finds its own defaults; the root has none.
-  defp collation_locales(language_tag) do
-    case Localize.Locale.fallback_chain(language_tag, component: :collations) do
-      {:ok, chain} -> [language_tag.language | chain]
-      {:error, _reason} -> [language_tag.language]
-    end
-  end
 
   @doc """
   Get the default collation type for a locale.

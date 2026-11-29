@@ -4,11 +4,9 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Case bits are not recomputed for tailored strings** — TR35 *Orderings* says that "in all cases, even for `=`, the case bits are recomputed according to Case Parameters", and *Case Parameters: Tailored Strings* says how. Localize keeps the case bits of the position, so under `[caseFirst upper]` `da` orders bđ before bĐ where ICU 79 orders bĐ first (37 of 98 adjacent pairs), and `mt` (18 of 50) and `no` (6 of 101) the same. Found 2026-11-29 by a sweep against ICU 79.
-
 * [ ] **`-u-va-posix` does not select the `en-US-POSIX` collation** — `en-US-u-va-posix` and `en-US-POSIX` both validate to `en`, whose collation chain has no tailoring, so neither gets CLDR's POSIX rules (28 of 286 adjacent pairs differ from ICU 79). The tailoring source should come from the tag's variant, as ICU does. Found 2026-11-29.
 
-* [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa). Each needs a look at its rules and data version. Found 2026-11-29.
+* [ ] **Remaining collation differences from ICU 79** — after the weight fix, `zh` pinyin (190 of 1099 adjacent pairs), zhuyin (153) and stroke (46), all supplementary-plane Han such as 幇 and 𱍛; `ar` 3 (presentation forms against U+08E4), `my` 6, `bo` 2, `kk` 2, and one pair in every `search` collation (≠a against ـa), and in the root ⺦ and ㊌, which Localize orders as `allkeys_CLDR.txt` does and ICU 79 the other way. Each needs a look at its rules and data version. Found 2026-11-29.
 
 * [ ] **A locale's measurement system, honouring `-u-ms` and `-u-rg`** — a public `Localize.Unit.measurement_system_from_locale/2` (`:default`, `:temperature`, `:paper_size`), asked for by `localize_number_inputs`, whose `Unit.measurement_system/1` reads the tag's territory, so `en-u-ms-metric` and `en-u-rg-gbzzzz` are `:us`. The logic is private in `Localize.Unit.Preference`. Settle one vocabulary (`measurement_system_for_territory/2` returns `:us` and `:uk`, the `-u-ms` values are `:ussystem` and `:uksystem`), and that function's bare-atom success where the convention is `{:ok, _}`. Found 2026-11-29.
 
@@ -21,6 +19,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **Two German words, and the indefinite article in the plural** — `Localize.Inflection.inflect/3` reads an adjective and a noun alone as the upstream project does, the number singular unless asked for, so "kleine Häuser" in the dative is "kleinem Häusern", and an adjective form it does not read stays as it is, "alter Mann" in the genitive and "guter Wein" in the dative; and "ein kleines Haus" in the plural keeps "ein", which German drops. Three or more words agree throughout. Found by the 1.7.0 release review, 2026-11-09.
 
 * [ ] **Message resource support** — read and write the Message Resource format of the Unicode message-resource working group, a file of named MessageFormat 2 messages with their comments and metadata, so a set of messages can be kept and loaded as a unit beside Gettext PO files. Scope to be settled before work starts: which draft of the format, and how a resource reaches `Localize.Message` and the `~t` sigil.
+
+* [ ] **The `cu` collation is never used** — `cu` validates to `und`, so its CLDR rules (`[caseLevel on]`, `[caseFirst upper]`, `[backwards 2]`, `[reorder Cyrl]` and the Church Slavic ordering) never apply; a hard-coded `[caseFirst upper]` stood in for them alone until 2026-11-29. ICU 79 has no `cu` collation either. Found 2026-11-29.
 
 ## In progress
 
@@ -77,6 +77,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Case values for tailored strings** — computed from the string's root elements as TR35 Case Parameters asks; untailored case values from TR35's list of upper-case tertiary weights; caseFirst and caseLevel as TR35's table. `da`, `mt` and `no` agree with ICU 79. 2026-11-29.
 
 * [x] **A locale's URL form, in lower case** — `Localize.LanguageTag.url_segment/2` writes a validated locale's id, language, script or territory as a lower-case path segment, for `localize_web`. 2026-11-29.
 

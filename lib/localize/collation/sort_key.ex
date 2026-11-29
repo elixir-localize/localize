@@ -56,7 +56,7 @@ defmodule Localize.Collation.SortKey do
       if options.strength in [:tertiary, :quaternary, :identical] do
         key =
           if options.case_level do
-            key <> @level_separator <> build_case_level(processed_elements)
+            key <> @level_separator <> build_case_level(processed_elements, options)
           else
             key
           end
@@ -64,7 +64,7 @@ defmodule Localize.Collation.SortKey do
         key <> @level_separator <> build_tertiary(processed_elements, options, wide?)
       else
         if options.case_level do
-          key <> @level_separator <> build_case_level(processed_elements)
+          key <> @level_separator <> build_case_level(processed_elements, options)
         else
           key
         end
@@ -138,27 +138,76 @@ defmodule Localize.Collation.SortKey do
     IO.iodata_to_binary(words)
   end
 
+  # TR35 Case Parameters: with case first and no case level, the tertiary
+  # level combines a case weight with the tertiary weight, the case weight
+  # more significant. A tertiary element takes the case weight 3 whatever
+  # the case first, and an element with no tertiary weight writes nothing.
   defp build_tertiary(elements, options, wide?) do
     for {element, _q} <- elements, into: <<>> do
       {_primary_sub, _secondary_sub, sub} = Element.subweights(element)
-      tertiary = apply_case_first(Element.tertiary(element), options.case_first)
-      weight_word(tertiary, sub, wide?)
+      tertiary = Element.tertiary(element)
+
+      if tertiary == 0 and sub == 0 do
+        <<>>
+      else
+        weight_word(tertiary_weight(element, tertiary, options), sub, wide?)
+      end
     end
   end
 
-  defp build_case_level(elements) do
-    elements
-    |> Enum.reduce(<<>>, fn {elem, _q}, acc ->
-      if Element.primary(elem) > 0 do
-        acc <> <<case_bit(elem)::16>>
-      else
-        acc
-      end
-    end)
+  defp tertiary_weight(_element, tertiary, %Options{case_level: true}) do
+    tertiary
   end
 
-  defp case_bit(elem) do
-    if (Element.tertiary(elem) &&& 0x08) != 0, do: 1, else: 0
+  defp tertiary_weight(_element, tertiary, %Options{case_first: false}) do
+    tertiary
+  end
+
+  defp tertiary_weight(element, tertiary, options) do
+    case_weight =
+      if Element.primary(element) == 0 and Element.secondary(element) == 0 do
+        3
+      else
+        case_weight(element, options.case_first)
+      end
+
+    case_weight <<< 14 ||| tertiary
+  end
+
+  # TR35 Case Parameters: the case level holds the case weight of each
+  # element with a primary weight, and at secondary strength or above of
+  # each element with a secondary weight too. A continuation element,
+  # which has no tertiary weight, writes nothing.
+  defp build_case_level(elements, options) do
+    for {element, _q} <- elements, case_level_element?(element, options.strength), into: <<>> do
+      <<case_weight(element, options.case_first)::16>>
+    end
+  end
+
+  defp case_level_element?(element, strength) do
+    cond do
+      Element.tertiary(element) == 0 -> false
+      Element.primary(element) > 0 -> true
+      strength == :primary -> false
+      true -> Element.secondary(element) > 0
+    end
+  end
+
+  # TR35 Case Parameters: the case weight of a case value.
+  defp case_weight(element, :upper) do
+    case Element.case_value(element) do
+      :upper -> 1
+      :mixed -> 2
+      :lower -> 3
+    end
+  end
+
+  defp case_weight(element, _case_first) do
+    case Element.case_value(element) do
+      :upper -> 3
+      :mixed -> 2
+      :lower -> 1
+    end
   end
 
   defp build_quaternary(elements) do
@@ -170,21 +219,5 @@ defmodule Localize.Collation.SortKey do
         acc
       end
     end)
-  end
-
-  defp apply_case_first(tertiary, false), do: tertiary
-
-  defp apply_case_first(tertiary, :upper) do
-    case_bit = tertiary &&& 0x08
-
-    if case_bit != 0 do
-      tertiary &&& Bitwise.bnot(0x08)
-    else
-      tertiary ||| 0x08
-    end
-  end
-
-  defp apply_case_first(tertiary, :lower) do
-    tertiary
   end
 end

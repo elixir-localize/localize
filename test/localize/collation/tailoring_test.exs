@@ -445,4 +445,49 @@ defmodule Localize.Collation.TailoringTest do
              ) == :eq
     end
   end
+
+  # Expected orders from ICU 79, which follows TR35 Case Parameters here.
+  describe "case values" do
+    test "a tailored string takes the case of its root elements, not of its position" do
+      assert Localize.Collation.sort(~w(be bđ bĐ bd bD), locale: "da") ==
+               ~w(bD bd bĐ bđ be)
+
+      assert Localize.Collation.sort(~w(i ħ Ħ c C ċ Ċ), locale: "mt") ==
+               ~w(Ċ ċ C c Ħ ħ i)
+    end
+
+    test "a tailored string whose last element stands for several root elements of both cases is mixed" do
+      assert Localize.Collation.sort(~w(ccs Ccs CCS cs Cs CS), locale: "hu-u-kf-upper") ==
+               ~w(CS Cs cs CCS Ccs ccs)
+
+      assert Localize.Collation.sort(~w(CCS Ccs ccs CS Cs cs), locale: "hu") ==
+               ~w(cs Cs CS ccs Ccs CCS)
+    end
+
+    test "untailored case values come from TR35's list of upper case tertiary weights" do
+      assert Localize.Collation.sort(~w(ｧ ァ ぁ ｱ ア あ), locale: "en-u-kf-upper") ==
+               ~w(あ ア ｱ ぁ ァ ｧ)
+
+      assert Localize.Collation.sort(~w(ß ẞ ss Ss SS), locale: "en-u-kf-upper") ==
+               ~w(SS Ss ss ẞ ß)
+
+      assert Localize.Collation.sort(~w(Ⓐ Ａ A ⓐ ａ a), locale: "en-u-kf-lower") ==
+               ~w(a ａ ⓐ A Ａ Ⓐ)
+    end
+
+    test "the case level ignores accents at primary strength and follows them at secondary" do
+      assert Localize.Collation.compare("á", "a", locale: "en-u-kc", strength: :primary) == :eq
+      assert Localize.Collation.compare("A", "á", locale: "en-u-kc", strength: :primary) == :gt
+
+      assert Localize.Collation.sort(~w(b Á á A a), locale: "en-u-kc", strength: :secondary) ==
+               ~w(a A á Á b)
+    end
+
+    test "Norwegian and Danish search collations are lower case first" do
+      for locale <- ["no", "nb", "nn", "da-u-co-search"] do
+        assert {locale, Localize.Collation.sort(~w(B b A a), locale: locale)} ==
+                 {locale, ~w(a A b B)}
+      end
+    end
+  end
 end

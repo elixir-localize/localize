@@ -619,7 +619,7 @@ defmodule Localize.Collation.Tailoring do
          {:after, anchor_elements, _insertion} = state
        ) do
     key = Parser.codepoints_to_key(target_cps)
-    elements = anchor_elements ++ extension_elements(extension_cps, overlay)
+    elements = cased(anchor_elements, target_cps) ++ extension_elements(extension_cps, overlay)
 
     {Map.put(overlay, key, elements), state}
   end
@@ -633,7 +633,7 @@ defmodule Localize.Collation.Tailoring do
        when level in [:primary, :secondary, :tertiary, :quaternary] do
     regular_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     key = Parser.codepoints_to_key(target_cps)
-    elements = regular_elements ++ extension_elements(extension_cps, overlay)
+    elements = cased(regular_elements, target_cps) ++ extension_elements(extension_cps, overlay)
 
     {Map.put(overlay, key, elements), {:after, regular_elements, nil}}
   end
@@ -647,7 +647,7 @@ defmodule Localize.Collation.Tailoring do
   # position is unchanged for the next relation.
   defp apply_operation({:identical, cps}, _index, overlay, {:after, anchor_elements, _} = state) do
     key = Parser.codepoints_to_key(cps)
-    {Map.put(overlay, key, anchor_elements), state}
+    {Map.put(overlay, key, cased(anchor_elements, cps)), state}
   end
 
   defp apply_operation({:identical, _cps}, _index, overlay, nil) do
@@ -658,7 +658,7 @@ defmodule Localize.Collation.Tailoring do
        when level in [:primary, :secondary, :tertiary, :quaternary] do
     new_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     key = Parser.codepoints_to_key(cps)
-    {Map.put(overlay, key, new_elements), {:after, new_elements, nil}}
+    {Map.put(overlay, key, cased(new_elements, cps)), {:after, new_elements, nil}}
   end
 
   defp apply_operation({level, _cps}, _index, overlay, nil)
@@ -677,7 +677,8 @@ defmodule Localize.Collation.Tailoring do
          overlay,
          {:after, anchor_elements, _insertion} = state
        ) do
-    elements = anchor_elements ++ optional_extension_elements(extension_cps, overlay)
+    elements =
+      cased(anchor_elements, target_cps) ++ optional_extension_elements(extension_cps, overlay)
 
     {Map.put(overlay, {:context, prefix_cps, target_cps}, elements), state}
   end
@@ -689,7 +690,9 @@ defmodule Localize.Collation.Tailoring do
          {:after, anchor_elements, insertion}
        ) do
     regular_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
-    elements = regular_elements ++ optional_extension_elements(extension_cps, overlay)
+
+    elements =
+      cased(regular_elements, target_cps) ++ optional_extension_elements(extension_cps, overlay)
 
     {Map.put(overlay, {:context, prefix_cps, target_cps}, elements),
      {:after, regular_elements, nil}}
@@ -716,13 +719,105 @@ defmodule Localize.Collation.Tailoring do
   end
 
   # A reset's elements as the rules applied so far map it (TR35 Orderings),
-  # read in NFD, the form of the overlay's keys.
+  # read in NFD, the form of the overlay's keys. A relation recomputes the
+  # case values of the elements it takes, so they are left off.
   defp current_elements(cps, overlay) do
+    cps
+    |> nfd_codepoints()
+    |> mapped_elements(overlay)
+    |> Enum.map(&uncased/1)
+  end
+
+  defp nfd_codepoints(cps) do
     cps
     |> List.to_string()
     |> :unicode.characters_to_nfd_binary()
     |> String.to_charlist()
-    |> mapped_elements(overlay)
+  end
+
+  # TR35 Case Parameters, Tailored Strings: a tailored string's case values
+  # come from its root elements, not from its position. Its primary
+  # elements take the root primary elements' values in order, the last
+  # taking the remaining ones together; secondary elements are uncased and
+  # tertiary elements upper case. Each element is held as `{:cased,
+  # case_value, element}` until `encode_element/3` writes the value. A
+  # continuation element (a primary weight alone) and a completely
+  # ignorable one take none.
+  defp cased(regular_elements, target_cps) do
+    root_cases =
+      for element <- mapped_elements(nfd_codepoints(target_cps), %{}),
+          element_kind(element) == :primary do
+        Element.case_value(element)
+      end
+
+    primary_count = Enum.count(regular_elements, &(element_kind(&1) == :primary))
+    cases = distribute_cases(root_cases, primary_count)
+
+    {elements, _cases} = Enum.map_reduce(regular_elements, cases, &case_element/2)
+    elements
+  end
+
+  defp element_kind(element) do
+    cond do
+      elem(element, 0) != 0 and (elem(element, 1) != 0 or elem(element, 2) != 0) -> :primary
+      elem(element, 0) != 0 -> :continuation
+      elem(element, 1) != 0 -> :secondary
+      elem(element, 2) != 0 -> :tertiary
+      true -> :ignorable
+    end
+  end
+
+  defp distribute_cases(root_cases, count) when length(root_cases) <= count do
+    root_cases ++ List.duplicate(:lower, count - length(root_cases))
+  end
+
+  defp distribute_cases(_root_cases, 0) do
+    []
+  end
+
+  defp distribute_cases(root_cases, count) do
+    {copied, remaining} = Enum.split(root_cases, count - 1)
+    copied ++ [combined_case(Enum.uniq(remaining))]
+  end
+
+  defp combined_case([:lower]) do
+    :lower
+  end
+
+  defp combined_case([:upper]) do
+    :upper
+  end
+
+  defp combined_case(_cases) do
+    :mixed
+  end
+
+  defp case_element(element, cases) do
+    case_element(element_kind(element), element, cases)
+  end
+
+  defp case_element(:primary, element, [case_value | cases]) do
+    {{:cased, case_value, element}, cases}
+  end
+
+  defp case_element(:secondary, element, cases) do
+    {{:cased, :lower, element}, cases}
+  end
+
+  defp case_element(:tertiary, element, cases) do
+    {{:cased, :upper, element}, cases}
+  end
+
+  defp case_element(_kind, element, cases) do
+    {element, cases}
+  end
+
+  defp uncased({:cased, _case_value, element}) do
+    element
+  end
+
+  defp uncased(element) do
+    element
   end
 
   defp extension_elements(cps, overlay) do
@@ -943,7 +1038,7 @@ defmodule Localize.Collation.Tailoring do
     numbers =
       for {_key, elements} <- overlay,
           element <- elements,
-          {:tailored, path} <- [elem(element, 0)],
+          {:tailored, path} <- [elem(uncased(element), 0)],
           uniq: true do
         path
       end
@@ -956,6 +1051,13 @@ defmodule Localize.Collation.Tailoring do
     end)
   end
 
+  # A tailored primary encodes as a lead and a trail; the lead carries the
+  # case value.
+  defp encode_element({:cased, case_value, element}, ranks, numbers) do
+    [lead | trail] = encode_element(element, ranks, numbers)
+    [Element.put_case(lead, case_value) | trail]
+  end
+
   defp encode_element(element, ranks, numbers) do
     element
     |> resolve_subs(ranks)
@@ -964,7 +1066,7 @@ defmodule Localize.Collation.Tailoring do
 
   defp sub_ranks(overlay) do
     for {_key, elements} <- overlay,
-        element <- elements,
+        element <- Enum.map(elements, &uncased/1),
         level <- 0..2,
         {:sub, base, path} <- [elem(element, level)],
         uniq: true do

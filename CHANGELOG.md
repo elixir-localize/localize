@@ -48,6 +48,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A tailored collation weight lies between its position's weight and the next, as TR35 Orderings asks, where it took the next weight and collided with another character's: `bn` and `kn` traditional, `ko`, `ur`, `is`, `my`, `ar`, `th` and many more now order as ICU does. Reset strings are mapped with the tailoring's own contractions.
 
+* Collation case values follow TR35 Case Parameters: a tailored string takes them from its root elements and an untailored one from TR35's list of upper-case tertiary weights, so `da` and `mt` order bĐ before bđ and the kana order by size.
+
+* `nb`, `nn`, `no` and `da-u-co-search` sort lower case first, as their CLDR rules have it; a hard-coded `[caseFirst upper]` overrode them.
+
 * Collation tailorings apply TR35 prefix relations (`p|x`, Context Before), so in `ja` the length mark ー sorts as the vowel of the kana before it and ゝゞヽヾ as that kana repeated.
 
 * `Localize.Gettext.Migration` takes a catalogue's plural categories from its own language whatever locales are supported: French catalogues in an application configured for `en` alone took English rules.

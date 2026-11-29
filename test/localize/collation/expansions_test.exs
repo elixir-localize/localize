@@ -45,9 +45,10 @@ defmodule Localize.Collation.ExpansionsTest do
                  {locale, ["ta", "th", @thorn, "Th", @capital_thorn, "ti"]}
       end
 
-      # Norwegian sorts uppercase first.
+      # Norwegian's rules, unlike Danish's, have no `[caseFirst upper]`
+      # (ICU 79 sorts these alike).
       assert Collation.sort(["TH" | words], locale: "no") ==
-               ["ta", "TH", @capital_thorn, "Th", "th", @thorn, "ti"]
+               ["ta", "th", @thorn, "Th", "TH", @capital_thorn, "ti"]
     end
 
     test "in a chain of relations, in traditional Finnish" do

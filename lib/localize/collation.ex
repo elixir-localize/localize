@@ -931,7 +931,6 @@ defmodule Localize.Collation do
     alias Localize.Collation.Tailoring
     alias Localize.Collation.Tailoring.LocaleDefaults
 
-    locale_defaults = LocaleDefaults.options_for(tag)
     u_options = Options.u_options(tag.locale)
 
     # Determine collation type
@@ -973,7 +972,6 @@ defmodule Localize.Collation do
       options =
         defaults
         |> struct(tailoring_option_overrides)
-        |> struct(locale_defaults)
         |> struct(normalization)
         |> struct(u_options)
         |> struct(extra_overrides)
