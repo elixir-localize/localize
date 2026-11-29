@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.measurement_system_for_territory/2` returns `{:ok, system}` rather than a bare atom, and validates its territory with `Localize.validate_territory/1`, so it takes a string and refuses `nil`.
 
-* `Localize.LanguageTag`'s `cldr_locale_id` is renamed `matched_locale_id`, the configured locale `Localize.validate_locale/1` matched; `Localize.Locale.cldr_locale_id_from/1` is now `matched_locale_id_from/1`.
+* `Localize.LanguageTag`'s `cldr_locale_id` is renamed `matched_locale_id`, the configured locale `Localize.validate_locale/1` matched; `Localize.Locale.cldr_locale_id_from/1` is now `matched_locale_id_from/1`. `unicode_string` 2.4.2 and `localize_person_names` 1.2.0 read the old field and do not compile against 1.12; use their releases that require `localize ~> 1.12`.
 
 * `Localize.LanguageTag.new/1` leaves `matched_locale_id` `nil` and sets the new `resolved_locale_id`; only `Localize.validate_locale/1` sets `matched_locale_id`. Resolve a locale with `validate_locale/1`, which carries both.
 
