@@ -633,4 +633,33 @@ defmodule Localize.Collation.TailoringTest do
       assert Localize.Collation.sort(["ࣥ", "ﳳ", "ࣤ", "ﳲ"], locale: "ar") == ["ﳲ", "ࣤ", "ﳳ", "ࣥ"]
     end
   end
+
+  # TR35 Collation Reordering moves whole groups and keeps every weight's
+  # place within its group. Expected orders from ICU 79.
+  describe "reordering" do
+    test "keeps a tailored weight in its place within its script" do
+      assert Localize.Collation.sort(~w(ы ь і І Іa э ъ), locale: "kk") == ~w(ъ ы і І Іa ь э)
+      assert Localize.Collation.sort(["အီ", "ဣင္", "အု", "ဤ"], locale: "my") == ["ဣင္", "အီ", "ဤ", "အု"]
+    end
+
+    test "moves the Han characters, implicit weights and all" do
+      assert Localize.Collation.sort(["a", "一", "ア", "𠀀"], locale: "en-u-kr-hani-latn") ==
+               ["一", "𠀀", "a", "ア"]
+
+      assert Localize.Collation.sort(["一", "ア", "a", "𠀀"], locale: "ja") == ["a", "ア", "一", "𠀀"]
+    end
+
+    test "moves a script ahead of the others" do
+      assert Localize.Collation.sort(~w(ь і ы a), locale: "en-u-kr-cyrl") == ~w(і ы ь a)
+    end
+  end
+
+  # A shifted element's quaternary weight is its primary weight, sub-weight
+  # and all. Expected order from ICU 79.
+  describe "shifted quaternary weights" do
+    test "keep a tailored variable element's place" do
+      assert Localize.Collation.sort(["ๆa", "๛", "ๆ", "๛a"], locale: "th", strength: :quaternary) ==
+               ["๛", "ๆ", "๛a", "ๆa"]
+    end
+  end
 end

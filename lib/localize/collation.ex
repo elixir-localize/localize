@@ -357,22 +357,38 @@ defmodule Localize.Collation do
           processed
 
         mapping_fn ->
-          Enum.map(processed, fn {element, q} -> {reorder_element(element, mapping_fn), q} end)
+          reorder_elements(processed, mapping_fn)
       end
 
     SortKey.build(processed, options, original_string)
   end
 
+  # An implicit weight is a lead and a trail (UTS #10); the lead moves with
+  # its group and the trail, which orders the characters under one lead,
+  # stays as it is.
+  defp reorder_elements(processed, mapping_fn) do
+    {reordered, _trail?} =
+      Enum.map_reduce(processed, false, fn {element, quaternary}, trail? ->
+        reorder_element(element, quaternary, mapping_fn, trail?)
+      end)
+
+    reordered
+  end
+
+  defp reorder_element(element, quaternary, _mapping_fn, true) do
+    {{element, quaternary}, false}
+  end
+
   # A numeric segment's first element sits just before the first digit's
   # weight, at the start of the digit group (TR35 `kn`), so it moves with
   # the digit group: just before the first digit's reordered weight.
-  defp reorder_element(element, mapping_fn) do
+  defp reorder_element(element, quaternary, mapping_fn, false) do
     primary = Element.primary(element)
 
     if Element.numeric_lead?(element) do
-      put_elem(element, 0, mapping_fn.(primary + 1) - 1)
+      {{put_elem(element, 0, mapping_fn.(primary + 1) - 1), quaternary}, false}
     else
-      put_elem(element, 0, mapping_fn.(primary))
+      {{put_elem(element, 0, mapping_fn.(primary)), quaternary}, Reorder.implicit_lead?(primary)}
     end
   end
 

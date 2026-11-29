@@ -86,10 +86,10 @@ defmodule Localize.Collation.AltFormsTest do
       end
     end
 
-    test "sort tailored Han after every regular character and before untailored Han" do
+    test "sort tailored Han before untailored Han, and Han first as [reorder Hani] asks" do
       # Latin, katakana, a Han character the pinyin rules name, and one in
-      # Extension B that they do not.
-      assert Collation.sort(["𠀀", "北", "ア", "a"], locale: "zh") == ["a", "ア", "北", "𠀀"]
+      # Extension B that they do not. Expected order from ICU 79.
+      assert Collation.sort(["𠀀", "北", "ア", "a"], locale: "zh") == ["北", "𠀀", "a", "ア"]
     end
   end
 

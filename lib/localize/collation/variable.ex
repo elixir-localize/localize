@@ -73,7 +73,7 @@ defmodule Localize.Collation.Variable do
 
   """
   @spec process([Element.t()], :non_ignorable | :shifted, {pos_integer(), non_neg_integer()}) ::
-          [{Element.t(), non_neg_integer()}]
+          [{Element.t(), non_neg_integer() | {non_neg_integer(), pos_integer()}}]
   def process(elements, :non_ignorable, _primary_range) do
     Enum.map(elements, fn elem -> {elem, default_quaternary(elem)} end)
   end
@@ -84,7 +84,7 @@ defmodule Localize.Collation.Variable do
         cond do
           Element.variable?(elem, primary_range) ->
             shifted = Element.new(0, 0, 0)
-            {[{shifted, Element.primary(elem)} | acc], true}
+            {[{shifted, shifted_quaternary(elem)} | acc], true}
 
           after_variable and Element.primary_ignorable?(elem) ->
             zeroed = Element.new(0, 0, 0)
@@ -157,6 +157,16 @@ defmodule Localize.Collation.Variable do
 
   defp accumulate_in_range(primary, true, {min_primary, max_primary}) do
     {min(min_primary, primary), max(max_primary, primary)}
+  end
+
+  # A shifted element's quaternary weight is its primary weight, with the
+  # primary sub-weight of a tailored one (`&๛<ๆ` makes ๆ sort after ๛ at
+  # the quaternary level too).
+  defp shifted_quaternary(elem) do
+    case Element.subweights(elem) do
+      {0, _secondary_sub, _tertiary_sub} -> Element.primary(elem)
+      {primary_sub, _secondary_sub, _tertiary_sub} -> {Element.primary(elem), primary_sub}
+    end
   end
 
   defp default_quaternary(elem) do

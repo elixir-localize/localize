@@ -40,7 +40,11 @@ defmodule Localize.Collation.SortKey do
       <<0x23, 0xEC>>
 
   """
-  @spec build([{Element.t(), non_neg_integer()}], Options.t(), String.t() | nil) :: binary()
+  @spec build(
+          [{Element.t(), non_neg_integer() | {non_neg_integer(), pos_integer()}}],
+          Options.t(),
+          String.t() | nil
+        ) :: binary()
   def build(processed_elements, %Options{} = options, original_string \\ nil) do
     wide? = wide?(options)
     key = build_primary(processed_elements, wide?)
@@ -72,7 +76,7 @@ defmodule Localize.Collation.SortKey do
 
     key =
       if options.strength in [:quaternary, :identical] do
-        key <> @level_separator <> build_quaternary(processed_elements)
+        key <> @level_separator <> build_quaternary(processed_elements, wide?)
       else
         key
       end
@@ -215,14 +219,23 @@ defmodule Localize.Collation.SortKey do
     end
   end
 
-  defp build_quaternary(elements) do
-    elements
-    |> Enum.reduce(<<>>, fn {_elem, q}, acc ->
-      if q > 0 do
-        acc <> <<q::16>>
-      else
-        acc
-      end
-    end)
+  # A quaternary weight is written with its sub-weight where weights are
+  # (see `wide?/1`): a shifted tailored element's carries its primary's.
+  defp build_quaternary(elements, wide?) do
+    for {_elem, quaternary} <- elements, into: <<>> do
+      quaternary_word(quaternary, wide?)
+    end
+  end
+
+  defp quaternary_word({weight, sub}, _wide?) do
+    <<weight::16, sub::16>>
+  end
+
+  defp quaternary_word(weight, wide?) when weight > 0 do
+    weight_word(weight, 0, wide?)
+  end
+
+  defp quaternary_word(_weight, _wide?) do
+    <<>>
   end
 end

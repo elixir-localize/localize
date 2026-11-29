@@ -7,7 +7,15 @@ defmodule Localize.Collation.Reorder do
   #
   @moduledoc false
 
-  import Bitwise
+  # UTS #10 Implicit Weights writes Tangut, Nushu, Khitan and the Han
+  # characters as a lead 0xFB00..0xFBFF and a trail; `Localize.Collation.Tailoring`
+  # writes its `[last regular]` positions with the leads 0xFB21..0xFB3F,
+  # which Han tailorings use.
+  @first_implicit_lead 0xFB00
+
+  @first_tailored_lead 0xFB21
+
+  @last_implicit_lead 0xFBFF
 
   @non_reorderable_groups MapSet.new([
                             "terminator",
@@ -42,49 +50,143 @@ defmodule Localize.Collation.Reorder do
     script_ranges = load_script_ranges()
     lead_byte_remap = build_lead_byte_permutation(reorder_codes, script_ranges)
 
-    if lead_byte_remap == nil do
+    if is_nil(lead_byte_remap) do
       nil
     else
-      primary_to_frac_lead = load_primary_to_fractional_lead()
-
-      fn primary -> remap_primary(primary, primary_to_frac_lead, lead_byte_remap) end
+      blocks = block_layout(lead_byte_remap, script_ranges)
+      fn primary -> remap_primary(primary, blocks) end
     end
   end
 
-  defp remap_primary(0, _frac_map, _lead_byte_remap), do: 0
+  @doc false
+  # Whether a primary weight is the first of the two elements an implicit
+  # weight is written as (UTS #10 Implicit Weights): Tangut, Nushu, Khitan
+  # and the Han characters, and the tailored positions of
+  # `Localize.Collation.Tailoring`'s `[last regular]`. The element after
+  # one is its trail, which is never remapped.
+  @spec implicit_lead?(non_neg_integer()) :: boolean()
+  def implicit_lead?(primary) do
+    primary >= @first_implicit_lead and primary <= @last_implicit_lead
+  end
 
-  defp remap_primary(primary, frac_map, lead_byte_remap) do
-    case Map.get(frac_map, primary) do
-      nil ->
-        # Tailored weight — find the nearest base weight and
-        # preserve the offset so relative ordering is maintained.
-        base = find_nearest_base(primary, frac_map)
-        remap_tailored_primary(base, primary, frac_map, lead_byte_remap)
+  # Reordering moves whole groups and keeps every primary weight's place
+  # within its group (TR35 Collation Reordering). Each lead byte's root
+  # primaries are a block, from its first primary to the one before the
+  # next lead byte's, so a tailored weight in a gap moves with the weights
+  # around it; the implicit leads of Tangut and of Han are a block each.
+  # The blocks are laid out again, in the permuted order of their lead
+  # bytes, from the first one's weight, so a weight keeps its offset in its
+  # block and the layout is a permutation of the weights below 0xFC00. A
+  # trail is never passed through it (see `implicit_lead?/1`).
+  defp block_layout(lead_byte_remap, script_ranges) do
+    blocks =
+      script_ranges
+      |> root_blocks()
+      |> Enum.filter(fn {lead, _low, _high} -> Map.has_key?(lead_byte_remap, lead) end)
 
-      frac_lead ->
-        remap_base_primary(Map.get(lead_byte_remap, frac_lead), primary, frac_map)
+    start = blocks |> Enum.map(&elem(&1, 1)) |> Enum.min()
+
+    {laid_out, _next} =
+      blocks
+      |> Enum.sort_by(fn {lead, _low, _high} -> Map.fetch!(lead_byte_remap, lead) end)
+      |> Enum.map_reduce(start, fn {_lead, low, high}, next ->
+        {{low, high, next - low}, next + high - low + 1}
+      end)
+
+    laid_out
+    |> Enum.sort()
+    |> List.to_tuple()
+  end
+
+  # The regular blocks from the root's primaries, each up to the next lead
+  # byte's first primary, then the implicit blocks: Tangut's group, whose
+  # lead byte the root gives the leads 0xFB00.., and Han's, by the first
+  # lead byte of its script range.
+  # The blocks depend only on the root, so they are built once and kept by
+  # `Localize.DataLoader`; a mapping is built for every call that names its
+  # own `:reorder` codes.
+  defp root_blocks(script_ranges) do
+    Localize.DataLoader.load({:localize, :collation_reorder_blocks}, fn ->
+      build_root_blocks(script_ranges)
+    end)
+  end
+
+  defp build_root_blocks(script_ranges) do
+    lows_and_highs =
+      for {primary, lead} <- load_primary_to_fractional_lead(),
+          is_integer(primary),
+          primary < @first_implicit_lead,
+          reduce: %{} do
+        acc -> Map.update(acc, lead, {primary, primary}, &widen(&1, primary))
+      end
+
+    regular =
+      lows_and_highs
+      |> Enum.sort_by(fn {_lead, {low, _high}} -> low end)
+      |> Enum.chunk_every(2, 1)
+      |> Enum.map(&regular_block/1)
+
+    regular ++ implicit_blocks(script_ranges)
+  end
+
+  defp widen({low, high}, primary) do
+    {min(low, primary), max(high, primary)}
+  end
+
+  defp regular_block([{lead, {low, _high}}, {_next_lead, {next_low, _next_high}}]) do
+    {lead, low, next_low - 1}
+  end
+
+  # The last regular block reaches the implicit leads, so the layout is a
+  # permutation of every weight below them.
+  defp regular_block([{lead, {low, _high}}]) do
+    {lead, low, @first_implicit_lead - 1}
+  end
+
+  defp implicit_blocks(script_ranges) do
+    implicit_lead_block = Map.get(load_primary_to_fractional_lead(), @first_implicit_lead)
+
+    tangut =
+      if is_nil(implicit_lead_block) do
+        []
+      else
+        [{implicit_lead_block, @first_implicit_lead, @first_tailored_lead - 1}]
+      end
+
+    han =
+      case Map.get(script_ranges, "hani") do
+        {first_lead, _last_lead} -> [{first_lead, @first_tailored_lead, @last_implicit_lead}]
+        nil -> []
+      end
+
+    tangut ++ han
+  end
+
+  defp remap_primary(0, _blocks) do
+    0
+  end
+
+  defp remap_primary(primary, blocks) do
+    case find_block(blocks, primary, 0, tuple_size(blocks) - 1) do
+      {_low, _high, delta} -> primary + delta
+      nil -> primary
     end
   end
 
-  defp remap_tailored_primary(nil, primary, _frac_map, _lead_byte_remap), do: primary
-
-  defp remap_tailored_primary({base_primary, frac_lead}, primary, frac_map, lead_byte_remap) do
-    case Map.get(lead_byte_remap, frac_lead) do
-      nil ->
-        primary
-
-      new_lead ->
-        offset = primary - base_primary
-        base_sub = Map.get(frac_map, {:sub, base_primary}, 0)
-        (new_lead <<< 8 ||| base_sub) + offset
-    end
+  # A binary search of the blocks, sorted by their first weight.
+  defp find_block(_blocks, _primary, first, last) when first > last do
+    nil
   end
 
-  defp remap_base_primary(nil, primary, _frac_map), do: primary
+  defp find_block(blocks, primary, first, last) do
+    middle = div(first + last, 2)
+    {low, high, _delta} = block = elem(blocks, middle)
 
-  defp remap_base_primary(new_lead, primary, frac_map) do
-    frac_sub = Map.get(frac_map, {:sub, primary}, 0)
-    new_lead <<< 8 ||| frac_sub
+    cond do
+      primary < low -> find_block(blocks, primary, first, middle - 1)
+      primary > high -> find_block(blocks, primary, middle + 1, last)
+      true -> block
+    end
   end
 
   defp build_lead_byte_permutation(reorder_codes, script_ranges) do
@@ -352,22 +454,4 @@ defmodule Localize.Collation.Reorder do
           non_neg_integer()
   def apply_mapping(nil, primary), do: primary
   def apply_mapping(mapping_fn, primary), do: mapping_fn.(primary)
-
-  # Find the nearest base weight (one that has a fractional lead
-  # byte mapping) by searching downward from the tailored weight.
-  # Returns `{base_primary, frac_lead}` or `nil`.
-  defp find_nearest_base(primary, frac_map) do
-    find_nearest_base(primary - 1, frac_map, 32)
-  end
-
-  defp find_nearest_base(_primary, _frac_map, 0), do: nil
-
-  defp find_nearest_base(primary, frac_map, remaining) when primary > 0 do
-    case Map.get(frac_map, primary) do
-      nil -> find_nearest_base(primary - 1, frac_map, remaining - 1)
-      lead -> {primary, lead}
-    end
-  end
-
-  defp find_nearest_base(_primary, _frac_map, _remaining), do: nil
 end
