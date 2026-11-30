@@ -51,7 +51,7 @@ defmodule Localize.DateTime.Week do
     )
   end
 
-  defp week_config(first_day, min_days) when is_integer(first_day) and is_integer(min_days) do
+  defp week_config({:ok, first_day}, {:ok, min_days}) do
     {first_day, min_days}
   end
 

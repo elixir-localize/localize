@@ -4,6 +4,14 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **Expose the Unicode version of the collation data** — localize_sql compares it with PostgreSQL's `icu_unicode_version()`; `Localize.Collation.Table.Parser` already parses the `[UCA version = …]` header of `FractionalUCA.txt` into `:version` but nothing public returns it. 2026-11-30.
+
+* [ ] **`validate_locale/1` interns an atom for a valid language with no data** — `"qqq"` (private use, `qaa`–`qtz`) makes `:qqq` (checked 2026-11-30); codes outside the validity data make none, so the growth is bounded by that data, but it is atom creation from caller input (rule 1). Raised by localize_translate; the user decides where to fix it.
+
+* [ ] **`fallback_chain/2`'s `:supported` ignores an invalid entry silently** — documented, but the pattern localize_translate removed for Mishka item 31; consider an error. Raised by localize_translate, 2026-11-30.
+
+* [ ] **`-u-dx` script lists decode reversed** — `Validity.U.valid("dx", list)` builds its list without reversing it, so `en-u-dx-thai-laoo` canonicalizes as `en-u-dx-laoo-thai` and a value taken from one tag and put back with `put_locale_keyword/3` flips again. Found 2026-11-30.
+
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — the warn-once flags, the constant tables (built at start) and the literal-memory check are done (2026-11-29); per-locale data and caches and the configuration setters remain, and need a decision; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
 * [ ] **Read CLDR's JSON in place of its XML wherever the JSON carries the data** (next release) — `data/xml_extractors.ex` reads XML for data the CLDR 49 JSON has with every attribute used: `pluralRanges`, `primaryZones` (`metaZones.xml`), the BCP 47 `timezone` (`_alias`, `_region`, `_preferred`) and `measure` files, `subdivisionContainment` (`subdivisions.xml`'s `subgroup`), `units` (`convertUnits` with `_special` and `_systems`, `unitConstants` with `_status`, `unitPrefixes`, `unitQuantities`) and `unitIdComponents`, and the grammatical derivations in `grammaticalFeatures`. `data/validity.ex` reads the BCP 47 XML for the `-u-` and `-t-` keys, which `cldr-bcp47` also carries. Add `bcp47` to `Localize.Data.CldrJson`'s converter types, then move each reader. Only these stay XML, having no JSON: `common/validity/*.xml`, the collation tailorings in `common/collation/` and `common/uca/FractionalUCA.txt`. Gate: every supplemental ETF and the locale hash manifest regenerate byte-identical, which deterministic encoding makes a direct comparison.
@@ -65,6 +73,18 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`LanguageTag.root_locale?/1` is public** — documented, with tests for validated, made and parsed tags; a tag whose data is the root's (`tlh`) counts. Asked for by localize_person_names and intl. 2026-11-30, v1.12.0.
+
+* [x] **A calendar must implement the `Calendar` behaviour** — `validate_calendar/1` asks for the behaviour and `info/0` (user), so `:crypto` is refused; test stand-ins declare `@behaviour Calendar`. 2026-11-30, v1.12.0.
+
+* [x] **`put_locale_keyword/3` is public and validates its value** — a value the key does not take is an `InvalidSubtagError`; `nil` removes the keyword; `from_subtags/1` stays internal. 2026-11-30, v1.12.0.
+
+* [x] **A date or time struct's calendar is not checked again** — formatting checks only a map's calendar and fields (user). 2026-11-30, v1.12.0.
+
+* [x] **Week functions return `{:ok, value}`** — `first_day_for_locale/1`, `min_days_for_locale/1`, `first_day_for_territory/1`, `min_days_for_territory/1`, `weekend/1` and `weekdays/1`; the territory functions validate with `Localize.validate_territory/1`. 2026-11-30, v1.12.0.
+
+* [x] **`Localize.Calendar` name data takes a calendar module** — the seven name functions, `display_name/3`'s `:calendar`, `strftime_options!/1`'s `:calendar` (was `:calendar_type`) and `Localize.DateTime.numeric_separators/2` take a calendar module and refuse a CLDR type; internal callers use `cldr_calendar_data/3`. 2026-11-30, v1.12.0.
 
 * [x] **A position before the first letter of a reordered script** — a primary position before a root weight is ranked above 0x8000, and reordering moves such an element with the group of the weight it comes before (`Element.before_next_primary?/1`, as the numeric lead does), so `bo`'s `&[before 1]ཀ<།…` stays with Tibetan under `[reorder Tibt]`, as ICU 79 orders it. 2026-11-29.
 

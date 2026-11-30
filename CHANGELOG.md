@@ -10,11 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.measurement_system_for_territory/2` returns `{:ok, system}` rather than a bare atom, and validates its territory with `Localize.validate_territory/1`, so it takes a string and refuses `nil`.
 
-* `Localize.LanguageTag`'s `cldr_locale_id` is renamed `matched_locale_id`, the configured locale `Localize.validate_locale/1` matched; `Localize.Locale.cldr_locale_id_from/1` is now `matched_locale_id_from/1`. `unicode_string` 2.4.2 and `localize_person_names` 1.2.0 read the old field and do not compile against 1.12; use their releases that require `localize ~> 1.12`.
+* `Localize.LanguageTag`'s `cldr_locale_id` is renamed `matched_locale_id`, the configured locale `Localize.validate_locale/1` matched; `Localize.Locale.cldr_locale_id_from/1` is now `matched_locale_id_from/1`.
+
+* A map pattern on the old field, such as `{:ok, %{cldr_locale_id: id}} = Localize.validate_locale(locale)` in a `with` or `case`, still compiles but no longer matches, so the code falls through to its fallback silently. Search for `cldr_locale_id:` as well as `.cldr_locale_id`: only a struct pattern fails to compile and only dot access raises `KeyError`.
 
 * `Localize.LanguageTag.new/1` leaves `matched_locale_id` `nil` and sets the new `resolved_locale_id`; only `Localize.validate_locale/1` sets `matched_locale_id`. Resolve a locale with `validate_locale/1`, which carries both.
 
+* The calendar of `Localize.Calendar.eras/2`, `quarters/2`, `months/2`, `days/2`, `day_periods/2`, `cyclic_years/2`, `month_patterns/2`, `Localize.DateTime.numeric_separators/2` and `display_name/3`'s `:calendar` option is a calendar module, `Calendar.ISO` by default; a CLDR type such as `:hebrew` is an `UnknownCalendarError`, and `strftime_options!/1`'s `:calendar_type` is now `:calendar`.
+
+* `Localize.Calendar.first_day_for_locale/1`, `min_days_for_locale/1`, `first_day_for_territory/1`, `min_days_for_territory/1`, `weekend/1` and `weekdays/1` return `{:ok, value}`, and the territory functions validate with `Localize.validate_territory/1`.
+
 ### Added
+
+* `Localize.LanguageTag.root_locale?/1` is public: it tells the root locale `und` however it is written or validated, where a validated root's maximized fields read as `en-Latn-US`.
+
+* `Localize.LanguageTag.put_locale_keyword/3` is public: it sets or removes a `-u-` keyword through the tag's own API, and a value the key does not take is an `InvalidSubtagError` rather than a raise.
 
 * `Localize.Unit.measurement_system_from_locale/2` returns a locale's measurement system for `:default`, `:temperature` or `:paper_size`, honouring `-u-mu`, `-u-ms` and the `-u-rg` region override in TR35's order.
 
@@ -29,6 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `use Localize.Gettext.Interpolation, bidi: :none` defines an interpolation module with its own bidi strategy, for a Gettext backend's `:interpolation` option.
 
 ### Changed
+
+* A `Date`, `Time`, `NaiveDateTime` or `DateTime` struct is formatted without its calendar being checked again, since its calendar built it; a map's calendar and fields are still checked.
 
 * Sort keys of numeric, reordered and tailored collations change, as the fixes below change their weights, so stored sort keys for those collations must be generated again.
 
@@ -49,6 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
 
 ### Fixed
+
+* A calendar must implement the `Calendar` behaviour as well as answer `info/0`: a module that only exports `info/0`, such as `:crypto`, is an `UnknownCalendarError` rather than a raise later in the format.
 
 * The `Localize.validate_locale/1` cache takes no entry once it holds twice `:locale_cache_max_entries`, so a stream of distinct locales no longer grows it without bound between the sweeper's passes.
 

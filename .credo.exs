@@ -72,6 +72,15 @@
 #   struct is built with `struct/2`, `struct!/2` or its module's
 #   constructor, and `%Module{}` appears only where a pattern does (rule
 #   15 of the system `CLAUDE.md`).
+#
+# Policy decision (November 30th, 2026):
+#
+# * `Localize.Credo.CldrCalendarType` (`credo/checks/cldr_calendar_type.ex`)
+#   reports an atom or string literal in a calendar slot of `lib/` (a
+#   `calendar:` option or field, a `calendar` default, the calendar argument
+#   of a function below, and the same in `iex>` examples): a calendar is a
+#   module, never a CLDR calendar type (rule 10 of the system `CLAUDE.md`).
+#   Tests are not read, since they pass CLDR types to show them refused.
 %{
   configs: [
     %{
@@ -87,7 +96,8 @@
         "credo/checks/error_tuple.ex",
         "credo/checks/existing_atom.ex",
         "credo/checks/locale_as_text.ex",
-        "credo/checks/struct_literal.ex"
+        "credo/checks/struct_literal.ex",
+        "credo/checks/cldr_calendar_type.ex"
       ],
       checks: %{
         disabled: [
@@ -99,7 +109,22 @@
             {Localize.Credo.ErrorTuple, files: %{included: ["lib/"]}},
             {Localize.Credo.ExistingAtom, files: %{included: ["lib/"]}},
             {Localize.Credo.LocaleAsText, files: %{included: ["lib/"]}},
-            {Localize.Credo.StructLiteral, []}
+            {Localize.Credo.StructLiteral, []},
+            {Localize.Credo.CldrCalendarType,
+             files: %{included: ["lib/"]},
+             calendar_functions:
+               for(
+                 name <- [
+                   :eras,
+                   :quarters,
+                   :months,
+                   :days,
+                   :day_periods,
+                   :cyclic_years,
+                   :month_patterns
+                 ],
+                 do: {"Localize.Calendar", name, 1}
+               ) ++ [{"Localize.DateTime", :numeric_separators, 1}]}
           ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []})
       }
     }

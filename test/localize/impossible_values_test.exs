@@ -26,6 +26,9 @@ defmodule Localize.ImpossibleValuesTest do
     def valid_date?(_year, month, day), do: month in 1..13 and day in 1..days_in_month(1, month)
   end
 
+  # Maps, not structs: a `Date`, `Time`, `NaiveDateTime` or `DateTime` struct
+  # is built by its calendar, so its calendar is not asked again (user,
+  # 2026-11-30). A map is checked, so an impossible value is given as one.
   @impossible_dates [
     %{year: 2019, month: 2, day: 29},
     %{year: 2019, month: 2, day: 30},
@@ -35,8 +38,7 @@ defmodule Localize.ImpossibleValuesTest do
     %{year: 2019, month: 1, day: 32},
     %{year: 2019, month: 13},
     %{month: 0},
-    %{day: -3},
-    struct!(Date, year: 2019, month: 2, day: 30, calendar: Calendar.ISO)
+    %{day: -3}
   ]
 
   @impossible_times [
@@ -45,8 +47,7 @@ defmodule Localize.ImpossibleValuesTest do
     %{hour: -1, minute: 0},
     %{hour: 10, minute: 60},
     %{hour: 10, minute: 1, second: 60},
-    %{hour: 1, minute: 0, second: 0, microsecond: {1_000_000, 6}},
-    struct!(Time, hour: 25, minute: 0, second: 0, microsecond: {0, 0})
+    %{hour: 1, minute: 0, second: 0, microsecond: {1_000_000, 6}}
   ]
 
   @date_formats [:short, :medium, :long, :full, "E", "e", "c", "D", "Q", "d", "MMM", "F"] ++
@@ -71,17 +72,15 @@ defmodule Localize.ImpossibleValuesTest do
         assert {:error, %Localize.InvalidValueError{}} = Localize.DateTime.to_parts(datetime)
       end
 
-      naive =
-        struct!(NaiveDateTime,
-          year: 2019,
-          month: 2,
-          day: 30,
-          hour: 1,
-          minute: 2,
-          second: 3,
-          microsecond: {0, 0},
-          calendar: Calendar.ISO
-        )
+      naive = %{
+        year: 2019,
+        month: 2,
+        day: 30,
+        hour: 1,
+        minute: 2,
+        second: 3,
+        calendar: Calendar.ISO
+      }
 
       assert {:error, %Localize.InvalidValueError{}} = Localize.DateTime.to_string(naive)
     end
@@ -122,7 +121,7 @@ defmodule Localize.ImpossibleValuesTest do
 
       assert {:error, _impossible} =
                Localize.Message.format("{$d :date}", %{
-                 d: struct!(Date, year: 2019, month: 2, day: 30, calendar: Calendar.ISO)
+                 d: %{year: 2019, month: 2, day: 30, calendar: Calendar.ISO}
                })
     end
 

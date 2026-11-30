@@ -56,7 +56,7 @@ defmodule Localize.JapaneseErasTest do
   describe "era names" do
     test "every era is named at every width" do
       for locale <- [:en, :ja, :fr, :"zh-Hant", :ko, :he],
-          {:ok, eras} = Localize.Calendar.eras(locale, :japanese),
+          {:ok, eras} = Localize.Calendar.cldr_calendar_data(locale, :japanese, :eras),
           width <- [:wide, :abbreviated, :narrow] do
         indices = eras |> Map.fetch!(width) |> Map.keys() |> Enum.sort()
         assert indices == Enum.to_list(0..236), "#{locale} #{width}"
@@ -64,14 +64,19 @@ defmodule Localize.JapaneseErasTest do
     end
 
     test "the pre-Meiji eras keep their CLDR 48.2 names" do
-      assert {:ok, %{abbreviated: %{227 => "安政"}}} = Localize.Calendar.eras(:ja, :japanese)
-      assert {:ok, %{wide: %{0 => "Taika (645–650)"}}} = Localize.Calendar.eras(:en, :japanese)
-      assert {:ok, %{wide: %{10 => "Tenpyō (729–749)"}}} = Localize.Calendar.eras(:fr, :japanese)
+      assert {:ok, %{abbreviated: %{227 => "安政"}}} =
+               Localize.Calendar.cldr_calendar_data(:ja, :japanese, :eras)
+
+      assert {:ok, %{wide: %{0 => "Taika (645–650)"}}} =
+               Localize.Calendar.cldr_calendar_data(:en, :japanese, :eras)
+
+      assert {:ok, %{wide: %{10 => "Tenpyō (729–749)"}}} =
+               Localize.Calendar.cldr_calendar_data(:fr, :japanese, :eras)
     end
 
     test "the modern eras keep CLDR 49's names" do
       assert {:ok, %{abbreviated: %{232 => "明治", 236 => "令和"}}} =
-               Localize.Calendar.eras(:ja, :japanese)
+               Localize.Calendar.cldr_calendar_data(:ja, :japanese, :eras)
     end
 
     test "the curated names cover every pre-Meiji era and no other" do

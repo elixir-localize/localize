@@ -51,7 +51,17 @@ defmodule Localize.Test.StandInCalendar do
     answers = Enum.reject(@localize_answers ++ @calendar_callbacks, &(&1 in without))
     definitions = Enum.map(answers, &definition/1)
 
+    # A stand-in declares the `Calendar` behaviour, as every calendar Localize
+    # takes must, unless it leaves one of its callbacks out.
+    behaviour =
+      if Enum.any?(without, &(&1 in @calendar_callbacks)) do
+        []
+      else
+        [quote(do: @behaviour(Calendar))]
+      end
+
     quote do
+      unquote_splicing(behaviour)
       unquote_splicing(definitions)
       defoverridable unquote(answers)
     end

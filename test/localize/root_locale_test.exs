@@ -26,6 +26,39 @@ defmodule Localize.RootLocaleTest do
         refute LanguageTag.root_locale?(locale), "#{inspect(locale)} is not the root"
       end
     end
+
+    # A validated root is maximized to `en-Latn-US`, so only the predicate tells
+    # it from English.
+    test "is true for a tag of the root, validated, made or parsed" do
+      for root <- @roots do
+        {:ok, validated} = Localize.validate_locale(root)
+        {:ok, made} = LanguageTag.new(to_string(root))
+        {:ok, parsed} = LanguageTag.parse(to_string(root))
+
+        assert LanguageTag.root_locale?(validated), "validated #{inspect(root)}"
+        assert LanguageTag.root_locale?(made), "new #{inspect(root)}"
+        assert LanguageTag.root_locale?(parsed), "parsed #{inspect(root)}"
+      end
+    end
+
+    test "is true for a tag whose data is the root's, and the parent of a language" do
+      {:ok, klingon} = Localize.validate_locale("tlh")
+      assert LanguageTag.root_locale?(klingon)
+
+      {:ok, parent} = Localize.Locale.parent("en")
+      assert LanguageTag.root_locale?(parent)
+    end
+
+    test "is false for a tag of a locale with data of its own" do
+      for locale <- ["en", "und-US", "zh-Hant", "fr-CA"] do
+        {:ok, validated} = Localize.validate_locale(locale)
+        refute LanguageTag.root_locale?(validated), "validated #{inspect(locale)}"
+      end
+
+      for empty <- [:"", ""] do
+        refute LanguageTag.root_locale?(empty), inspect(empty)
+      end
+    end
   end
 
   describe "LanguageTag.best_match/3" do

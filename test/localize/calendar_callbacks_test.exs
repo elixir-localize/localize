@@ -908,6 +908,9 @@ defmodule Localize.CalendarCallbacksTest do
     end
   end
 
+  # The values are maps: a `Date`, `Time`, `NaiveDateTime` or `DateTime`
+  # struct is built by its calendar, so its calendar is not asked again
+  # (user, 2026-11-30), and a calendar that cannot answer is met in a map.
   describe "a calendar that cannot say what its months are" do
     test "is refused wherever a date enters" do
       value = date(2026, 1, 1, Unanswered)
@@ -923,14 +926,11 @@ defmodule Localize.CalendarCallbacksTest do
 
     test "is refused by relative time, time formats and the parser" do
       unknown = {:error, Localize.UnknownCalendarError.exception(calendar: Unanswered)}
-      value = struct!(Date, year: 2026, month: 1, day: 1, calendar: Unanswered)
-
-      time =
-        struct!(Time, hour: 10, minute: 0, second: 0, microsecond: {0, 0}, calendar: Unanswered)
+      value = date(2026, 1, 1, Unanswered)
+      time = %{hour: 10, minute: 0, second: 0, calendar: Unanswered}
 
       assert Localize.DateTime.Relative.to_string(value, relative_to: ~D[2026-02-01]) == unknown
       assert Localize.DateTime.Relative.to_string(~D[2026-02-01], relative_to: value) == unknown
-      assert Localize.Duration.new(value, value) == unknown
       assert Localize.Time.to_string(time, locale: :en) == unknown
       assert Localize.Time.to_parts(time, locale: :en) == unknown
       assert Localize.Date.parse("Jan 1, 2026", locale: :en, calendar: Unanswered) == unknown
@@ -940,14 +940,11 @@ defmodule Localize.CalendarCallbacksTest do
 
       assert Localize.Interval.parse("Jan 1 – 4, 2026", locale: :en, calendar: Unanswered) ==
                unknown
-
-      assert {:error, %Localize.FormatError{cause: %Localize.UnknownCalendarError{}}} =
-               Localize.Message.format("{$d :date}", %{"d" => value}, locale: :en)
     end
 
     test "a calendar without the Calendar behaviour is refused too" do
       unknown = {:error, Localize.UnknownCalendarError.exception(calendar: Unconvertible)}
-      value = struct!(Date, year: 2026, month: 1, day: 1, calendar: Unconvertible)
+      value = date(2026, 1, 1, Unconvertible)
 
       assert Localize.Date.to_string(value, locale: :en) == unknown
       assert Localize.Date.parse("Jan 1, 2026", locale: :en, calendar: Unconvertible) == unknown
@@ -960,7 +957,7 @@ defmodule Localize.CalendarCallbacksTest do
     # kernel and the questions Localize asks (user, 2026-10-17).
     test "a calendar without info/0 is refused, in formatting and parsing alike" do
       unknown = {:error, Localize.UnknownCalendarError.exception(calendar: Uninformed)}
-      value = struct!(Date, year: 2026, month: 1, day: 1, calendar: Uninformed)
+      value = date(2026, 1, 1, Uninformed)
 
       assert Localize.Date.to_string(value, locale: :en) == unknown
       assert Localize.Date.parse("Jan 1, 2026", locale: :en, calendar: Uninformed) == unknown

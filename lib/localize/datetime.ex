@@ -1020,15 +1020,20 @@ defmodule Localize.DateTime do
   * `locale` is any locale returned by `Localize.all_locale_ids/0` or a
     `t:Localize.LanguageTag.t/0`. The default is `Localize.get_locale/0`.
 
-  * `calendar_type` is a CLDR calendar name. The default is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one implementing
+    the Calendrical behaviour. The default is `Calendar.ISO`. Its CLDR
+    calendar type selects the data.
 
   ### Returns
 
   * `{:ok, separators}` where `separators` is a map with the keys
     `:numeric_date_separator` and `:numeric_time_separator`.
 
-  * `{:error, exception}` if the locale or calendar is unknown, or the
-    locale carries no separator data.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is unknown, or the locale carries
+    no separator data.
 
   ### Examples
 
@@ -1039,15 +1044,24 @@ defmodule Localize.DateTime do
       {:ok, %{numeric_date_separator: ".", numeric_time_separator: "."}}
 
   """
-  @spec numeric_separators(Localize.locale(), atom()) ::
+  @spec numeric_separators(Localize.locale(), module()) ::
           {:ok, map()} | {:error, Exception.t()}
-  def numeric_separators(locale \\ Localize.get_locale(), calendar_type \\ :gregorian) do
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+  def numeric_separators(locale \\ Localize.get_locale(), calendar \\ Calendar.ISO)
+
+  def numeric_separators(locale, calendar) when is_atom(calendar) do
+    with :ok <- Localize.Calendar.validate_calendar(%{calendar: calendar}),
+         {:ok, language_tag} <- Localize.validate_locale(locale) do
+      calendar_type = Localize.Calendar.cldr_calendar_type(calendar)
+
       Localize.Locale.get(
         language_tag,
         [:dates, :calendars, calendar_type, :date_time_formats, :numeric_separators]
       )
     end
+  end
+
+  def numeric_separators(_locale, calendar) do
+    {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
   end
 
   @doc false

@@ -577,7 +577,7 @@ defmodule Localize.Date.Parser do
   # accidentally; narrow widths are also excluded from the
   # alternation for the same reason.
   defp strip_weekday_prefix(input, locale, calendar_module) do
-    case Localize.Calendar.days(locale, cldr_calendar_type(calendar_module)) do
+    case Localize.Calendar.cldr_calendar_data(locale, cldr_calendar_type(calendar_module), :days) do
       {:ok, %{} = days_data} ->
         names = collect_weekday_names(days_data)
 
@@ -885,7 +885,7 @@ defmodule Localize.Date.Parser do
     with {:ok, {[_pattern | _rest] = defaults, variants}} <-
            Localize.Interval.written_patterns(format, locale, calendar_module, locale: locale),
          {:ok, intervals} <- Format.interval_formats(locale, cldr_calendar),
-         {:ok, months_data} <- LCalendar.months(locale, cldr_calendar) do
+         {:ok, months_data} <- LCalendar.cldr_calendar_data(locale, cldr_calendar, :months) do
       {:read, defaults, variants, intervals, months_data}
     end
   end
@@ -1006,7 +1006,7 @@ defmodule Localize.Date.Parser do
 
   defp locale_interval_data(locale, cldr_calendar) do
     with {:ok, intervals} <- Format.interval_formats(locale, cldr_calendar),
-         {:ok, months_data} <- LCalendar.months(locale, cldr_calendar) do
+         {:ok, months_data} <- LCalendar.cldr_calendar_data(locale, cldr_calendar, :months) do
       {:read, intervals, months_data}
     end
   end
@@ -2923,7 +2923,7 @@ defmodule Localize.Date.Parser do
     cldr_calendar = cldr_calendar_type(calendar_module)
 
     with {:ok, kept} <- kept_patterns(locale, calendar_module, cldr_calendar),
-         {:ok, months_data} <- LCalendar.months(locale, cldr_calendar) do
+         {:ok, months_data} <- LCalendar.cldr_calendar_data(locale, cldr_calendar, :months) do
       ctx = field_context(locale, calendar_module, own_calendar, reference, months_data)
 
       # The compiled regex for each pattern is a pure function of
@@ -3776,28 +3776,28 @@ defmodule Localize.Date.Parser do
   end
 
   defp maybe_load_month_patterns(locale, calendar) do
-    case LCalendar.month_patterns(locale, calendar) do
+    case LCalendar.cldr_calendar_data(locale, calendar, :month_patterns) do
       {:ok, data} -> data
       _ -> %{}
     end
   end
 
   defp maybe_load_cyclic_years(locale, calendar) do
-    case LCalendar.cyclic_years(locale, calendar) do
+    case LCalendar.cldr_calendar_data(locale, calendar, :cyclic_name_sets) do
       {:ok, data} -> data
       _ -> %{}
     end
   end
 
   defp maybe_load_quarters(locale, calendar) do
-    case LCalendar.quarters(locale, calendar) do
+    case LCalendar.cldr_calendar_data(locale, calendar, :quarters) do
       {:ok, data} -> data
       _ -> %{}
     end
   end
 
   defp maybe_load_days(locale, calendar) do
-    case LCalendar.days(locale, calendar) do
+    case LCalendar.cldr_calendar_data(locale, calendar, :days) do
       {:ok, data} -> data
       _ -> %{}
     end

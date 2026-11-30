@@ -12,6 +12,15 @@ defmodule Localize.DateTime.NumericSeparatorsTest do
   @time ~T[14:05:09]
   @datetime ~U[2024-07-06 14:05:09Z]
 
+  defmodule IslamicCalendar do
+    @moduledoc false
+    use Localize.Test.StandInCalendar
+
+    def cldr_calendar_type do
+      :islamic
+    end
+  end
+
   describe "numeric_separators/2" do
     test "returns the locale's separators" do
       assert Localize.DateTime.numeric_separators(:en) ==
@@ -26,15 +35,18 @@ defmodule Localize.DateTime.NumericSeparatorsTest do
 
     test "reads a non-Gregorian calendar" do
       assert {:ok, %{numeric_date_separator: _}} =
-               Localize.DateTime.numeric_separators(:en, :islamic)
+               Localize.DateTime.numeric_separators(:en, IslamicCalendar)
     end
 
     test "an unknown locale or calendar returns an error rather than raising" do
       assert {:error, %Localize.InvalidLocaleError{}} =
                Localize.DateTime.numeric_separators("nope")
 
-      assert {:error, %Localize.ItemNotFoundError{}} =
+      assert {:error, %Localize.UnknownCalendarError{calendar: :nonsense}} =
                Localize.DateTime.numeric_separators(:en, :nonsense)
+
+      assert {:error, %Localize.UnknownCalendarError{calendar: :islamic}} =
+               Localize.DateTime.numeric_separators(:en, :islamic)
     end
   end
 

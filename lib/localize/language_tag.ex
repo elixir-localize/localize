@@ -745,26 +745,79 @@ defmodule Localize.LanguageTag do
     %{with_extensions | canonical_locale_id: requested_name(with_extensions)}
   end
 
-  @doc false
-  # A tag with one of its `-u-` keywords set, as an MF2 option chooses a
-  # calendar (`:ca`) or an hour cycle (`:hc`). Its canonical id names the
-  # keyword; its subtags and locale ids are unchanged. A key that is no
-  # `-u-` keyword is an error.
+  @doc """
+  Returns a language tag with one of its `-u-` (Unicode locale extension)
+  keywords set, or removed.
+
+  This is how a tag's `-u-` keywords are changed: the tag is rebuilt
+  through its own API, so its canonical id names the new keyword. Its
+  subtags and its locale ids are unchanged.
+
+  ### Arguments
+
+  * `language_tag` is a `t:Localize.LanguageTag.t/0`.
+
+  * `key` is a `-u-` keyword as the `Localize.LanguageTag.U` struct names
+    it, for example `:ca`, `:co`, `:hc`, `:ks`, `:kn` or `:cu`.
+
+  * `value` is the keyword's value in the form that struct holds it, for
+    example `:primary` for `-u-ks-level1`, `true` for `-u-kn`, or `:EUR`
+    for `-u-cu-eur`. `nil` removes the keyword.
+
+  ### Returns
+
+  * `{:ok, language_tag}` with the keyword set.
+
+  * `{:error, %Localize.InvalidSubtagError{}}` if `value` is not valid for
+    `key`.
+
+  * `{:error, %Localize.InvalidValueError{}}` if `key` is not a `-u-`
+    keyword.
+
+  ### Examples
+
+      iex> {:ok, tag} = Localize.validate_locale("de-DE-u-co-phonebk")
+      iex> {:ok, tag} = Localize.LanguageTag.put_locale_keyword(tag, :ks, :primary)
+      iex> tag.canonical_locale_id
+      "de-DE-u-co-phonebk-ks-level1"
+
+      iex> {:ok, tag} = Localize.validate_locale("de-DE-u-co-phonebk")
+      iex> {:error, %Localize.InvalidSubtagError{}} =
+      ...>   Localize.LanguageTag.put_locale_keyword(tag, :ks, :level1)
+
+  """
   @spec put_locale_keyword(t(), atom(), term()) :: {:ok, t()} | {:error, Exception.t()}
   def put_locale_keyword(%__MODULE__{} = language_tag, key, value)
       when is_atom(key) and key != :__struct__ do
     keywords = locale_keywords(language_tag.locale)
 
-    if Map.has_key?(keywords, key) do
+    with :ok <- locale_keyword(keywords, key),
+         {:ok, value} <- locale_keyword_value(key, value) do
       updated = %{language_tag | locale: Map.replace!(keywords, key, value)}
       {:ok, %{updated | canonical_locale_id: requested_name(updated)}}
-    else
-      {:error, Localize.InvalidValueError.exception(value: key, expected: "a -u- keyword")}
     end
   end
 
   def put_locale_keyword(%__MODULE__{}, key, _value) do
     {:error, Localize.InvalidValueError.exception(value: key, expected: "a -u- keyword")}
+  end
+
+  defp locale_keyword(keywords, key) do
+    if Map.has_key?(keywords, key) do
+      :ok
+    else
+      {:error, Localize.InvalidValueError.exception(value: key, expected: "a -u- keyword")}
+    end
+  end
+
+  # A keyword set to `nil` is removed; any other value must be one the key
+  # takes, so the tag's canonical id can be written.
+  defp locale_keyword_value(_key, nil) do
+    {:ok, nil}
+  end
+
+  defp locale_keyword_value(key, value) do
+    Localize.Validity.U.validate_value(key, value)
   end
 
   defp locale_keywords(%U{} = keywords) do
@@ -1582,9 +1635,58 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  @doc false
-  # Whether a locale is the root, however it is written: `:und`, "und",
-  # "root" or "und-u-nu-latn", or a tag of one.
+  @doc """
+  Returns whether a locale is the root locale, `und`.
+
+  A validated tag's subtag fields are maximized, so the root validates to
+  a tag whose language is `:en`, script `:Latn` and territory `:US`: its
+  fields cannot tell it from English. Ask this function instead of
+  comparing a field or an id with `:und`.
+
+  The root is recognised however it is written: `:und`, `"und"`,
+  `"UND"`, BCP 47's legacy `"root"`, and with extensions, such as
+  `"und-u-nu-latn"`, since extensions choose preferences, not the locale.
+  `"und-US"` and `"und-Latn"` are not the root: there `und` asks for the
+  likely language. A tag made by `Localize.validate_locale/1` or
+  `Localize.LanguageTag.new/1` is the root when its data is the root's,
+  which includes a valid language CLDR has no data for, such as `tlh`.
+
+  ### Arguments
+
+  * `locale` is a locale identifier string or atom, or a
+    `t:Localize.LanguageTag.t/0`.
+
+  ### Returns
+
+  * `true` if `locale` is the root locale.
+
+  * `false` otherwise, including for anything that is not a locale.
+
+  ### Examples
+
+      iex> Localize.LanguageTag.root_locale?(:und)
+      true
+
+      iex> Localize.LanguageTag.root_locale?("root-u-ca-buddhist")
+      true
+
+      iex> Localize.LanguageTag.root_locale?("und-US")
+      false
+
+      iex> {:ok, tag} = Localize.validate_locale("und")
+      iex> {tag.language, Localize.LanguageTag.root_locale?(tag)}
+      {:en, true}
+
+      iex> {:ok, tag} = Localize.validate_locale("tlh")
+      iex> Localize.LanguageTag.root_locale?(tag)
+      true
+
+      iex> {:ok, tag} = Localize.validate_locale("en")
+      iex> Localize.LanguageTag.root_locale?(tag)
+      false
+
+  """
+  @doc since: "1.12.0"
   @spec root_locale?(term()) :: boolean()
   def root_locale?(locale) do
     root?(locale)

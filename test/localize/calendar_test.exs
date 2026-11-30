@@ -9,6 +9,28 @@ defmodule Localize.CalendarTest.BuddhistLikeCalendar do
   def year_of_era(year, _month, _day), do: {year + 543, 0}
 end
 
+# A stand-in for a calendar of each CLDR calendar type the tests name its
+# data by, as a calendar of Calendrical's names its type with
+# `cldr_calendar_type/0`.
+for {name, calendar_type} <- [
+      Hebrew: :hebrew,
+      Islamic: :islamic,
+      IslamicCivil: :islamic_civil,
+      IslamicUmalqura: :islamic_umalqura,
+      Roc: :roc,
+      Dangi: :dangi,
+      Chinese: :chinese
+    ] do
+  defmodule Module.concat(Localize.CalendarTest.Typed, name) do
+    @moduledoc false
+    use Localize.Test.StandInCalendar
+
+    def cldr_calendar_type do
+      unquote(calendar_type)
+    end
+  end
+end
+
 defmodule Localize.CalendarTest.NoYearOfEraCalendar do
   @moduledoc false
   # A calendar with neither `year_of_era/3` nor the rest of the `Calendar`
@@ -58,7 +80,12 @@ defmodule Localize.CalendarTest do
   alias Localize.CalendarTest.NextDayWeekCalendar
   alias Localize.CalendarTest.NoYearOfEraCalendar
 
-  doctest Localize.Calendar
+  alias Localize.CalendarTest.Typed
+
+  # Their examples name Calendrical's Chinese calendar, which Localize does
+  # not depend on: the tests of `cyclic_years/2` and `month_patterns/2`
+  # check them with a stand-in of its CLDR type.
+  doctest Localize.Calendar, except: [cyclic_years: 2, month_patterns: 2]
 
   # ── Locale data access ─────────────────────────────────────────
 
@@ -291,37 +318,37 @@ defmodule Localize.CalendarTest do
 
   describe "first_day_for_territory/1" do
     test "US starts on Sunday" do
-      assert Localize.Calendar.first_day_for_territory(:US) == 7
+      assert Localize.Calendar.first_day_for_territory(:US) == {:ok, 7}
     end
 
     test "GB starts on Monday" do
-      assert Localize.Calendar.first_day_for_territory(:GB) == 1
+      assert Localize.Calendar.first_day_for_territory(:GB) == {:ok, 1}
     end
   end
 
   describe "min_days_for_territory/1" do
     test "US min days is 1" do
-      assert Localize.Calendar.min_days_for_territory(:US) == 1
+      assert Localize.Calendar.min_days_for_territory(:US) == {:ok, 1}
     end
 
     test "GB min days is 4" do
-      assert Localize.Calendar.min_days_for_territory(:GB) == 4
+      assert Localize.Calendar.min_days_for_territory(:GB) == {:ok, 4}
     end
   end
 
   describe "weekend/1" do
     test "US weekend is Saturday-Sunday" do
-      assert Localize.Calendar.weekend(:US) == [6, 7]
+      assert Localize.Calendar.weekend(:US) == {:ok, [6, 7]}
     end
 
     test "Israel weekend is Friday-Saturday" do
-      assert Localize.Calendar.weekend(:IL) == [5, 6]
+      assert Localize.Calendar.weekend(:IL) == {:ok, [5, 6]}
     end
   end
 
   describe "weekdays/1" do
     test "US weekdays" do
-      assert Localize.Calendar.weekdays(:US) == [1, 2, 3, 4, 5]
+      assert Localize.Calendar.weekdays(:US) == {:ok, [1, 2, 3, 4, 5]}
     end
   end
 
@@ -329,24 +356,24 @@ defmodule Localize.CalendarTest do
 
   describe "Buddhist calendar data" do
     test "has era names" do
-      {:ok, eras} = Localize.Calendar.eras(:en, :buddhist)
+      {:ok, eras} = Localize.Calendar.eras(:en, BuddhistLikeCalendar)
       assert get_in(eras, [:abbreviated, 0]) == "BE"
     end
 
     test "has month names" do
-      {:ok, months} = Localize.Calendar.months(:en, :buddhist)
+      {:ok, months} = Localize.Calendar.months(:en, BuddhistLikeCalendar)
       assert get_in(months, [:format, :wide, 1]) == "January"
     end
   end
 
   describe "Hebrew calendar data" do
     test "has era names" do
-      {:ok, eras} = Localize.Calendar.eras(:en, :hebrew)
+      {:ok, eras} = Localize.Calendar.eras(:en, Typed.Hebrew)
       assert get_in(eras, [:abbreviated, 0]) == "AM"
     end
 
     test "has month names" do
-      {:ok, months} = Localize.Calendar.months(:en, :hebrew)
+      {:ok, months} = Localize.Calendar.months(:en, Typed.Hebrew)
       assert get_in(months, [:format, :wide, 1]) == "Tishri"
       assert get_in(months, [:format, :wide, 8]) == "Nisan"
     end
@@ -354,36 +381,36 @@ defmodule Localize.CalendarTest do
 
   describe "Islamic calendar data" do
     test "has era names for :islamic" do
-      {:ok, eras} = Localize.Calendar.eras(:en, :islamic)
+      {:ok, eras} = Localize.Calendar.eras(:en, Typed.Islamic)
       assert get_in(eras, [:abbreviated, 0]) == "AH"
     end
 
     test "has month names for :islamic" do
-      {:ok, months} = Localize.Calendar.months(:en, :islamic)
+      {:ok, months} = Localize.Calendar.months(:en, Typed.Islamic)
       assert get_in(months, [:format, :wide, 1]) == "Muharram"
       assert get_in(months, [:format, :wide, 9]) == "Ramadan"
     end
 
     test "has era names for :islamic_civil" do
-      {:ok, eras} = Localize.Calendar.eras(:en, :islamic_civil)
+      {:ok, eras} = Localize.Calendar.eras(:en, Typed.IslamicCivil)
       assert get_in(eras, [:abbreviated, 0]) == "AH"
     end
 
     test "has era names for :islamic_umalqura" do
-      {:ok, eras} = Localize.Calendar.eras(:en, :islamic_umalqura)
+      {:ok, eras} = Localize.Calendar.eras(:en, Typed.IslamicUmalqura)
       assert get_in(eras, [:abbreviated, 0]) == "AH"
     end
   end
 
   describe "ROC (Minguo) calendar data" do
     test "has era names" do
-      {:ok, eras} = Localize.Calendar.eras(:en, :roc)
+      {:ok, eras} = Localize.Calendar.eras(:en, Typed.Roc)
       assert get_in(eras, [:abbreviated, 0]) == "B.R.O.C."
       assert get_in(eras, [:abbreviated, 1]) == "Minguo"
     end
 
     test "has month names" do
-      {:ok, months} = Localize.Calendar.months(:en, :roc)
+      {:ok, months} = Localize.Calendar.months(:en, Typed.Roc)
       assert get_in(months, [:format, :wide, 1]) == "January"
     end
   end
@@ -403,16 +430,16 @@ defmodule Localize.CalendarTest do
 
   describe "first_day_for_locale/1" do
     test "returns first day for :en locale" do
-      assert Localize.Calendar.first_day_for_locale(:en) == 7
+      assert Localize.Calendar.first_day_for_locale(:en) == {:ok, 7}
     end
 
     test "the -u-fw- extension overrides the territory default" do
-      assert Localize.Calendar.first_day_for_locale("en-u-fw-mon") == 1
-      assert Localize.Calendar.first_day_for_locale("en-u-fw-sat") == 6
-      assert Localize.Calendar.first_day_for_locale("de-u-fw-sun") == 7
+      assert Localize.Calendar.first_day_for_locale("en-u-fw-mon") == {:ok, 1}
+      assert Localize.Calendar.first_day_for_locale("en-u-fw-sat") == {:ok, 6}
+      assert Localize.Calendar.first_day_for_locale("de-u-fw-sun") == {:ok, 7}
 
       {:ok, tag} = Localize.validate_locale("en-u-fw-wed")
-      assert Localize.Calendar.first_day_for_locale(tag) == 3
+      assert Localize.Calendar.first_day_for_locale(tag) == {:ok, 3}
     end
 
     test "returns an error for an invalid locale" do
@@ -437,7 +464,7 @@ defmodule Localize.CalendarTest do
             {"en", 7},
             {"zxx", 1}
           ] do
-        assert Localize.Calendar.first_day_for_locale(locale) == first_day, locale
+        assert Localize.Calendar.first_day_for_locale(locale) == {:ok, first_day}, locale
       end
     end
 
@@ -446,18 +473,18 @@ defmodule Localize.CalendarTest do
     # ("gbsct") as well as a whole region ("gbzzzz"). ICU4C 78.3 gives the
     # same first days.
     test "reads a subdivision's region and a region override" do
-      assert Localize.Calendar.first_day_for_locale("en-u-sd-gbsct") == 1
-      assert Localize.Calendar.first_day_for_locale("en-CA-u-sd-gbsct") == 7
-      assert Localize.Calendar.first_day_for_locale("en-u-rg-gbzzzz") == 1
-      assert Localize.Calendar.first_day_for_locale("en-u-rg-gbsct") == 1
-      assert Localize.Calendar.first_day_for_locale("en-u-ca-iso8601") == 1
-      assert Localize.Calendar.first_day_for_locale("en-u-ca-gregory") == 7
+      assert Localize.Calendar.first_day_for_locale("en-u-sd-gbsct") == {:ok, 1}
+      assert Localize.Calendar.first_day_for_locale("en-CA-u-sd-gbsct") == {:ok, 7}
+      assert Localize.Calendar.first_day_for_locale("en-u-rg-gbzzzz") == {:ok, 1}
+      assert Localize.Calendar.first_day_for_locale("en-u-rg-gbsct") == {:ok, 1}
+      assert Localize.Calendar.first_day_for_locale("en-u-ca-iso8601") == {:ok, 1}
+      assert Localize.Calendar.first_day_for_locale("en-u-ca-gregory") == {:ok, 7}
     end
   end
 
   describe "min_days_for_locale/1" do
     test "returns min days for :de locale" do
-      assert Localize.Calendar.min_days_for_locale(:de) == 4
+      assert Localize.Calendar.min_days_for_locale(:de) == {:ok, 4}
     end
 
     # The minimum days are the region's that TR35's first day algorithm
@@ -478,7 +505,7 @@ defmodule Localize.CalendarTest do
             {"en-u-ca-iso8601", 4},
             {"en-AU-u-ca-iso8601-rg-afzzzz-sd-cabc", 4}
           ] do
-        assert Localize.Calendar.min_days_for_locale(locale) == min_days, locale
+        assert Localize.Calendar.min_days_for_locale(locale) == {:ok, min_days}, locale
       end
     end
 
@@ -488,17 +515,35 @@ defmodule Localize.CalendarTest do
     end
   end
 
+  describe "territory week functions validate the territory" do
+    test "take a string and an alias as validate_territory/1 does" do
+      assert Localize.Calendar.first_day_for_territory("us") == {:ok, 7}
+      assert Localize.Calendar.min_days_for_territory("UK") == {:ok, 4}
+      assert Localize.Calendar.weekend("IL") == {:ok, [5, 6]}
+      assert Localize.Calendar.weekdays("IL") == {:ok, [1, 2, 3, 4, 7]}
+    end
+
+    test "refuse an unknown territory, nil and the empty atom" do
+      for function <- [:first_day_for_territory, :min_days_for_territory, :weekend, :weekdays],
+          territory <- [:ZZZZ, nil, :"", ""] do
+        assert {:error, %{__exception__: true}} =
+                 apply(Localize.Calendar, function, [territory]),
+               "#{function}/1 with #{inspect(territory)}"
+      end
+    end
+  end
+
   describe "territory fallbacks to the world default" do
     test "unknown territory first day falls back to Monday" do
-      assert Localize.Calendar.first_day_for_territory(:ZZ) == 1
+      assert Localize.Calendar.first_day_for_territory(:ZZ) == {:ok, 1}
     end
 
     test "unknown territory min days falls back to one" do
-      assert Localize.Calendar.min_days_for_territory(:ZZ) == 1
+      assert Localize.Calendar.min_days_for_territory(:ZZ) == {:ok, 1}
     end
 
     test "unknown territory weekend falls back to Saturday-Sunday" do
-      assert Localize.Calendar.weekend(:ZZ) == [6, 7]
+      assert Localize.Calendar.weekend(:ZZ) == {:ok, [6, 7]}
     end
   end
 
@@ -591,7 +636,7 @@ defmodule Localize.CalendarTest do
     end
 
     test "month 13 exists in the Hebrew calendar but not Gregorian" do
-      assert {:ok, "Elul"} = Localize.Calendar.display_name(:month, 13, calendar: :hebrew)
+      assert {:ok, "Elul"} = Localize.Calendar.display_name(:month, 13, calendar: Typed.Hebrew)
 
       assert {:error, %Localize.InvalidValueError{value: 13}} =
                Localize.Calendar.display_name(:month, 13)
@@ -640,25 +685,115 @@ defmodule Localize.CalendarTest do
 
   describe "cyclic_years/2" do
     test "returns cyclic name sets for the Dangi calendar" do
-      {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, :dangi)
+      {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, Typed.Dangi)
       assert get_in(cyclic, [:zodiacs, :format, :abbreviated, 1]) == "Rat"
     end
 
     test "returns an error for a calendar without cyclic names" do
       assert {:error, %Localize.ItemNotFoundError{}} =
-               Localize.Calendar.cyclic_years(:en, :gregorian)
+               Localize.Calendar.cyclic_years(:en, Calendar.ISO)
     end
   end
 
   describe "month_patterns/2" do
     test "returns leap month patterns for the Chinese calendar" do
-      {:ok, patterns} = Localize.Calendar.month_patterns(:en, :chinese)
+      {:ok, patterns} = Localize.Calendar.month_patterns(:en, Typed.Chinese)
       assert get_in(patterns, [:format, :wide, :leap]) == [0, "bis"]
     end
 
     test "returns an error for a calendar without month patterns" do
       assert {:error, %Localize.ItemNotFoundError{}} =
-               Localize.Calendar.month_patterns(:en, :gregorian)
+               Localize.Calendar.month_patterns(:en, Calendar.ISO)
+    end
+  end
+
+  describe "the Chinese calendar's names, as the examples give them" do
+    test "cyclic_years/2 names its years" do
+      {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, Typed.Chinese)
+
+      assert cyclic
+             |> Map.keys()
+             |> Enum.sort() == [:day_parts, :days, :months, :solar_terms, :years, :zodiacs]
+
+      assert get_in(cyclic, [:zodiacs, :format, :abbreviated, 1]) == "Rat"
+    end
+
+    test "month_patterns/2 gives its leap month pattern" do
+      {:ok, patterns} = Localize.Calendar.month_patterns(:en, Typed.Chinese)
+      assert get_in(patterns, [:format, :narrow, :leap]) == [0, "b"]
+    end
+  end
+
+  describe "a calendar is a calendar module, never a CLDR calendar type" do
+    # One test per function, so a function that lets a CLDR type through is
+    # named by its own failure. `:gregorian` and `:hebrew` are CLDR types, not
+    # calendars, as is any string; `String` is a module that is no calendar.
+    for name <- [:eras, :quarters, :months, :days, :day_periods, :cyclic_years, :month_patterns] do
+      test "#{name}/2 refuses a CLDR calendar type and anything else not a calendar module" do
+        function = Function.capture(Localize.Calendar, unquote(name), 2)
+
+        for calendar <- [:hebrew, :gregorian, "hebrew", nil, :"", 42, String] do
+          assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
+                   function.(:en, calendar),
+                 inspect(calendar)
+        end
+      end
+    end
+
+    test "a module that exports info/0 without the Calendar behaviour is no calendar" do
+      for calendar <- [:crypto, :persistent_term, :httpc] do
+        assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
+                 Localize.Calendar.months(:en, calendar)
+
+        assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
+                 Localize.Date.to_string(%{year: 2026, month: 1, day: 1, calendar: calendar})
+      end
+    end
+
+    test "Calendar.ISO is the default and names the Gregorian calendar" do
+      assert Localize.Calendar.months(:en, Calendar.ISO) == Localize.Calendar.months(:en)
+      assert Localize.Calendar.eras(:en, Calendar.ISO) == Localize.Calendar.eras(:en)
+      assert {:ok, %{format: %{wide: %{1 => "January"}}}} = Localize.Calendar.months(:en)
+    end
+
+    test "the module names the CLDR calendar whose data is given" do
+      assert {:ok, %{format: %{wide: %{1 => "Tishri"}}}} =
+               Localize.Calendar.months(:en, Typed.Hebrew)
+
+      assert {:ok, %{format: %{wide: %{9 => "Ramadan"}}}} =
+               Localize.Calendar.months(:en, Typed.Islamic)
+    end
+
+    test "display_name/3 takes a calendar module as :calendar and refuses a type" do
+      assert {:ok, "Tishri"} = Localize.Calendar.display_name(:month, 1, calendar: Typed.Hebrew)
+
+      assert {:ok, "AM"} =
+               Localize.Calendar.display_name(:era, 0,
+                 calendar: Typed.Hebrew,
+                 style: :abbreviated
+               )
+
+      for type <- [:month, :day_of_week, :quarter, :era] do
+        assert {:error, %Localize.UnknownCalendarError{calendar: :hebrew}} =
+                 Localize.Calendar.display_name(type, 1, calendar: :hebrew),
+               inspect(type)
+      end
+
+      assert {:error, %Localize.UnknownCalendarError{calendar: :hebrew}} =
+               Localize.Calendar.display_name(:day_period, :am, calendar: :hebrew)
+    end
+
+    test "localize/3 names a date's parts from its calendar, whatever :calendar says" do
+      assert {:ok, "June"} = Localize.Calendar.localize(~D[2019-06-01], :month, calendar: :hebrew)
+    end
+
+    test "strftime_options!/1 takes a calendar module as :calendar and raises on a type" do
+      options = Localize.Calendar.strftime_options!(locale: :en, calendar: Typed.Hebrew)
+      assert options[:month_names].(1) == "Tishri"
+
+      assert_raise Localize.UnknownCalendarError, fn ->
+        Localize.Calendar.strftime_options!(locale: :en, calendar: :hebrew)
+      end
     end
   end
 

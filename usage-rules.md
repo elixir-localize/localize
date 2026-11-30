@@ -12,6 +12,10 @@ Rules for LLM coding agents using `Localize` as a dependency. These are not exha
 
 * Never construct locale identifiers by hand and pass them around as raw strings. Call `Localize.validate_locale/1` once and pass the resulting `%Localize.LanguageTag{}` struct, or use a validated atom (`:en`, `:"en-AU"`).
 
+* Never treat a locale as text: no `String.downcase`, `String.replace(locale, "_", "-")`, `String.split(locale, "-")`, interpolated subtags, `locale in ["en", "pt-br"]` or maps keyed by locale strings. Validate both sides and compare the tags' `:resolved_locale_id` (the locale itself) or `:matched_locale_id` (the configured locale serving it) atoms; read `:language`, `:territory` or `Localize.LanguageTag.requested_subtags/1` rather than splitting.
+
+* Change a tag's `-u-` keywords with `Localize.LanguageTag.put_locale_keyword/3`, never with a struct literal or `%{tag | ...}`, and fall back through `Localize.Locale.fallback_chain/2` (CLDR parents: `pt-AO` → `pt-PT` → `pt`), never by trimming subtags. The skill's `references/language-tags.md` has the detail.
+
 * Locale identifiers are atoms in canonical form: `:en`, `:"en-AU"`, `:"zh-Hant"`. Strings (`"en-AU"`) are also accepted by every public function and validated on the way in. Do not mix `_` (POSIX) and `-` (BCP 47) — Localize accepts both but normalizes to `-`.
 
 * There is no compile-time backend module. Do not write `use Localize` or `defmodule MyApp.Localize`. All 657 CLDR locales are available immediately.

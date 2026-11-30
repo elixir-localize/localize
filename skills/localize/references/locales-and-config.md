@@ -27,6 +27,8 @@ The single entry point for turning any locale identifier (string, atom, or `Lang
 #=> {:en, :Latn, :US}
 ```
 
+To read, compare and change tags without treating them as text, and for `parent/2` and `fallback_chain/2`, see [language-tags.md](language-tags.md).
+
 Key `LanguageTag` fields: `:language` / `:script` / `:territory` / `:language_variants` (the parsed subtags); `:locale` (a `LanguageTag.U` struct of `-u-` keywords); `:requested_locale_id` (verbatim input); `:canonical_locale_id` (canonical syntax, preserving what the caller asked for); `:resolved_locale_id` (the CLDR locale the request resolves to, whatever is configured — the atom a locale's identity is read from); `:matched_locale_id` (the configured locale whose data serves it, named `:cldr_locale_id` before 1.12 — the atom to use as a cache/lookup key).
 
 A real but data-less language resolves to root rather than erroring or guessing wrong; garbage input errors:
@@ -55,7 +57,7 @@ Localize.validate_locale("xyzzy")
 | `ks`/`kn`/`kf`... | collation strength/numeric/case-first | see collation.md |
 | `rg` | region override for territory-derived data | `"en-u-rg-dezzzz"` |
 | `ca` | calendar preference (parsed; does not convert ISO dates — see dates-times.md) | |
-| `fw` | first day (parsed into `tag.locale.fw`; not consumed by `first_day_for_locale/1`) | |
+| `fw` | first day of the week, read by `Localize.Calendar.first_day_for_locale/1` | `"en-u-fw-mon"` → Monday |
 
 ```elixir
 Localize.Number.to_string(1234, locale: "ar-u-nu-arab")
@@ -104,10 +106,15 @@ config :localize,
 Key config entries:
 
 * `:supported_locales` — bounds `validate_locale/1` matching to what the app can serve (unset = all ~766 CLDR locales). Entries resolve via likely subtags; unresolvable ones log a warning and are skipped. Read back with `Localize.supported_locales/0`. Derive from Gettext in `config/runtime.exs` with `Gettext.known_locales(MyApp.Gettext)`.
+
 * Cache directory (three forms): `otp_app: :my_app` alone (recommended — caches under `Application.app_dir(:my_app, "priv/localize/locales")`, correct in mix tasks, tests, and releases); `otp_app:` + relative `locale_cache_dir:` (custom subpath); absolute `locale_cache_dir:` (used verbatim). A bare relative `locale_cache_dir` without `otp_app` raises `Localize.LocaleCacheDirError` at boot.
+
 * `:allow_runtime_locale_download` — default `false`: locales missing from the cache return an error. Pre-populate at build time with `mix localize.download_locales` (downloads `supported_locales`; or name locales explicitly; `--all` for everything). When `true`, missing locales download from the CDN on first use and are verified against the SHA-256 hash manifest bundled with the package — a tampered or corrupted file fails the download rather than loading.
+
 * `:locale_provider` — module implementing `Localize.Locale.Provider` (default persistent-term provider). `:format_cache_max_entries` — compiled-pattern cache bound (default 2000, swept every 10s).
+
 * `:nif` / `LOCALIZE_NIF=true` — optional ICU4C NIF for normalization, collation sort keys, and `backend: :nif` formatting. Pure Elixir remains the default.
+
 * `:cacertfile`, `:https_proxy` (also `HTTPS_PROXY` env) — TLS/proxy settings for locale downloads.
 
 Supervision: by default the `:localize` OTP app boots its own tree (data loader, locale ETS, cache sweeper, format cache, collation tables). To control ordering yourself, declare the dep `{:localize, "~> x.y", runtime: false}` and put `Localize.Supervisor` in your own `children` list before anything that formats at startup.
@@ -168,9 +175,9 @@ Localize.Unit.measurement_system_for_territory(:DE)
 Localize.Unit.measurement_system_from_locale("en-u-ms-metric")      # honours -u-mu, -u-ms and -u-rg
 #=> {:ok, :metric}
 Localize.Calendar.first_day_for_territory(:DE)                     # ISO day number: 1 = Monday
-#=> 1
+#=> {:ok, 1}
 Localize.Calendar.first_day_for_territory(:US)
-#=> 7
+#=> {:ok, 7}
 ```
 
 ## Locale negotiation

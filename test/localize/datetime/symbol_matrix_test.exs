@@ -574,8 +574,9 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   # The locale's week data: its first day of the week, from which `e` and `c`
   # count, and the fewest days of a year or a month that its week 1 holds.
   defp week_data(locale) do
-    {Localize.Calendar.first_day_for_locale(locale),
-     Localize.Calendar.min_days_for_locale(locale)}
+    {:ok, first_day} = Localize.Calendar.first_day_for_locale(locale)
+    {:ok, min_days} = Localize.Calendar.min_days_for_locale(locale)
+    {first_day, min_days}
   end
 
   # TR35's week rules: a week starts on the locale's first day, and week 1

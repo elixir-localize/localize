@@ -393,9 +393,9 @@ defmodule Localize.Time.Parser do
 
   # The day periods of the calendar asked for, or the Gregorian calendar's.
   defp calendar_day_periods(locale, [cldr_calendar | _gregorian]) do
-    case LCalendar.day_periods(locale, cldr_calendar) do
+    case LCalendar.cldr_calendar_data(locale, cldr_calendar, :day_periods) do
       {:ok, day_periods} -> {:ok, day_periods}
-      {:error, _no_day_periods} -> LCalendar.day_periods(locale, :gregorian)
+      {:error, _no_day_periods} -> LCalendar.cldr_calendar_data(locale, :gregorian, :day_periods)
     end
   end
 

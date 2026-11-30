@@ -26,6 +26,23 @@ defmodule Localize.Validity.U do
 
   @kr_valid_values @validity_data["kr"] |> Map.delete("REORDER_CODE")
 
+  # The text each value of a processed key is written as, keyed by the value
+  # in the form `Localize.LanguageTag.U` holds it. Deprecated spellings
+  # decode (see `get_value/3`) but are never written: `:islamic_civil` is
+  # written "islamic-civil", not the deprecated "islamicc".
+  @encodings (for {key, values} <- @validity_data, key in @process_keys, into: %{} do
+                values
+                |> Enum.map(fn
+                  {_k, {:deprecated, _preferred}} -> []
+                  {k, v} when is_list(v) -> Enum.map(v, fn tz -> {tz, k} end)
+                  {k, nil} -> {String.to_atom(k), k}
+                  {k, v} -> {String.to_atom(v), k}
+                end)
+                |> Elixir.List.flatten()
+                |> Map.new()
+                |> then(&{key, &1})
+              end)
+
   @doc false
   def fields, do: Fields.fields()
 
@@ -100,20 +117,7 @@ defmodule Localize.Validity.U do
   # back to what is required in a textual form of
   # the locale.
 
-  # Deprecated spellings decode (see `get_value/3`) but are never
-  # encode candidates: `:islamic_civil` encodes as "islamic-civil",
-  # not the deprecated "islamicc".
-  for {key, values} <- @validity_data, key in @process_keys do
-    inverted_values =
-      Enum.map(values, fn
-        {_k, {:deprecated, _preferred}} -> []
-        {k, v} when is_list(v) -> Enum.map(v, fn tz -> {tz, k} end)
-        {k, nil} -> {String.to_atom(k), k}
-        {k, v} -> {String.to_atom(v), k}
-      end)
-      |> Elixir.List.flatten()
-      |> Map.new()
-
+  for {key, inverted_values} <- @encodings do
     defp encode_key(unquote(key), value) when value in unquote(Map.keys(inverted_values)) do
       unquote(Macro.escape(inverted_values))
       |> Map.fetch!(value)
@@ -177,6 +181,65 @@ defmodule Localize.Validity.U do
     values
     |> Enum.map(&to_string/1)
     |> Enum.map_join("-", &String.downcase/1)
+  end
+
+  @doc false
+  # A value in the form `Localize.LanguageTag.U` holds it (`:primary` for
+  # `-u-ks-level1`), checked for its key: its text, as `encode/2` writes it,
+  # is decoded again, so `{:ok, value}` is the canonical value of text the
+  # key's validity data accepts, and anything else is an
+  # `InvalidSubtagError`. `encode/2` writes only values it knows, so a value
+  # is checked here before a tag holding it is encoded.
+  def validate_value(key, value) when is_atom(key) do
+    unmapped_key = unmap(key)
+
+    case encodable(unmapped_key, value) do
+      {:ok, text} -> decoded_value(decode(unmapped_key, text))
+      :error -> {:error, invalid_value_error(unmapped_key, value)}
+    end
+  end
+
+  defp decoded_value({:ok, {_key, value}}) do
+    {:ok, value}
+  end
+
+  defp decoded_value({:error, _exception} = error) do
+    error
+  end
+
+  # The text `encode_key/2` writes for a value, where it can write it: the
+  # subtags of a value of several, as the parser decodes them.
+  defp encodable(key, value) do
+    case @encodings do
+      %{^key => %{^value => text}} -> {:ok, text}
+      _not_a_known_value -> encodable_text(key, value)
+    end
+  end
+
+  defp encodable_text(key, value)
+       when key in ["cu", "rg", "dx"] and is_atom(value) and not is_nil(value) and
+              not is_boolean(value) do
+    {:ok, encode_key(key, value)}
+  end
+
+  defp encodable_text(key, value) when key in ["rg", "sd", "vt"] and is_binary(value) do
+    {:ok, encode_key(key, value)}
+  end
+
+  defp encodable_text("sd", value) when is_atom(value) and not is_nil(value) do
+    {:ok, encode_key("sd", value)}
+  end
+
+  defp encodable_text(key, [_ | _] = values) when key in ["vt", "kr", "dx"] do
+    if Enum.all?(values, &(is_binary(&1) or (is_atom(&1) and not is_nil(&1)))) do
+      {:ok, Enum.map(values, &String.downcase(to_string(&1)))}
+    else
+      :error
+    end
+  end
+
+  defp encodable_text(_key, _value) do
+    :error
   end
 
   # valid function check that the value provided

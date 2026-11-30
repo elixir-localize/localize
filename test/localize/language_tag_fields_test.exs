@@ -119,6 +119,6 @@ defmodule Localize.LanguageTagFieldsTest do
   test "a first-day keyword CLDR does not define falls back to the territory's", context do
     tag = %{context.validated | locale: struct!(Localize.LanguageTag.U, fw: :bogus)}
 
-    assert Localize.Calendar.first_day_for_locale(tag) == 7
+    assert Localize.Calendar.first_day_for_locale(tag) == {:ok, 7}
   end
 end

@@ -62,6 +62,15 @@ defmodule Localize.CalendarEraNamesTest do
     test "gives its names as eras/2 gives CLDR's" do
       assert {:ok, %{wide: %{1 => "Test Era"}}} = Localize.Calendar.calendar_eras(OwnEra, :en)
     end
+
+    test "are what eras/2 and display_name/3 give for the calendar" do
+      assert {:ok, %{wide: %{1 => "Test Era"}}} = Localize.Calendar.eras(:en, OwnEra)
+      assert {:ok, %{abbreviated: %{1 => "EE"}}} = Localize.Calendar.eras(:fr, OwnEra)
+      assert {:ok, "Test Era"} = Localize.Calendar.display_name(:era, 1, calendar: OwnEra)
+
+      assert {:ok, "TE"} =
+               Localize.Calendar.display_name(:era, 1, calendar: OwnEra, style: :abbreviated)
+    end
   end
 
   describe "a calendar that leaves its eras to CLDR" do
@@ -72,10 +81,10 @@ defmodule Localize.CalendarEraNamesTest do
 
     test "has CLDR's names, as has a calendar without era_names/1" do
       assert Localize.Calendar.calendar_eras(CldrEra, :en) ==
-               Localize.Calendar.eras(:en, :gregorian)
+               Localize.Calendar.eras(:en, Calendar.ISO)
 
       assert Localize.Calendar.calendar_eras(Calendar.ISO, :en) ==
-               Localize.Calendar.eras(:en, :gregorian)
+               Localize.Calendar.eras(:en, Calendar.ISO)
     end
   end
 end

@@ -1183,7 +1183,8 @@ defmodule Localize.DateTime.Formatter do
   # ordinary year instead.
   defp cyclic_year_name(date, count, locale_id, calendar_type) do
     with {:ok, number} <- cyclic_year_number(date),
-         {:ok, cyclic_data} <- Localize.Calendar.cyclic_years(locale_id, calendar_type) do
+         {:ok, cyclic_data} <-
+           Localize.Calendar.cldr_calendar_data(locale_id, calendar_type, :cyclic_name_sets) do
       position = Localize.Utils.Math.amod(number, 60)
       fetch_cyclic_name(cyclic_data, cyclic_year_width(count), position)
     end
@@ -1368,7 +1369,11 @@ defmodule Localize.DateTime.Formatter do
   # may carry none for a numeric leap month.
   defp numeric_leap_pattern(date, locale_id) do
     with {:ok, patterns} <-
-           Localize.Calendar.month_patterns(locale_id, cldr_calendar_for_datetime(date)) do
+           Localize.Calendar.cldr_calendar_data(
+             locale_id,
+             cldr_calendar_for_datetime(date),
+             :month_patterns
+           ) do
       fetch_leap_pattern(patterns)
     end
   end
@@ -1744,7 +1749,7 @@ defmodule Localize.DateTime.Formatter do
   # falling back through abbreviated and wide before giving up (the
   # caller then renders AM/PM instead).
   defp day_period_name(period, width, locale_id) do
-    case Localize.Calendar.day_periods(locale_id) do
+    case Localize.Calendar.cldr_calendar_data(locale_id, :gregorian, :day_periods) do
       {:ok, day_periods} ->
         names = Map.get(day_periods, :format, %{})
 

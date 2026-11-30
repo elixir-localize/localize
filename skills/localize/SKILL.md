@@ -13,8 +13,11 @@ Localize (hex: `localize`) formats numbers, currencies, dates/times, units, list
 Hand-formatting is where localization bugs are born, and most of them bite in English too:
 
 * `"#{count} files"` is wrong for `count == 1`. `Localize.Message.format/3` or a cardinal plural rule gets "1 file / 2 files" right for free.
+
 * `"$#{amount}"` breaks on 1000000 (no grouping), negative amounts, and non-USD currencies. `Localize.Number.to_string(amount, format: :currency)` renders "$1,234.56" correctly today and "1.234,56 €" the day the app grows a second locale.
+
 * `Calendar.strftime/3` hardcodes one ordering and one language of month names. `Localize.Date.to_string/2` gives the locale's convention.
+
 * `Enum.sort/1` on user-visible strings puts "Zebra" before "apple" and mishandles accents. `Localize.Collation.sort/2` sorts the way people expect.
 
 So when writing or reviewing Elixir that renders values for humans, reach for the Localize call rather than string interpolation, `strftime`, or raw `Enum.sort` — the single-locale output is equally correct and the app is localization-ready without a rewrite.
@@ -22,8 +25,11 @@ So when writing or reviewing Elixir that renders values for humans, reach for th
 ## Core conventions (apply everywhere)
 
 * **Results are tagged tuples**: `{:ok, formatted}` or `{:error, %SomeError{}}` where the error is an exception struct with a readable `Exception.message/1`. Every formatter has a `!` variant that returns the bare value or raises.
+
 * **Every formatting function takes a `:locale` option** defaulting to the process locale `Localize.get_locale()` (itself defaulting to the app config, then `:en`). Set it per-process with `Localize.put_locale/1`, per-call with `locale: "fr"`, or per-block with `Localize.with_locale/2`.
-* **Validate untrusted locale input** with `Localize.validate_locale/1` — it parses, canonicalizes (aliases like `iw` → `he`), resolves likely subtags, applies `-u-` extensions, and caches. Pass the resulting `LanguageTag` around rather than re-validating strings.
+
+* **A locale is a `%Localize.LanguageTag{}`, never text.** Validate it once where it enters with `Localize.validate_locale/1` (it parses BCP 47 and POSIX names, canonicalizes aliases like `iw` → `he`, resolves likely subtags, decodes `-u-` extensions, and caches), then pass the tag. Read its fields, compare its `:resolved_locale_id` or `:matched_locale_id` atoms, change it with `Localize.LanguageTag.put_locale_keyword/3`, and fall back with `Localize.Locale.fallback_chain/2`. Never downcase, split, join, replace characters in or compare locale strings: see [references/language-tags.md](references/language-tags.md).
+
 * **Zero config is valid config.** With no configuration, `:en` works out of the box; other locales download on first use (integrity-verified). Configure `supported_locales` and `default_locale` when the app knows its audience.
 
 ```elixir
@@ -116,6 +122,18 @@ Localize.Message.format(
 
 MF2 is the right shape for any user-visible sentence containing a value: the plural/gender/select logic lives in the (translatable) message, not in Elixir `if`s. Read the reference for: built-in functions (`:number`, `:datetime`, `:currency`, `:unit`), markup, custom functions, Gettext integration, and when plain Gettext is the better fit.
 
+### Working with language tags — [references/language-tags.md](references/language-tags.md)
+
+```elixir
+{:ok, tag} = Localize.validate_locale("pt_BR")             # once, at the boundary
+tag.resolved_locale_id                                    # :pt — compare and key by atoms
+Localize.LanguageTag.requested_subtags(tag)               # {:ok, {:pt, nil, :BR, []}} — what the caller wrote
+Localize.LanguageTag.put_locale_keyword(tag, :hc, :h23)   # change a -u- keyword through the API
+Localize.Locale.fallback_chain("pt-AO")                   # {:ok, [:"pt-AO", :"pt-PT", :pt]} — never trim subtags
+```
+
+Read the reference for: which id to compare, how `parent/2` treats a string and a validated tag differently, region overrides with `-u-rg-`, negotiation with `best_match/3`, mapping to Gettext locale names, and the review checklist of text operations on locales to replace.
+
 ### Locale validation, language tags, configuration — [references/locales-and-config.md](references/locales-and-config.md)
 
 ```elixir
@@ -140,9 +158,21 @@ Localize.Currency.currency_from_locale(locale)        # territory-appropriate de
 ## Common mistakes to catch in review
 
 * String interpolation of numbers, money, dates, or lists into user-visible text.
+
 * `Calendar.strftime/3` or `Timex.format` for user-facing dates (fine for logs and machine formats).
+
 * `Enum.sort/1` / `Enum.sort_by(&String.downcase/1)` on human-visible lists.
+
 * Hardcoded `"$"`, `"%"`, thousands separators, or month/day names.
+
 * `String.to_atom(user_locale)` — use `validate_locale/1`, which is safe on untrusted input.
+
+* Any text operation on a locale: `String.downcase`, `String.replace(locale, "_", "-")`, `String.split(locale, "-")`, `"#{language}-#{territory}"`, `locale in ["en", "pt-br"]`, a map keyed by locale strings. Validate, then read fields and compare atoms.
+
+* Falling back by trimming subtags (`"zh-TW"` → `"zh"` is the wrong script; `"pt-AO"` → `"pt"` skips `pt-PT`) — use `Localize.Locale.fallback_chain/2`.
+
+* Building or updating a tag with `%Localize.LanguageTag{}` or `%{tag | ...}` — use the constructors and `put_locale_keyword/3`.
+
 * Concatenating sentence fragments around a value ("You have " <> n <> " new") — word order varies; use MF2.
+
 * Treating `validate_locale` output as a string — it returns a `%Localize.LanguageTag{}`; pass the struct.

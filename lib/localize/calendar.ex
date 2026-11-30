@@ -53,8 +53,6 @@ defmodule Localize.Calendar do
 
   alias Localize.LanguageTag
 
-  @default_calendar_type :gregorian
-
   @acceptable_calendars [
     :gregorian,
     :buddhist,
@@ -126,6 +124,11 @@ defmodule Localize.Calendar do
   # is keyed by an atom. The keys are built here from the closed set of month
   # numbers, so no atom is made at runtime.
   @leap_year_name_keys Map.new(1..13, &{&1, :"#{&1}_yeartype_leap"})
+
+  # The structs a calendar's own constructor builds, through Elixir or the
+  # calendar: their calendar answers for them, so it is matched and not
+  # checked again.
+  @date_time_structs [Date, Time, NaiveDateTime, DateTime]
 
   @doc """
   Returns the list of known CLDR calendar types.
@@ -211,8 +214,12 @@ defmodule Localize.Calendar do
     names ("am"/"pm" instead of "AM"/"PM" in English). Applies to
     the `:day_period` type.
 
-  * `:calendar` is the calendar system atom. The default is
-    `:gregorian`.
+  * `:calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour, whose names are given. The
+    default is `Calendar.ISO`. A CLDR calendar type such as `:hebrew` is
+    not a calendar and is refused. An era takes the calendar's own name
+    where it names its eras through `era_names/1`. Does not apply to the
+    `:calendar` type.
 
   * `:prefer` applies to the `:calendar` type. It is `:standard` (the
     default) for the full name, "Gregorian Calendar", or `:menu` for the
@@ -297,8 +304,8 @@ defmodule Localize.Calendar do
   end
 
   def display_name(:era, era_index, options) when is_keyword_list(options) do
-    :eras
-    |> lookup_calendar_field(era_index, options, "a valid era index", style: :wide)
+    era_index
+    |> era_display_name(options)
     |> capitalize_name(:era, options)
   end
 
@@ -471,11 +478,11 @@ defmodule Localize.Calendar do
   defp lookup_calendar_field(data_key, value, options, expected, defaults \\ []) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
     style = Keyword.get(options, :style, Keyword.get(defaults, :style, :wide))
-    calendar_type = Keyword.get(options, :calendar, @default_calendar_type)
     unwrap? = Keyword.get(defaults, :unwrap, false)
     variant? = Keyword.get(options, :day_period) == :variant
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with {:ok, calendar_type} <- names_calendar_type(options, data_key),
+         {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, data} <- get_calendar_data_raw(language_tag, calendar_type, data_key),
          {:ok, styles} <- field_styles(data, data_key, options),
          {:ok, names} <- field_names(styles, style) do
@@ -485,6 +492,51 @@ defmodule Localize.Calendar do
       |> wrap_or_invalid(value, expected)
     end
   end
+
+  # An era named by the calendar module of the `:calendar` option takes the
+  # calendar's own name where it names its eras, as `localize/3` names a
+  # date's era, and otherwise CLDR's.
+  defp era_display_name(era_index, options) do
+    case option_era_names(options) do
+      {:ok, names} -> own_era_name(names, era_index, Keyword.get(options, :style, :wide))
+      {:error, _reason} = error -> error
+      :cldr -> lookup_calendar_field(:eras, era_index, options, "a valid era index", style: :wide)
+    end
+  end
+
+  # `localize/3` asks the calendar for its own era names before it passes
+  # the CLDR calendar type it names a date's era from.
+  defp option_era_names(options) do
+    calendar = Keyword.get(options, :calendar, Calendar.ISO)
+    locale = Keyword.get(options, :locale, Localize.get_locale())
+
+    if Keyword.has_key?(options, :cldr_calendar_type) do
+      :cldr
+    else
+      with :ok <- validate_calendar(%{calendar: calendar}) do
+        own_era_names(calendar, locale)
+      end
+    end
+  end
+
+  # The CLDR calendar whose data names a field: the one `localize/3` derives
+  # from the date it names, which it passes as `:cldr_calendar_type`, or that
+  # of the `:calendar` option, a calendar module.
+  defp names_calendar_type(options, data_key) do
+    case Keyword.fetch(options, :cldr_calendar_type) do
+      {:ok, calendar_type} -> {:ok, calendar_type}
+      :error -> option_calendar_type(Keyword.get(options, :calendar, Calendar.ISO), data_key)
+    end
+  end
+
+  defp option_calendar_type(calendar, data_key) do
+    with :ok <- validate_calendar(%{calendar: calendar}) do
+      {:ok, field_calendar_type(calendar, data_key)}
+    end
+  end
+
+  defp field_calendar_type(calendar, :eras), do: era_calendar_type(calendar)
+  defp field_calendar_type(calendar, _data_key), do: cldr_calendar_type(calendar)
 
   # `:eras` are keyed by style alone; every other calendar field is
   # keyed by context (`:format` / `:stand_alone`) first.
@@ -556,22 +608,30 @@ defmodule Localize.Calendar do
   # ── Locale data access ─────────────────────────────────────────
 
   @doc """
-  Returns the era names for a locale and calendar type.
+  Returns the era names for a locale and calendar.
+
+  The names are CLDR's for the calendar its eras are counted in, unless
+  the calendar names its own eras through `era_names/1`.
 
   ### Arguments
 
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
   * `{:ok, era_data}` where `era_data` is a map keyed by format
     (`:abbreviated`, `:wide`, `:narrow`) and era index.
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
@@ -580,21 +640,30 @@ defmodule Localize.Calendar do
       "AD"
 
   """
-  @spec eras(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def eras(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :eras)
+  @spec eras(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def eras(locale, calendar \\ Calendar.ISO)
+
+  def eras(locale, calendar) when is_atom(calendar) do
+    with :ok <- validate_calendar(%{calendar: calendar}) do
+      calendar_eras(calendar, locale)
+    end
+  end
+
+  def eras(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
-  Returns the quarter names for a locale and calendar type.
+  Returns the quarter names for a locale and calendar.
 
   ### Arguments
 
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
@@ -602,7 +671,11 @@ defmodule Localize.Calendar do
     by context (`:format`, `:stand_alone`), then format, then quarter
     number.
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
@@ -611,21 +684,28 @@ defmodule Localize.Calendar do
       "Q2"
 
   """
-  @spec quarters(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def quarters(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :quarters)
+  @spec quarters(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def quarters(locale, calendar \\ Calendar.ISO)
+
+  def quarters(locale, calendar) when is_atom(calendar) do
+    calendar_names(locale, calendar, :quarters)
+  end
+
+  def quarters(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
-  Returns the month names for a locale and calendar type.
+  Returns the month names for a locale and calendar.
 
   ### Arguments
 
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
@@ -633,7 +713,11 @@ defmodule Localize.Calendar do
     context (`:format`, `:stand_alone`), then format, then month
     number.
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
@@ -642,21 +726,28 @@ defmodule Localize.Calendar do
       "June"
 
   """
-  @spec months(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def months(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :months)
+  @spec months(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def months(locale, calendar \\ Calendar.ISO)
+
+  def months(locale, calendar) when is_atom(calendar) do
+    calendar_names(locale, calendar, :months)
+  end
+
+  def months(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
-  Returns the day names for a locale and calendar type.
+  Returns the day names for a locale and calendar.
 
   ### Arguments
 
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
@@ -664,7 +755,11 @@ defmodule Localize.Calendar do
     (`:format`, `:stand_alone`), then format, then ISO day number
     (1 = Monday through 7 = Sunday).
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
@@ -673,13 +768,19 @@ defmodule Localize.Calendar do
       "Saturday"
 
   """
-  @spec days(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def days(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :days)
+  @spec days(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def days(locale, calendar \\ Calendar.ISO)
+
+  def days(locale, calendar) when is_atom(calendar) do
+    calendar_names(locale, calendar, :days)
+  end
+
+  def days(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
-  Returns the day period names for a locale and calendar type.
+  Returns the day period names for a locale and calendar.
 
   Day periods include AM/PM indicators and may include
   additional periods like noon, midnight, morning, afternoon,
@@ -690,15 +791,20 @@ defmodule Localize.Calendar do
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
   * `{:ok, day_period_data}` where `day_period_data` is a map
     keyed by context, format, period, and variant.
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
@@ -707,13 +813,19 @@ defmodule Localize.Calendar do
       "AM"
 
   """
-  @spec day_periods(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def day_periods(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :day_periods)
+  @spec day_periods(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def day_periods(locale, calendar \\ Calendar.ISO)
+
+  def day_periods(locale, calendar) when is_atom(calendar) do
+    calendar_names(locale, calendar, :day_periods)
+  end
+
+  def day_periods(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
-  Returns the cyclic year names for a locale and calendar type.
+  Returns the cyclic year names for a locale and calendar.
 
   Cyclic year names are used by some calendar systems (such as
   Chinese and Dangi) that follow a 60-year cycle of named years.
@@ -723,34 +835,48 @@ defmodule Localize.Calendar do
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
   * `{:ok, cyclic_year_data}` where `cyclic_year_data` is a map
     of cyclic name sets.
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
-      iex> {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, :chinese)
+  Calendrical's Chinese calendar names its years from CLDR's `:chinese`
+  data:
+
+      iex> {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, Calendrical.Chinese)
       iex> Map.keys(cyclic) |> Enum.sort()
       [:day_parts, :days, :months, :solar_terms, :years, :zodiacs]
 
-      iex> {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, :chinese)
+      iex> {:ok, cyclic} = Localize.Calendar.cyclic_years(:en, Calendrical.Chinese)
       iex> get_in(cyclic, [:zodiacs, :format, :abbreviated, 1])
       "Rat"
 
   """
-  @spec cyclic_years(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def cyclic_years(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :cyclic_name_sets)
+  @spec cyclic_years(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def cyclic_years(locale, calendar \\ Calendar.ISO)
+
+  def cyclic_years(locale, calendar) when is_atom(calendar) do
+    calendar_names(locale, calendar, :cyclic_name_sets)
+  end
+
+  def cyclic_years(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
-  Returns the month pattern data for a locale and calendar type.
+  Returns the month pattern data for a locale and calendar.
 
   Month patterns are used by some calendar systems (such as
   Chinese and Hebrew) that have leap months. The patterns define
@@ -761,26 +887,40 @@ defmodule Localize.Calendar do
   * `locale` is a locale identifier atom, string, or
     `t:Localize.LanguageTag.t/0`.
 
-  * `calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the data.
 
   ### Returns
 
   * `{:ok, month_pattern_data}` where `month_pattern_data` is a map
     of month patterns keyed by context and format width.
 
-  * `{:error, exception}` if the locale or calendar is not found.
+  * `{:error, %Localize.UnknownCalendarError{}}` if `calendar` is not a
+    calendar module.
+
+  * `{:error, exception}` if the locale is not found or has no such
+    data for the calendar.
 
   ### Examples
 
-      iex> {:ok, patterns} = Localize.Calendar.month_patterns(:en, :chinese)
+  Calendrical's Chinese calendar takes its patterns from CLDR's
+  `:chinese` data:
+
+      iex> {:ok, patterns} = Localize.Calendar.month_patterns(:en, Calendrical.Chinese)
       iex> get_in(patterns, [:format, :narrow, :leap])
       [0, "b"]
 
   """
-  @spec month_patterns(Localize.locale(), atom()) :: {:ok, map()} | {:error, Exception.t()}
-  def month_patterns(locale, calendar_type \\ @default_calendar_type) do
-    get_calendar_data(locale, calendar_type, :month_patterns)
+  @spec month_patterns(Localize.locale(), module()) :: {:ok, map()} | {:error, Exception.t()}
+  def month_patterns(locale, calendar \\ Calendar.ISO)
+
+  def month_patterns(locale, calendar) when is_atom(calendar) do
+    calendar_names(locale, calendar, :month_patterns)
+  end
+
+  def month_patterns(_locale, calendar) do
+    unknown_calendar(calendar)
   end
 
   @doc """
@@ -1053,10 +1193,11 @@ defmodule Localize.Calendar do
     end
   end
 
-  # The datetime carries the calendar, which `display_name/3` takes as
-  # the `:calendar` option.
+  # The datetime carries the calendar, and the CLDR calendar whose data names
+  # its parts, which may change with the date, as a composite calendar's
+  # does. `display_name/3` takes it as the private `:cldr_calendar_type`.
   defp localize_options(datetime, options) do
-    Keyword.put_new(options, :calendar, calendar_type_from(datetime))
+    Keyword.put(options, :cldr_calendar_type, calendar_type_from(datetime))
   end
 
   # ── strftime options ────────────────────────────────────────────
@@ -1081,8 +1222,9 @@ defmodule Localize.Calendar do
 
   * `:locale` is a locale identifier. The default is `:en`.
 
-  * `:calendar_type` is a CLDR calendar type atom. The default
-    is `:gregorian`.
+  * `:calendar` is a calendar module, `Calendar.ISO` or one
+    implementing the Calendrical behaviour. The default is
+    `Calendar.ISO`. Its CLDR calendar type selects the names.
 
   ### Returns
 
@@ -1115,9 +1257,11 @@ defmodule Localize.Calendar do
 
   defp strftime_options(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
-    calendar_type = Keyword.get(options, :calendar_type, @default_calendar_type)
+    calendar = Keyword.get(options, :calendar, Calendar.ISO)
 
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
+    with :ok <- validate_calendar(%{calendar: calendar}),
+         calendar_type = cldr_calendar_type(calendar),
+         {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, months_data} <- get_calendar_data_raw(language_tag, calendar_type, :months),
          {:ok, days_data} <- get_calendar_data_raw(language_tag, calendar_type, :days),
          {:ok, periods_data} <- get_calendar_data_raw(language_tag, calendar_type, :day_periods) do
@@ -1158,25 +1302,32 @@ defmodule Localize.Calendar do
 
   ### Arguments
 
-  * `territory` is a territory atom (e.g., `:US`, `:GB`).
+  * `territory` is a territory code as an atom or a string (`:US`,
+    `"GB"`), validated by `Localize.validate_territory/1`.
 
   ### Returns
 
-  * An integer from 1 to 7.
+  * `{:ok, day}` where `day` is an integer from 1 to 7.
 
-  * `{:error, exception}` if `territory` is not an atom.
+  * `{:error, exception}` if `territory` is not a known territory.
 
   ### Examples
 
       iex> Localize.Calendar.first_day_for_territory(:US)
-      7
+      {:ok, 7}
 
-      iex> Localize.Calendar.first_day_for_territory(:GB)
-      1
+      iex> Localize.Calendar.first_day_for_territory("GB")
+      {:ok, 1}
 
   """
-  @spec first_day_for_territory(atom()) :: integer() | {:error, Exception.t()}
-  def first_day_for_territory(territory) when is_atom(territory) do
+  @spec first_day_for_territory(atom() | String.t()) :: {:ok, 1..7} | {:error, Exception.t()}
+  def first_day_for_territory(territory) do
+    with {:ok, territory} <- Localize.validate_territory(territory) do
+      {:ok, territory_first_day(territory)}
+    end
+  end
+
+  defp territory_first_day(territory) do
     week_info = Localize.SupplementalData.weeks()
 
     case get_in(week_info, [:first_day, territory]) do
@@ -1188,33 +1339,38 @@ defmodule Localize.Calendar do
     end
   end
 
-  def first_day_for_territory(territory), do: invalid_territory(territory)
-
   @doc """
   Returns the minimum days in the first week of the year
   for a territory.
 
   ### Arguments
 
-  * `territory` is a territory atom.
+  * `territory` is a territory code as an atom or a string, validated
+    by `Localize.validate_territory/1`.
 
   ### Returns
 
-  * An integer from 1 to 7.
+  * `{:ok, days}` where `days` is an integer from 1 to 7.
 
-  * `{:error, exception}` if `territory` is not an atom.
+  * `{:error, exception}` if `territory` is not a known territory.
 
   ### Examples
 
       iex> Localize.Calendar.min_days_for_territory(:US)
-      1
+      {:ok, 1}
 
       iex> Localize.Calendar.min_days_for_territory(:GB)
-      4
+      {:ok, 4}
 
   """
-  @spec min_days_for_territory(atom()) :: integer() | {:error, Exception.t()}
-  def min_days_for_territory(territory) when is_atom(territory) do
+  @spec min_days_for_territory(atom() | String.t()) :: {:ok, 1..7} | {:error, Exception.t()}
+  def min_days_for_territory(territory) do
+    with {:ok, territory} <- Localize.validate_territory(territory) do
+      {:ok, territory_min_days(territory)}
+    end
+  end
+
+  defp territory_min_days(territory) do
     week_info = Localize.SupplementalData.weeks()
 
     case get_in(week_info, [:min_days, territory]) do
@@ -1226,33 +1382,38 @@ defmodule Localize.Calendar do
     end
   end
 
-  def min_days_for_territory(territory), do: invalid_territory(territory)
-
   @doc """
   Returns the weekend days for a territory as a list
   of ISO day-of-week numbers.
 
   ### Arguments
 
-  * `territory` is a territory atom.
+  * `territory` is a territory code as an atom or a string, validated
+    by `Localize.validate_territory/1`.
 
   ### Returns
 
-  * A list of integers from 1 to 7.
+  * `{:ok, days}` where `days` is a list of integers from 1 to 7.
 
-  * `{:error, exception}` if `territory` is not an atom.
+  * `{:error, exception}` if `territory` is not a known territory.
 
   ### Examples
 
       iex> Localize.Calendar.weekend(:US)
-      [6, 7]
+      {:ok, [6, 7]}
 
       iex> Localize.Calendar.weekend(:IL)
-      [5, 6]
+      {:ok, [5, 6]}
 
   """
-  @spec weekend(atom()) :: [integer()] | {:error, Exception.t()}
-  def weekend(territory) when is_atom(territory) do
+  @spec weekend(atom() | String.t()) :: {:ok, [1..7, ...]} | {:error, Exception.t()}
+  def weekend(territory) do
+    with {:ok, territory} <- Localize.validate_territory(territory) do
+      {:ok, territory_weekend(territory)}
+    end
+  end
+
+  defp territory_weekend(territory) do
     week_info = Localize.SupplementalData.weeks()
 
     starts =
@@ -1266,37 +1427,36 @@ defmodule Localize.Calendar do
     Enum.to_list(starts..ends)
   end
 
-  def weekend(territory), do: invalid_territory(territory)
-
   @doc """
   Returns the weekday numbers for a territory as a list
   of ISO day-of-week numbers.
 
   ### Arguments
 
-  * `territory` is a territory atom.
+  * `territory` is a territory code as an atom or a string, validated
+    by `Localize.validate_territory/1`.
 
   ### Returns
 
-  * A list of integers from 1 to 7.
+  * `{:ok, days}` where `days` is a list of integers from 1 to 7.
 
-  * `{:error, exception}` if `territory` is not an atom.
+  * `{:error, exception}` if `territory` is not a known territory.
 
   ### Examples
 
       iex> Localize.Calendar.weekdays(:US)
-      [1, 2, 3, 4, 5]
+      {:ok, [1, 2, 3, 4, 5]}
+
+      iex> Localize.Calendar.weekdays("IL")
+      {:ok, [1, 2, 3, 4, 7]}
 
   """
-  @spec weekdays(atom()) :: [1..7, ...] | {:error, Exception.t()}
-  def weekdays(territory) when is_atom(territory) do
-    @days -- weekend(territory)
+  @spec weekdays(atom() | String.t()) :: {:ok, [1..7, ...]} | {:error, Exception.t()}
+  def weekdays(territory) do
+    with {:ok, territory} <- Localize.validate_territory(territory) do
+      {:ok, @days -- territory_weekend(territory)}
+    end
   end
-
-  def weekdays(territory), do: invalid_territory(territory)
-
-  defp invalid_territory(territory),
-    do: {:error, Localize.Utils.Helpers.invalid_value(territory, "a territory code atom")}
 
   @doc """
   Returns the first day of the week for a locale.
@@ -1314,32 +1474,32 @@ defmodule Localize.Calendar do
 
   ### Returns
 
-  * An integer from 1 to 7 (Monday is 1).
+  * `{:ok, day}` where `day` is an integer from 1 to 7 (Monday is 1).
 
   * `{:error, exception}` if the locale is invalid.
 
   ### Examples
 
       iex> Localize.Calendar.first_day_for_locale(:en)
-      7
+      {:ok, 7}
 
       iex> Localize.Calendar.first_day_for_locale("en-u-fw-mon")
-      1
+      {:ok, 1}
 
       iex> Localize.Calendar.first_day_for_locale("en-u-rg-gbzzzz")
-      1
+      {:ok, 1}
 
       iex> Localize.Calendar.first_day_for_locale("en-u-ca-iso8601")
-      1
+      {:ok, 1}
 
   """
-  @spec first_day_for_locale(Localize.locale()) :: integer() | {:error, Exception.t()}
+  @spec first_day_for_locale(Localize.locale()) :: {:ok, 1..7} | {:error, Exception.t()}
   # A struct built by hand can carry fields of the wrong shape, including a
   # first-day keyword CLDR does not define, which are reported or ignored
   # rather than raised on.
   def first_day_for_locale(%LanguageTag{} = language_tag) do
     with {:ok, tag} <- LanguageTag.validate_fields(language_tag) do
-      first_day_for_tag(tag)
+      {:ok, first_day_for_tag(tag)}
     end
   end
 
@@ -1355,9 +1515,9 @@ defmodule Localize.Calendar do
   defp first_day_for_tag(%LanguageTag{} = tag) do
     cond do
       day = Map.get(@first_day_from_fw, locale_keyword(tag, :fw)) -> day
-      region = region_of(locale_keyword(tag, :rg)) -> first_day_for_territory(region)
+      region = region_of(locale_keyword(tag, :rg)) -> territory_first_day(region)
       locale_keyword(tag, :ca) == :iso8601 -> 1
-      true -> first_day_for_territory(week_region(tag))
+      true -> territory_first_day(week_region(tag))
     end
   end
 
@@ -1378,34 +1538,40 @@ defmodule Localize.Calendar do
 
   ### Returns
 
-  * An integer from 1 to 7.
+  * `{:ok, days}` where `days` is an integer from 1 to 7.
 
   * `{:error, exception}` if the locale is invalid.
 
   ### Examples
 
       iex> Localize.Calendar.min_days_for_locale(:en)
-      1
+      {:ok, 1}
 
       iex> Localize.Calendar.min_days_for_locale(:de)
-      4
+      {:ok, 4}
 
       iex> Localize.Calendar.min_days_for_locale("en-u-ca-iso8601")
-      4
+      {:ok, 4}
 
   """
-  @spec min_days_for_locale(Localize.locale()) :: integer() | {:error, Exception.t()}
+  @spec min_days_for_locale(Localize.locale()) :: {:ok, 1..7} | {:error, Exception.t()}
   def min_days_for_locale(%LanguageTag{} = language_tag) do
     with {:ok, tag} <- LanguageTag.validate_fields(language_tag) do
-      if locale_keyword(tag, :ca) == :iso8601,
-        do: 4,
-        else: min_days_for_territory(region_of(locale_keyword(tag, :rg)) || week_region(tag))
+      {:ok, min_days_for_tag(tag)}
     end
   end
 
   def min_days_for_locale(locale) do
     with {:ok, language_tag} <- Localize.validate_locale(locale) do
       min_days_for_locale(language_tag)
+    end
+  end
+
+  defp min_days_for_tag(%LanguageTag{} = tag) do
+    if locale_keyword(tag, :ca) == :iso8601 do
+      4
+    else
+      territory_min_days(region_of(locale_keyword(tag, :rg)) || week_region(tag))
     end
   end
 
@@ -1447,7 +1613,28 @@ defmodule Localize.Calendar do
 
   # ── Private helpers ─────────────────────────────────────────────
 
-  defp get_calendar_data(locale, calendar_type, data_key) do
+  # The refusal of a value that is not a calendar module, from the head guard
+  # of a function that takes a calendar or from `validate_calendar/1`.
+  defp unknown_calendar(calendar) do
+    {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
+  end
+
+  # A calendar module names its fields from the data of its CLDR calendar
+  # type. A CLDR type, or anything else that is not a calendar module, is
+  # refused (`validate_calendar/1`).
+  defp calendar_names(locale, calendar, data_key) do
+    with :ok <- validate_calendar(%{calendar: calendar}) do
+      cldr_calendar_data(locale, cldr_calendar_type(calendar), data_key)
+    end
+  end
+
+  @doc false
+  # The names under `data_key` in a locale's data for a CLDR calendar type:
+  # the path the formatters and parsers take, which hold the type already.
+  # The public functions take a calendar module and derive it.
+  @spec cldr_calendar_data(Localize.locale(), atom(), atom()) ::
+          {:ok, map()} | {:error, Exception.t()}
+  def cldr_calendar_data(locale, calendar_type, data_key) do
     with {:ok, language_tag} <- Localize.validate_locale(locale) do
       get_calendar_data_raw(language_tag, calendar_type, data_key)
     end
@@ -1536,7 +1723,7 @@ defmodule Localize.Calendar do
 
   # The locale must name the years of the cycle for them to be written.
   defp locale_names_cycles(locale, date) do
-    case cyclic_years(locale, date_calendar_type(date)) do
+    case cldr_calendar_data(locale, date_calendar_type(date), :cyclic_name_sets) do
       {:ok, %{years: %{format: %{} = names}}} when map_size(names) > 0 -> :ok
       _unnamed -> :none
     end
@@ -1807,7 +1994,7 @@ defmodule Localize.Calendar do
     case own_era_names(calendar, locale) do
       {:ok, names} -> {:ok, names}
       {:error, _reason} = error -> error
-      :cldr -> eras(locale, era_calendar_type(calendar))
+      :cldr -> cldr_calendar_data(locale, era_calendar_type(calendar), :eras)
     end
   end
 
@@ -1846,7 +2033,7 @@ defmodule Localize.Calendar do
         error
 
       :cldr ->
-        options = Keyword.put_new(options, :calendar, era_calendar_type_from(datetime))
+        options = Keyword.put(options, :cldr_calendar_type, era_calendar_type_from(datetime))
         display_name(:era, era_key, options)
     end
   end
@@ -2235,21 +2422,50 @@ defmodule Localize.Calendar do
 
   @doc false
   # A value's calendar must answer Localize's questions: `Calendar.ISO`,
-  # answered for by Localize, or a calendar of Calendrical's, which every
-  # calendar module declares with `info/0`. Any other calendar is refused
+  # answered for by Localize, or a module implementing the `Calendar`
+  # behaviour that answers them, which a calendar of Calendrical's declares
+  # with `info/0`. Any other calendar is refused
   # where the value enters, rather than failing in a format. That a
   # calendar answers every question is not checked here: it is checked in
   # Calendrical's own test suite, for its calendars and for
   # `Localize.Calendar.ISO` alike (user, 2026-10-17).
+  # A `Date`, `Time`, `NaiveDateTime` or `DateTime` struct was built by its
+  # calendar, so its calendar is not asked again (user, 2026-11-30); a map is.
   @spec validate_calendar(term()) :: :ok | {:error, Exception.t()}
+  def validate_calendar(%struct{}) when struct in @date_time_structs do
+    :ok
+  end
+
   def validate_calendar(%{calendar: calendar}) when calendar != Calendar.ISO do
-    if is_atom(calendar) and Code.ensure_loaded?(calendar) and
-         function_exported?(calendar, :info, 0),
-       do: :ok,
-       else: {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
+    if localize_calendar?(calendar) do
+      :ok
+    else
+      unknown_calendar(calendar)
+    end
   end
 
   def validate_calendar(_value), do: :ok
+
+  # A calendar implements Elixir's `Calendar` behaviour and answers
+  # Localize's questions, which a calendar of Calendrical's declares with
+  # `info/0` (user, 2026-11-30). Calendrical is not a dependency of
+  # Localize, so its own behaviour is not asked for. A module that only
+  # exports an `info/0`, as `:crypto` does, is no calendar.
+  defp localize_calendar?(calendar) when is_atom(calendar) do
+    Code.ensure_loaded?(calendar) and function_exported?(calendar, :info, 0) and
+      Calendar in behaviours(calendar)
+  end
+
+  defp localize_calendar?(_calendar) do
+    false
+  end
+
+  defp behaviours(module) do
+    :attributes
+    |> module.module_info()
+    |> Keyword.get_values(:behaviour)
+    |> List.flatten()
+  end
 
   @doc false
   # A value Localize formats must be one its calendar has: the calendar
@@ -2259,7 +2475,13 @@ defmodule Localize.Calendar do
   # month are checked as the month's first day, and a month or a day below 1
   # is no calendar's, as Elixir's `Calendar` types say. A field that is not
   # an integer is left to the format that needs it.
+  # A `Date`, `Time`, `NaiveDateTime` or `DateTime` struct was built and
+  # checked by its calendar, so only a map is checked here.
   @spec validate_value(term()) :: :ok | {:error, Exception.t()}
+  def validate_value(%struct{}) when struct in @date_time_structs do
+    :ok
+  end
+
   def validate_value(value) do
     with :ok <- validate_calendar(value),
          :ok <- validate_date(value) do
@@ -2636,11 +2858,10 @@ defmodule Localize.Calendar do
 
   defp in_leap_month_pattern(name, options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
-    calendar_type = Keyword.get(options, :calendar, @default_calendar_type)
     context = Keyword.get(options, :context, :format)
     style = Keyword.get(options, :style, :wide)
 
-    case leap_month_pattern(locale, calendar_type, context, style) do
+    case leap_month_pattern(locale, options, context, style) do
       {:ok, pattern} ->
         [name] |> Localize.Substitution.substitute(pattern) |> IO.iodata_to_binary()
 
@@ -2651,8 +2872,9 @@ defmodule Localize.Calendar do
 
   # A locale may carry no month patterns for the calendar, and its patterns may
   # carry none for a leap month in the context and style asked for.
-  defp leap_month_pattern(locale, calendar_type, context, style) do
-    with {:ok, patterns} <- month_patterns(locale, calendar_type) do
+  defp leap_month_pattern(locale, options, context, style) do
+    with {:ok, calendar_type} <- names_calendar_type(options, :month_patterns),
+         {:ok, patterns} <- cldr_calendar_data(locale, calendar_type, :month_patterns) do
       fetch_leap_month_pattern(patterns, context, style)
     end
   end
