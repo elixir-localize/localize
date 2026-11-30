@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+* `Localize.Calendar.validate_calendar/1` is public: it validates a calendar given on its own, such as a `:calendar` option, and refuses a CLDR calendar type or any module that is not a calendar.
+
 * `Localize.Collation.unicode_version/0` returns the Unicode version of the collation data (`"18.0.0"`), to store beside persisted sort keys or compare with a database's ICU Unicode version.
 
 * `Localize.LanguageTag.root_locale?/1` is public: it tells the root locale `und` however it is written or validated, where a validated root's maximized fields read as `en-Latn-US`.
@@ -75,6 +77,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.LiteralMemory` counts a key with its term when it checks the literal area's room, so a small value under a large key no longer overfills it.
 
 * A tailored position before the first letter of a script moves with that script when it is reordered, so `bo`'s marks before ཀ sort with Tibetan under `[reorder Tibt]`.
+
+* Validating a locale makes no atom from its text: a language, script, territory, subdivision, unit or `-t-`/`-u-` value is the validity data's own compiled atom, where `qqq` was made an atom when first validated.
 
 * A `-u-dx` script list keeps the order the tag gives, so `en-u-dx-thai-laoo` no longer canonicalizes as `en-u-dx-laoo-thai`.
 

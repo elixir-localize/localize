@@ -34,10 +34,15 @@ defmodule Localize.Validity do
                          )
 
       @validity_status_map Localize.Validity.status_map(validity_data)
+      @validity_atom_map Localize.Validity.atom_map(@validity_status_map)
 
+      # A valid code is returned as the atom the map holds, so no atom is
+      # made from a caller's text at runtime (rule 1). Two maps rather than
+      # one of `{atom, status}` tuples: a map literal of thousands of tuples
+      # took the compiler 98 s for the languages, two maps 0.7 s.
       defp valid(code) do
         case @validity_status_map do
-          %{^code => status} -> {:ok, code, status}
+          %{^code => status} -> {:ok, Map.fetch!(@validity_atom_map, code), status}
           _no_match -> {:error, code}
         end
       end
@@ -51,6 +56,39 @@ defmodule Localize.Validity do
         reduce: %{} do
       acc -> Map.put_new(acc, code, status)
     end
+  end
+
+  # Each code of a status map with its atom. The atoms are made here, at
+  # compile time from CLDR's validity data, and are literals of the module
+  # that uses this, so they exist once it is loaded.
+  @doc false
+  def atom_map(status_map) do
+    Map.new(status_map, fn {code, _status} -> {code, String.to_atom(code)} end)
+  end
+
+  # Every string in a term of validity data (map keys and values, lists,
+  # tuples), for a module to compile the atoms of the values it decodes.
+  @doc false
+  def strings_in(term) when is_binary(term) do
+    [term]
+  end
+
+  def strings_in(term) when is_map(term) do
+    Enum.flat_map(term, fn {key, value} -> strings_in(key) ++ strings_in(value) end)
+  end
+
+  def strings_in(term) when is_list(term) do
+    Enum.flat_map(term, &strings_in/1)
+  end
+
+  def strings_in(term) when is_tuple(term) do
+    term
+    |> Tuple.to_list()
+    |> strings_in()
+  end
+
+  def strings_in(_term) do
+    []
   end
 
   @doc false

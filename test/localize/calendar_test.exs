@@ -740,6 +740,41 @@ defmodule Localize.CalendarTest do
       end
     end
 
+    test "validate_calendar/1 accepts a calendar module and refuses everything else" do
+      for calendar <- [Calendar.ISO, Localize.Calendar.ISO, Typed.Hebrew, Typed.Islamic] do
+        assert Localize.Calendar.validate_calendar(calendar) == :ok, inspect(calendar)
+      end
+
+      for calendar <- [
+            :hebrew,
+            :gregorian,
+            "hebrew",
+            "gregorian",
+            nil,
+            :"",
+            true,
+            42,
+            %{},
+            String,
+            :crypto,
+            :persistent_term,
+            :httpc,
+            NoYearOfEraCalendar
+          ] do
+        assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
+                 Localize.Calendar.validate_calendar(calendar),
+               inspect(calendar)
+      end
+    end
+
+    test "validate_calendar/1 checks a calendar, not a value holding one" do
+      assert {:error, %Localize.UnknownCalendarError{}} =
+               Localize.Calendar.validate_calendar(%{calendar: Calendar.ISO})
+
+      assert {:error, %Localize.UnknownCalendarError{}} =
+               Localize.Calendar.validate_calendar(~D[2026-12-01])
+    end
+
     test "a module that exports info/0 without the Calendar behaviour is no calendar" do
       for calendar <- [:crypto, :persistent_term, :httpc] do
         assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =

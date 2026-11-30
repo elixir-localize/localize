@@ -9,13 +9,14 @@ defmodule Localize.Validity.Language do
   end
 
   def validate(code) when is_binary(code) or is_atom(code) do
-    code
-    |> to_string()
-    |> String.downcase()
-    |> valid()
-    |> case do
+    normalized =
+      code
+      |> to_string()
+      |> String.downcase()
+
+    case valid(normalized) do
+      {:ok, _atom, _status} = found -> found
       {:error, _} -> {:error, code}
-      other -> other
     end
   end
 

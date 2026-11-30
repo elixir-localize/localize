@@ -1063,7 +1063,7 @@ defmodule Localize.CalendarCallbacksTest do
     # put to any other calendar.
     test "is answered for by a module that answers every question" do
       assert Localize.Calendar.answering(Calendar.ISO) == Localize.Calendar.ISO
-      assert Localize.Calendar.validate_calendar(%{calendar: Localize.Calendar.ISO}) == :ok
+      assert Localize.Calendar.validate_calendar(Localize.Calendar.ISO) == :ok
     end
 
     test "is answered as the Gregorian calendar" do

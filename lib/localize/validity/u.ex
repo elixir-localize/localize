@@ -26,6 +26,26 @@ defmodule Localize.Validity.U do
 
   @kr_valid_values @validity_data["kr"] |> Map.delete("REORDER_CODE")
 
+  # The atom of every string the validity data holds for a key whose value
+  # decodes to an atom, made here at compile time, so a decoded value is
+  # looked up and no atom is made from a caller's text at runtime (rule 1).
+  @value_atoms (for {key, values} <- @validity_data,
+                    key in @process_keys,
+                    key not in ["cu" | @dont_atomize],
+                    string <- Localize.Validity.strings_in(values),
+                    into: %{} do
+                  {string, String.to_atom(string)}
+                end)
+               |> Map.merge(Map.new(Map.keys(@kr_valid_values), &{&1, String.to_atom(&1)}))
+               |> Map.merge(
+                 # A currency decodes upper case (`get_value/3`).
+                 for string <- Localize.Validity.strings_in(@validity_data["cu"]),
+                     upcased = String.upcase(string),
+                     into: %{} do
+                   {upcased, String.to_atom(upcased)}
+                 end
+               )
+
   # The text each value of a processed key is written as, keyed by the value
   # in the form `Localize.LanguageTag.U` holds it. Deprecated spellings
   # decode (see `get_value/3`) but are never written: `:islamic_civil` is
@@ -75,8 +95,8 @@ defmodule Localize.Validity.U do
 
   def decode(key, value) do
     case valid(key, value) do
-      {:ok, value} ->
-        {:ok, {map(key), atomize(value)}}
+      {:ok, valid_value} ->
+        decoded(key, valid_value)
 
       {:error, _value} ->
         {:error, invalid_value_error(key, value)}
@@ -356,7 +376,7 @@ defmodule Localize.Validity.U do
 
   defp valid("kr", value) when is_binary(value) do
     if Map.has_key?(@kr_valid_values, value) do
-      {:ok, [atomize(value)]}
+      {:ok, [Map.fetch!(@value_atoms, value)]}
     else
       case Localize.Validity.Script.validate(value) do
         {:ok, script, _status} -> {:ok, [script]}
@@ -477,16 +497,19 @@ defmodule Localize.Validity.U do
     other
   end
 
-  defp atomize(value) when is_atom(value) do
-    value
+  # A valid value the validity data spells as text is its compiled atom; one
+  # already an atom or a list (`dx`) is kept. Text with no atom here would
+  # be a value the data does not hold, so it is an error, never a new atom.
+  defp decoded(key, value) when is_map_key(@value_atoms, value) do
+    {:ok, {map(key), Map.fetch!(@value_atoms, value)}}
   end
 
-  defp atomize(value) when is_binary(value) do
-    String.to_atom(value)
+  defp decoded(key, value) when is_binary(value) do
+    {:error, invalid_value_error(key, value)}
   end
 
-  defp atomize(other) do
-    other
+  defp decoded(key, value) do
+    {:ok, {map(key), value}}
   end
 
   @doc false

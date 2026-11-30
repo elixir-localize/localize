@@ -3163,7 +3163,7 @@ defmodule Localize.Date.Parser do
   def calendar_option(options) do
     calendar_module = Keyword.get(options, :calendar, Calendar.ISO)
 
-    with :ok <- Localize.Calendar.validate_calendar(%{calendar: calendar_module}) do
+    with :ok <- Localize.Calendar.validate_calendar(calendar_module) do
       {:ok, calendar_module}
     end
   end
@@ -3175,7 +3175,7 @@ defmodule Localize.Date.Parser do
   defp own_calendar(options, calendar_module) do
     own_calendar = Keyword.get(options, :own_calendar, calendar_module)
 
-    case Localize.Calendar.validate_calendar(%{calendar: own_calendar}) do
+    case Localize.Calendar.validate_calendar(own_calendar) do
       :ok -> own_calendar
       {:error, _unusable} -> calendar_module
     end

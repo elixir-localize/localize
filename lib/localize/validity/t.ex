@@ -42,7 +42,7 @@ defmodule Localize.Validity.T do
   def decode(key, value) do
     case valid(key, value) do
       {:ok, value} ->
-        {:ok, {map(key), atomize(value)}}
+        {:ok, {map(key), value}}
 
       {:error, _value} ->
         {:error, U.invalid_value_error(key, value)}
@@ -110,9 +110,13 @@ defmodule Localize.Validity.T do
   # Check that the value provided
   # is acceptable for the given key.
 
+  # Each value maps to its atom, made here at compile time from the validity
+  # data, so no atom is made from a caller's text at runtime (rule 1).
   for {key, values} <- @validity_data, key in @process_keys do
-    defp valid(unquote(key), value) when value in unquote(values) do
-      {:ok, String.to_atom(value)}
+    atoms = Map.new(values, &{&1, String.to_atom(&1)})
+
+    defp valid(unquote(key), value) when is_map_key(unquote(Macro.escape(atoms)), value) do
+      {:ok, Map.fetch!(unquote(Macro.escape(atoms)), value)}
     end
   end
 
@@ -212,18 +216,6 @@ defmodule Localize.Validity.T do
 
   defp unmap(key) do
     Map.fetch!(@inverse_field_mapping, key)
-  end
-
-  defp atomize(value) when is_atom(value) do
-    value
-  end
-
-  defp atomize(value) when is_binary(value) do
-    String.to_atom(value)
-  end
-
-  defp atomize(other) do
-    other
   end
 
   defp invalid_date_order(key, value) do

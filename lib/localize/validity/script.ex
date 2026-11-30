@@ -17,14 +17,14 @@ defmodule Localize.Validity.Script do
   end
 
   def validate(code) when is_binary(code) or is_atom(code) do
-    code
-    |> to_string()
-    |> normalize
-    |> valid()
-    |> case do
+    normalized =
+      code
+      |> to_string()
+      |> normalize()
+
+    case valid(normalized) do
+      {:ok, _atom, _status} = found -> found
       {:error, _} -> {:error, code}
-      # `valid/1` admits only a code in CLDR's validity data, a closed set.
-      {:ok, code, status} -> {:ok, String.to_atom(code), status}
     end
   end
 

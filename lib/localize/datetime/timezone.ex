@@ -664,7 +664,7 @@ defmodule Localize.DateTime.Timezone do
         NaiveDateTime.new(year, month, day, hour, minute, second)
 
       calendar ->
-        with :ok <- Localize.Calendar.validate_calendar(datetime),
+        with :ok <- Localize.Calendar.validate_value_calendar(datetime),
              {:ok, wall} <-
                NaiveDateTime.new(year, month, day, hour, minute, second, {0, 0}, calendar) do
           NaiveDateTime.convert(wall, Calendar.ISO)

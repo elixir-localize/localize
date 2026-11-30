@@ -4,9 +4,9 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Two tests fail intermittently in the full suite** — `IntervalTest` "reads what each locale writes at :MMMd for two months of different years" and `DateTime.HourCycleMatrixTest` "each formatted time parses back to its time" failed in one full run on 2026-12-01 (seed not kept) and passed in the next full run (seed 179551) and three runs of their files alone. Cause unknown; the interval test walks `InstalledLocales.all/0`, which other tests can widen.
+* [ ] **`Localize.validate_calendar/1` takes CLDR calendar types** — it validates `:gregorian`, `"persian"`, `"islamic-umalqura"` and returns the CLDR type atom, beside the module check `Localize.Calendar.validate_calendar/1`; one name, two meanings, and rule 10 keeps CLDR types internal. Calendrical calls it once (`calendrical.ex:5149`). The user decides whether to rename it, make it `@doc false` or remove it. Found 2026-12-01.
 
-* [ ] **`validate_locale/1` interns an atom for a valid language with no data** — `"qqq"` (private use, `qaa`–`qtz`) makes `:qqq` (checked 2026-11-30); codes outside the validity data make none, so the growth is bounded by that data, but it is atom creation from caller input (rule 1). Raised by localize_translate; the user decides where to fix it.
+* [ ] **Two tests fail intermittently in the full suite** — `IntervalTest` "reads what each locale writes at :MMMd for two months of different years" and `DateTime.HourCycleMatrixTest` "each formatted time parses back to its time" failed in one full run on 2026-12-01 (seed not kept) and passed in the next full run (seed 179551) and three runs of their files alone. Cause unknown; the interval test walks `InstalledLocales.all/0`, which other tests can widen.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — the warn-once flags, the constant tables (built at start) and the literal-memory check are done (2026-11-29); per-locale data and caches and the configuration setters remain, and need a decision; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
@@ -69,6 +69,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`Localize.Calendar.validate_calendar/1` is public** — a bare calendar module only; value maps and structs moved to the internal `validate_value_calendar/1`. Its catch-all had returned `:ok` for any bare value, so intl's call validated nothing. Asked for by intl. 2026-12-01, v1.12.0.
+
+* [x] **Validation makes no atom from caller text** — the validity modules hold each code's atom as a compiled literal (two maps, not `{atom, status}` tuples, which took the compiler 98 s); language, script, territory, subdivision, unit, `-t-` and `-u-` values. `qqq` was the case raised by localize_translate. 2026-12-01, v1.12.0.
 
 * [x] **Expose the Unicode version of the collation data** — `Localize.Collation.unicode_version/0`, recorded in the collation table at generation from `FractionalUCA.txt`; the table is otherwise unchanged. For localize_sql. 2026-12-01, v1.12.0.
 

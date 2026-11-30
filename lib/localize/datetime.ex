@@ -1049,7 +1049,7 @@ defmodule Localize.DateTime do
   def numeric_separators(locale \\ Localize.get_locale(), calendar \\ Calendar.ISO)
 
   def numeric_separators(locale, calendar) when is_atom(calendar) do
-    with :ok <- Localize.Calendar.validate_calendar(%{calendar: calendar}),
+    with :ok <- Localize.Calendar.validate_calendar(calendar),
          {:ok, language_tag} <- Localize.validate_locale(locale) do
       calendar_type = Localize.Calendar.cldr_calendar_type(calendar)
 

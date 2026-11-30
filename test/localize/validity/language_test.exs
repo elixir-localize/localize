@@ -4,20 +4,20 @@ defmodule Localize.Validity.LanguageTest do
   alias Localize.Validity.Language
 
   describe "validate/1" do
-    test "validates a regular language code as a string with status" do
-      assert Language.validate("en") == {:ok, "en", :regular}
+    test "validates a regular language code as its atom with status" do
+      assert Language.validate("en") == {:ok, :en, :regular}
     end
 
     test "downcases before validation" do
-      assert Language.validate("EN") == {:ok, "en", :regular}
+      assert Language.validate("EN") == {:ok, :en, :regular}
     end
 
     test "validates three-letter language codes" do
-      assert Language.validate("yue") == {:ok, "yue", :regular}
+      assert Language.validate("yue") == {:ok, :yue, :regular}
     end
 
     test "reports reserved codes from the qaa~z range" do
-      assert Language.validate("qaa") == {:ok, "qaa", :reserved}
+      assert Language.validate("qaa") == {:ok, :qaa, :reserved}
     end
 
     test "returns the original code on error" do

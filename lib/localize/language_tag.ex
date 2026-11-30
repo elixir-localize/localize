@@ -414,9 +414,9 @@ defmodule Localize.LanguageTag do
 
   defp atomize_language(value) when is_binary(value) do
     case Localize.Validity.Language.validate(value) do
-      # Only a code in CLDR's language validity data reaches here, a closed set.
+      # The validity data's own atom: no atom is made from the caller's text.
       {:ok, code, _status} ->
-        {:ok, String.to_atom(code)}
+        {:ok, code}
 
       {:error, _} ->
         {:error,

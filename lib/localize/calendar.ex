@@ -513,7 +513,7 @@ defmodule Localize.Calendar do
     if Keyword.has_key?(options, :cldr_calendar_type) do
       :cldr
     else
-      with :ok <- validate_calendar(%{calendar: calendar}) do
+      with :ok <- validate_calendar(calendar) do
         own_era_names(calendar, locale)
       end
     end
@@ -530,7 +530,7 @@ defmodule Localize.Calendar do
   end
 
   defp option_calendar_type(calendar, data_key) do
-    with :ok <- validate_calendar(%{calendar: calendar}) do
+    with :ok <- validate_calendar(calendar) do
       {:ok, field_calendar_type(calendar, data_key)}
     end
   end
@@ -644,7 +644,7 @@ defmodule Localize.Calendar do
   def eras(locale, calendar \\ Calendar.ISO)
 
   def eras(locale, calendar) when is_atom(calendar) do
-    with :ok <- validate_calendar(%{calendar: calendar}) do
+    with :ok <- validate_calendar(calendar) do
       calendar_eras(calendar, locale)
     end
   end
@@ -1259,7 +1259,7 @@ defmodule Localize.Calendar do
     locale = Keyword.get(options, :locale, Localize.get_locale())
     calendar = Keyword.get(options, :calendar, Calendar.ISO)
 
-    with :ok <- validate_calendar(%{calendar: calendar}),
+    with :ok <- validate_calendar(calendar),
          calendar_type = cldr_calendar_type(calendar),
          {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, months_data} <- get_calendar_data_raw(language_tag, calendar_type, :months),
@@ -1623,7 +1623,7 @@ defmodule Localize.Calendar do
   # type. A CLDR type, or anything else that is not a calendar module, is
   # refused (`validate_calendar/1`).
   defp calendar_names(locale, calendar, data_key) do
-    with :ok <- validate_calendar(%{calendar: calendar}) do
+    with :ok <- validate_calendar(calendar) do
       cldr_calendar_data(locale, cldr_calendar_type(calendar), data_key)
     end
   end
@@ -2057,7 +2057,7 @@ defmodule Localize.Calendar do
   def parsing_calendar(calendar) do
     parsing = parsed_in(calendar, answering(calendar).info().parsing_calendar)
 
-    with :ok <- validate_calendar(%{calendar: parsing}) do
+    with :ok <- validate_calendar(parsing) do
       {:ok, parsing}
     end
   end
@@ -2092,7 +2092,7 @@ defmodule Localize.Calendar do
   # Localize, and a calendar that names none is read as it was.
   @spec parsing_calendars(module()) :: {:ok, [module(), ...]} | {:error, Exception.t()}
   def parsing_calendars(calendar) do
-    with :ok <- validate_calendar(%{calendar: calendar}),
+    with :ok <- validate_calendar(calendar),
          {:ok, _named} <- parsing_calendar(calendar),
          {:ok, others} <- further_parsing_calendars(answering(calendar), calendar) do
       {:ok, Enum.uniq([calendar | others])}
@@ -2108,7 +2108,7 @@ defmodule Localize.Calendar do
   end
 
   defp calendar_error(calendar) do
-    case validate_calendar(%{calendar: calendar}) do
+    case validate_calendar(calendar) do
       :ok -> nil
       {:error, _exception} = error -> error
     end
@@ -2420,23 +2420,48 @@ defmodule Localize.Calendar do
     end
   end
 
-  @doc false
-  # A value's calendar must answer Localize's questions: `Calendar.ISO`,
-  # answered for by Localize, or a module implementing the `Calendar`
-  # behaviour that answers them, which a calendar of Calendrical's declares
-  # with `info/0`. Any other calendar is refused
-  # where the value enters, rather than failing in a format. That a
-  # calendar answers every question is not checked here: it is checked in
-  # Calendrical's own test suite, for its calendars and for
+  @doc """
+  Validates a calendar module.
+
+  A calendar is a module: `Calendar.ISO`, or a module that implements
+  Elixir's `Calendar` behaviour and answers Localize's questions about
+  it with `info/0`, as every Calendrical calendar does. Use this where a
+  calendar is given on its own, such as a `:calendar` option or a
+  conversion target, before any date exists; a date, time or datetime
+  struct was built by its calendar and needs no check.
+
+  A CLDR calendar type such as `:gregorian` or `"hebrew"` is not a
+  calendar and is refused, as is any module that is not one.
+
+  ### Arguments
+
+  * `calendar` is the calendar module to validate.
+
+  ### Returns
+
+  * `:ok` when `calendar` is a calendar module, or
+
+  * `{:error, Localize.UnknownCalendarError.t()}` when it is not.
+
+  ### Examples
+
+      iex> Localize.Calendar.validate_calendar(Calendar.ISO)
+      :ok
+
+      iex> Localize.Calendar.validate_calendar(String)
+      {:error, %Localize.UnknownCalendarError{calendar: String}}
+
+  """
+  # That a calendar answers every question is not checked here: it is
+  # checked in Calendrical's own test suite, for its calendars and for
   # `Localize.Calendar.ISO` alike (user, 2026-10-17).
-  # A `Date`, `Time`, `NaiveDateTime` or `DateTime` struct was built by its
-  # calendar, so its calendar is not asked again (user, 2026-11-30); a map is.
+  @doc since: "1.12.0"
   @spec validate_calendar(term()) :: :ok | {:error, Exception.t()}
-  def validate_calendar(%struct{}) when struct in @date_time_structs do
+  def validate_calendar(Calendar.ISO) do
     :ok
   end
 
-  def validate_calendar(%{calendar: calendar}) when calendar != Calendar.ISO do
+  def validate_calendar(calendar) when is_atom(calendar) do
     if localize_calendar?(calendar) do
       :ok
     else
@@ -2444,20 +2469,37 @@ defmodule Localize.Calendar do
     end
   end
 
-  def validate_calendar(_value), do: :ok
+  def validate_calendar(calendar) do
+    unknown_calendar(calendar)
+  end
+
+  @doc false
+  # A value's calendar must be one `validate_calendar/1` accepts, refused
+  # where the value enters rather than failing in a format. A `Date`,
+  # `Time`, `NaiveDateTime` or `DateTime` struct was built by its calendar,
+  # so its calendar is not asked again (user, 2026-11-30); a map's is. A
+  # map with no calendar is Calendar.ISO's.
+  @spec validate_value_calendar(term()) :: :ok | {:error, Exception.t()}
+  def validate_value_calendar(%struct{}) when struct in @date_time_structs do
+    :ok
+  end
+
+  def validate_value_calendar(%{calendar: calendar}) do
+    validate_calendar(calendar)
+  end
+
+  def validate_value_calendar(_value) do
+    :ok
+  end
 
   # A calendar implements Elixir's `Calendar` behaviour and answers
   # Localize's questions, which a calendar of Calendrical's declares with
   # `info/0` (user, 2026-11-30). Calendrical is not a dependency of
   # Localize, so its own behaviour is not asked for. A module that only
   # exports an `info/0`, as `:crypto` does, is no calendar.
-  defp localize_calendar?(calendar) when is_atom(calendar) do
+  defp localize_calendar?(calendar) do
     Code.ensure_loaded?(calendar) and function_exported?(calendar, :info, 0) and
       Calendar in behaviours(calendar)
-  end
-
-  defp localize_calendar?(_calendar) do
-    false
   end
 
   defp behaviours(module) do
@@ -2483,7 +2525,7 @@ defmodule Localize.Calendar do
   end
 
   def validate_value(value) do
-    with :ok <- validate_calendar(value),
+    with :ok <- validate_value_calendar(value),
          :ok <- validate_date(value) do
       validate_time(value)
     end

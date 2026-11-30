@@ -124,7 +124,11 @@
                    :month_patterns
                  ],
                  do: {"Localize.Calendar", name, 1}
-               ) ++ [{"Localize.DateTime", :numeric_separators, 1}]}
+               ) ++
+                 [
+                   {"Localize.DateTime", :numeric_separators, 1},
+                   {"Localize.Calendar", :validate_calendar, 0}
+                 ]}
           ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []})
       }
     }

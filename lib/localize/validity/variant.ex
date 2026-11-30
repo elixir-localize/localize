@@ -24,13 +24,12 @@ defmodule Localize.Validity.Variant do
     {:ok, "posix", :obsolete}
   end
 
+  # A variant stays a string in a tag, so the atom the map holds is given
+  # back as its text.
   def validate(code) when is_binary(code) or is_nil(code) do
-    code
-    |> normalize()
-    |> valid()
-    |> case do
+    case valid(normalize(code)) do
+      {:ok, atom, status} -> {:ok, Atom.to_string(atom), status}
       {:error, _} -> {:error, code}
-      other -> other
     end
   end
 

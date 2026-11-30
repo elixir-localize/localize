@@ -9,13 +9,9 @@ defmodule Localize.Validity.Territory do
   end
 
   def validate(code) when is_binary(code) or is_atom(code) or is_integer(code) do
-    code
-    |> normalize()
-    |> valid()
-    |> case do
+    case valid(normalize(code)) do
+      {:ok, _atom, _status} = found -> found
       {:error, _} -> {:error, code}
-      # `valid/1` admits only a code in CLDR's validity data, a closed set.
-      {:ok, code, status} -> {:ok, String.to_atom(code), status}
     end
   end
 
