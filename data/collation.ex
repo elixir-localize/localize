@@ -352,6 +352,9 @@ defmodule Localize.Data.Collation do
     `{radical, residual_strokes, simplification}` for UAX #38
     radical-stroke ordering.
 
+  * `:unicode_version` — the UCA version from the `[UCA version = …]`
+    line of `FractionalUCA.txt`, such as `"18.0.0"`.
+
   """
   def generate_collation_table do
     source_path = Localize.Data.uca_table_path()
@@ -362,8 +365,12 @@ defmodule Localize.Data.Collation do
 
     IO.puts("Parsing FractionalUCA.txt...")
 
-    %{entries: entries, contexts: context_mappings} =
+    %{entries: entries, contexts: context_mappings, version: unicode_version} =
       Localize.Collation.Table.Parser.parse(source_path)
+
+    if is_nil(unicode_version) do
+      raise "FractionalUCA.txt at #{source_path} has no [UCA version = …] line"
+    end
 
     contexts = Localize.Collation.Table.context_table(context_mappings)
 
@@ -387,7 +394,8 @@ defmodule Localize.Data.Collation do
       fast_latin: fast_latin,
       primary_to_frac: primary_to_frac,
       script_ranges: script_ranges,
-      han_radicals: han_radicals
+      han_radicals: han_radicals,
+      unicode_version: unicode_version
     }
 
     binary = :erlang.term_to_binary(data, [:compressed, :deterministic])

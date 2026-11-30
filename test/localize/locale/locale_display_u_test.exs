@@ -160,9 +160,13 @@ defmodule Localize.Locale.LocaleDisplayUTest do
     test "renders multiple dictionary break exclusion scripts translated and joined" do
       # Regression: list-valued dx concatenated the untranslated
       # script codes ("LaooThai") instead of translating each script
-      # and joining with the list separator like -u-kr does.
-      assert {:ok, "English (Dictionary Break Exclusions: Lao, Thai)"} =
+      # and joining with the list separator like -u-kr does. The scripts
+      # are named in the order the tag gives them.
+      assert {:ok, "English (Dictionary Break Exclusions: Thai, Lao)"} =
                LocaleDisplay.display_name("en-u-dx-thai-laoo")
+
+      assert {:ok, "English (Dictionary Break Exclusions: Lao, Thai)"} =
+               LocaleDisplay.display_name("en-u-dx-laoo-thai")
     end
   end
 

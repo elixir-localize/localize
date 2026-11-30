@@ -344,12 +344,14 @@ defmodule Localize.Validity.U do
   end
 
   defp valid("dx" = key, values) when is_list(values) do
-    Enum.reduce_while(values, {:ok, []}, fn value, {:ok, acc} ->
+    values
+    |> Enum.reduce_while({:ok, []}, fn value, {:ok, acc} ->
       case Localize.Validity.Script.validate(value) do
         {:ok, script, _status} -> {:cont, {:ok, [script | acc]}}
         {:error, _script} -> {:halt, {:error, invalid_value_error(key, value)}}
       end
     end)
+    |> in_given_order()
   end
 
   defp valid("kr", value) when is_binary(value) do
@@ -364,16 +366,14 @@ defmodule Localize.Validity.U do
   end
 
   defp valid("kr" = key, values) when is_list(values) do
-    Enum.reduce_while(values, {:ok, []}, fn value, {:ok, acc} ->
+    values
+    |> Enum.reduce_while({:ok, []}, fn value, {:ok, acc} ->
       case valid("kr", value) do
         {:ok, [reorder_code]} -> {:cont, {:ok, [reorder_code | acc]}}
         {:error, _reorder_code} -> {:halt, {:error, invalid_value_error(key, value)}}
       end
     end)
-    |> case do
-      {:ok, list} -> {:ok, Enum.reverse(list)}
-      other -> other
-    end
+    |> in_given_order()
   end
 
   defp valid(key, value) when key in @valid_keys do
@@ -382,6 +382,16 @@ defmodule Localize.Validity.U do
 
   defp valid(key, _value) do
     {:error, invalid_key_error(key)}
+  end
+
+  # A list value (`dx`, `kr`) is validated by prepending each part, so it is
+  # reversed once at the end to keep the order the tag gave.
+  defp in_given_order({:ok, list}) do
+    {:ok, Enum.reverse(list)}
+  end
+
+  defp in_given_order({:error, _reason} = error) do
+    error
   end
 
   # TR35 Annex C replaces a subdivision alias in an `rg` or `sd` value by

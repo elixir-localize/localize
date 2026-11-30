@@ -390,13 +390,13 @@ defmodule Localize.Locale do
 
   * `:component` is the kind of data the chain is for, as `parent/2` takes it: `:collations`, `:grammatical_features`, `:plurals` or `:segmentations` follow the parents CLDR gives that kind of data, on their own, so `yue`'s collation chain is `[:yue, :"zh-Hant", :zh]`. The default is `:main`.
 
-  * `:supported` is a list of locales to keep, as locale identifier atoms or strings or `t:Localize.LanguageTag.t/0`, so a chain lists only the locales text is kept for. Each entry is resolved as the locale is, an atom as much as a string, so `:en_GB` keeps `:"en-GB"` and `:"pt-BR"` keeps `:pt`. An entry that is not a valid locale is ignored. The default is `nil`, which keeps the whole chain.
+  * `:supported` is a list of locales to keep, as locale identifier atoms or strings or `t:Localize.LanguageTag.t/0`, so a chain lists only the locales text is kept for. Each entry is resolved as the locale is, an atom as much as a string, so `:en_GB` keeps `:"en-GB"` and `:"pt-BR"` keeps `:pt`. An entry that is not a valid locale is an error. The default is `nil`, which keeps the whole chain.
 
   ### Returns
 
   * `{:ok, chain}`, where `chain` is a list of CLDR locale id atoms, nearest first, or
 
-  * `{:error, Localize.InvalidLocaleError.t()}` when `locale` is not a valid locale, or
+  * `{:error, Localize.InvalidLocaleError.t()}` when `locale`, or an entry of `:supported`, is not a valid locale, or
 
   * `{:error, exception}` when an option is not valid.
 
@@ -522,18 +522,30 @@ defmodule Localize.Locale do
   end
 
   defp chain_supported(supported) when is_list(supported) do
-    ids =
-      Enum.flat_map(supported, fn locale ->
-        case supported_locale_id(locale) do
-          {:ok, locale_id} -> [locale_id]
-          {:error, _exception} -> []
-        end
-      end)
-
-    {:ok, MapSet.new(ids)}
+    supported_locale_ids(supported, supported, [])
   end
 
   defp chain_supported(supported) do
+    invalid_supported(supported)
+  end
+
+  # Every entry is resolved, and the first that is not a valid locale is the
+  # error: an entry silently dropped would hide a misconfigured list.
+  defp supported_locale_ids([], _supported, ids) do
+    {:ok, MapSet.new(ids)}
+  end
+
+  defp supported_locale_ids([locale | rest], supported, ids) do
+    with {:ok, locale_id} <- supported_locale_id(locale) do
+      supported_locale_ids(rest, supported, [locale_id | ids])
+    end
+  end
+
+  defp supported_locale_ids(_improper_tail, supported, _ids) do
+    invalid_supported(supported)
+  end
+
+  defp invalid_supported(supported) do
     {:error,
      Localize.InvalidValueError.exception(
        value: supported,

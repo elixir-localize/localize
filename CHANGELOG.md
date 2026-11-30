@@ -20,7 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Calendar.first_day_for_locale/1`, `min_days_for_locale/1`, `first_day_for_territory/1`, `min_days_for_territory/1`, `weekend/1` and `weekdays/1` return `{:ok, value}`, and the territory functions validate with `Localize.validate_territory/1`.
 
+* An entry of `Localize.Locale.fallback_chain/2`'s `:supported` that is not a valid locale is an `InvalidLocaleError`, where it was silently left out.
+
 ### Added
+
+* `Localize.Collation.unicode_version/0` returns the Unicode version of the collation data (`"18.0.0"`), to store beside persisted sort keys or compare with a database's ICU Unicode version.
 
 * `Localize.LanguageTag.root_locale?/1` is public: it tells the root locale `und` however it is written or validated, where a validated root's maximized fields read as `en-Latn-US`.
 
@@ -71,6 +75,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.LiteralMemory` counts a key with its term when it checks the literal area's room, so a small value under a large key no longer overfills it.
 
 * A tailored position before the first letter of a script moves with that script when it is reordered, so `bo`'s marks before ཀ sort with Tibetan under `[reorder Tibt]`.
+
+* A `-u-dx` script list keeps the order the tag gives, so `en-u-dx-thai-laoo` no longer canonicalizes as `en-u-dx-laoo-thai`.
 
 * A subdivision alias in a `-u-rg` or `-u-sd` value is replaced as TR35 asks, so `en-u-rg-fi01` is `en-u-rg-axzzzz` and its region is Åland.
 

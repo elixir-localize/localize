@@ -144,8 +144,9 @@ defmodule Localize.Validity.UTest do
       assert U.decode("dx", "thai") == {:ok, {:dx, :Thai}}
     end
 
-    test "decodes a dx script list" do
-      assert U.decode("dx", ["thai", "latn"]) == {:ok, {:dx, [:Latn, :Thai]}}
+    test "decodes a dx script list in the order given" do
+      assert U.decode("dx", ["thai", "latn"]) == {:ok, {:dx, [:Thai, :Latn]}}
+      assert U.decode("dx", ["latn", "thai"]) == {:ok, {:dx, [:Latn, :Thai]}}
     end
 
     test "rejects a dx list containing an invalid script" do

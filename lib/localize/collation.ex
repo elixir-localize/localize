@@ -592,6 +592,34 @@ defmodule Localize.Collation do
     Table.ensure_loaded()
   end
 
+  @doc """
+  Returns the Unicode version of the collation data.
+
+  This is the version of the Unicode Collation Algorithm data
+  (CLDR's `FractionalUCA.txt`) that `compare/3`, `sort/2` and
+  `sort_key/2` use. Store it alongside persisted sort keys, and
+  compare it with a database's ICU Unicode version (PostgreSQL's
+  `icu_unicode_version()`) to find indexes built on other weights.
+
+  ### Returns
+
+  * the version as a string, such as `"18.0.0"`, or
+
+  * `nil` when the collation table could not be loaded, which is
+    logged when Localize starts.
+
+  ### Examples
+
+      iex> Localize.Collation.unicode_version()
+      "18.0.0"
+
+  """
+  @doc since: "1.12.0"
+  @spec unicode_version() :: String.t() | nil
+  def unicode_version do
+    Table.unicode_version()
+  end
+
   # Internal: produce collation elements from codepoints
 
   defp produce_collation_elements(codepoints, options) do

@@ -72,6 +72,23 @@ defmodule Localize.LanguageTag.PutLocaleKeywordTest do
       assert tag.resolved_locale_id == base.resolved_locale_id
     end
 
+    # A list value keeps the order the tag gave: `-u-dx-` scripts were decoded
+    # reversed, so `thai-laoo` canonicalized as `laoo-thai` and flipped again
+    # each time the value was put back.
+    for source <- ["en-u-dx-thai-laoo", "en-u-dx-laoo-thai", "en-u-kr-digit-latn-grek"] do
+      test "#{source} keeps its order, read and put back", %{base: base} do
+        {:ok, parsed} = Localize.validate_locale(unquote(source))
+        assert parsed.canonical_locale_id == unquote(source)
+
+        for {key, value} <- set_keywords(parsed) do
+          {:ok, once} = LanguageTag.put_locale_keyword(base, key, value)
+          {:ok, twice} = LanguageTag.put_locale_keyword(once, key, Map.fetch!(once.locale, key))
+          assert once.canonical_locale_id == unquote(source)
+          assert twice.canonical_locale_id == unquote(source)
+        end
+      end
+    end
+
     test "nil removes the keyword" do
       {:ok, tag} = Localize.validate_locale("de-DE-u-co-phonebk")
       assert {:ok, cleared} = LanguageTag.put_locale_keyword(tag, :co, nil)

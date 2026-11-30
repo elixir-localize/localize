@@ -4,13 +4,9 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **Expose the Unicode version of the collation data** — localize_sql compares it with PostgreSQL's `icu_unicode_version()`; `Localize.Collation.Table.Parser` already parses the `[UCA version = …]` header of `FractionalUCA.txt` into `:version` but nothing public returns it. 2026-11-30.
+* [ ] **Two tests fail intermittently in the full suite** — `IntervalTest` "reads what each locale writes at :MMMd for two months of different years" and `DateTime.HourCycleMatrixTest` "each formatted time parses back to its time" failed in one full run on 2026-12-01 (seed not kept) and passed in the next full run (seed 179551) and three runs of their files alone. Cause unknown; the interval test walks `InstalledLocales.all/0`, which other tests can widen.
 
 * [ ] **`validate_locale/1` interns an atom for a valid language with no data** — `"qqq"` (private use, `qaa`–`qtz`) makes `:qqq` (checked 2026-11-30); codes outside the validity data make none, so the growth is bounded by that data, but it is atom creation from caller input (rule 1). Raised by localize_translate; the user decides where to fix it.
-
-* [ ] **`fallback_chain/2`'s `:supported` ignores an invalid entry silently** — documented, but the pattern localize_translate removed for Mishka item 31; consider an error. Raised by localize_translate, 2026-11-30.
-
-* [ ] **`-u-dx` script lists decode reversed** — `Validity.U.valid("dx", list)` builds its list without reversing it, so `en-u-dx-thai-laoo` canonicalizes as `en-u-dx-laoo-thai` and a value taken from one tag and put back with `put_locale_keyword/3` flips again. Found 2026-11-30.
 
 * [ ] **Settle the runtime `:persistent_term` writes under rule 14** — the warn-once flags, the constant tables (built at start) and the literal-memory check are done (2026-11-29); per-locale data and caches and the configuration setters remain, and need a decision; the options and their measured costs are in [plans/persistent-term-writes.md](plans/persistent-term-writes.md).
 
@@ -73,6 +69,12 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Expose the Unicode version of the collation data** — `Localize.Collation.unicode_version/0`, recorded in the collation table at generation from `FractionalUCA.txt`; the table is otherwise unchanged. For localize_sql. 2026-12-01, v1.12.0.
+
+* [x] **`fallback_chain/2`'s `:supported` refuses an invalid entry** — an `InvalidLocaleError`, where it was silently dropped. Raised by localize_translate. 2026-12-01, v1.12.0.
+
+* [x] **`-u-dx` script lists keep their order** — `en-u-dx-thai-laoo` canonicalized as `en-u-dx-laoo-thai` and flipped again each time it was put back. 2026-12-01, v1.12.0.
 
 * [x] **`LanguageTag.root_locale?/1` is public** — documented, with tests for validated, made and parsed tags; a tag whose data is the root's (`tlh`) counts. Asked for by localize_person_names and intl. 2026-11-30, v1.12.0.
 

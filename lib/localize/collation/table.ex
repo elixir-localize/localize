@@ -22,6 +22,7 @@ defmodule Localize.Collation.Table do
   @contractions_table {:localize, :collation_contractions}
   @fast_latin_key {:localize, :collation_fast_latin}
   @contexts_key {:localize, :collation_contexts}
+  @unicode_version_key {:localize, :collation_unicode_version}
 
   @collation_etf "collation_table.etf"
 
@@ -350,6 +351,15 @@ defmodule Localize.Collation.Table do
   end
 
   @doc false
+  # The Unicode version of the UCA data the table was generated from, such
+  # as `"18.0.0"`, or `nil` when the table could not be loaded.
+  @spec unicode_version() :: String.t() | nil
+  def unicode_version do
+    :ok = ensure_loaded()
+    :persistent_term.get(@unicode_version_key, nil)
+  end
+
+  @doc false
   # The secondary weights of the root's first and last primary ignorable
   # elements, the logical reset positions `[first primary ignorable]` and
   # `[last primary ignorable]` (TR35 Collation, Logical Reset Positions):
@@ -572,6 +582,10 @@ defmodule Localize.Collation.Table do
 
         # Store Han radical data for Localize.Collation.Han
         :persistent_term.put({:localize, :collation_han_radicals}, data.han_radicals)
+
+        # The Unicode version the table was generated from, for
+        # Localize.Collation.unicode_version/0.
+        :persistent_term.put(@unicode_version_key, data.unicode_version)
 
         # The tables derived from these are built now, at start, rather than
         # by the first comparison (rule 14).

@@ -115,10 +115,18 @@ defmodule Localize.Locale.FallbackChainTest do
     assert Locale.fallback_chain("en-AU", supported: ["en", "en-001"]) == {:ok, [:"en-001", :en]}
     assert Locale.fallback_chain("fr-CA", supported: [:de]) == {:ok, []}
 
-    assert Locale.fallback_chain("fr-CA", supported: [nil, 42, "not a locale!", :fr]) ==
-             {:ok, [:fr]}
-
     assert Locale.fallback_chain("fr-CA", supported: nil) == {:ok, [:"fr-CA", :fr]}
+  end
+
+  test "an entry of :supported that is not a valid locale is an error, not dropped" do
+    for entry <- [nil, 42, "", :"", "not a locale!", %{}] do
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Locale.fallback_chain("fr-CA", supported: [:fr, entry]),
+             inspect(entry)
+    end
+
+    assert {:error, %Localize.InvalidValueError{}} =
+             Locale.fallback_chain("fr-CA", supported: [:fr | :en])
   end
 
   test "returns an error, never raises, for a locale or option it cannot use" do
