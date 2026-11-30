@@ -5,6 +5,7 @@ defmodule Localize.Locale.CacheSweeper do
 
   @table :localize_locale_cache
   @sweep_interval_ms 10_000
+  @default_max_entries 1_000
 
   # The top 50 languages by native speaker population, as the `matched_locale_id`
   # of their CLDR locale. One validated entry of each is kept in a sweep, so
@@ -84,9 +85,18 @@ defmodule Localize.Locale.CacheSweeper do
     Process.send_after(self(), :sweep, @sweep_interval_ms)
   end
 
+  @doc false
+  # The entries the locale-validation cache is trimmed to in a sweep, the
+  # `:locale_cache_max_entries` setting. `Localize.Locale.Loader` stops
+  # adding entries at twice this, so the cache is bounded between sweeps.
+  @spec max_entries() :: non_neg_integer()
+  def max_entries do
+    Application.get_env(:localize, :locale_cache_max_entries, @default_max_entries)
+  end
+
   defp sweep do
     if :ets.whereis(@table) != :undefined do
-      max_entries = Application.get_env(:localize, :locale_cache_max_entries, 1_000)
+      max_entries = max_entries()
       size = :ets.info(@table, :size)
 
       if size > max_entries do

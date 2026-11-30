@@ -208,7 +208,7 @@ defmodule Localize.Locale.Loader do
 
   @impl GenServer
   def handle_cast({:cache_store, {key, value}}, state) do
-    if :ets.whereis(:localize_locale_cache) != :undefined do
+    if room_in_locale_cache?() do
       :ets.insert(:localize_locale_cache, {key, value})
     end
 
@@ -253,6 +253,26 @@ defmodule Localize.Locale.Loader do
       {:error, _exception} = error ->
         error
     end
+  end
+
+  # The cache is keyed by the caller's input as given, and variants,
+  # private use and extensions make the valid inputs unbounded. The
+  # sweeper trims it every 10 seconds, but between sweeps a stream of
+  # distinct locales (an `Accept-Language` header an attacker controls)
+  # grew it by about 560 bytes each without limit. No entry is added once
+  # it holds twice the sweeper's limit: such a locale is validated without
+  # being cached, which costs about 40 µs. The table's size is
+  # `:undefined` when it does not exist.
+  defp room_in_locale_cache? do
+    size = :ets.info(:localize_locale_cache, :size)
+    is_integer(size) and size < locale_cache_limit()
+  end
+
+  @doc false
+  # The most entries the locale-validation cache holds.
+  @spec locale_cache_limit() :: non_neg_integer()
+  def locale_cache_limit do
+    2 * Localize.Locale.CacheSweeper.max_entries()
   end
 
   defp delete_locale_cache do

@@ -50,6 +50,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* The `Localize.validate_locale/1` cache takes no entry once it holds twice `:locale_cache_max_entries`, so a stream of distinct locales no longer grows it without bound between the sweeper's passes.
+
 * Plural rules are the requested locale's whatever locales are supported, found on the `plurals` chain of its `resolved_locale_id`, so `ru` in an application configured for `en` alone no longer takes English rules.
 
 * `Localize.LiteralMemory` counts a key with its term when it checks the literal area's room, so a small value under a large key no longer overfills it.

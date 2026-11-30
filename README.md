@@ -220,7 +220,7 @@ Why `:otp_app` is the recommended anchor: `Application.app_dir/2` is re-resolved
 
 * `:locale_provider` is a module implementing the `Localize.Locale.Provider` behaviour, for loading and caching per-locale data. The default is `Localize.Locale.Provider.PersistentTerm`.
 
-* `:locale_cache_max_entries` is the maximum number of validated locales to hold in the ETS cache. A background sweeper runs every 10 seconds and evicts excess entries to prevent unbounded growth. The default is `1_000`.
+* `:locale_cache_max_entries` is the number of validated locales the ETS cache is trimmed to. A background sweeper runs every 10 seconds and evicts entries above it, and between sweeps the cache takes no entry once it holds twice this many, so distinct inputs cannot grow it without bound; a locale that finds the cache full is validated without being cached. The default is `1_000`.
 
 * `:format_cache_max_entries` is the maximum number of entries in the ETS cache, which holds compiled format patterns (number and date/time) and the Gettext locale match of a locale. An insert beyond the maximum evicts an entry first, and a background sweeper runs every 10 seconds, so the cache cannot grow without bound. The default is `2_000`.
 
