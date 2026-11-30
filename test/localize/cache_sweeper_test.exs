@@ -47,7 +47,7 @@ defmodule Localize.Locale.CacheSweeperTest do
   # Run one synchronous sweep pass in the calling process and wait
   # for any eviction casts to reach the Loader.
   defp sweep_once do
-    assert CacheSweeper.handle_info(:sweep, []) == {:noreply, []}
+    assert {:noreply, _random_state} = CacheSweeper.handle_info(:sweep, :rand.seed_s(:exsss))
     :sys.get_state(Loader)
     :ok
   end
@@ -139,7 +139,7 @@ defmodule Localize.Locale.CacheSweeperTest do
     test "schedules the next sweep" do
       Application.put_env(:localize, :locale_cache_max_entries, 1_000_000)
 
-      assert CacheSweeper.handle_info(:sweep, []) == {:noreply, []}
+      assert {:noreply, _random_state} = CacheSweeper.handle_info(:sweep, :rand.seed_s(:exsss))
 
       # The next sweep is scheduled ten seconds out, so it must not
       # have arrived yet — but a timer must exist for this process.

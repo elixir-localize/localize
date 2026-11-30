@@ -68,17 +68,20 @@ defmodule Localize.Locale.CacheSweeper do
     GenServer.start_link(__MODULE__, [], name: __MODULE__)
   end
 
+  # The state is the random state that chooses which entries a sweep
+  # evicts. It is kept here and passed along rather than left to `:rand`'s
+  # implicit state, which lives in the process dictionary.
   @impl true
   def init([]) do
     schedule_sweep()
-    {:ok, []}
+    {:ok, :rand.seed_s(:exsss)}
   end
 
   @impl true
-  def handle_info(:sweep, state) do
-    sweep()
+  def handle_info(:sweep, random_state) do
+    random_state = sweep(random_state)
     schedule_sweep()
-    {:noreply, state}
+    {:noreply, random_state}
   end
 
   defp schedule_sweep do
@@ -94,34 +97,38 @@ defmodule Localize.Locale.CacheSweeper do
     Application.get_env(:localize, :locale_cache_max_entries, @default_max_entries)
   end
 
-  defp sweep do
-    if :ets.whereis(@table) != :undefined do
+  defp sweep(random_state) do
+    if :ets.whereis(@table) == :undefined do
+      random_state
+    else
       max_entries = max_entries()
       size = :ets.info(@table, :size)
 
       if size > max_entries do
-        evict_random(size - max_entries)
+        evict_random(:ets.first(@table), size - max_entries, %{}, random_state)
+      else
+        random_state
       end
     end
   end
 
-  defp evict_random(count) when count <= 0, do: :ok
-
-  defp evict_random(count) do
-    key = :ets.first(@table)
-    evict_random(key, count, %{})
+  defp evict_random(:"$end_of_table", _remaining, _kept, random_state) do
+    random_state
   end
 
-  defp evict_random(:"$end_of_table", _remaining, _kept), do: :ok
+  defp evict_random(_key, 0, _kept, random_state) do
+    random_state
+  end
 
-  defp evict_random(_key, 0, _kept), do: :ok
-
-  defp evict_random(key, remaining, kept) do
+  defp evict_random(key, remaining, kept, random_state) do
     next_key = :ets.next(@table, key)
 
     case pinned_locale(key, kept) do
-      {:pin, locale_id} -> evict_random(next_key, remaining, Map.put(kept, locale_id, true))
-      :evictable -> maybe_evict(key, next_key, remaining, kept)
+      {:pin, locale_id} ->
+        evict_random(next_key, remaining, Map.put(kept, locale_id, true), random_state)
+
+      :evictable ->
+        maybe_evict(key, next_key, remaining, kept, random_state)
     end
   end
 
@@ -146,15 +153,17 @@ defmodule Localize.Locale.CacheSweeper do
     end
   end
 
-  defp maybe_evict(key, next_key, remaining, kept) do
-    if :rand.uniform() < 0.5 do
+  defp maybe_evict(key, next_key, remaining, kept, random_state) do
+    {draw, random_state} = :rand.uniform_s(random_state)
+
+    if draw < 0.5 do
       # Table is `:protected` and owned by `Localize.Locale.Loader`;
       # delete via the owner. Cast (not call) so the sweeper never
       # blocks the owner's load_and_store handler.
       GenServer.cast(Localize.Locale.Loader, {:cache_evict, key})
-      evict_random(next_key, remaining - 1, kept)
+      evict_random(next_key, remaining - 1, kept, random_state)
     else
-      evict_random(next_key, remaining, kept)
+      evict_random(next_key, remaining, kept, random_state)
     end
   end
 end

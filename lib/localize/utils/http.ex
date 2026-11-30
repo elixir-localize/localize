@@ -449,7 +449,9 @@ defmodule Localize.Utils.Http do
   end
 
   # Exponential backoff from the base delay, capped, with up to one base
-  # delay of jitter so that clients retrying together spread out.
+  # delay of jitter so that clients retrying together spread out. The
+  # jitter is drawn from a random state of its own, since `:rand`'s
+  # implicit state lives in the caller's process dictionary.
   defp retry_delay(attempt, options) do
     base =
       case Keyword.get(options, :retry_delay, Application.get_env(:localize, :http_retry_delay)) do
@@ -457,7 +459,8 @@ defmodule Localize.Utils.Http do
         _unset_or_invalid -> @default_retry_delay
       end
 
-    min(base * Integer.pow(2, attempt), @max_retry_delay) + :rand.uniform(base + 1) - 1
+    {jitter, _random_state} = :rand.uniform_s(base + 1, :rand.seed_s(:exsss))
+    min(base * Integer.pow(2, attempt), @max_retry_delay) + jitter - 1
   end
 
   defp ip_family(options) do

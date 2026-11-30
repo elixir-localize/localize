@@ -200,7 +200,10 @@ defmodule Localize.Data.R2 do
     result = request.()
 
     if attempt < @attempts and retryable?(result) do
-      Process.sleep(500 * Integer.pow(2, attempt - 1) + :rand.uniform(500))
+      # Jitter from a random state of its own: `:rand`'s implicit state
+      # lives in the process dictionary.
+      {jitter, _random_state} = :rand.uniform_s(500, :rand.seed_s(:exsss))
+      Process.sleep(500 * Integer.pow(2, attempt - 1) + jitter)
       retrying(request, attempt + 1)
     else
       result
