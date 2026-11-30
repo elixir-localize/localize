@@ -288,6 +288,9 @@ defmodule Localize.DateParseEraTest do
   # calendar was asked about the thirteenth month of a year of twelve, so no
   # Hebrew date in Elul was read beside its era, nor an interval ending in it.
   describe "a year of an era beside a month the calendar counts by its place" do
+    # The stand-in takes ISO's `naive_datetime_from_iso_days/1`, so today's
+    # date taken into it keeps ISO's fields, and a 30th or 31st is a day its
+    # months have not: each parse is given a Hebrew reference date.
     @hebrew_reference %{calendar: Hebrew, year: 5786, month: 10, day: 1}
 
     test "is read in Elul of a common year, CLDR's month 13" do
@@ -296,12 +299,17 @@ defmodule Localize.DateParseEraTest do
       assert Localize.Date.to_string(elul, format: :medium, locale: :de) ==
                {:ok, "07.13.5786 AM"}
 
-      assert Localize.Date.parse("07.13.5786 AM", locale: :de, calendar: Hebrew) == {:ok, elul}
+      assert Localize.Date.parse("07.13.5786 AM",
+               locale: :de,
+               calendar: Hebrew,
+               reference_date: @hebrew_reference
+             ) == {:ok, elul}
 
       assert Localize.Date.parse("7 Elul 5786 AM",
                locale: :en,
                calendar: Hebrew,
-               format: "d MMM y G"
+               format: "d MMM y G",
+               reference_date: @hebrew_reference
              ) == {:ok, elul}
     end
 
