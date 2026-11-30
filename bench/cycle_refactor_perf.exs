@@ -12,7 +12,7 @@
 # first-call build cost).
 
 # Warm caches by invoking each path once.
-_ = Localize.validate_calendar("gregorian")
+_ = Localize.validate_cldr_calendar_type("gregorian")
 _ = Localize.validate_number_system("latn")
 _ = Localize.available_locale_id?("en-AU")
 {:ok, en_au_tag} = Localize.LanguageTag.parse("en-AU")
@@ -30,8 +30,8 @@ _ = Localize.Unit.BaseUnit.base_unit("foot")
 
 Benchee.run(
   %{
-    "validate_calendar/1 (string)" => fn ->
-      Localize.validate_calendar("gregorian")
+    "validate_cldr_calendar_type/1 (string)" => fn ->
+      Localize.validate_cldr_calendar_type("gregorian")
     end,
     "validate_number_system/1 (string)" => fn ->
       Localize.validate_number_system("latn")

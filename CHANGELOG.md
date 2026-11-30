@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Calendar.first_day_for_locale/1`, `min_days_for_locale/1`, `first_day_for_territory/1`, `min_days_for_territory/1`, `weekend/1` and `weekdays/1` return `{:ok, value}`, and the territory functions validate with `Localize.validate_territory/1`.
 
+* `Localize.validate_calendar/1` is renamed `Localize.validate_cldr_calendar_type/1`, since it validates a CLDR calendar type (`"islamic-umalqura"`), not a calendar; `Localize.Calendar.validate_calendar/1` validates a calendar module.
+
 * An entry of `Localize.Locale.fallback_chain/2`'s `:supported` that is not a valid locale is an `InvalidLocaleError`, where it was silently left out.
 
 ### Added

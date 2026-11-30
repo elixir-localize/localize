@@ -12,9 +12,9 @@ defmodule Localize.AtomSafeValidationTest do
   describe "calendar, number system, and locale availability validation" do
     test "known string inputs still resolve" do
       assert Localize.available_locale_id?("en")
-      assert {:ok, :persian} = Localize.validate_calendar("persian")
-      assert {:ok, :islamic_umalqura} = Localize.validate_calendar("islamic-umalqura")
-      assert {:ok, :ethiopic_amete_alem} = Localize.validate_calendar("ethioaa")
+      assert {:ok, :persian} = Localize.validate_cldr_calendar_type("persian")
+      assert {:ok, :islamic_umalqura} = Localize.validate_cldr_calendar_type("islamic-umalqura")
+      assert {:ok, :ethiopic_amete_alem} = Localize.validate_cldr_calendar_type("ethioaa")
       assert {:ok, :latn} = Localize.validate_number_system("latn")
     end
 
@@ -29,7 +29,7 @@ defmodule Localize.AtomSafeValidationTest do
       refute existing_atom?(unknown_locale)
 
       assert {:error, %Localize.UnknownCalendarError{}} =
-               Localize.validate_calendar(unknown_calendar)
+               Localize.validate_cldr_calendar_type(unknown_calendar)
 
       assert {:error, %Localize.UnknownNumberSystemError{}} =
                Localize.validate_number_system(unknown_number_system)

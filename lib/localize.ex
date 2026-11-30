@@ -1518,9 +1518,15 @@ defmodule Localize do
   end
 
   @doc """
-  Validates a calendar name.
+  Validates a CLDR calendar type.
 
-  Checks the calendar against the list of known CLDR calendars.
+  A CLDR calendar type names a calendar's data, as the IXDTF suffix
+  `[u-ca=hebrew]` and a language tag's `-u-ca-` extension write it. It is
+  not a calendar: a function that takes a calendar takes a module, which
+  `Localize.Calendar.validate_calendar/1` checks. Use this where a CLDR
+  calendar name is read, to resolve it before choosing the module.
+
+  The type is checked against the list of known CLDR calendar types.
   BCP 47 short forms are accepted as aliases: `"gregory"` for
   `:gregorian`, `"ethioaa"` for `:ethiopic_amete_alem`, and
   `"islamicc"` for `:islamic_civil`. Dash-separated identifiers
@@ -1528,61 +1534,73 @@ defmodule Localize do
 
   ### Arguments
 
-  * `calendar` is a calendar name atom or string.
+  * `calendar_type` is a CLDR calendar type, an atom or a string.
 
   ### Returns
 
-  * `{:ok, calendar_atom}` where `calendar_atom` is the
-    normalised calendar atom.
+  * `{:ok, calendar_type}` where `calendar_type` is the
+    canonical CLDR calendar type atom, or
 
-  * `{:error, exception}` if the calendar is not known.
+  * `{:error, Localize.UnknownCalendarError.t()}` when it is not a
+    known CLDR calendar type.
 
   ### Examples
 
-      iex> Localize.validate_calendar(:gregorian)
+      iex> Localize.validate_cldr_calendar_type(:gregorian)
       {:ok, :gregorian}
 
-      iex> Localize.validate_calendar("persian")
+      iex> Localize.validate_cldr_calendar_type("persian")
       {:ok, :persian}
 
-      iex> Localize.validate_calendar("islamic-umalqura")
+      iex> Localize.validate_cldr_calendar_type("islamic-umalqura")
       {:ok, :islamic_umalqura}
 
-      iex> Localize.validate_calendar(:"islamic-umalqura")
+      iex> Localize.validate_cldr_calendar_type(:"islamic-umalqura")
       {:ok, :islamic_umalqura}
 
-      iex> Localize.validate_calendar("ethioaa")
+      iex> Localize.validate_cldr_calendar_type("ethioaa")
       {:ok, :ethiopic_amete_alem}
 
-      iex> Localize.validate_calendar(:unknown)
+      iex> Localize.validate_cldr_calendar_type(:unknown)
       {:error, %Localize.UnknownCalendarError{calendar: :unknown}}
 
   """
-  @spec validate_calendar(atom() | String.t()) ::
+  @doc since: "1.12.0"
+  @spec validate_cldr_calendar_type(atom() | String.t()) ::
           {:ok, atom()} | {:error, Exception.t()}
-  def validate_calendar(calendar) when is_binary(calendar) do
-    case normalize_calendar(calendar) do
-      nil -> {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
-      atom -> {:ok, atom}
-    end
+  def validate_cldr_calendar_type(calendar_type) when is_binary(calendar_type) do
+    calendar_type
+    |> normalize_calendar()
+    |> known_calendar_type(calendar_type)
   end
 
-  def validate_calendar(calendar) when is_atom(calendar) do
-    # Fast path: the atom is already a canonical CLDR calendar identifier.
+  def validate_cldr_calendar_type(calendar_type) when is_atom(calendar_type) do
+    # Fast path: the atom is already a canonical CLDR calendar type.
     # Slow path: the atom is a BCP 47 short form like `:"islamic-umalqura"`
     # — fall through to string normalization without interning anything new.
-    if calendar in Localize.Calendar.known_calendars() do
-      {:ok, calendar}
+    if calendar_type in Localize.Calendar.known_calendars() do
+      {:ok, calendar_type}
     else
-      case calendar |> Atom.to_string() |> normalize_calendar() do
-        nil -> {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
-        atom -> {:ok, atom}
-      end
+      calendar_type
+      |> Atom.to_string()
+      |> normalize_calendar()
+      |> known_calendar_type(calendar_type)
     end
   end
 
-  def validate_calendar(calendar),
-    do: {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
+  def validate_cldr_calendar_type(calendar_type) do
+    known_calendar_type(nil, calendar_type)
+  end
+
+  # The canonical type `normalize_calendar/1` found, or the error naming
+  # what was given.
+  defp known_calendar_type(nil, calendar_type) do
+    {:error, Localize.UnknownCalendarError.exception(calendar: calendar_type)}
+  end
+
+  defp known_calendar_type(canonical_type, _calendar_type) do
+    {:ok, canonical_type}
+  end
 
   # Returns a known-calendar atom for the given string, or nil when the
   # string does not name a known calendar. Never interns a new atom.

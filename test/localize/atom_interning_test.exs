@@ -53,8 +53,8 @@ defmodule Localize.AtomInterningTest do
   end
 
   describe "Localize.Calendar lookups with binary input" do
-    test "validate_calendar/1 resolves a known binary calendar id" do
-      assert {:ok, calendar} = Localize.validate_calendar("gregorian")
+    test "validate_cldr_calendar_type/1 resolves a known binary calendar type" do
+      assert {:ok, calendar} = Localize.validate_cldr_calendar_type("gregorian")
       assert Atom.to_string(calendar) == "gregorian"
     end
   end
