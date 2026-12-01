@@ -4,9 +4,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **A unit name inherited through a root alias comes out empty** — `Localize.Unit.display_name("energy-foodcalorie", locale: :fr, style: :short)` is `{:ok, ""}` (de short and narrow too), and es short is `"foodcalorie"`; CLDR's `↑↑↑` there inherits root's alias to `energy-kilocalorie`, so fr should be `kcal`. Found by the localize_web release review, 2026-12-02; the locale data is unchanged since v1.11.0, so not new in 1.12, and other aliased paths may be affected.
-
-* [ ] **POSIX names with a codeset, `C` and `POSIX` do not validate** — `validate_locale/1` refuses `"en_US.UTF-8"`, `"C"` and `"POSIX"`, so a default read from `LANG` cannot be validated. TR35 (Legacy Variants) covers only the `POSIX` variant (`en_US_POSIX` ↔ `en-US-u-va-posix`), not a codeset or the bare `C` and `POSIX` names, so accepting them is a decision. Found by the localize_web release review, 2026-12-02.
+* [ ] **An unregistered variant validates** — `validate_locale("en-US-klingon")` and `LanguageTag.new("en-US-abcdefg")` succeed, though TR35 validity asks every variant to be in `validity/variant.xml`. Found 2026-12-02 while reading POSIX modifiers as variants.
 
 * [ ] **Two tests fail intermittently in the full suite** — `IntervalTest` "reads what each locale writes at :MMMd for two months of different years" and `DateTime.HourCycleMatrixTest` "each formatted time parses back to its time" failed in one full run on 2026-12-01 (seed not kept) and passed in the next full run (seed 179551) and three runs of their files alone. Not reproduced since, in 5 more full runs (seeds 581260, 455185, 90920, 930965, 181197, the last under a concurrent release compile and docs build) and 12 seeds of the 27 date, time and interval test files. Ruled out: a timeout (alone they take 6.0 s and 1.8 s, and stay out of the 15 slowest under load), the literal memory scenarios (they run in a peer VM), and the supported-locale and time zone database tests (`async: false`). Their assertions name the failing locale and text, so keep the whole log of every full run until it recurs.
 
@@ -71,6 +69,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **POSIX names with a codeset, `C` and `POSIX` validate** — the parser leaves out the codeset, reads `@euro` as `-u-cu-eur`, a script modifier as its script and another as a variant, and `C`/`POSIX` as `en-US-u-va-posix`; `LANG` is validated as it is. 2026-12-02, v1.12.0.
+
+* [x] **A unit name inherited through a root alias** — root's unit aliases are generated into `unit_data.etf` and the formatter fills what a locale leaves out from the alias target; fr, de and es short `energy-foodcalorie` is "kcal". 2026-12-02, v1.12.0.
 
 * [x] **A public map from a Unicode script to a CLDR script subtag** — `Localize.Script.from_unicode_script/1`, non-raising, for localize_person_names in place of the internal bang function. Its UCD oracle test found four scripts (SignWriting, Khitan Small Script, Tulu-Tigalari, Proto-Cuneiform) keyed wrongly by the generator; fixed and the mapping regenerated from `release-49`. 2026-12-01, v1.12.0.
 

@@ -125,17 +125,17 @@ defmodule LocalizeTest do
     end
 
     test "falls back to :en when LANG is hostile and no other source is configured" do
-      # Reproduces the failure mode that hangs CI for 60s: validating `POSIX`
-      # fails, the warning's `Exception.message/1` path needs the default
+      # Reproduces the failure mode that hangs CI for 60s: validating an
+      # invalid `LANG` fails, the warning's `Exception.message/1` path needs the default
       # locale via the Localize Gettext backend, and the resolver is in the
       # middle of computing that very value. With the cache pre-seed, the
       # recursive lookup short-circuits to `:en` and resolution completes.
       #
-      # The fallback path emits a `Logger.warning/2` ("LANG=\"POSIX\" is
-      # not a valid CLDR locale; ignoring") — capture it so the test
+      # The fallback path emits a `Logger.warning/2` ("LANG=\"!!\" is not
+      # a valid CLDR locale; ignoring") — capture it so the test
       # output stays clean.
       :persistent_term.erase(@default_locale_key)
-      System.put_env("LANG", "POSIX")
+      System.put_env("LANG", "!!")
       System.delete_env("LOCALIZE_DEFAULT_LOCALE")
       Application.delete_env(:localize, :default_locale)
 
@@ -147,8 +147,8 @@ defmodule LocalizeTest do
     end
 
     # A POSIX locale value is `language[_territory][.codeset][@modifier]`:
-    # the codeset and modifier are no part of the locale, and the name is
-    # resolved as a tag, `_` and all.
+    # `validate_locale/1` leaves out the codeset and reads the modifier, so
+    # `LANG` is validated as it is.
     test "reads LANG as a POSIX locale value" do
       System.delete_env("LOCALIZE_DEFAULT_LOCALE")
       Application.delete_env(:localize, :default_locale)
@@ -158,7 +158,9 @@ defmodule LocalizeTest do
             {"de_DE@euro", :de},
             {"en_AU.UTF-8", :"en-AU"},
             {"pt_BR", :pt},
-            {"fr_CA.ISO-8859-1@x", :"fr-CA"}
+            {"fr_CA.ISO-8859-1", :"fr-CA"},
+            {"C.UTF-8", :en},
+            {"POSIX", :en}
           ] do
         :persistent_term.erase(@default_locale_key)
         System.put_env("LANG", lang)

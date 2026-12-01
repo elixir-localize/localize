@@ -43,6 +43,7 @@ defmodule Localize.Unit.Data do
   @valid_unit_identifiers @data.valid_unit_identifiers
   @deprecated_unit_identifiers @data.deprecated_unit_identifiers
   @categories @data.categories
+  @display_aliases @data.display_aliases
 
   # Pre-built `string => atom` map for SI prefix names. Used by the
   # unit parser to convert a parsed prefix string to its atom form
@@ -225,6 +226,15 @@ defmodule Localize.Unit.Data do
   """
   @spec categories() :: [String.t()]
   def categories, do: @categories
+
+  # Root's unit aliases, keyed as the unit formatter names units: a unit
+  # here takes whatever display data a locale leaves out of it from the
+  # unit it names, in the same locale and length.
+  @doc false
+  @spec display_aliases() :: %{String.t() => String.t()}
+  def display_aliases do
+    @display_aliases
+  end
 
   @doc """
   Returns a map from source unit name to its CLDR base unit string.

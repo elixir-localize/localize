@@ -517,9 +517,7 @@ defmodule Localize do
   # (env var name, raw value) carry the diagnostic content.
   defp try_locale_from_env(var_name) do
     if raw = System.get_env(var_name) do
-      locale_id = locale_from_env_var(raw)
-
-      case validate_locale(locale_id) do
+      case validate_locale(raw) do
         {:ok, tag} ->
           tag
 
@@ -549,15 +547,6 @@ defmodule Localize do
           nil
       end
     end
-  end
-
-  # A POSIX locale value is `language[_territory][.codeset][@modifier]`, as
-  # in "de_DE.UTF-8" or "de_DE@euro". The codeset and the modifier are no
-  # part of the locale, and what is left is a POSIX name, which
-  # `validate_locale/1` takes as it is.
-  defp locale_from_env_var(raw) do
-    [locale_id | _codeset_and_modifier] = String.split(raw, [".", "@"], parts: 2)
-    locale_id
   end
 
   @doc """
@@ -1990,6 +1979,12 @@ defmodule Localize do
 
   POSIX-style locale names (e.g. `"pt_BR"`, `"zh_Hans"`) are
   accepted — underscores are normalized to hyphens before parsing.
+  A POSIX locale value as `LANG` holds it is accepted too: the
+  codeset is left out (`"de_DE.UTF-8"` is `de-DE`), the modifier
+  `@euro` is `-u-cu-eur`, a script's name is its script
+  (`"sr_RS@latin"` is `sr-Latn-RS`), another modifier is a variant
+  (`"ca_ES@valencia"`), and the portable locale `"C"` or `"POSIX"`
+  is `en-US-u-va-posix`.
 
   ## Locale resolution
 

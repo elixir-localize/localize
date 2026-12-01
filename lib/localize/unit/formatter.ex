@@ -742,7 +742,38 @@ defmodule Localize.Unit.Formatter do
 
   # ── Unit name resolution ───────────────────────────────────
 
+  # A unit root names by an alias (`foodcalorie` is `kilocalorie`, `dot`
+  # is `pixel`) takes whatever the locale leaves out of it, a display
+  # name marked `↑↑↑` or the whole entry, from the unit the alias names
+  # in the same locale and length, as TR35's inheritance resolves it.
   defp find_unit_formats(unit_data, unit_name) do
+    own = own_unit_formats(unit_data, unit_name)
+
+    case Map.fetch(Localize.Unit.Data.display_aliases(), unit_name) do
+      {:ok, target_name} -> with_alias_formats(own, own_unit_formats(unit_data, target_name))
+      :error -> own
+    end
+  end
+
+  defp with_alias_formats(own, nil) do
+    own
+  end
+
+  defp with_alias_formats(nil, target) do
+    target
+  end
+
+  defp with_alias_formats(%{} = own, %{} = target) do
+    Map.merge(target, own, fn _key, target_value, own_value ->
+      with_alias_formats(own_value, target_value)
+    end)
+  end
+
+  defp with_alias_formats(own, _target) do
+    own
+  end
+
+  defp own_unit_formats(unit_data, unit_name) do
     direct = direct_unit_formats(unit_data, unit_name)
 
     if formattable_unit_formats?(direct) do

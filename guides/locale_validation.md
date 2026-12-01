@@ -20,7 +20,7 @@ iex> tag.matched_locale_id
 
 Validation performs, in one pass:
 
-* **Parsing** — the identifier is parsed against the BCP 47 grammar, with POSIX-style underscores normalized to hyphens first (`"pt_BR"` is accepted as `"pt-BR"`).
+* **Parsing** — the identifier is parsed against the BCP 47 grammar, with POSIX-style underscores normalized to hyphens first (`"pt_BR"` is accepted as `"pt-BR"`). A POSIX locale value as `LANG` holds it is read too: its codeset is left out (`"de_DE.UTF-8"`), `@euro` is `-u-cu-eur`, a script's name is its script (`"sr_RS@latin"` is `"sr-Latn-RS"`), another modifier is a variant (`"ca_ES@valencia"`), and the portable locale `"C"` or `"POSIX"` is `"en-US-u-va-posix"`.
 
 * **Alias resolution** — deprecated subtags are replaced by their canonical successors per TR35: `"iw"` becomes `"he"`, `"sr-YU"` becomes `"sr-RS"`. The legacy `POSIX` variant becomes `-u-va-posix` (`"en_US_POSIX"` is `"en-US-u-va-posix"`).
 

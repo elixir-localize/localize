@@ -72,6 +72,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.validate_locale/1` takes a POSIX locale value as `LANG` holds it: `"de_DE.UTF-8"` is `de-DE`, `"sr_RS@latin"` is `sr-Latn-RS`, `"de_DE@euro"` is `de-DE-u-cu-eur`, and `"C"` or `"POSIX"` is `en-US-u-va-posix`.
+
+* A unit CLDR's root names by an alias (`energy-foodcalorie`, `graphics-dot`, the `-person` durations) takes what a locale leaves out from the unit it names, so fr, de and es short `energy-foodcalorie` is "kcal" rather than "" or "foodcalorie".
+
 * A calendar must implement the `Calendar` behaviour as well as answer `info/0`: a module that only exports `info/0`, such as `:crypto`, is an `UnknownCalendarError` rather than a raise later in the format.
 
 * The `Localize.validate_locale/1` cache takes no entry once it holds twice `:locale_cache_max_entries`, so a stream of distinct locales no longer grows it without bound between the sweeper's passes.

@@ -22,8 +22,11 @@ defmodule Localize.Data.XmlExtractors do
     "units.xml" => {:supplemental, "units.xml"},
     "grammatical_features.xml" => {:supplemental, "grammaticalFeatures.xml"},
     "meta_zones.xml" => {:supplemental, "metaZones.xml"},
-    "validity/unit.xml" => {:validity, "unit.xml"}
+    "validity/unit.xml" => {:validity, "unit.xml"},
+    "main/root.xml" => {:main, "root.xml"}
   }
+
+  @unit_alias_target ~r/unit\[@type='([^']+)'\]/
 
   @doc """
   Generates plural range data from `plural_ranges.xml`.
@@ -366,8 +369,35 @@ defmodule Localize.Data.XmlExtractors do
       conversion_factors: conversion_factors,
       valid_unit_identifiers: valid_unit_identifiers,
       deprecated_unit_identifiers: deprecated_unit_identifiers,
-      categories: categories
+      categories: categories,
+      display_aliases: unit_display_aliases()
     }
+  end
+
+  # Root names some units only by an alias to another unit of the same
+  # locale (`energy-foodcalorie` is `../unit[@type='energy-kilocalorie']`),
+  # so whatever a locale leaves out of the first, by `↑↑↑` or by having no
+  # entry, it inherits from the second. Root's long and narrow lengths
+  # alias the short one, so the short length's aliases are all of them.
+  # Keyed as the unit formatter names units: without the category, with
+  # `_` for `-` (`"foodcalorie" => "kilocalorie"`).
+  defp unit_display_aliases do
+    "main/root.xml"
+    |> read_xml()
+    |> SweetXml.parse()
+    |> xpath(~x"//units/unitLength[@type='short']/unit[alias]"l,
+      type: ~x"./@type"s,
+      path: ~x"./alias/@path"s
+    )
+    |> Map.new(fn %{type: type, path: path} ->
+      [_whole, target] = Regex.run(@unit_alias_target, path)
+      {formatter_unit_name(type), formatter_unit_name(target)}
+    end)
+  end
+
+  defp formatter_unit_name(type) do
+    [_category, name] = String.split(type, "-", parts: 2)
+    String.replace(name, "-", "_")
   end
 
   @doc """
@@ -602,6 +632,7 @@ defmodule Localize.Data.XmlExtractors do
         :supplemental -> Localize.Data.supplemental_xml_dir()
         :bcp47 -> Localize.Data.bcp47_source_dir()
         :validity -> Localize.Data.validity_source_dir()
+        :main -> Path.join([Localize.Data.cldr_repo_dir(), "common", "main"])
       end
 
     dir
