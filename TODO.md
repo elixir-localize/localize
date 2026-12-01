@@ -68,6 +68,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **A public map from a Unicode script to a CLDR script subtag** — `Localize.Script.from_unicode_script/1`, non-raising, for localize_person_names in place of the internal bang function. Its UCD oracle test found four scripts (SignWriting, Khitan Small Script, Tulu-Tigalari, Proto-Cuneiform) keyed wrongly by the generator; fixed and the mapping regenerated from `release-49`. 2026-12-01, v1.12.0.
+
 * [x] **`Localize.validate_calendar/1` is `Localize.validate_cldr_calendar_type/1`** — renamed outright in 1.12.0 (user), since it validates a CLDR calendar type, not a calendar; Calendrical's one call moves in its sprint. 2026-12-01, v1.12.0.
 
 * [x] **`Localize.Calendar.validate_calendar/1` is public** — a bare calendar module only; value maps and structs moved to the internal `validate_value_calendar/1`. Its catch-all had returned `:ok` for any bare value, so intl's call validated nothing. Asked for by intl. 2026-12-01, v1.12.0.

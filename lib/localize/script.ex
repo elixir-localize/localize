@@ -250,6 +250,48 @@ defmodule Localize.Script do
 
   def script_names_for(options), do: {:error, Helpers.invalid_options(options)}
 
+  # ── Unicode scripts ─────────────────────────────────────────
+
+  @doc """
+  Returns the CLDR script subtag of a Unicode script.
+
+  A Unicode script is named as the `unicode` library's
+  `Unicode.script/1` names it, such as `:han` or `:latin`; its
+  CLDR script subtag is the ISO 15924 code a language tag and
+  CLDR's data use, such as `:Hani` or `:Latn`. The mapping is
+  CLDR's script metadata.
+
+  ### Arguments
+
+  * `unicode_script` is a Unicode script name atom, such as
+    `:han`, `:latin`, `:common` or `:unknown`.
+
+  ### Returns
+
+  * `{:ok, script}` where `script` is the CLDR script subtag
+    atom, or
+
+  * `{:error, %Localize.InvalidSubtagError{}}` when
+    `unicode_script` is not a Unicode script CLDR names.
+
+  ### Examples
+
+      iex> Localize.Script.from_unicode_script(:han)
+      {:ok, :Hani}
+
+      iex> Localize.Script.from_unicode_script(:common)
+      {:ok, :Zyyy}
+
+      iex> {:error, %Localize.InvalidSubtagError{}} =
+      ...>   Localize.Script.from_unicode_script(:klingon)
+
+  """
+  @doc since: "1.12.0"
+  @spec from_unicode_script(atom()) :: {:ok, atom()} | {:error, Exception.t()}
+  def from_unicode_script(unicode_script) do
+    Localize.Validity.Script.unicode_to_subtag(unicode_script)
+  end
+
   # ── Private helpers ─────────────────────────────────────────
 
   defp normalize_script_code(code) when is_atom(code), do: {:ok, code}

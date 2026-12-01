@@ -122,4 +122,55 @@ defmodule Localize.ScriptTest do
                Script.display_name(:Latn, fallback: "yes")
     end
   end
+
+  describe "from_unicode_script/1" do
+    # The oracle is the UCD's PropertyValueAliases.txt, as the `unicode`
+    # library ships it: `sc ; Hani ; Han` names a script's four-letter code
+    # and its long name, whose lower case is the `Unicode.script/1` name.
+    test "gives every Unicode script with characters the code the UCD gives it" do
+      ucd = ucd_script_codes()
+      known = Map.new(Unicode.Script.known_scripts(), &{Atom.to_string(&1), &1})
+
+      failures =
+        for {long_name, code} <- ucd,
+            {:ok, unicode_script} <- [Map.fetch(known, long_name)],
+            result = Script.from_unicode_script(unicode_script),
+            not match?({:ok, subtag} when is_atom(subtag), result) or
+              Atom.to_string(elem(result, 1)) != code do
+          {unicode_script, code, result}
+        end
+
+      assert failures == []
+      assert Enum.count_until(ucd, 170) >= 170
+    end
+
+    test "refuses what is not a Unicode script, without raising" do
+      for value <- [:klingon, :Hani, nil, :"", "han", 42, %{}] do
+        assert {:error, %Localize.InvalidSubtagError{}} = Script.from_unicode_script(value),
+               inspect(value)
+      end
+    end
+  end
+
+  defp ucd_script_codes do
+    path = Path.join(Mix.Project.deps_paths()[:unicode], "data/property_value_alias.txt")
+
+    for line <- File.stream!(path),
+        [_property, code, long_name | _rest] <- [script_fields(line)],
+        into: %{} do
+      {String.downcase(long_name), code}
+    end
+  end
+
+  defp script_fields("sc ;" <> _rest = line) do
+    line
+    |> String.split("#")
+    |> hd()
+    |> String.split(";")
+    |> Enum.map(&String.trim/1)
+  end
+
+  defp script_fields(_line) do
+    []
+  end
 end

@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+* `Localize.Script.from_unicode_script/1` returns the CLDR script subtag of a Unicode script, as `Unicode.script/1` names it: `:han` is `{:ok, :Hani}`, and a name that is not a script is an error.
+
 * `Localize.Calendar.validate_calendar/1` is public: it validates a calendar given on its own, such as a `:calendar` option, and refuses a CLDR calendar type or any module that is not a calendar.
 
 * `Localize.Collation.unicode_version/0` returns the Unicode version of the collation data (`"18.0.0"`), to store beside persisted sort keys or compare with a database's ICU Unicode version.
@@ -79,6 +81,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.LiteralMemory` counts a key with its term when it checks the literal area's room, so a small value under a large key no longer overfills it.
 
 * A tailored position before the first letter of a script moves with that script when it is reordered, so `bo`'s marks before ཀ sort with Tibetan under `[reorder Tibt]`.
+
+* SignWriting, Khitan Small Script, Tulu-Tigalari and Proto-Cuneiform map to their CLDR script subtags from the names `Unicode.script/1` gives them; their keys were built as `:sign_writing` and `:"tulu-_tigalari"`, so they had none.
 
 * Validating a locale makes no atom from its text: a language, script, territory, subdivision, unit or `-t-`/`-u-` value is the validity data's own compiled atom, where `qqq` was made an atom when first validated.
 
