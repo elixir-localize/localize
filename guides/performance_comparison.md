@@ -1,4 +1,4 @@
-# Performance Comparison: Localize vs ex_cldr
+# Performance comparison: Localize vs ex_cldr
 
 This guide compares the runtime performance and compile-time overhead of **Localize** against the **`ex_cldr_*`** family of libraries. All numbers come from the benchmarks in `bench/ex_cldr_vs_localize.exs` and `bench/compile_time.sh`, which live in this repository under the `:bench` Mix environment.
 
@@ -20,8 +20,11 @@ See "Running the benchmarks" at the bottom of this document for instructions on 
 Every benchmark runs with 1 second warmup, 3 seconds measurement, and 1 second memory measurement per scenario. The `bench/ex_cldr_vs_localize.exs` script exercises every scenario in three locales — `:en`, `:de`, `:ja` — in four variants per locale:
 
 * **`localize raw`** — Localize called with a bare atom (`:en`) as `:locale`.
+
 * **`localize validated`** — Localize called with a pre-computed `%Localize.LanguageTag{}`.
+
 * **`ex_cldr raw`** — ex_cldr called with a bare string (`"en"`) as `:locale`.
+
 * **`ex_cldr validated`** — ex_cldr called with a pre-computed `%Cldr.LanguageTag{}`.
 
 Validated variants skip per-call option validation and isolate the cost of the formatting path itself; raw variants include option validation, which is what most user code actually pays.
@@ -253,8 +256,11 @@ Each benchee run prints three blocks:
 ### Notes on variance
 
 * Benchmark numbers vary with JIT state, background CPU load, and thermal throttling. Run the script when your machine is otherwise idle for best stability.
+
 * The compile-time script rounds to the nearest second. For finer resolution, wrap each step in a profiler or use `time` externally.
+
 * All results in this document are from a single run. Re-running will produce different absolute numbers but consistent ratios.
+
 * Benchee's default warmup is 1 second — Localize's locale cache needs that time to stabilise. If you see Localize's first scenario produce outlier numbers, add more warmup by editing `BenchHelper.run/2`.
 
 ### What the benchmarks do **not** cover

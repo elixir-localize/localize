@@ -50,7 +50,7 @@ config :localize,
   supported_locales: Gettext.known_locales(MyApp.Gettext)
 ```
 
-POSIX-style locale names returned by Gettext (e.g. `"pt_BR"`, `"zh_Hans"`) are automatically normalised to BCP 47 and resolved to their CLDR canonical form via likely-subtag resolution. For example, `"pt_BR"` resolves to `:pt` (CLDR treats bare `pt` as Brazilian Portuguese) and `"zh_Hans"` resolves to `:zh`. No manual mapping is needed.
+POSIX-style locale names returned by Gettext (e.g. `"pt_BR"`, `"zh_Hans"`) are resolved as language tags to the CLDR locale they name. For example, `"pt_BR"` resolves to `:pt` (CLDR treats bare `pt` as Brazilian Portuguese) and `"zh_Hans"` resolves to `:"zh-Hans"`, a CLDR locale of its own. No manual mapping is needed.
 
 Only exact matches (distance score 0 in the CLDR matching algorithm) are accepted for `:supported_locales` — this ensures that misspelled or unrecognised locale names are caught at startup rather than silently mapping to a distant locale. Entries that cannot be resolved log a warning with `domain: :localize` and are skipped.
 
@@ -85,7 +85,7 @@ The default locale is resolved once, when Localize starts, using this precedence
 
 2. `config :localize, default_locale: :fr` in your application config.
 
-3. The `LANG` environment variable (e.g., `en_US.UTF-8`), with the charset suffix stripped and POSIX underscores converted to BCP 47 hyphens.
+3. The `LANG` environment variable (e.g., `en_US.UTF-8`), read as a POSIX locale value: the codeset is left out, `@euro` is `-u-cu-eur`, `@latin` is the Latin script, and `C` or `POSIX` is `en-US-u-va-posix`.
 
 4. `:en` as a final fallback.
 

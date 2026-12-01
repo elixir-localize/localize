@@ -1,4 +1,4 @@
-# Number Formatting Guide
+# Number formatting guide
 
 This guide explains how to use `Localize.Number` for locale-aware number formatting and parsing.
 

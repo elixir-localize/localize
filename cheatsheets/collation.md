@@ -1,4 +1,4 @@
-# Collation Cheatsheet
+# Collation cheatsheet
 
 ## Basic usage
 

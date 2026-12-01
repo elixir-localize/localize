@@ -1,4 +1,4 @@
-# Unit Formatting Cheatsheet
+# Unit formatting cheatsheet
 
 ## Creating units
 
@@ -15,7 +15,7 @@ unit = Localize.Unit.new!(42, "meter")          # bang variant
 
 ### Simple units
 
-```
+```text
 meter, kilometer, foot, mile, inch, yard
 kilogram, gram, pound, ounce, stone
 second, minute, hour, day, week, month, year

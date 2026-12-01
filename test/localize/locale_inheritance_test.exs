@@ -205,7 +205,7 @@ defmodule Localize.LocaleInheritanceTest do
     test "a tag whose data is root's walks to root, not to its likely subtags" do
       for locale <- ["und", "root"] do
         {:ok, tag} = Localize.validate_locale(locale)
-        assert cldr_chain(tag) == [], locale
+        assert [] = cldr_chain(tag), inspect(locale)
       end
 
       {:ok, tag} = Localize.validate_locale("tlh")

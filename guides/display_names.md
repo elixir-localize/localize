@@ -1,4 +1,4 @@
-# Display Names Guide
+# Display names guide
 
 This guide explains how to produce localized, human-readable names for territories, languages, scripts, currencies, calendars, territory subdivisions, and whole locales — the CLDR display name data surfaced by the `display_name/2` family of functions.
 
@@ -159,6 +159,16 @@ iex> Localize.Calendar.display_name(:era, 1)
 
 iex> Localize.Calendar.display_name(:date_time_field, :year, locale: :fr)
 {:ok, "année"}
+```
+
+Month, day, quarter and era names are the Gregorian calendar's unless the `:calendar` option names another. A calendar is always a module, `Calendar.ISO` by default or a calendar such as `Calendrical.Hebrew`; a CLDR calendar type is not a calendar:
+
+```elixir
+iex> Localize.Calendar.display_name(:month, 7, calendar: Calendar.ISO)
+{:ok, "July"}
+
+iex> Localize.Calendar.display_name(:month, 7, calendar: :hebrew)
+{:error, %Localize.UnknownCalendarError{calendar: :hebrew}}
 ```
 
 ## Territory subdivisions

@@ -732,7 +732,7 @@ defmodule Localize.CalendarTest do
       test "#{name}/2 refuses a CLDR calendar type and anything else not a calendar module" do
         function = Function.capture(Localize.Calendar, unquote(name), 2)
 
-        for calendar <- [:hebrew, :gregorian, "hebrew", nil, :"", 42, String] do
+        for calendar <- [:hebrew, :gregorian, "hebrew", "gregorian", nil, :"", 42, String] do
           assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
                    function.(:en, calendar),
                  inspect(calendar)
@@ -828,6 +828,22 @@ defmodule Localize.CalendarTest do
 
       assert_raise Localize.UnknownCalendarError, fn ->
         Localize.Calendar.strftime_options!(locale: :en, calendar: :hebrew)
+      end
+    end
+
+    test "every other entry point that takes a bare calendar refuses a CLDR calendar type" do
+      for calendar <- [:gregorian, "gregorian", :hebrew] do
+        assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
+                 Localize.DateTime.numeric_separators(:en, calendar),
+               inspect(calendar)
+
+        assert {:error, %Localize.UnknownCalendarError{calendar: ^calendar}} =
+                 Localize.Calendar.display_name(:month, 1, calendar: calendar),
+               inspect(calendar)
+
+        assert_raise Localize.UnknownCalendarError, fn ->
+          Localize.Calendar.strftime_options!(locale: :en, calendar: calendar)
+        end
       end
     end
   end

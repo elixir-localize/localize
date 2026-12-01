@@ -177,6 +177,7 @@ defmodule Localize.MixProject do
       Messages: ~r/Localize.Message(?!\w*Error)/,
       Gettext: ~r/Gettext(?!\w*Error)/,
       Lists: ~r/Localize.List(?!\w*Error)/,
+      Inflection: ~r/^Localize\.Inflection(\.|$)/,
       Collation: ~r/Localize.Collation(?!\w*Error)/,
       Utilities: ~r/Localize.Util(?!\w*Error)/,
       NIF: ~r/Localize.Nif(?!\w*Error)/,

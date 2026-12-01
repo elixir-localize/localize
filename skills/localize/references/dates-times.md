@@ -135,7 +135,7 @@ Localize.Time.to_string(~T[14:30:00], locale: "en-u-hc-h23")
 #=> {:ok, "14:30:00"}
 ```
 
-Non-Gregorian calendars: the formatter derives the CLDR calendar from the date's own `:calendar` module (any module exporting `cldr_calendar_type/0`, e.g. the ex_cldr_calendars packages). A `-u-ca-buddhist` locale extension does NOT convert an ISO date — `~D[2026-07-06]` still formats as "Jul 6, 2026". To render Buddhist/Japanese/etc. dates, convert the date to that calendar module first. Similarly, date digits come from the locale's own date formatting data — Thai locale renders Thai month names but keeps Latin digits, matching CLDR.
+Non-Gregorian calendars: the formatter derives the CLDR calendar from the date's own `:calendar` module (a module implementing the `Calendar` behaviour and `cldr_calendar_type/0`, such as Calendrical's `Calendrical.Hebrew`; `Calendar.ISO` is Gregorian). A `-u-ca-buddhist` locale extension does NOT convert an ISO date — `~D[2026-07-06]` still formats as "Jul 6, 2026". To render Buddhist/Japanese/etc. dates, convert the date to that calendar module first. Similarly, date digits come from the locale's own date formatting data — Thai locale renders Thai month names but keeps Latin digits, matching CLDR.
 
 ## Intervals
 

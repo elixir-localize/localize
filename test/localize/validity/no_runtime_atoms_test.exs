@@ -65,7 +65,7 @@ defmodule Localize.Validity.NoRuntimeAtomsTest do
         {key, text, result}
       end
 
-    assert failures == []
+    assert [] = failures
   end
 
   defp decoded_to_atom?({:ok, {_key, value}}) do

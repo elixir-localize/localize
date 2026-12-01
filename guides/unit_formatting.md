@@ -1,4 +1,4 @@
-# Unit of Measure Formatting Guide
+# Unit of measure formatting guide
 
 This guide explains how to use `Localize.Unit` for creating, converting, and formatting units of measure with locale-aware patterns.
 
@@ -84,7 +84,7 @@ Unit identifiers follow CLDR syntax. Names are lowercase, hyphen-separated strin
 
 Basic unit names from the CLDR unit registry:
 
-```
+```text
 meter, kilometer, foot, mile, inch, yard
 kilogram, gram, pound, ounce, stone, ton
 second, minute, hour, day, week, month, year

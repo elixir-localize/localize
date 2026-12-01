@@ -109,7 +109,7 @@ defmodule Localize.LiteralMemoryTest do
       large_key = {:key, two_megabytes()}
 
       assert :peer.call(peer, LiteralMemory, :cache, [large_key, :small]) == :ok
-      assert :peer.call(peer, :persistent_term, :get, [large_key, nil]) == nil
+      assert is_nil(:peer.call(peer, :persistent_term, :get, [large_key, nil]))
 
       assert {:error, %Localize.LiteralMemoryError{}} =
                :peer.call(peer, LiteralMemory, :put, [large_key, :small, "a large key"])

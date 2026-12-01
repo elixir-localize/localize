@@ -1,4 +1,4 @@
-# Date, Time & DateTime Formatting Cheatsheet
+# Date, time & DateTime formatting cheatsheet
 
 ## Date formatting
 

@@ -135,7 +135,9 @@ defmodule Localize.Collation.Options do
     end
   end
 
-  def new(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def new(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc false
   # The options a caller gave, as the fields they set: the shorthands
@@ -361,7 +363,11 @@ defmodule Localize.Collation.Options do
       # A tailoring's overlay is keyed by NFD strings, so input is always
       # decomposed when there is one, whatever the options say.
       normalization =
-        if tailoring_overlay != nil, do: [normalization: true], else: []
+        if is_nil(tailoring_overlay) do
+          []
+        else
+          [normalization: true]
+        end
 
       options =
         defaults
@@ -387,8 +393,13 @@ defmodule Localize.Collation.Options do
   # Radical-stroke ordering for Han characters applies only when the
   # collation type asks for it; the root and every other tailoring use
   # the UCA implicit weights (code point order) for Han.
-  defp han_ordering_for(:unihan), do: :radical_stroke
-  defp han_ordering_for(_type), do: :implicit
+  defp han_ordering_for(:unihan) do
+    :radical_stroke
+  end
+
+  defp han_ordering_for(_type) do
+    :implicit
+  end
 
   @doc false
   # The mapping for the resolved `:reorder` codes: none for none, the one

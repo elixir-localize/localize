@@ -128,15 +128,25 @@ The default provider is `Localize.Locale.Provider.PersistentTerm`, which reads E
 The `ex_cldr` ecosystem is distributed across many packages:
 
 * `ex_cldr` — core library, backend compiler, locale loading.
+
 * `ex_cldr_numbers` — number formatting.
+
 * `ex_cldr_dates_times` — date, time, datetime, interval formatting.
+
 * `ex_cldr_units` — unit formatting and conversion.
+
 * `ex_cldr_lists` — list formatting.
+
 * `ex_cldr_currencies` — currency data and formatting.
+
 * `ex_cldr_territories` — territory names and metadata.
+
 * `ex_cldr_languages` — language display names.
+
 * `ex_cldr_locale_display` — full locale display names.
+
 * `ex_cldr_messages` — ICU/MF2 message formatting.
+
 * `ex_cldr_collation` — Unicode collation.
 
 Each package registers as a *provider* in the backend and generates its own module namespace (e.g., `MyApp.Cldr.Number`, `MyApp.Cldr.Territory`).
@@ -146,16 +156,27 @@ Each package registers as a *provider* in the backend and generates its own modu
 All functionality is merged into a single library with domain modules under the `Localize` namespace:
 
 * `Localize.Number` — number formatting.
+
 * `Localize.Date`, `Localize.Time`, `Localize.DateTime` — date/time formatting.
+
 * `Localize.Interval` — date/time interval formatting.
+
 * `Localize.Unit` — unit formatting and conversion.
+
 * `Localize.List` — list formatting.
+
 * `Localize.Currency` — currency data and formatting.
+
 * `Localize.Territory` — territory names, metadata, and relationships.
+
 * `Localize.Language` — language display names.
+
 * `Localize.Locale.LocaleDisplay` — full locale display names.
+
 * `Localize.Message` — ICU MessageFormat 2.0 formatting.
+
 * `Localize.Collation` — Unicode collation.
+
 * `Localize.Calendar` — calendar localization.
 
 A single dependency, a single version, and a single compilation unit.
@@ -181,7 +202,7 @@ The default locale is resolved once, when Localize starts, using a precedence ch
 
 1. `LOCALIZE_DEFAULT_LOCALE` environment variable.
 2. `Application.get_env(:localize, :default_locale)`.
-3. `LANG` environment variable (charset stripped).
+3. `LANG` environment variable, read as a POSIX locale value (codeset left out, modifier read).
 4. `:en` as final fallback.
 
 Both the process locale and the default locale are `Localize.LanguageTag` structs, validated via `Localize.validate_locale/1`.

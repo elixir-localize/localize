@@ -1194,8 +1194,13 @@ defmodule Localize.Number.Parser do
     Map.new(entries)
   end
 
-  defp locale_id(%Localize.LanguageTag{matched_locale_id: id}) when not is_nil(id), do: id
-  defp locale_id(%Localize.LanguageTag{}), do: :en
+  defp locale_id(%Localize.LanguageTag{matched_locale_id: id}) when not is_nil(id) do
+    id
+  end
+
+  defp locale_id(%Localize.LanguageTag{}) do
+    :en
+  end
 
   # Parsing reads with a locale's own data or not at all. When a locale is not
   # installed and cannot be downloaded, the loader puts a parent's data or

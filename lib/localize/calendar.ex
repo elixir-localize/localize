@@ -535,8 +535,13 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp field_calendar_type(calendar, :eras), do: era_calendar_type(calendar)
-  defp field_calendar_type(calendar, _data_key), do: cldr_calendar_type(calendar)
+  defp field_calendar_type(calendar, :eras) do
+    era_calendar_type(calendar)
+  end
+
+  defp field_calendar_type(calendar, _data_key) do
+    cldr_calendar_type(calendar)
+  end
 
   # `:eras` are keyed by style alone; every other calendar field is
   # keyed by context (`:format` / `:stand_alone`) first.

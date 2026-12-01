@@ -71,7 +71,9 @@ defmodule Localize.DateCalendarTypeTest do
     def parsing_calendars, do: :generic
   end
 
-  defp date(year, calendar), do: struct!(Date, year: year, month: 3, day: 15, calendar: calendar)
+  defp date(year, calendar) do
+    struct!(Date, year: year, month: 3, day: 15, calendar: calendar)
+  end
 
   test "a date is named from its calendar's answer for the date" do
     assert Localize.Calendar.date_calendar_type(date(1999, Split)) == :generic

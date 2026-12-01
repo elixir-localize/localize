@@ -16,7 +16,7 @@ defmodule Localize.RawLanguageTagResolutionTest do
   test "formatting APIs resolve parsed tags whose CLDR locale is not populated" do
     {:ok, raw_fr} = Localize.LanguageTag.parse("fr")
 
-    assert raw_fr.matched_locale_id == nil
+    assert is_nil(raw_fr.matched_locale_id)
     assert {:ok, "22 mars 2025"} = Localize.Date.to_string(~D[2025-03-22], locale: raw_fr)
     assert {:ok, "14:30:00"} = Localize.Time.to_string(~T[14:30:00], locale: raw_fr)
 

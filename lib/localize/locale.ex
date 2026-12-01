@@ -670,7 +670,7 @@ defmodule Localize.Locale do
   Deprecated: a locale is resolved as a language tag, never rewritten
   as text. `Localize.validate_locale/1` and
   `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as
-  it is.
+  it is. It is removed in Localize 2.0.
 
   ### Arguments
 
@@ -690,7 +690,7 @@ defmodule Localize.Locale do
       :"en-AU"
 
   """
-  @deprecated "Use Localize.validate_locale/1, which takes a POSIX name such as \"pt_BR\" as it is"
+  @deprecated "Use Localize.validate_locale/1, which takes a POSIX name such as \"pt_BR\" as it is; removed in Localize 2.0"
   @spec locale_id_from_posix(String.t()) :: String.t() | {:error, Exception.t()}
   def locale_id_from_posix(locale_id) when is_binary(locale_id) do
     # Deprecated, and kept as it was for existing callers until 2.0.
@@ -711,7 +711,7 @@ defmodule Localize.Locale do
   identifier with `Localize.validate_locale/1` or
   `Localize.LanguageTag.new/1` and work with the tag's subtags;
   `Localize.LanguageTag.to_string/1` gives a tag's text where text is the
-  output.
+  output. It is removed in Localize 2.0.
 
   ### Arguments
 
@@ -736,7 +736,7 @@ defmodule Localize.Locale do
       {:zh, :Hant, :TW}
 
   """
-  @deprecated "Resolve the locale with Localize.validate_locale/1 or Localize.LanguageTag.new/1 and use its subtags"
+  @deprecated "Resolve the locale with Localize.validate_locale/1 or Localize.LanguageTag.new/1 and use its subtags; removed in Localize 2.0"
   @spec locale_id_from(language(), script(), territory(), [String.t()]) ::
           String.t() | {:error, Exception.t()}
   def locale_id_from(language, script, territory, variants)
@@ -1273,8 +1273,13 @@ defmodule Localize.Locale do
   # lookups, so this cannot recurse back into `get/3`.
   @spec resolve_default_fallback(boolean() | atom() | String.t() | Localize.LanguageTag.t()) ::
           {:ok, atom() | nil} | {:error, Exception.t()}
-  defp resolve_default_fallback(false), do: {:ok, nil}
-  defp resolve_default_fallback(true), do: matched_locale_id_from(Localize.default_locale())
+  defp resolve_default_fallback(false) do
+    {:ok, nil}
+  end
+
+  defp resolve_default_fallback(true) do
+    matched_locale_id_from(Localize.default_locale())
+  end
 
   defp resolve_default_fallback(locale) do
     with {:ok, tag} <- Localize.validate_locale(locale) do
@@ -1413,6 +1418,7 @@ defmodule Localize.Locale do
       {:ok, :fr}
 
   """
+  @doc since: "1.12.0"
   @spec matched_locale_id_from(LanguageTag.t() | atom() | String.t() | term()) ::
           {:ok, atom()} | {:error, Exception.t()}
   def matched_locale_id_from(%LanguageTag{matched_locale_id: locale_id})

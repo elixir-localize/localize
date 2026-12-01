@@ -58,21 +58,6 @@ Try it without installing anything at the [Localize playground](https://playgrou
 
 * **Inflection** — inflect words, pronouns and quantities for number, gender, case and definiteness, from the Unicode inflection project's data, as functions and as MessageFormat 2's `i:` functions. Inflection is a **technical preview**; see `Localize.Inflection`. With `unicode_string` installed, Chinese, Japanese and Thai phrases are broken into dictionary words first.
 
-## Claude Code skill
-
-Localize ships a [Claude Code](https://claude.com/claude-code) skill that teaches Claude the library's APIs and localization-first patterns — every example execution-verified against the library. With the skill installed, Claude writes plural-correct, currency-correct, collation-correct Elixir by default, even for single-locale applications.
-
-```
-/plugin marketplace add elixir-localize/localize
-/plugin install localize@localize
-```
-
-The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.12.0/skills/localize/SKILL.md).
-
-## MCP server
-
-The companion [localize_mcp](https://hexdocs.pm/localize_mcp/readme.html) package is a Model Context Protocol server that lets any MCP host — Claude Code, Claude Desktop, Codex, Zed — search, browse, and invoke the Localize API through eleven typed tools, so agents discover the right function, options, and atom forms without grepping source. Add `{:localize_mcp, "~> 0.1", only: :dev}` to your project and run `claude mcp add localize -- mix localize_mcp`; the [host configuration guide](https://hexdocs.pm/localize_mcp/host_configuration.html) covers the other hosts.
-
 ## Supported Elixir and OTP versions
 
 Localize requires **Elixir 1.17+** and **Erlang/OTP 26+**.
@@ -297,7 +282,7 @@ The following environment variables influence Localize behaviour.
 | Variable | Description |
 |----------|-------------|
 | `LOCALIZE_DEFAULT_LOCALE` | Sets the application-wide default locale (e.g., `en-AU`, `ja`). Takes precedence over the `LANG` variable and the `:default_locale` application config. Evaluated once, when Localize starts. |
-| `LANG` | Standard POSIX locale variable (e.g., `en_US.UTF-8`). Used as a fallback when `LOCALIZE_DEFAULT_LOCALE` is not set and no `:default_locale` is configured. The value is converted from POSIX format (underscores replaced with hyphens, encoding suffix stripped). |
+| `LANG` | Standard POSIX locale variable (e.g., `en_US.UTF-8`). Used as a fallback when `LOCALIZE_DEFAULT_LOCALE` is not set and no `:default_locale` is configured. The value is read as a POSIX locale value: the codeset is left out (`de_DE.UTF-8` is `de-DE`), `@euro` is `-u-cu-eur`, a script modifier is the script (`sr_RS@latin` is `sr-Latn-RS`), and `C` or `POSIX` is `en-US-u-va-posix`. |
 | `LOCALIZE_UNSAFE_HTTPS` | When set to a truthy value, disables SSL certificate verification for HTTPS connections (e.g., locale data downloads). The values `nil`, `NIL`, `false`, `FALSE`, an empty string, or unset all keep verification enabled. Intended for development behind corporate proxies with self-signed certificates. Do not use in production. |
 | `LOCALIZE_HTTP_TIMEOUT` | HTTP request timeout in milliseconds for locale data downloads. Overrides the default timeout. |
 | `LOCALIZE_HTTP_CONNECTION_TIMEOUT` | HTTP connection timeout in milliseconds for locale data downloads. Overrides the default connection timeout. |
@@ -317,13 +302,13 @@ When `Localize.get_locale/0` is called and no process-level locale has been set,
 
 2. `:default_locale` application config (`config :localize, default_locale: :fr`).
 
-3. `LANG` environment variable (POSIX format converted to BCP 47).
+3. `LANG` environment variable, read as a POSIX locale value.
 
 4. `:en` as the final fallback.
 
-The resolved locale is cached in `:persistent_term` after first resolution so this lookup happens only once per BEAM lifetime.
+The default locale is resolved once, when Localize starts, and kept in `:persistent_term` for the life of the VM.
 
-## Optional NIF Backend
+## Optional NIF backend
 
 Localize includes an optional NIF backend powered by ICU4C. When enabled, specific functions can use the NIF for formatting by passing `backend: :nif`. The default backend is always `:elixir` — no NIF is required.
 
@@ -337,13 +322,20 @@ Localize includes an optional NIF backend powered by ICU4C. When enabled, specif
 
 If `:nif` is specified but the NIF is not compiled or not available, it silently falls back to the pure Elixir implementation. See the [Performance Guide](https://hexdocs.pm/localize/performance.html) for benchmarks and guidance.
 
-## Documentation
+## Claude Code skill
 
-Full documentation is available on [HexDocs](https://hexdocs.pm/localize).
+Localize ships a [Claude Code](https://claude.com/claude-code) skill that teaches Claude the library's APIs and localization-first patterns — every example execution-verified against the library. With the skill installed, Claude writes plural-correct, currency-correct, collation-correct Elixir by default, even for single-locale applications.
 
-### Migrating from ex_cldr
+```text
+/plugin marketplace add elixir-localize/localize
+/plugin install localize@localize
+```
 
-If you are migrating from the `ex_cldr` family of libraries, see the [Migration Guide](https://hexdocs.pm/localize/migration.html) for a detailed walkthrough of configuration changes, API differences, and upgrade steps.
+The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.12.0/skills/localize/SKILL.md).
+
+## MCP server
+
+The companion [localize_mcp](https://hexdocs.pm/localize_mcp/readme.html) package is a Model Context Protocol server that lets any MCP host — Claude Code, Claude Desktop, Codex, Zed — search, browse, and invoke the Localize API through eleven typed tools, so agents discover the right function, options, and atom forms without grepping source. Add `{:localize_mcp, "~> 0.1", only: :dev}` to your project and run `claude mcp add localize -- mix localize_mcp`; the [host configuration guide](https://hexdocs.pm/localize_mcp/host_configuration.html) covers the other hosts.
 
 ## Additional Localize libraries
 
@@ -391,9 +383,17 @@ Locale-aware Phoenix LiveView inputs, so a user can enter a value under their ow
 
 ## Acknowledgements
 
-* `Localize.Language` is based upon the [ex_cldr_language](https://github.com/elixir-cldr/cldr_languages) library by [@lostkobraki](https://github.com/lostkobrakai).
+* `Localize.Language` is based upon the [ex_cldr_language](https://github.com/elixir-cldr/cldr_languages) library by [@lostkobrakai](https://github.com/lostkobrakai).
 
 * `Localize.Territory` is based upon the [ex_cldr_territories](https://github.com/elixir-cldr/cldr_territories) library by [@Schultzer](https://github.com/Schultzer).
+
+## Documentation
+
+Full documentation is available on [HexDocs](https://hexdocs.pm/localize).
+
+### Migrating from ex_cldr
+
+If you are migrating from the `ex_cldr` family of libraries, see the [Migration Guide](https://hexdocs.pm/localize/migration.html) for a detailed walkthrough of configuration changes, API differences, and upgrade steps.
 
 ## License
 

@@ -1,4 +1,4 @@
-# Performance Guide
+# Performance guide
 
 This guide compares the performance of Localize's pure Elixir implementation against the optional NIF (Native Implemented Functions) backend, and provides guidance on when each is appropriate.
 
@@ -12,7 +12,7 @@ Localize ships with two execution backends:
 
 The NIF is not a drop-in replacement for all operations. Some operations are faster with the NIF, some are faster in pure Elixir, and some are comparable. The NIF overhead of crossing the Erlang/C boundary means that lightweight operations with pre-cached data are often faster in pure Elixir.
 
-## Benchmark Results
+## Benchmark results
 
 All benchmarks run on Apple M4 Max, Elixir 1.19.5, OTP 28, CLDR 48.2. Times are median per-call over 10,000+ iterations after warmup. The figures have not been re-measured against CLDR 49; the data changed but the code paths they exercise did not, so they are indicative rather than current.
 
@@ -28,7 +28,7 @@ MF2 formatting involves parsing, function dispatch, and string assembly. The NIF
 
 **Recommendation:** Use the NIF for MF2-heavy workloads. The NIF advantage grows with message complexity because ICU4C handles the entire pipeline in C, avoiding repeated Erlang↔Elixir boundary crossings for nested expressions.
 
-### Number Formatting
+### Number formatting
 
 Number formatting in Elixir uses pre-compiled format metadata cached in `:persistent_term`, making it very fast. The NIF must convert Elixir terms to C types, call ICU, and convert back.
 
@@ -40,7 +40,7 @@ Number formatting in Elixir uses pre-compiled format metadata cached in `:persis
 
 **Recommendation:** Pure Elixir is faster for number formatting. The pre-compiled format metadata and `:persistent_term` caching eliminate the overhead that the NIF would need to offset.
 
-### Plural Rules
+### Plural rules
 
 Plural rule evaluation determines the plural category (`:one`, `:other`, etc.) for a number in a given locale. The Elixir implementation uses generated function clauses from CLDR plural rule definitions.
 
@@ -50,7 +50,7 @@ Plural rule evaluation determines the plural category (`:one`, `:other`, etc.) f
 
 **Recommendation:** Pure Elixir is faster. The generated pattern-matching clauses are extremely efficient and avoid the NIF boundary crossing overhead.
 
-### Unit Formatting
+### Unit formatting
 
 Unit formatting combines number formatting with unit pattern lookup and substitution.
 
@@ -60,7 +60,7 @@ Unit formatting combines number formatting with unit pattern lookup and substitu
 
 **Recommendation:** Pure Elixir is significantly faster. The Elixir implementation benefits from pre-built locale data and cached format patterns.
 
-### Collation (String Sorting)
+### Collation (string sorting)
 
 Collation implements the Unicode Collation Algorithm for locale-sensitive string comparison. This is the most compute-intensive operation and where NIF acceleration typically provides the largest benefit in other libraries. However, Localize's Elixir implementation uses a pre-computed collation table cached in `:persistent_term` which is very efficient.
 
@@ -71,7 +71,7 @@ Collation implements the Unicode Collation Algorithm for locale-sensitive string
 
 **Recommendation:** Pure Elixir is substantially faster. The pre-computed collation element table avoids the per-comparison NIF overhead. Each NIF comparison call crosses the Erlang/C boundary, and for sorting (which requires O(n log n) comparisons), this overhead dominates.
 
-## When to Use the NIF
+## When to use the NIF
 
 Based on the benchmarks, the NIF provides a measurable advantage only for **MessageFormat 2** operations:
 
@@ -84,7 +84,7 @@ Based on the benchmarks, the NIF provides a measurable advantage only for **Mess
 | | Collation / string sorting |
 | | Date/time formatting |
 
-## Why Pure Elixir is Competitive
+## Why pure Elixir is competitive
 
 Localize's Elixir implementation uses several techniques that minimize the advantage of native code:
 
@@ -122,7 +122,7 @@ iex> Localize.Nif.available?()
 true
 ```
 
-## Selecting a Backend
+## Selecting a backend
 
 All NIF-capable functions accept a `:backend` option. The default is always `:elixir`. When `:nif` is specified and the NIF is available, the ICU4C implementation is used. If the NIF is not available, it silently falls back to the pure Elixir implementation.
 
@@ -147,7 +147,7 @@ iex> Localize.Unit.to_string(unit, format: :short, backend: :nif)
 {:ok, "100 m"}
 ```
 
-## Optimizing Pure Elixir Performance
+## Optimizing pure Elixir performance
 
 ### Pre-validate options
 

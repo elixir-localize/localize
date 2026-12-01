@@ -532,9 +532,9 @@ defmodule Localize.Collation.Table do
   end
 
   defp fully_loaded? do
-    :persistent_term.get(@table_name, nil) != nil and
-      :persistent_term.get(@contractions_table, nil) != nil and
-      :persistent_term.get(@fast_latin_key, nil) != nil and
+    not is_nil(:persistent_term.get(@table_name, nil)) and
+      not is_nil(:persistent_term.get(@contractions_table, nil)) and
+      not is_nil(:persistent_term.get(@fast_latin_key, nil)) and
       :persistent_term.get(@contexts_key, :unset) != :unset
   end
 

@@ -220,7 +220,9 @@ defmodule Localize.Inflection.PronounConcept do
   # no supported language owns (zh_Hant) in its language's, under
   # `:script_pronouns`. A table whose artifact is not available is an
   # error, never a fall through to some other table.
-  defp resolve_table(nil), do: nil
+  defp resolve_table(nil) do
+    nil
+  end
 
   defp resolve_table({language, nil, nil} = subtags) when is_atom(language) do
     if language in Locale.supported() do

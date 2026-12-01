@@ -1,4 +1,4 @@
-# Date and Time Formatting Guide
+# Date and time formatting guide
 
 This guide explains how to use `Localize.Date`, `Localize.Time`, `Localize.DateTime`, and `Localize.DateTime.Relative` for locale-aware date and time formatting. Date/time ranges and elapsed durations have their own guide — see [Interval and Duration Formatting](https://hexdocs.pm/localize/interval_and_duration_formatting.html).
 
@@ -328,7 +328,7 @@ The two axes stay independent even where a locale spells both the same — `fi` 
 
 When a map contains only date fields or only time fields, `Localize.DateTime.to_string/2` delegates to `Localize.Date` or `Localize.Time` automatically.
 
-## Interval and Duration formatting
+## Interval and duration formatting
 
 Formatting ranges between two dates ("Apr 22 – 25, 2024"), open intervals ("Jan 1, 2020 –"), and elapsed durations ("11 months, 30 days" or "37:48:12") is covered in a dedicated guide — see [Interval and Duration Formatting](https://hexdocs.pm/localize/interval_and_duration_formatting.html).
 
@@ -412,9 +412,11 @@ iex> Localize.DateTime.Relative.to_string(-18000, format: :narrow, locale: :en)
 
 For offsets of -2 to +2 days, many locales provide special names:
 
-* -1 day: "yesterday"
-* 0 days: "today"
-* +1 day: "tomorrow"
+* -1 day: "yesterday".
+
+* 0 days: "today".
+
+* +1 day: "tomorrow".
 
 The `:numeric` option controls whether these named forms are used, mirroring ECMA-402's `RelativeTimeFormat` `numeric` option. `:auto` (the default) prefers the named forms; `:always` forces numeric output:
 
@@ -875,8 +877,11 @@ The location format (`VVVV`) names the zone's country where the zone is the only
 The hour symbol determines the cycle:
 
 * `h` — 12-hour (1-12), requires AM/PM (`a`).
+
 * `H` — 24-hour (0-23), no AM/PM.
+
 * `K` — 12-hour (0-11), requires AM/PM.
+
 * `k` — 24-hour (1-24), where 24 means midnight.
 
 Skeleton atoms can use `j` as a meta-symbol that resolves to the locale's preferred hour cycle.

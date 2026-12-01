@@ -2062,6 +2062,13 @@ defmodule Localize.Message.Interpreter do
       # Default fractional digits from currency when not explicitly set
       default_fd = currency_struct.digits
 
+      fractional_digits =
+        if is_nil(min_fd) and is_nil(max_fd) do
+          default_fd
+        else
+          nil
+        end
+
       options_struct =
         struct!(NumberOptions,
           locale: locale,
@@ -2069,7 +2076,7 @@ defmodule Localize.Message.Interpreter do
           format: format_string,
           symbols: Localize.Number.Symbol.for_currency(symbols, currency_struct),
           rounding_mode: :half_even,
-          fractional_digits: if(min_fd == nil and max_fd == nil, do: default_fd, else: nil),
+          fractional_digits: fractional_digits,
           min_fractional_digits: min_fd,
           max_fractional_digits: max_fd,
           minimum_integer_digits: min_id,

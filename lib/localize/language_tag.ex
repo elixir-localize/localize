@@ -530,7 +530,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def new(locale_id), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  def new(locale_id) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  end
 
   @doc false
   # The resolved tag of a parsed one: canonicalized, its likely subtags
@@ -620,6 +622,7 @@ defmodule Localize.LanguageTag do
       {:ok, {:zh, nil, :TW, []}}
 
   """
+  @doc since: "1.12.0"
   @spec requested_subtags(t()) ::
           {:ok, {atom(), atom() | nil, atom() | nil, [String.t()]}} | {:error, Exception.t()}
   def requested_subtags(%__MODULE__{canonical_locale_id: canonical_locale_id})
@@ -684,6 +687,7 @@ defmodule Localize.LanguageTag do
       {:ok, "pt"}
 
   """
+  @doc since: "1.12.0"
   @spec url_segment(t() | String.t() | atom() | tuple(), atom()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def url_segment(locale, part \\ :canonical_locale_id)
@@ -786,6 +790,7 @@ defmodule Localize.LanguageTag do
       ...>   Localize.LanguageTag.put_locale_keyword(tag, :ks, :level1)
 
   """
+  @doc since: "1.12.0"
   @spec put_locale_keyword(t(), atom(), term()) :: {:ok, t()} | {:error, Exception.t()}
   def put_locale_keyword(%__MODULE__{} = language_tag, key, value)
       when is_atom(key) and key != :__struct__ do

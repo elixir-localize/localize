@@ -2866,6 +2866,7 @@ defmodule Localize.Unit do
       {:ok, :us_letter}
 
   """
+  @doc since: "1.12.0"
   @spec measurement_system_from_locale(
           Localize.LanguageTag.t() | atom() | String.t(),
           :default | :temperature | :paper_size

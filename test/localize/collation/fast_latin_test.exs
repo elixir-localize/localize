@@ -32,7 +32,7 @@ defmodule Localize.Collation.FastLatinTest do
     test "returns nil for the string of a prefix mapping" do
       # The middle dot after L or l is a root prefix mapping, so it
       # takes the full path; L and l themselves stay in the fast table.
-      assert FastLatin.lookup(0x00B7) == nil
+      assert is_nil(FastLatin.lookup(0x00B7))
       assert [_ | _] = FastLatin.lookup(?L)
       assert [_ | _] = FastLatin.lookup(?l)
     end
@@ -44,7 +44,7 @@ defmodule Localize.Collation.FastLatinTest do
 
       assert :ok = FastLatin.build()
       assert FastLatin.lookup(?a) == before_rebuild
-      assert FastLatin.lookup(0x00B7) == nil
+      assert is_nil(FastLatin.lookup(0x00B7))
 
       # Restore the ETF-provided table so other tests see the
       # canonical persistent_term contents.

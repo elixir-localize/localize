@@ -12,7 +12,7 @@ Inflection is part of Localize, and its data is optional: nothing is downloaded 
 
 `mix localize.download_locales` downloads inflection data alongside the locale data, so the usual one command provisions both — no separate step:
 
-```
+```bash
 mix localize.download_locales            # locales + inflection for the configured :supported_locales
 mix localize.download_locales en de ru   # locales + inflection for these
 ```
@@ -49,7 +49,7 @@ The lexicon — the bulk of the data — is held in a packed binary form rather 
 
 Earlier revisions of this data did need `ELIXIR_ERL_OPTIONS="+MIscs 3072"`, because an unpacked lexicon put roughly 1 GB into the literal area and exhausting the super carrier aborts the emulator with `literal_alloc: Cannot allocate ...`. Packing removed that. If you ever do see that abort — loading many locales in an already literal-heavy release, say — raising the super carrier is still the fix:
 
-```
+```text
 +MIscs 3072
 ```
 

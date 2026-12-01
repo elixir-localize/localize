@@ -68,8 +68,13 @@ defmodule Localize.Locale.GettextLocaleIdTest do
 
   defmodule BrazilBackend do
     @moduledoc false
-    def __gettext__(:known_locales), do: ["en", "pt_BR"]
-    def __gettext__(_), do: nil
+    def __gettext__(:known_locales) do
+      ["en", "pt_BR"]
+    end
+
+    def __gettext__(_) do
+      nil
+    end
   end
 
   # CLDR's language matching puts another language 80 apart, beyond

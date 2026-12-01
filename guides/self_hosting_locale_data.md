@@ -50,7 +50,7 @@ mix localize.verify_locales
 
 With no argument the task checks the directory configured in step 1. Pass a path to check a different one. The report opens with the provenance of the manifest it is checking against:
 
-```
+```text
 Localize version:  1.4.0
 CLDR version:      49.0.0
 CLDR repo tag:     release-49
@@ -83,7 +83,7 @@ iex> Localize.Inflection.Provider.data_version()
 
 A mirror must therefore serve the two trees at these paths:
 
-```
+```text
 https://cdn.example.com/locales/v49.0.0/fr.etf
 https://cdn.example.com/inflection/ae92d425e57a-r3/ru.etf
 ```

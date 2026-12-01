@@ -6,7 +6,6 @@ defmodule Localize.ParsingCoverageTest do
   defmodule GregorianLike do
     @moduledoc false
     use Localize.Test.StandInCalendar
-    @behaviour Calendar
 
     def cldr_calendar_type, do: :gregorian
     def cardinal_month(month), do: month

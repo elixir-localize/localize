@@ -1,4 +1,4 @@
-# Number Formatting & Parsing Cheatsheet
+# Number formatting & parsing cheatsheet
 
 ## Formatting numbers
 

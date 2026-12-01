@@ -107,17 +107,49 @@ defmodule Localize.Collation.Tailoring.Rules do
     end
   end
 
-  defp operator(<<"<<<<*", rest::binary>>), do: {:quaternary, true, rest}
-  defp operator(<<"<<<*", rest::binary>>), do: {:tertiary, true, rest}
-  defp operator(<<"<<*", rest::binary>>), do: {:secondary, true, rest}
-  defp operator(<<"<*", rest::binary>>), do: {:primary, true, rest}
-  defp operator(<<"=*", rest::binary>>), do: {:identical, true, rest}
-  defp operator(<<"<<<<", rest::binary>>), do: {:quaternary, false, rest}
-  defp operator(<<"<<<", rest::binary>>), do: {:tertiary, false, rest}
-  defp operator(<<"<<", rest::binary>>), do: {:secondary, false, rest}
-  defp operator(<<"<", rest::binary>>), do: {:primary, false, rest}
-  defp operator(<<"=", rest::binary>>), do: {:identical, false, rest}
-  defp operator(_text), do: :error
+  defp operator(<<"<<<<*", rest::binary>>) do
+    {:quaternary, true, rest}
+  end
+
+  defp operator(<<"<<<*", rest::binary>>) do
+    {:tertiary, true, rest}
+  end
+
+  defp operator(<<"<<*", rest::binary>>) do
+    {:secondary, true, rest}
+  end
+
+  defp operator(<<"<*", rest::binary>>) do
+    {:primary, true, rest}
+  end
+
+  defp operator(<<"=*", rest::binary>>) do
+    {:identical, true, rest}
+  end
+
+  defp operator(<<"<<<<", rest::binary>>) do
+    {:quaternary, false, rest}
+  end
+
+  defp operator(<<"<<<", rest::binary>>) do
+    {:tertiary, false, rest}
+  end
+
+  defp operator(<<"<<", rest::binary>>) do
+    {:secondary, false, rest}
+  end
+
+  defp operator(<<"<", rest::binary>>) do
+    {:primary, false, rest}
+  end
+
+  defp operator(<<"=", rest::binary>>) do
+    {:identical, false, rest}
+  end
+
+  defp operator(_text) do
+    :error
+  end
 
   defp skip_codepoint(text) do
     case String.next_codepoint(text) do

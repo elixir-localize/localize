@@ -140,7 +140,7 @@ defmodule Localize.ScriptTest do
           {unicode_script, code, result}
         end
 
-      assert failures == []
+      assert [] = failures
       assert Enum.count_until(ucd, 170) >= 170
     end
 

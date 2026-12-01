@@ -443,8 +443,13 @@ defmodule Localize.Validity.U do
   end
 
   # An `rg` value holds a region as its atom, which encodes with `zzzz`.
-  defp rg_value({:region, region}), do: region
-  defp rg_value({:subdivision, subdivision}), do: subdivision
+  defp rg_value({:region, region}) do
+    region
+  end
+
+  defp rg_value({:subdivision, subdivision}) do
+    subdivision
+  end
 
   # An `sd` value is always a subdivision id; a region's is the region and
   # `zzzz`, which the validity data holds.

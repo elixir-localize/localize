@@ -1,4 +1,4 @@
-# ICU Divergences
+# ICU divergences
 
 Localize is tested against conformance data that Unicode generates by running **ICU**. Most of the time the two agree and a mismatch means Localize has a defect. Sometimes they do not agree, because ICU is an implementation with its own API surface and defaults, not the specification itself. This guide records where Localize deliberately differs from ICU, why, and how each case can be checked.
 
@@ -15,8 +15,11 @@ This is not a claim that ICU is wrong. In several cases below ICU's output is ar
 Four different things can make a conformance case fail, and only the first is a divergence:
 
 * **Divergence** — CLDR's data says one thing, ICU does another, and Localize follows CLDR. Recorded, asserted, and never "fixed".
+
 * **Contract mismatch** — the fixture was generated through an ICU API whose defaults differ from the CLDR pattern's. Not a divergence: the test has to ask the same question ICU was asked.
+
 * **Upstream fixture issue** — the conformance file itself disagrees with CLDR's own data.
+
 * **Defect** — Localize is wrong. Fix it.
 
 The distinction matters because they are easy to confuse, and mislabelling a defect as a divergence hides a bug behind a comment. Before recording anything as a divergence, read the locale's data and confirm that Localize is rendering what CLDR ships.

@@ -66,9 +66,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Locale.cldr_locale_id_from/1` — the earlier name of `matched_locale_id_from/1`, to which it delegates; removed in 2.0.
 
-* `Localize.Locale.locale_id_from/4` — resolve the locale with `Localize.validate_locale/1` or `Localize.LanguageTag.new/1` and use its subtags.
+* `Localize.Locale.locale_id_from/4` — resolve the locale with `Localize.validate_locale/1` or `Localize.LanguageTag.new/1` and use its subtags; removed in 2.0.
 
-* `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is.
+* `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is; removed in 2.0.
 
 ### Fixed
 
@@ -143,8 +143,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * The date and time parsers key their caches by the validated locale, its hour cycle and its numbering system, so a caller's spellings of a locale share one entry and locales that do not validate no longer grow them; an invalid locale is an `InvalidLocaleError`.
 
 * Flexible day periods (`B`) follow a locale's own CLDR rules where it has them: `es-CO` formats 03:00 as "de la mañana", not Spanish's "de la madrugada", and `hi-Latn` takes its own.
-
-* A `LANG` value with a modifier, such as `de_DE@euro`, gives its locale rather than being ignored; its codeset and modifier are dropped.
 
 * `Localize.available_locale_id?/1`, `Localize.put_supported_locales/1` and `fallback_chain/2`'s `:supported` resolve a locale as a tag, so `"en_GB"` and `:en_GB` are `:"en-GB"`. `put_supported_locales/1` refuses an entry that names no CLDR locale.
 

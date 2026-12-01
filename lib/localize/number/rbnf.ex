@@ -578,7 +578,9 @@ defmodule Localize.Number.Rbnf do
   defp extract_rules(%{"rules" => rules}) when is_list(rules), do: rules
   defp extract_rules(rule_set) when is_map(rule_set), do: Map.get(rule_set, :rules, [])
 
-  defp matched_locale_id_from(locale), do: Localize.Locale.matched_locale_id_from(locale)
+  defp matched_locale_id_from(locale) do
+    Localize.Locale.matched_locale_id_from(locale)
+  end
 
   defp to_string_key(key) when is_atom(key), do: Atom.to_string(key)
   defp to_string_key(key) when is_binary(key), do: key

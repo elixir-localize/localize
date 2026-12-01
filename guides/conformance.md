@@ -1,4 +1,4 @@
-# TR35 Conformance
+# TR35 conformance
 
 This document maps the features defined in [Unicode Technical Standard #35 (LDML)](https://www.unicode.org/reports/tr35/) version 49 against the implementation status of the Localize library.
 
@@ -11,7 +11,9 @@ Two areas are explicitly out of scope:
 ## Legend
 
 * **Implemented** — feature is present and tested.
+
 * **Partial** — core functionality exists but some sub-features are missing.
+
 * **Not implemented** — feature is absent.
 
 ---
@@ -518,41 +520,65 @@ The MessageFormat working group conformance suite — including the WG `:test:fu
 
 ### Implemented (core functionality present and tested)
 
-* Language tag parsing and validation (BCP 47 / RFC 5646)
-* Locale management (get/put/default/with_locale)
-* Likely subtags and locale matching
-* Number formatting (decimal, percent, currency, accounting, compact, scientific, RBNF)
-* Number parsing
-* Date, time, and datetime formatting
-* Date, time, datetime and interval parsing
-* Interval formatting
-* Relative date/time formatting
-* Unit formatting, conversion, and preferences (also include basic math functions)
-* List formatting
-* Currency data and validation
-* Territory data and display names
-* Language display names
-* Locale display names
-* Plural rules (cardinal, ordinal, ranges)
-* Collation with locale tailoring (106 languages)
-* MessageFormat 2 parsing and interpretation
-* Quotation marks and ellipsis formatting
-* Context-dependent capitalization
-* Character order (LTR/RTL) by locale
+* Language tag parsing and validation (BCP 47 / RFC 5646).
+
+* Locale management (get/put/default/with_locale).
+
+* Likely subtags and locale matching.
+
+* Number formatting (decimal, percent, currency, accounting, compact, scientific, RBNF).
+
+* Number parsing.
+
+* Date, time, and datetime formatting.
+
+* Date, time, datetime and interval parsing.
+
+* Interval formatting.
+
+* Relative date/time formatting.
+
+* Unit formatting, conversion, and preferences (also include basic math functions).
+
+* List formatting.
+
+* Currency data and validation.
+
+* Territory data and display names.
+
+* Language display names.
+
+* Locale display names.
+
+* Plural rules (cardinal, ordinal, ranges).
+
+* Collation with locale tailoring (106 languages).
+
+* MessageFormat 2 parsing and interpretation.
+
+* Quotation marks and ellipsis formatting.
+
+* Context-dependent capitalization.
+
+* Character order (LTR/RTL) by locale.
 
 ### Separate libraries
 
-* General character transforms/transliteration — [unicode_transform](https://github.com/elixir-unicode/unicode_transform)
-* Text segmentation (grapheme/word/sentence/line) — [unicode_string](https://github.com/elixir-unicode/unicode_string)
+* General character transforms/transliteration — [unicode_transform](https://github.com/elixir-unicode/unicode_transform).
+
+* Text segmentation (grapheme/word/sentence/line) — [unicode_string](https://github.com/elixir-unicode/unicode_string).
 
 ### Not implemented
 
-* Collation alphabetic index (UI bucketing)
-* Coordinate unit formatting (N/S/E/W)
-* Coverage level assessment
+* Collation alphabetic index (UI bucketing).
+
+* Coordinate unit formatting (N/S/E/W).
+
+* Coverage level assessment.
 
 ### Not in scope for Localize
 
-* Emoji/character annotations and labels
-* Keyboards
+* Emoji/character annotations and labels.
+
+* Keyboards.
 

@@ -1,4 +1,4 @@
-# Interval and Duration Formatting
+# Interval and duration formatting
 
 This guide covers two related but distinct concepts in Localize:
 

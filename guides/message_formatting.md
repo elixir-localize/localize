@@ -1,4 +1,4 @@
-# MessageFormat 2 Guide
+# MessageFormat 2 guide
 
 This guide explains how to use `Localize.Message` for formatting messages using [Unicode MessageFormat 2](https://unicode.org/reports/tr35/tr35-messageFormat.html) (MF2) syntax. MF2 is the successor to the legacy ICU Message Format and provides a clearer, more extensible syntax with explicit declarations, a function registry, pattern matching, and markup support.
 
@@ -29,7 +29,7 @@ Every MF2 message is either a **simple message** or a **complex message**.
 
 A simple message is plain text with optional placeholders. It cannot start with `.` or `{{`.
 
-```
+```text
 Hello, world!
 Hello, {$name}!
 Today is {$date :date length=long}.
@@ -41,12 +41,12 @@ Simple messages are the most common form. Text is literal; placeholders are encl
 
 A complex message starts with declarations (`.input`, `.local`) or a body keyword (`.match`, `{{`). The output pattern is always wrapped in `{{ }}` (a quoted pattern) or defined by `.match` variants.
 
-```
+```text
 .input {$name :string}
 {{Hello, {$name}!}}
 ```
 
-```
+```text
 .input {$count :number}
 .local $greeting = {|Welcome|}
 .match $count
@@ -56,7 +56,7 @@ A complex message starts with declarations (`.input`, `.local`) or a body keywor
 
 Complex messages are particularly useful when multiple selectors are combined. The structure makes it clear to translators what combinations exist:
 
-```
+```text
 .input {$pronoun :string}
 .input {$count :number}
 .match $pronoun $count
@@ -90,7 +90,7 @@ iex> Localize.Message.format("Hello, {$name}!", name: "World")
 
 Quoted literals are enclosed in `| |` and can contain any text. Use `\\` to escape `\` and `\|` to escape `|` within quoted literals.
 
-```
+```text
 {|Hello, world!|}
 {|special chars: \| and \\|}
 ```
@@ -99,7 +99,7 @@ Quoted literals are enclosed in `| |` and can contain any text. Use `\\` to esca
 
 Number literals follow the pattern `[-] digits [. digits] [e [+-] digits]`:
 
-```
+```text
 {42}
 {3.14}
 {1.5e3}
@@ -109,7 +109,7 @@ Number literals follow the pattern `[-] digits [. digits] [e [+-] digits]`:
 
 An expression is enclosed in `{ }` and consists of an optional operand, an optional function annotation, and optional attributes.
 
-```
+```text
 {$variable}                           Variable reference
 {$count :number}                      Variable with function
 {|literal text| :string}              Literal with function
@@ -139,7 +139,7 @@ iex> Localize.Message.format("{$flag :string}", %{"flag" => true})
 
 Locale-aware number formatting.
 
-```
+```text
 {$count :number}
 {$price :number minimumFractionDigits=2}
 {$total :number minimumFractionDigits=1 maximumFractionDigits=4}
@@ -187,7 +187,7 @@ iex> Localize.Message.format("{$ratio :percent}", %{"ratio" => 0.85})
 
 Formats a number as a currency amount.
 
-```
+```text
 {$amount :currency currency=USD}
 {$amount :currency currency=EUR currencyDisplay=narrowSymbol}
 {$amount :currency currency=USD currencySign=accounting}
@@ -203,7 +203,7 @@ Formats a number as a currency amount.
 
 Formats a number with a measurement unit.
 
-```
+```text
 {$distance :unit unit=kilometer}
 {$weight :unit unit=kilogram unitDisplay=short}
 {$temp :unit unit=fahrenheit unitDisplay=narrow}
@@ -216,7 +216,7 @@ Formats a number with a measurement unit.
 
 When the bound value is a `Localize.Unit` struct, the unit and value are derived automatically:
 
-```
+```text
 {$distance :unit}
 ```
 
@@ -317,7 +317,7 @@ Declarations appear at the start of a complex message, before the body.
 
 Declares an external variable and optionally applies a function to it:
 
-```
+```text
 .input {$count :number}
 ```
 
@@ -327,7 +327,7 @@ This declares that `$count` is expected as input and should be formatted using `
 
 Binds a new local variable to an expression:
 
-```
+```text
 .local $greeting = {|Welcome|}
 .local $doubled = {$count :number minimumFractionDigits=2}
 ```
@@ -402,7 +402,7 @@ The category is that of the number as the function displays it, so formatting op
 
 MF2 supports markup elements for structured output. Markup is typically used to wrap regions of text that should become HTML elements, function components, or other host-format structures at render time.
 
-```
+```text
 {#link}click here{/link}
 {#img src=|photo.jpg| /}
 {#button type=|submit|}Click me{/button}

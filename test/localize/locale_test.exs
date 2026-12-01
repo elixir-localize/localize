@@ -26,7 +26,7 @@ defmodule Localize.LocaleTest do
       # (which would include extensions, script, etc. and not match any
       # ETF file name).
       {:ok, raw} = Localize.LanguageTag.parse("en-Latn-AU-u-ca-gregory")
-      assert raw.matched_locale_id == nil
+      assert is_nil(raw.matched_locale_id)
       assert Localize.Locale.matched_locale_id_from(raw) == {:ok, :"en-AU"}
     end
 

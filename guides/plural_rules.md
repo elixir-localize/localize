@@ -1,4 +1,4 @@
-# Plural Rules Guide
+# Plural rules guide
 
 This guide explains how to use `Localize.Number.PluralRule` and its `Localize.Number.PluralRule.Cardinal` and `Localize.Number.PluralRule.Ordinal` modules to classify numbers into CLDR plural categories, and how plural selection works inside MessageFormat 2 messages.
 

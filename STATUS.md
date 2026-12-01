@@ -1,6 +1,6 @@
 # Status
 
-**Status:** active, 2026-11-29
+**Status:** active, 2026-12-02
 
 **Next release:** 1.12.0
 

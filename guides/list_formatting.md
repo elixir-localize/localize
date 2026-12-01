@@ -1,4 +1,4 @@
-# List Formatting Guide
+# List formatting guide
 
 This guide explains how to use `Localize.List` to join lists of items into locale-aware strings using CLDR list patterns.
 

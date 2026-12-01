@@ -571,7 +571,7 @@ defmodule Localize.LanguageTagTest do
     test "converts the legacy POSIX variant to -u-va-posix" do
       for locale <- ["en-US-POSIX", "en_US_POSIX", "en-us-posix"] do
         {:ok, tag} = LanguageTag.new(locale)
-        assert tag.language_variants == []
+        assert [] = tag.language_variants
         assert tag.locale.va == :posix
         assert tag.canonical_locale_id == "en-US-u-va-posix"
       end
@@ -580,7 +580,7 @@ defmodule Localize.LanguageTagTest do
     test "keeps the other keywords beside a converted POSIX variant" do
       for locale <- ["en-US-POSIX-u-kn-true", "en-US-POSIX-u-kn-va-posix"] do
         {:ok, tag} = LanguageTag.new(locale)
-        assert tag.language_variants == []
+        assert [] = tag.language_variants
         assert tag.locale.va == :posix
         assert tag.locale.kn == :yes
       end
@@ -638,7 +638,7 @@ defmodule Localize.LanguageTagTest do
       assert tag.extensions == %{}
       assert tag.private_use == []
       assert tag.canonical_locale_id == nil
-      assert tag.matched_locale_id == nil
+      assert is_nil(tag.matched_locale_id)
     end
 
     test "requested_locale_id preserves original input" do

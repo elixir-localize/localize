@@ -116,6 +116,42 @@ defmodule Localize.Number.FormatTypeSignMatrixTest do
     :roman_upper
   ]
 
+  # Results for Decimal NaN, Infinity and -Infinity. TR35, Special Values:
+  # NaN is the locale's NaN symbol with no prefix or suffix; infinity is the
+  # infinity symbol with the positive or negative prefix and suffix. An RBNF
+  # rule set writes its `NaN:` and `Inf:` rules, and -∞ through its `-x:`
+  # rule; without them, the locale's symbols (as ICU). Compact formats have
+  # no magnitude to compact (as ICU and ECMA-402).
+  @non_finite [
+    {:standard, [], ["NaN", "∞", "-∞"]},
+    {:percent, [], ["NaN", "∞%", "-∞%"]},
+    {:scientific, [], ["NaN", "∞", "-∞"]},
+    {:engineering, [], ["NaN", "∞", "-∞"]},
+    {:decimal_short, [], ["NaN", "∞", "-∞"]},
+    {:decimal_long, [], ["NaN", "∞", "-∞"]},
+    {:short, [], ["NaN", "∞", "-∞"]},
+    {:long, [], ["NaN", "∞", "-∞"]},
+    {:currency, @currency, ["NaN", "$∞", "-$∞"]},
+    {:accounting, @currency, ["NaN", "$∞", "($∞)"]},
+    {:currency_no_symbol, @currency, ["NaN", "∞", "-∞"]},
+    {:accounting_no_symbol, @currency, ["NaN", "∞", "(∞)"]},
+    {:currency_alpha_next_to_number, @currency, ["NaN", "$\u00A0∞", "-$\u00A0∞"]},
+    {:accounting_alpha_next_to_number, @currency, ["NaN", "$\u00A0∞", "($\u00A0∞)"]},
+    {:currency_short, @currency, ["NaN", "$∞", "-$∞"]},
+    # The unit pattern "{0} US dollars" is not the number pattern's affix.
+    {:currency_long, @currency, ["NaN US dollars", "∞ US dollars", "-∞ US dollars"]},
+    {:spellout, [], ["not a number", "infinity", "minus infinity"]},
+    {:spellout_numbering, [], ["not a number", "infinity", "minus infinity"]},
+    {:spellout_cardinal, [], ["not a number", "infinite", "minus infinite"]},
+    {:spellout_cardinal_verbose, [], ["not a number", "infinite", "minus infinite"]},
+    {:spellout_ordinal, [], ["NaN", "infinitieth", "minus infinitieth"]},
+    {:spellout_numbering_year, [], ["NaN", "∞", "minus ∞"]},
+    {:ordinal, [], ["NaN", "∞", "\u2212∞"]},
+    {:digits_ordinal, [], ["NaN", "∞", "\u2212∞"]},
+    {:roman_upper, [], ["NaN", "∞", "\u2212∞"]},
+    {"#,##0.00", [], ["NaN", "∞", "-∞"]}
+  ]
+
   defp format(value, format, extra, locale \\ :en) do
     Localize.Number.to_string(value, [locale: locale, format: format] ++ extra)
   end
@@ -166,42 +202,6 @@ defmodule Localize.Number.FormatTypeSignMatrixTest do
       end
     end
   end
-
-  # Results for Decimal NaN, Infinity and -Infinity. TR35, Special Values:
-  # NaN is the locale's NaN symbol with no prefix or suffix; infinity is the
-  # infinity symbol with the positive or negative prefix and suffix. An RBNF
-  # rule set writes its `NaN:` and `Inf:` rules, and -∞ through its `-x:`
-  # rule; without them, the locale's symbols (as ICU). Compact formats have
-  # no magnitude to compact (as ICU and ECMA-402).
-  @non_finite [
-    {:standard, [], ["NaN", "∞", "-∞"]},
-    {:percent, [], ["NaN", "∞%", "-∞%"]},
-    {:scientific, [], ["NaN", "∞", "-∞"]},
-    {:engineering, [], ["NaN", "∞", "-∞"]},
-    {:decimal_short, [], ["NaN", "∞", "-∞"]},
-    {:decimal_long, [], ["NaN", "∞", "-∞"]},
-    {:short, [], ["NaN", "∞", "-∞"]},
-    {:long, [], ["NaN", "∞", "-∞"]},
-    {:currency, @currency, ["NaN", "$∞", "-$∞"]},
-    {:accounting, @currency, ["NaN", "$∞", "($∞)"]},
-    {:currency_no_symbol, @currency, ["NaN", "∞", "-∞"]},
-    {:accounting_no_symbol, @currency, ["NaN", "∞", "(∞)"]},
-    {:currency_alpha_next_to_number, @currency, ["NaN", "$\u00A0∞", "-$\u00A0∞"]},
-    {:accounting_alpha_next_to_number, @currency, ["NaN", "$\u00A0∞", "($\u00A0∞)"]},
-    {:currency_short, @currency, ["NaN", "$∞", "-$∞"]},
-    # The unit pattern "{0} US dollars" is not the number pattern's affix.
-    {:currency_long, @currency, ["NaN US dollars", "∞ US dollars", "-∞ US dollars"]},
-    {:spellout, [], ["not a number", "infinity", "minus infinity"]},
-    {:spellout_numbering, [], ["not a number", "infinity", "minus infinity"]},
-    {:spellout_cardinal, [], ["not a number", "infinite", "minus infinite"]},
-    {:spellout_cardinal_verbose, [], ["not a number", "infinite", "minus infinite"]},
-    {:spellout_ordinal, [], ["NaN", "infinitieth", "minus infinitieth"]},
-    {:spellout_numbering_year, [], ["NaN", "∞", "minus ∞"]},
-    {:ordinal, [], ["NaN", "∞", "\u2212∞"]},
-    {:digits_ordinal, [], ["NaN", "∞", "\u2212∞"]},
-    {:roman_upper, [], ["NaN", "∞", "\u2212∞"]},
-    {"#,##0.00", [], ["NaN", "∞", "-∞"]}
-  ]
 
   describe "en, NaN and infinity" do
     for {format, extra, [nan, infinity, negative_infinity]} <- @non_finite do
