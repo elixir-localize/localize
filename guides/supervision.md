@@ -1,6 +1,6 @@
 # Supervision
 
-Localize runs a small supervision tree at runtime — a data loader, the record of one-time warnings (`Localize.WarnOnce`), a locale loader (which owns the locale-validation ETS table), a cache sweeper, a format cache, the custom unit registry (`Localize.Unit.CustomRegistry`), the collation table and the inflection dictionaries. By default this tree is started automatically when the `:localize` OTP application boots, so most consumers do not need to do anything.
+Localize runs a small supervision tree at runtime — the writer of values cached in `:persistent_term` (`Localize.LiteralMemory.Writer`), a data loader, the record of one-time warnings (`Localize.WarnOnce`), a locale loader (which owns the locale-validation ETS table), a cache sweeper, a format cache, the custom unit registry (`Localize.Unit.CustomRegistry`), the collation table and the inflection dictionaries. By default this tree is started automatically when the `:localize` OTP application boots, so most consumers do not need to do anything.
 
 Some applications prefer to mount Localize under their own supervision tree — typically to control startup ordering relative to other components (a database connection pool that loads locale-specific data, a background worker that formats messages on the first tick), or to run shutdown side-effects in a particular order. This guide describes that pattern.
 

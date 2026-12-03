@@ -28,6 +28,10 @@ defmodule Localize.LiteralMemory do
   # to grow by whole pages, of at most 64 KB.
   @margin 65_536
 
+  # What `:persistent_term.get/2` returns for a key that holds nothing: no
+  # cached value is this atom.
+  @absent :"$localize_literal_memory_absent"
+
   @doc false
   # Keeps `term` under `key` in `:persistent_term`, or returns an error
   # naming `what` where the VM reports no room for it: for data a caller
@@ -45,11 +49,42 @@ defmodule Localize.LiteralMemory do
   end
 
   @doc false
-  # Keeps `term` under `key` in `:persistent_term` where the VM reports room
-  # for it, and otherwise not at all: for what is worked out again when it
-  # is not found, a parser's compiled patterns.
+  # Keeps `term` under `key` in `:persistent_term` where the key holds
+  # nothing yet and the VM reports room for it, and otherwise not at all:
+  # for what is worked out again when it is not found, a parser's compiled
+  # patterns. The write goes through `Localize.LiteralMemory.Writer`, under
+  # a lock on the key, so a key is written once and never replaced: a
+  # replace makes the VM collect garbage in every process.
   @spec cache(term(), term()) :: :ok
   def cache(key, term) do
+    if absent?(key) do
+      Localize.LiteralMemory.Writer.put_new(key, term)
+    else
+      :ok
+    end
+  end
+
+  @doc false
+  # Puts `term` under `key` where the key holds nothing and the VM reports
+  # room for it. Called by `Localize.LiteralMemory.Writer` under a lock on
+  # the key, so by one process at a time for each key.
+  @spec put_new(term(), term()) :: :ok
+  def put_new(key, term) do
+    if absent?(key) do
+      put_where_room(key, term)
+    else
+      :ok
+    end
+  end
+
+  @doc false
+  # Whether `key` holds no value in `:persistent_term`.
+  @spec absent?(term()) :: boolean()
+  def absent?(key) do
+    :persistent_term.get(key, @absent) == @absent
+  end
+
+  defp put_where_room(key, term) do
     case room_for({key, term}) do
       :ok -> :persistent_term.put(key, term)
       {:lacking, _needed, _free} -> :ok
@@ -75,8 +110,13 @@ defmodule Localize.LiteralMemory do
     end
   end
 
-  defp lacking_or_room(needed, free) when needed + @margin > free, do: {:lacking, needed, free}
-  defp lacking_or_room(_needed, _free), do: :ok
+  defp lacking_or_room(needed, free) when needed + @margin > free do
+    {:lacking, needed, free}
+  end
+
+  defp lacking_or_room(_needed, _free) do
+    :ok
+  end
 
   @doc false
   # The bytes of the literal area no carrier holds yet, as the VM reports
@@ -103,7 +143,9 @@ defmodule Localize.LiteralMemory do
 
   # A value of the VM's report, a list of pairs within lists of pairs, or
   # `nil` where it has another shape.
-  defp reported(value, []), do: value
+  defp reported(value, []) do
+    value
+  end
 
   defp reported(pairs, [key | rest]) when is_list(pairs) do
     case Enum.find(pairs, &match?({^key, _value}, &1)) do
@@ -112,13 +154,21 @@ defmodule Localize.LiteralMemory do
     end
   end
 
-  defp reported(_other, _keys), do: nil
+  defp reported(_other, _keys) do
+    nil
+  end
 
   # A term's size on the heap, in bytes, which is what `:persistent_term`
   # copies into the literal area.
   defp size(term) do
-    if Code.ensure_loaded?(:erts_debug) and function_exported?(:erts_debug, :flat_size, 1),
-      do: {:ok, :erts_debug.flat_size(term) * :erlang.system_info(:wordsize)},
-      else: :unknown
+    if flat_size_reported?() do
+      {:ok, :erts_debug.flat_size(term) * :erlang.system_info(:wordsize)}
+    else
+      :unknown
+    end
+  end
+
+  defp flat_size_reported? do
+    Code.ensure_loaded?(:erts_debug) and function_exported?(:erts_debug, :flat_size, 1)
   end
 end

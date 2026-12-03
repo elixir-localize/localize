@@ -26,7 +26,7 @@ defmodule Localize.Number.RbnfConformanceTest do
     @data_dir
     |> File.ls!()
     |> Enum.filter(&String.ends_with?(&1, ".ssv"))
-    |> Enum.map(&{Path.basename(&1, ".ssv") |> String.replace("_", "-"), &1})
+    |> Enum.map(&{Path.basename(&1, ".ssv"), &1})
     |> Enum.sort()
   end
 

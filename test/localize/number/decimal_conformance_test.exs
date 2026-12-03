@@ -97,10 +97,9 @@ defmodule Localize.Number.DecimalConformanceTest do
               {failures, diverged}
 
             options ->
-              cldr_locale = String.replace(locale, "_", "-")
               number = String.to_float(input)
 
-              case Localize.Number.to_string(number, [locale: cldr_locale] ++ options) do
+              case Localize.Number.to_string(number, [locale: locale] ++ options) do
                 {:ok, ^expected} ->
                   {failures, diverged}
 

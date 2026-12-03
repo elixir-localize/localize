@@ -17,17 +17,10 @@ defmodule Localize.LocaleDisplayNameGenerator do
       line
       |> String.split(";")
       |> Enum.map(&String.trim/1)
-      |> Enum.map(&locale_name_from_posix/1)
       |> List.insert_at(0, index)
     end)
     |> insert_locale_and_options()
     |> Enum.reverse()
-  end
-
-  defp locale_name_from_posix(nil), do: nil
-
-  defp locale_name_from_posix(name) when is_binary(name) do
-    String.replace(name, "_", "-")
   end
 
   defp insert_locale_and_options(list) do

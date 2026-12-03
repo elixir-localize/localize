@@ -14,6 +14,9 @@ defmodule Localize.Duration do
   * `new/2` — calculates the duration between two dates, times,
     or datetimes.
 
+  * `new/1` — creates a duration from calendar units such as
+    `hour: 2, minute: 30`, checking each.
+
   * `new_from_seconds/1` — creates a duration from a number of
     seconds.
 
@@ -154,33 +157,123 @@ defmodule Localize.Duration do
   end
 
   @doc """
-  Calculates the calendar duration of a `t:Date.Range.t/0`.
+  Returns a duration of the calendar units given, or of a
+  `t:Date.Range.t/0`.
 
-  Equivalent to `new(range.first, range.last)`.
+  Given units, each is checked: `:year`, `:month`, `:day`, `:hour`,
+  `:minute` and `:second` are non-negative integers, and
+  `:microsecond` is from 0 to 999,999, alone or as a `{microseconds,
+  precision}` tuple with a precision from 1 to 6. Each unit is given
+  at most once, and a unit not given is zero. Units are taken since
+  1.12.0. Given a range, it is `new(range.first, range.last)`.
 
   ### Arguments
 
-  * `range` is a `t:Date.Range.t/0` (e.g., `Date.range/2`).
+  * `units_or_range` is a keyword list or a map of the units above,
+    or a `t:Date.Range.t/0` (e.g., `Date.range/2`).
 
   ### Returns
 
   * `{:ok, duration}` where `duration` is a `t:t/0` struct.
 
-  * `{:error, exception}` if the range endpoints are incompatible.
+  * `{:error, exception}` if a unit is unknown or its value is not
+    one the unit takes, or if the range endpoints are incompatible.
 
   ### Examples
+
+      iex> {:ok, d} = Localize.Duration.new(hour: 2, minute: 30)
+      iex> {d.hour, d.minute, d.second}
+      {2, 30, 0}
+
+      iex> {:ok, d} = Localize.Duration.new(%{day: 3, microsecond: 500})
+      iex> {d.day, d.microsecond}
+      {3, {500, 6}}
+
+      iex> {:error, %Localize.InvalidValueError{}} = Localize.Duration.new(hour: -1)
 
       iex> {:ok, d} = Localize.Duration.new(Date.range(~D[2019-01-01], ~D[2019-12-31]))
       iex> d.month
       11
 
   """
-  @spec new(Date.Range.t()) :: {:ok, t()} | {:error, Exception.t() | atom()}
+  @spec new(Keyword.t() | map() | Date.Range.t()) :: {:ok, t()} | {:error, Exception.t() | atom()}
   def new(%Date.Range{first: first, last: last}) do
     new(first, last)
   end
 
-  def new(range), do: {:error, Localize.Utils.Helpers.invalid_value(range, "a Date.Range")}
+  def new(units) when is_map(units) and not is_struct(units) do
+    units
+    |> Map.to_list()
+    |> new_from_units()
+  end
+
+  def new(units) when is_list(units) do
+    new_from_units(units)
+  end
+
+  def new(units_or_range) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(
+       units_or_range,
+       "a keyword list or map of duration units, or a Date.Range"
+     )}
+  end
+
+  defp new_from_units(units) do
+    with {:ok, fields} <- duration_units(units, %{}) do
+      {:ok, struct!(__MODULE__, fields)}
+    end
+  end
+
+  defp duration_units([], fields) do
+    {:ok, fields}
+  end
+
+  defp duration_units([{unit, _value} = given | _rest], fields)
+       when is_atom(unit) and is_map_key(fields, unit) do
+    {:error, Localize.Utils.Helpers.invalid_value(given, "a duration unit given once")}
+  end
+
+  defp duration_units([{:microsecond, value} | rest], fields) do
+    with {:ok, microsecond} <- microsecond_unit(value) do
+      duration_units(rest, Map.put(fields, :microsecond, microsecond))
+    end
+  end
+
+  defp duration_units([{unit, value} | rest], fields)
+       when unit in @keys and is_integer(value) and value >= 0 do
+    duration_units(rest, Map.put(fields, unit, value))
+  end
+
+  defp duration_units([unit | _rest], _fields) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(
+       unit,
+       "a duration unit (:year, :month, :day, :hour, :minute, :second or :microsecond) with a non-negative integer value"
+     )}
+  end
+
+  # The tail of an improper list.
+  defp duration_units(tail, _fields) do
+    {:error, Localize.Utils.Helpers.invalid_value(tail, "a proper list of duration units")}
+  end
+
+  defp microsecond_unit(value) when is_integer(value) and value in 0..999_999 do
+    {:ok, {value, 6}}
+  end
+
+  defp microsecond_unit({value, precision} = microsecond)
+       when is_integer(value) and value in 0..999_999 and precision in 1..6 do
+    {:ok, microsecond}
+  end
+
+  defp microsecond_unit(value) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(
+       {:microsecond, value},
+       "microseconds from 0 to 999999, or a {microseconds, precision} tuple with a precision from 1 to 6"
+     )}
+  end
 
   @doc """
   Same as `new/2` but raises on error.

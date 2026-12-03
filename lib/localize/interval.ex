@@ -111,9 +111,9 @@ defmodule Localize.Interval do
 
   * `:locale` is a locale identifier. The default is `:en`.
 
-  * `:format` is a standard format, `:short`, `:medium`, `:long` or `:full`, a skeleton such as `:yMMMEd` or `:yMMMdHm`, or a pattern such as `"d MMM y"`. The default is `:medium`. A skeleton selects CLDR's interval format for its fields, as CLDR keys them, so it can name a format no standard format reaches. A pattern names no interval format, so both endpoints are formatted with it around the locale's interval fallback pattern. A datetime interval's skeleton is split into its date and time fields, as TR35's interval algorithm separates them: on one day the date is written once and the times as a range where CLDR has an interval format for the time fields, a skeleton of time fields alone writes only the times, and a skeleton of date fields alone formats the dates as a date interval does. CLDR has no interval format with seconds, so at a format that writes them, `:medium`, `:long` and `:full` among them, two times of one day are each written whole around the fallback pattern, as the algorithm's last step has it: "Jun 15, 2026, 10:00:00 – Jun 15, 2026, 14:30:00". A date in a calendar of weeks, such as `Calendrical.ISOWeek`, is written at a standard format in the calendar's own notation, so an interval of its dates is both dates around the fallback pattern: "2026-W25-2 – 2026-W27-1". A skeleton's month is such a date's week and its day the weekday, which no interval format is keyed by, so its interval is both dates in full too: "Tue, week 25 of 2026 – Mon, week 26 of 2026".
+  * `:format` is a standard format, `:short`, `:medium`, `:long` or `:full`, a skeleton such as `:yMMMEd` or `:yMMMdHm`, given as an atom or as text (`{:skeleton, "yMMMEd"}`, which makes no atom), or a pattern such as `"d MMM y"`. The default is `:medium`. A skeleton selects CLDR's interval format for its fields, as CLDR keys them, so it can name a format no standard format reaches. A pattern names no interval format, so both endpoints are formatted with it around the locale's interval fallback pattern. A datetime interval's skeleton is split into its date and time fields, as TR35's interval algorithm separates them: on one day the date is written once and the times as a range where CLDR has an interval format for the time fields, a skeleton of time fields alone writes only the times, and a skeleton of date fields alone formats the dates as a date interval does. CLDR has no interval format with seconds, so at a format that writes them, `:medium`, `:long` and `:full` among them, two times of one day are each written whole around the fallback pattern, as the algorithm's last step has it: "Jun 15, 2026, 10:00:00 – Jun 15, 2026, 14:30:00". A date in a calendar of weeks, such as `Calendrical.ISOWeek`, is written at a standard format in the calendar's own notation, so an interval of its dates is both dates around the fallback pattern: "2026-W25-2 – 2026-W27-1". A skeleton's month is such a date's week and its day the weekday, which no interval format is keyed by, so its interval is both dates in full too: "Tue, week 25 of 2026 – Mon, week 26 of 2026".
 
-  * `:date_format` and `:time_format` choose the date and the time half of a datetime interval separately, each a standard format, a skeleton or a pattern. `:date_format` is a date interval's format too, and `:time_format` a time interval's.
+  * `:date_format` and `:time_format` choose the date and the time half of a datetime interval separately, each a standard format, a skeleton (an atom or `{:skeleton, text}`) or a pattern. `:date_format` is a date interval's format too, and `:time_format` a time interval's.
 
   * `:fields` selects *which* date fields a date interval shows with a standard `:format`: `:date` (the whole date, the default), `:month`, `:month_and_day`, or `:year_and_month`. See `known_fields/0`.
 
@@ -292,11 +292,56 @@ defmodule Localize.Interval do
     else
       with :ok <- Localize.Calendar.validate_value(from),
            :ok <- Localize.Calendar.validate_value(to),
+           :ok <- validate_string_skeletons(options),
            {:ok, from} <- convert_to_locale_calendar(from, options),
            {:ok, to} <- convert_to_locale_calendar(to, options) do
         format_endpoints(from, to, options, output)
       end
     end
+  end
+
+  # A skeleton given as text, `{:skeleton, "yMMMd"}`, in `:format`,
+  # `:date_format` or `:time_format` is checked as `Localize.Date.to_string/2`
+  # checks one: date and time symbols only, with no atom made from it.
+  defp validate_string_skeletons(options) when is_keyword_list(options) do
+    options
+    |> Keyword.take([:format, :date_format, :time_format])
+    |> Enum.find_value(:ok, &invalid_string_skeleton/1)
+  end
+
+  defp validate_string_skeletons(_options) do
+    :ok
+  end
+
+  defp invalid_string_skeleton({_option, {:skeleton, text}}) do
+    case Localize.DateTime.Format.Match.string_skeleton(text) do
+      {:ok, _text} -> nil
+      {:error, _exception} = error -> error
+    end
+  end
+
+  defp invalid_string_skeleton(_option) do
+    nil
+  end
+
+  # The text of a format: a skeleton given as text, a skeleton atom or a
+  # pattern.
+  defp format_text({:skeleton, text}) do
+    text
+  end
+
+  defp format_text(format) do
+    Kernel.to_string(format)
+  end
+
+  # The key of an interval item named by a skeleton given as text, found by
+  # comparing text, so no atom is made from it.
+  defp interval_key(interval_formats, text) do
+    Enum.find_value(Map.keys(interval_formats), :error, fn key ->
+      if is_atom(key) and Atom.to_string(key) == text do
+        {:ok, key}
+      end
+    end)
   end
 
   # The locale's `-u-ca-` names the calendar its dates are written in, so a
@@ -805,15 +850,34 @@ defmodule Localize.Interval do
   # resolved to a `-u-hc-` override's hour symbol or, without one, to the
   # locale's preferred hour cycle.
   defp time_interval_key(formats, format_key, locale, locale_id, calendar) do
-    if Map.has_key?(formats, format_key) do
-      format_key
-    else
-      requested = Localize.Time.hour_cycle_skeleton(format_key, locale)
+    case named_interval_key(formats, format_key) do
+      {:ok, key} -> key
+      :error -> closest_time_interval_key(format_key, locale, locale_id, calendar)
+    end
+  end
 
-      case Localize.DateTime.Format.Match.best_interval_match(requested, locale_id, calendar) do
-        {:ok, matched_key} -> matched_key
-        _no_match -> format_key
-      end
+  # The item a skeleton names: an atom by key, and text by comparing text.
+  defp named_interval_key(formats, {:skeleton, text}) do
+    interval_key(formats, text)
+  end
+
+  defp named_interval_key(formats, format_key) do
+    if Map.has_key?(formats, format_key) do
+      {:ok, format_key}
+    else
+      :error
+    end
+  end
+
+  defp closest_time_interval_key(format_key, locale, locale_id, calendar) do
+    requested =
+      format_key
+      |> Localize.Time.hour_cycle_skeleton(locale)
+      |> format_text()
+
+    case Localize.DateTime.Format.Match.best_interval_match(requested, locale_id, calendar) do
+      {:ok, matched_key} -> matched_key
+      _no_match -> format_key
     end
   end
 
@@ -984,12 +1048,27 @@ defmodule Localize.Interval do
 
   # `skeleton` is the skeleton the fields of `format` are written with
   # (`datetime_fields/2`).
+  defp split_format({:skeleton, text} = format, skeleton, locale_id, calendar, options)
+       when is_binary(text) do
+    split_skeleton(format, skeleton, locale_id, calendar, options)
+  end
+
   defp split_format(format, skeleton, locale_id, calendar, options)
        when is_atom(format) and not is_nil(format) and
               format not in [:short, :medium, :long, :full] do
+    split_skeleton(format, skeleton, locale_id, calendar, options)
+  end
+
+  defp split_format(format, _skeleton, _locale_id, _calendar, _options) do
+    {:ok, {format, format, nil}}
+  end
+
+  # A skeleton atom or a skeleton given as text, `{:skeleton, text}`, split
+  # into its date half and its time half.
+  defp split_skeleton(format, skeleton, locale_id, calendar, options) do
     alias Localize.DateTime.Format.Match
 
-    case Match.separate_date_and_time(skeleton) do
+    case Match.separate_date_and_time(format_text(skeleton)) do
       {date_part, time_part} ->
         with {:ok, date_pattern} <- half_pattern(date_part, format, locale_id, calendar, options),
              {:ok, time_pattern} <- half_pattern(time_part, format, locale_id, calendar, options) do
@@ -998,15 +1077,12 @@ defmodule Localize.Interval do
 
       nil ->
         cond do
-          Match.only_fields?(format, :time) -> {:ok, {:none, format, nil}}
-          Match.only_fields?(format, :date) -> {:ok, {:date_only, format}}
+          Match.only_fields?(format_text(format), :time) -> {:ok, {:none, format, nil}}
+          Match.only_fields?(format_text(format), :date) -> {:ok, {:date_only, format}}
           true -> {:ok, {format, format, nil}}
         end
     end
   end
-
-  defp split_format(format, _skeleton, _locale_id, _calendar, _options),
-    do: {:ok, {format, format, nil}}
 
   # A half of a skeleton as a pattern, its widths the ones requested, as
   # `Localize.DateTime.to_string/2` resolves the halves of a skeleton.
@@ -1094,8 +1170,10 @@ defmodule Localize.Interval do
        when is_atom(format) or is_binary(format),
        do: {:ok, format}
 
-  defp format_skeleton(:time, {:skeleton, _time_half} = format, _value, _options),
-    do: {:ok, format}
+  defp format_skeleton(_type, {:skeleton, text} = format, _value, _options)
+       when is_binary(text) do
+    {:ok, format}
+  end
 
   defp format_skeleton(_type, _format, _value, _options), do: {:ok, nil}
 
@@ -1164,7 +1242,7 @@ defmodule Localize.Interval do
 
     requested =
       time_skeleton
-      |> Kernel.to_string()
+      |> format_text()
       |> String.replace("a", "")
 
     with {:ok, matched_key} <-
@@ -1414,7 +1492,7 @@ defmodule Localize.Interval do
   # The characters of a skeleton or a pattern outside its quoted text.
   defp format_letters(format) do
     format
-    |> Kernel.to_string()
+    |> format_text()
     |> then(&Regex.replace(~r/'[^']*'/, &1, ""))
     |> String.graphemes()
   end
@@ -1445,7 +1523,13 @@ defmodule Localize.Interval do
   end
 
   defp hour_key(skeleton) do
-    if skeleton |> Kernel.to_string() |> String.contains?(["H", "k"]), do: :H, else: :h
+    text = format_text(skeleton)
+
+    if String.contains?(text, ["H", "k"]) do
+      :H
+    else
+      :h
+    end
   end
 
   # The item's pattern for `key`, adjusted to the requested widths and split
@@ -1533,6 +1617,22 @@ defmodule Localize.Interval do
   defp resolve_time_style(format, _time, _locale, _options) when is_atom(format),
     do: {:ok, format}
 
+  # A skeleton given as text is taken as a skeleton atom is, carried as
+  # `{:skeleton, text}`.
+  defp resolve_time_style({:skeleton, text} = skeleton, _time, _locale, _options)
+       when is_binary(text) do
+    {:ok, skeleton}
+  end
+
+  defp resolve_time_style(format, _time, _locale, _options) do
+    {:error,
+     Localize.DateTimeIntervalFormatError.exception(
+       reason: :unknown_fields,
+       fields: :time,
+       format: format
+     )}
+  end
+
   # A time without one of its fields has no standard pattern, and is written
   # alone in the format of the fields it holds, so its interval takes the
   # hour and minute of the locale's hour cycle: a `-u-hc-` override's, or
@@ -1555,6 +1655,7 @@ defmodule Localize.Interval do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
     with :ok <- Localize.Calendar.validate_value(value),
+         :ok <- validate_string_skeletons(options),
          {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, value),
          {:ok, pattern} <- get_fallback_pattern(formats),
@@ -1919,6 +2020,23 @@ defmodule Localize.Interval do
     end
   end
 
+  # A skeleton given as text names the item it spells, found by its text,
+  # and is otherwise matched as a skeleton atom is. The text is carried as
+  # `{:skeleton, text}`, which the date, time and date-time formatters take,
+  # so no atom is made from it.
+  defp resolve_fields(:date, {:skeleton, text} = skeleton, locale_id, calendar) do
+    with {:ok, interval_formats} <-
+           Localize.DateTime.Format.interval_formats(locale_id, calendar) do
+      case interval_key(interval_formats, text) do
+        {:ok, key} ->
+          {:ok, key}
+
+        :error ->
+          skeleton_or_fallback_style(skeleton, interval_formats, skeleton, {locale_id, calendar})
+      end
+    end
+  end
+
   # A pattern names no interval item, so both dates are formatted with it
   # around the fallback pattern, or one when they differ in no field it shows,
   # as a time interval's pattern is.
@@ -1961,7 +2079,11 @@ defmodule Localize.Interval do
     if Map.has_key?(interval_formats, skeleton) do
       {:ok, skeleton}
     else
-      case Localize.DateTime.Format.Match.best_interval_match(skeleton, locale_id, calendar) do
+      case Localize.DateTime.Format.Match.best_interval_match(
+             format_text(skeleton),
+             locale_id,
+             calendar
+           ) do
         {:ok, matched_skeleton} -> {:ok, {matched_skeleton, skeleton}}
         :error -> {:ok, {:fallback_style, format}}
       end
@@ -1978,7 +2100,9 @@ defmodule Localize.Interval do
 
   defp adjust_interval_widths(pattern, requested_skeleton, format_key) do
     {:ok, skeleton_tokens} =
-      Localize.DateTime.Format.Match.tokenize_skeleton(requested_skeleton)
+      requested_skeleton
+      |> format_text()
+      |> Localize.DateTime.Format.Match.tokenize_skeleton()
 
     Localize.DateTime.Format.Match.adjust_field_lengths(pattern, skeleton_tokens, format_key)
   end

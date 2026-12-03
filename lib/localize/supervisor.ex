@@ -3,14 +3,14 @@ defmodule Localize.Supervisor do
   The `:localize` runtime supervisor.
 
   Owns the small set of processes the library needs at runtime — the
-  data loader, the locale loader (which owns the locale-validation
-  ETS table), the cache sweeper, the format cache, the collation
-  ICU table, the custom unit registry (`Localize.Unit.CustomRegistry`),
-  the inflection dictionaries and the record of one-time warnings
-  (`Localize.WarnOnce`) — and runs the one-time
-  post-start work that interns
-  every supplemental atom and resolves the configured
-  `:supported_locales`.
+  writer of values cached in `:persistent_term`
+  (`Localize.LiteralMemory.Writer`), the data loader, the locale loader
+  (which owns the locale-validation ETS table), the cache sweeper, the
+  format cache, the collation ICU table, the custom unit registry
+  (`Localize.Unit.CustomRegistry`), the inflection dictionaries and the
+  record of one-time warnings (`Localize.WarnOnce`) — and runs the
+  one-time post-start work that interns every supplemental atom and
+  resolves the configured `:supported_locales`.
 
   By default this supervisor is started automatically when the
   `:localize` OTP application boots, so callers do not need to start
@@ -26,7 +26,7 @@ defmodule Localize.Supervisor do
       # mix.exs
       def deps do
         [
-          {:localize, "~> 0.33", runtime: false}
+          {:localize, "~> 1.12", runtime: false}
         ]
       end
 
@@ -109,6 +109,9 @@ defmodule Localize.Supervisor do
   @spec start_link(keyword()) :: Supervisor.on_start()
   def start_link(options \\ []) when is_list(options) do
     children = [
+      # Writes every value cached in `:persistent_term` while Localize
+      # serves calls, once a key; first, since any child may cache.
+      Localize.LiteralMemory.Writer,
       Localize.DataLoader,
       # Owns the record of one-time warnings, which any child may log.
       Localize.WarnOnce,

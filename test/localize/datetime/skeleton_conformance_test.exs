@@ -117,11 +117,14 @@ defmodule Localize.DateTime.SkeletonConformanceTest do
   # the whole year's format, `y`, and writes "2024".
   @two_digit_year %{"yyyy" => ~w(en-US)}
 
+  # Keyed by the canonical tag of each validated locale, as the fixture's
+  # POSIX names are compared with them, never by their text.
   @deviations for group <- [@hour_width, @capital_j, @locale_time_data, @two_digit_year],
                   {skeleton, locales} <- group,
                   locale <- locales,
+                  {:ok, tag} = Localize.validate_locale(locale),
                   into: %{},
-                  do: {{locale, skeleton}, true}
+                  do: {{tag.canonical_locale_id, skeleton}, true}
 
   for file <- @files, do: @external_resource(Path.join(@data_dir, file))
 
@@ -139,7 +142,7 @@ defmodule Localize.DateTime.SkeletonConformanceTest do
 
       cases =
         for [locale, "gregorian", skeleton, pattern] <- rows,
-            do: {String.replace(locale, "_", "-"), skeleton, pattern}
+            do: {locale, skeleton, pattern}
 
       {file, cases}
     end
@@ -179,7 +182,7 @@ defmodule Localize.DateTime.SkeletonConformanceTest do
 
       {deviating, expected} =
         Enum.split_with(cases, fn {locale, skeleton, _pattern} ->
-          Map.has_key?(@deviations, {locale, skeleton})
+          Map.has_key?(@deviations, {canonical_locale_id(locale), skeleton})
         end)
 
       unresolved = for cldr_case <- cases, not resolves?(cldr_case), uniq: true, do: cldr_case
@@ -212,5 +215,10 @@ defmodule Localize.DateTime.SkeletonConformanceTest do
       end)
 
     "#{length(disagreeing)} cases disagree with CLDR:\n#{shown}"
+  end
+
+  defp canonical_locale_id(locale) do
+    {:ok, tag} = Localize.validate_locale(locale)
+    tag.canonical_locale_id
   end
 end

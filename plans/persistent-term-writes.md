@@ -1,8 +1,8 @@
 # Runtime `:persistent_term` writes
 
-**Status:** in progress, 2026-11-29
+**Status:** in progress, 2026-12-02
 
-Rule 14 of the house standards says no code writes `:persistent_term` while it serves calls: no lazy caches, no tables that grow, no configuration mirrors refreshed when they change. Localize writes it at runtime in about forty places. This document lists every `put` and `erase` in `lib/` as of `d5e2111f`, what each costs as measured on Elixir 1.20.5 and OTP 29.1.2, three defects the audit found, and the options. No code has been changed.
+Rule 14 of the house standards says no code writes `:persistent_term` while it serves calls: no lazy caches, no tables that grow, no configuration mirrors refreshed when they change. Localize writes it at runtime in about forty places. This document lists every `put` and `erase` in `lib/` as of `d5e2111f`, what each costs as measured on Elixir 1.20.5 and OTP 29.1.2, three defects the audit found, and the options. The tasks below record what has changed since.
 
 ## What a write costs
 
@@ -168,6 +168,8 @@ Recommended: 1, with 2 for applications that configure `:supported_locales`, aft
 
 * [x] **Compute the constant tables at start** — `after_start/0` calls `warm/0` in each module that keeps one (supplemental and validity files, language-tag, locale-chain and inheritance tables, the distance trie, lexicon, parser, unit, currency and Unicode tables, the default locale, the hash manifests), and `Localize.Collation.Table` builds the variable ranges and reorder blocks when it loads. Start grows from about 90 ms to about 340 ms. A broad workload then writes no constant table; the CA trust option stays with the first download, since resolving it at start would stop an application on a host with no certificate store. 2026-11-29.
 
-* [ ] **Decide the per-locale data question** — option 1, 2, 3, 4 or 5 above, and the configuration setters.
+* [x] **Stop cached values replacing each other** — `Localize.LiteralMemory.cache/2` writes through `Localize.LiteralMemory.Writer`, a process under `Localize.Supervisor`, which puts a value only under a key that holds none, so a key is written once and never replaced (option 1's condition). Of 200 processes released at once to cache one key, a read-then-put in each let 24 replace it. The user chose this on 2026-12-02 after two full runs timed out inside the date parser's cache write. 2026-12-02, v1.12.0.
+
+* [ ] **Decide the rest of the per-locale data question** — whether option 1 stands as the rule's exception (with 2 for configured `:supported_locales`), and the configuration setters.
 
 * [x] **Count the key's size in `Localize.LiteralMemory`** — `put/3` and `cache/2` check the room for the key and the term together. 2026-11-29.

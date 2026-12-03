@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+* `Localize.Interval.to_string/3` and `to_parts/3` take a skeleton as text, `format: {:skeleton, "yMMMd"}`, as the date, time and date-time formatters do, with no atom made from it.
+
+* `Localize.Duration.new/1` takes calendar units as a keyword list or a map (`hour: 2, minute: 30`) and checks each, so a duration of given units needs no struct built by hand.
+
 * `Localize.Script.from_unicode_script/1` returns the CLDR script subtag of a Unicode script, as `Unicode.script/1` names it: `:han` is `{:ok, :Hani}`, and a name that is not a script is an error.
 
 * `Localize.Calendar.validate_calendar/1` is public: it validates a calendar given on its own, such as a `:calendar` option, and refuses a CLDR calendar type or any module that is not a calendar.
@@ -71,6 +75,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is; removed in 2.0.
 
 ### Fixed
+
+* A time interval given a skeleton as text, `format: {:skeleton, "hm"}`, returns its formatted string rather than raising `FunctionClauseError`.
+
+* A value a parser caches in `:persistent_term` is written once under a lock on its key, through the new supervised `Localize.LiteralMemory.Writer`, so processes that build it at once no longer replace it: each replace made the VM collect garbage in every process.
 
 * `Localize.validate_locale/1` takes a POSIX locale value as `LANG` holds it: `"de_DE.UTF-8"` is `de-DE`, `"sr_RS@latin"` is `sr-Latn-RS`, `"de_DE@euro"` is `de-DE-u-cu-eur`, and `"C"` or `"POSIX"` is `en-US-u-va-posix`.
 

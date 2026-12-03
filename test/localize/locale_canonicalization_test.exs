@@ -54,9 +54,11 @@ defmodule Localize.LocaleCanonicalizationTest do
       @tag_expected expected
 
       test "canonicalize(#{source}) == #{expected}" do
-        locale_id =
-          @tag_source
-          |> String.replace("_", "-")
+        # The parser reads a POSIX name's `_` itself. The expected value is
+        # the canonical text CLDR's fixture writes with `_` separators, the
+        # serialised form under test, so it is put in BCP 47 form as text:
+        # parsing it would canonicalise the oracle with the code it checks.
+        locale_id = @tag_source
 
         expected =
           @tag_expected
