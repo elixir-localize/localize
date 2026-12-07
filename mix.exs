@@ -351,10 +351,10 @@ defmodule Localize.MixProject do
       # one — a consumer supplies whichever they use — so this never reaches
       # the package requirements.
       {:tz, "~> 0.26", optional: true},
-      # Dev and test only, never a package dependency: `unicode_string`
-      # depends optionally on Localize, so the dependency points one way,
-      # and were each to start the other OTP's application controller
-      # would recurse without end. `Localize.Inflection.Tokenizer` finds
+      # Dev and test only, never a package dependency. Neither library
+      # depends on the other in its package, and each finds the other at
+      # runtime; an optional dependency each way made OTP's application
+      # controller recurse without end. `Localize.Inflection.Tokenizer` finds
       # `Unicode.String` at runtime when a consumer has it, and segments
       # a phrase by UAX #29 before finding its words, which is what
       # breaks a Chinese, Japanese or Thai phrase into dictionary words.
