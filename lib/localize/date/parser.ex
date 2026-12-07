@@ -66,9 +66,10 @@ defmodule Localize.Date.Parser do
   # `民國 115年5月16日` (with a space after the era marker)
   # parses correctly under the CLDR pattern `Gy年M月d日`.
   #
-  # * Non-Latin digits are transliterated to Latin before
-  # integer parsing using the locale's default number system.
-  # `٢٤` (Arabic-Indic 24) and `24` both parse identically.
+  # * A decimal digit of any number system is read as the Latin
+  # digit of its value before integer parsing, as TR35's Parsing
+  # Numbers asks. `٢٤` (Arabic-Indic 24), `२४` (Devanagari) and
+  # `24` all parse identically, in any locale.
   # A pattern that writes its fields in another numbering
   # reads them in it: `ja`'s Chinese calendar writes 16 as
   # 一六 (`hanidec`) and `zh`'s writes day 21 as 廿一
@@ -132,6 +133,50 @@ defmodule Localize.Date.Parser do
   # character that is not a space, each of which the text is read with as
   # one space (`normalise_input/1`).
   @ascii_white_space ~r/[ \t\n\x0B\f\r]{2,}|[\t\n\x0B\f\r]/
+
+  # Every decimal digit, Unicode's `Nd`, of CLDR's numeric number systems
+  # but the Latin one, with the Latin digit of its value, which the text is
+  # read with (`latin_decimal_digits/1`). CLDR's systems cover every `Nd`
+  # character. The table is built when the module compiles, and each digit
+  # becomes a clause that matches its bytes, so reading the text builds no
+  # table and walks no graphemes.
+  @latin_decimal_digits (for {_system, %{digits: digits}} <-
+                               Localize.Number.System.numeric_systems(),
+                             {<<codepoint::utf8>> = digit, value} <-
+                               Enum.with_index(String.graphemes(digits)),
+                             codepoint > 0x7F,
+                             Localize.Number.Lexer.Categories.digit?(codepoint),
+                             into: %{} do
+                           {digit, ?0 + value}
+                         end)
+
+  # The numeric number systems whose digits are not decimal digits, with
+  # their digits: `hanidec`, whose digits are ideographs. They are read as
+  # numbers only for a locale that writes its numbers in them
+  # (`transliterate_digits/2`).
+  @other_digit_systems (for {system, %{digits: digits}} <-
+                              Localize.Number.System.numeric_systems(),
+                            digits != "0123456789",
+                            not Enum.all?(
+                              String.to_charlist(digits),
+                              &Localize.Number.Lexer.Categories.digit?/1
+                            ),
+                            into: %{} do
+                          {system, digits}
+                        end)
+
+  # Each digit of those systems, which `transliterate_digits/2` looks for
+  # before it asks which system a locale writes its numbers in.
+  @other_digits @other_digit_systems
+                |> Map.values()
+                |> Enum.flat_map(&String.graphemes/1)
+                |> Enum.uniq()
+
+  # The least byte any of those digits begins with: a byte below it begins
+  # none of them, which is every byte of ASCII and of most scripts.
+  @other_digit_lead @other_digits
+                    |> Enum.map(&:binary.first/1)
+                    |> Enum.min()
 
   @ordinal_probe_digits [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31]
 
@@ -550,14 +595,66 @@ defmodule Localize.Date.Parser do
   # white space is read so; NBSP / NNBSP / ideographic space remain
   # because CLDR patterns use them with semantic intent.
   #
+  # A decimal digit of any number system is read as the Latin digit of its
+  # value, as TR35's Parsing Numbers asks ("Any character with the decimal
+  # digit property is unambiguous and should be accepted") and as
+  # `Localize.Number.Parser` reads a number: `hi` reads "४ अगस्त २०२०",
+  # which is not in its default digits, and `en` reads fullwidth
+  # "２０２０-０８-０４". The locale's names are read the same way
+  # (`latin_names/2`). Digits that are not decimal digits, `hanidec`'s
+  # ideographs, are read only for a locale that writes its numbers in them
+  # (`transliterate_digits/2`).
+  #
   # A pattern given as a format is read the same way
   # (`Localize.DateTime.ParseOptions.prepare/2`), so the white space it
-  # writes between its fields matches the text's whatever either is.
+  # writes between its fields matches the text's whatever either is, and
+  # a digit among its literal text matches the text's.
   @doc false
   def normalise_input(input) when is_binary(input) do
     input
     |> String.trim()
     |> String.replace(@ascii_white_space, " ")
+    |> latin_decimal_digits()
+  end
+
+  # The text with each decimal digit of another number system as the Latin
+  # digit of its value. Text that is all ASCII holds none and is returned
+  # as it is, without being copied.
+  defp latin_decimal_digits(text) do
+    if ascii?(text) do
+      text
+    else
+      latin_decimal_digits(text, <<>>)
+    end
+  end
+
+  defp ascii?(<<byte, rest::binary>>) when byte < 0x80 do
+    ascii?(rest)
+  end
+
+  defp ascii?(<<>>) do
+    true
+  end
+
+  defp ascii?(_text) do
+    false
+  end
+
+  # One clause for each digit, matching its bytes at the head of the text.
+  # UTF-8 is self-synchronizing, so a digit's bytes are found only where a
+  # character begins, and every other byte is copied as it is.
+  for {digit, latin} <- @latin_decimal_digits do
+    defp latin_decimal_digits(<<unquote(digit), rest::binary>>, acc) do
+      latin_decimal_digits(rest, <<acc::binary, unquote(latin)>>)
+    end
+  end
+
+  defp latin_decimal_digits(<<byte, rest::binary>>, acc) do
+    latin_decimal_digits(rest, <<acc::binary, byte>>)
+  end
+
+  defp latin_decimal_digits(<<>>, acc) do
+    acc
   end
 
   # Two-stage locale-aware preprocessing.
@@ -3586,47 +3683,116 @@ defmodule Localize.Date.Parser do
 
   # ── Digit transliteration ────────────────────────────────────
 
-  # Translate non-Latin digit runs to Latin before integer
-  # parsing. Walk the locale's default number system; for
-  # numeric systems with custom digit sets, build the
-  # translation table on the fly. `Localize.Time.Parser` reads
-  # a time's digits the same way.
+  # Translate the digits of the locale's default number system to
+  # Latin before integer parsing. The decimal digits of every number
+  # system are Latin already (`normalise_input/1`), so this reads
+  # what is left: the digits of a system whose digits are not decimal
+  # digits, as `zh-u-nu-hanidec`'s ideographs are, which are numbers
+  # only where the locale writes its numbers in them.
+  # `Localize.Time.Parser` reads a time's digits the same way.
+  #
+  # Nearly every locale's digits are decimal digits, so for nearly every
+  # locale this is a lookup of the locale's number system and nothing more:
+  # no table is built and the text is not walked.
+  #
+  # Text that holds none of those digits is returned before the locale's
+  # number system is looked up, which is all text but some of Chinese,
+  # Japanese and Korean.
   @doc false
   def transliterate_digits(input, locale) do
-    case locale_digits(locale) do
-      nil -> input
-      digits -> digit_translate(input, digits)
+    if other_digit?(input) do
+      own_digit_translate(input, locale_digits(locale))
+    else
+      input
     end
   end
 
-  # The digits of the locale's default number system, or `nil` where they
-  # are Latin or the system has none.
+  # Whether the text holds a digit of a number system whose digits are not
+  # decimal digits: one clause for each, matching its bytes where a
+  # character begins.
+  defp other_digit?(<<byte, rest::binary>>) when byte < @other_digit_lead do
+    other_digit?(rest)
+  end
+
+  for digit <- @other_digits do
+    defp other_digit?(<<unquote(digit), _rest::binary>>) do
+      true
+    end
+  end
+
+  defp other_digit?(<<_byte, rest::binary>>) do
+    other_digit?(rest)
+  end
+
+  defp other_digit?(<<>>) do
+    false
+  end
+
+  # The digits of the locale's default number system where they are not
+  # decimal digits, or `nil`.
   defp locale_digits(locale) do
-    case own_digits(locale) do
-      {:read, digits} -> digits
-      _latin_digits -> nil
-    end
-  end
-
-  defp own_digits(locale) do
-    with {:ok, system} <- Localize.Number.System.number_system_from_locale(locale),
-         {:ok, digits} when is_binary(digits) and digits not in ["", "0123456789"] <-
-           Localize.Number.System.number_system_digits(system) do
-      {:read, digits}
+    case Localize.Number.System.number_system_from_locale(locale) do
+      {:ok, system} -> Map.get(@other_digit_systems, system)
+      {:error, _exception} -> nil
     end
   end
 
   # The input is read with its digits in Latin, so names the locale writes
-  # with its own digits are read in Latin digits too: `dz`'s abbreviated
-  # months and its quarters are Tibetan numbers, and `fa`'s short weekdays
-  # and the year ranges of `ar-EG`'s Japanese era names carry its digits.
-  defp latin_names(data, nil), do: data
-  defp latin_names(name, digits) when is_binary(name), do: digit_translate(name, digits)
+  # with digits are read in Latin digits too: `dz`'s abbreviated months and
+  # its quarters are Tibetan numbers, and `fa`'s short weekdays and the
+  # year ranges of `ar-EG`'s Japanese era names carry its digits. The
+  # decimal digits of any number system are read so, as the input's are,
+  # and the locale's own digits where they are not decimal digits.
+  #
+  # Few locales write a name with a digit, and whether a locale's calendar
+  # does is kept, so the names of the others are neither walked nor rebuilt
+  # on each parse.
+  defp names_in_latin_digits(names, locale, calendar_module) do
+    digits = locale_digits(locale)
+
+    if is_binary(digits) or names_hold_digits?(names, locale, calendar_module) do
+      latin_names(names, digits)
+    else
+      names
+    end
+  end
+
+  defp names_hold_digits?(names, locale, calendar_module) do
+    locale_cached(:names_hold_digits, locale, calendar_module, fn ->
+      holds_decimal_digit?(names)
+    end)
+  end
+
+  defp holds_decimal_digit?(text) when is_binary(text) do
+    latin_decimal_digits(text) != text
+  end
+
+  defp holds_decimal_digit?(%{} = data) do
+    Enum.any?(data, fn {_key, value} -> holds_decimal_digit?(value) end)
+  end
+
+  defp holds_decimal_digit?(_other) do
+    false
+  end
+
+  defp latin_names(name, digits) when is_binary(name) do
+    name
+    |> own_digit_translate(digits)
+    |> latin_decimal_digits()
+  end
 
   defp latin_names(%{} = data, digits),
     do: Map.new(data, fn {key, value} -> {key, latin_names(value, digits)} end)
 
   defp latin_names(other, _digits), do: other
+
+  defp own_digit_translate(text, nil) do
+    text
+  end
+
+  defp own_digit_translate(text, digits) do
+    digit_translate(text, digits)
+  end
 
   defp digit_translate(input, "0123456789"), do: input
 
@@ -3696,14 +3862,25 @@ defmodule Localize.Date.Parser do
   defp field_context(locale, calendar_module, own_calendar, reference, months_data) do
     cldr_calendar = cldr_calendar_type(calendar_module)
     month_patterns = maybe_load_month_patterns(locale, cldr_calendar)
-    digits = locale_digits(locale)
+
+    names =
+      names_in_latin_digits(
+        %{
+          quarters: maybe_load_quarters(locale, cldr_calendar),
+          days: maybe_load_days(locale, cldr_calendar),
+          months: months_data,
+          eras: maybe_load_eras(locale, calendar_module)
+        },
+        locale,
+        calendar_module
+      )
 
     %{
-      quarters: latin_names(maybe_load_quarters(locale, cldr_calendar), digits),
-      days: latin_names(maybe_load_days(locale, cldr_calendar), digits),
+      quarters: names.quarters,
+      days: names.days,
       locale: locale,
-      months: latin_names(months_data, digits),
-      eras: latin_names(maybe_load_eras(locale, calendar_module), digits),
+      months: names.months,
+      eras: names.eras,
       cyclic_years: maybe_load_cyclic_years(locale, cldr_calendar),
       month_patterns: month_patterns,
       traditional_months: traditional_months?(calendar_module, month_patterns),

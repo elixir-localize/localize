@@ -367,7 +367,9 @@ defmodule Localize.Time.Parser do
 
       # A time is written in the digits of the locale's number system, as
       # `bn`'s "১০:০৫ AM" and `fa`'s "۱۰:۰۵" are, and read as the date
-      # parser reads them.
+      # parser reads them: the decimal digits of any system are Latin
+      # already (`Localize.Date.Parser.normalise_input/1`), and the
+      # locale's own are read here where they are not decimal digits.
       input
       |> Localize.Date.Parser.transliterate_digits(locale)
       |> match_patterns_if_timelike(patterns, regexes, day_periods, as, locale)

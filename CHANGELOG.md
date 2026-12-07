@@ -54,6 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+* Parsing a date in a locale that writes its own digits is three to four times faster, `fa`'s "۴ اوت ۲۰۲۰" in 120 µs where it took 420 µs: digits are read by clauses built when Localize compiles, where a table was rebuilt and every name of the locale rewritten on each parse.
+
 * A `Date`, `Time`, `NaiveDateTime` or `DateTime` struct is formatted without its calendar being checked again, since its calendar built it; a map's calendar and fields are still checked.
 
 * Sort keys of numeric, reordered and tailored collations change, as the fixes below change their weights, so stored sort keys for those collations must be generated again.
@@ -75,6 +77,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Locale.locale_id_from_posix/1` — `Localize.validate_locale/1` and `Localize.LanguageTag.new/1` take a POSIX name such as `"pt_BR"` as it is; removed in 2.0.
 
 ### Fixed
+
+* The date, time, date-time and interval parsers read a decimal digit of any number system in any locale, as TR35 asks and as `Localize.Number.Parser` does: `hi` reads "४ अगस्त २०२०" and `en` reads fullwidth "２０２０-０８-０４". Only the digits of the locale's default number system were read.
 
 * The date, time, date-time and interval parsers read a tab or a newline as a space, so "2026-03-22\t14:30" is a date and time, and `strptime/3` reads one for a space, `%t` or `%n` as `strptime(3)` does. A pattern written with a run of spaces, `format: "dd  MM  y"`, reads text again: it matched nothing.
 
