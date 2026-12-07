@@ -232,4 +232,57 @@ defmodule Localize.DateTime.ParsePatternRunsTest do
       end
     end
   end
+
+  describe "text built to be cut in many places" do
+    # A cut that leaves a piece with nothing in it is dropped where it is
+    # made. Followed through every later cut, as it was, text of 1,024 bytes
+    # took minutes to refuse.
+    test "is refused, however long, by a pattern with nothing between its runs" do
+      for {text, format} <- [
+            {String.duplicate("1 ", 512), "yHMmds"},
+            {String.duplicate("1, ", 341), "yHMmdsyHMmds"},
+            {String.duplicate("1 ", 512), "ddHHMMmmyy"}
+          ] do
+        {microseconds, result} =
+          :timer.tc(fn -> Localize.DateTime.parse(text, locale: :en, format: format) end)
+
+        assert {:error, _exception} = result
+        assert microseconds < 5_000_000, inspect({format, microseconds})
+      end
+    end
+
+    test "still reads a short text cut between any two characters" do
+      assert Localize.DateTime.parse("12071430 2026", locale: :en, format: "MMddHHmm y") ==
+               {:ok, ~N[2026-12-07 14:30:00]}
+    end
+  end
+
+  describe "a pattern that is not UTF-8" do
+    test "is a format error, as the date and the time parsers have it" do
+      assert {:error, %Localize.DateTimeFormatError{reason: :invalid_format}} =
+               Localize.DateTime.parse("Dec 7, 2026, 2:30 PM", locale: :en, format: <<255>>)
+    end
+
+    test "is the format error of each reading the general parser tries" do
+      assert {:error, %Localize.DateTimeParseError{attempts: attempts}} =
+               Localize.DateTime.Parser.parse("Dec 7, 2026, 2:30 PM",
+                 locale: :en,
+                 format: <<255>>
+               )
+
+      assert %Localize.DateTimeFormatError{reason: :invalid_format} = attempts[:datetime]
+    end
+  end
+
+  describe "a :glue option, which is the parser's own" do
+    test "is not read from the caller" do
+      for glue <- ["x", 5, {:runs, 1, 2, 3}, nil] do
+        assert Localize.DateTime.parse("Dec 7, 2026, 2:30 PM", locale: :en, glue: glue) ==
+                 {:ok, ~N[2026-12-07 14:30:00]}
+
+        assert Localize.DateTime.Parser.parse("Dec 7, 2026, 2:30 PM", locale: :en, glue: glue) ==
+                 {:ok, ~N[2026-12-07 14:30:00]}
+      end
+    end
+  end
 end

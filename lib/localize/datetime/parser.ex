@@ -177,9 +177,17 @@ defmodule Localize.DateTime.Parser do
            | {map(), map()}}
           | {:error, Exception.t()}
   def parse(input, options \\ []) do
-    with {:ok, input, options} <- Localize.DateTime.ParseOptions.prepare(input, options) do
+    with {:ok, input, options} <- Localize.DateTime.ParseOptions.prepare(input, options),
+         {:ok, _language_tag} <- valid_locale(options) do
       parse_valid(input, options)
     end
+  end
+
+  # The locale is validated where a parse begins, so one that does not
+  # validate is an `InvalidLocaleError` rather than text no pattern reads.
+  defp valid_locale(options) do
+    locale = Keyword.get(options, :locale) || Localize.get_locale()
+    Localize.validate_locale(locale)
   end
 
   # The `:calendar` option is the caller's calendar module, and the date
@@ -321,7 +329,12 @@ defmodule Localize.DateTime.Parser do
   @spec parse_datetime(String.t(), Keyword.t()) ::
           {:ok, NaiveDateTime.t() | DateTime.t() | map()} | {:error, Exception.t()}
   def parse_datetime(input, options \\ []) when is_binary(input) do
-    with {:ok, calendar_module} <- Localize.Date.Parser.calendar_option(options) do
+    # `:glue` is this module's own, set from the format it splits; one a
+    # caller gives is not read.
+    options = Keyword.delete(options, :glue)
+
+    with {:ok, _language_tag} <- valid_locale(options),
+         {:ok, calendar_module} <- Localize.Date.Parser.calendar_option(options) do
       do_parse_datetime(input, options, calendar_module)
     end
   end
@@ -488,6 +501,14 @@ defmodule Localize.DateTime.Parser do
   # A pattern with only a date's fields or only a time's, with a letter
   # that is no field, or that is no pattern, is an error.
   defp split_pattern(pattern) do
+    if String.valid?(pattern) do
+      split_valid_pattern(pattern)
+    else
+      {:error, invalid_pattern(pattern)}
+    end
+  end
+
+  defp split_valid_pattern(pattern) do
     segments =
       ~r/'(?:[^']|'')*'|([a-zA-Z])\1*|[^'a-zA-Z]+/u
       |> Regex.scan(pattern)
@@ -870,22 +891,33 @@ defmodule Localize.DateTime.Parser do
   defp run_candidates(input, kinds, separators) do
     input
     |> piece_lists(Enum.map(separators, &separator_forms/1))
-    |> Stream.map(&trimmed_pieces/1)
-    |> Stream.reject(&Enum.member?(&1, ""))
     |> Enum.take(@run_split_limit)
     |> Enum.map(&date_and_time_texts(kinds, &1))
     |> Enum.sort_by(fn {_date_text, time_text} -> byte_size(time_text) end)
   end
 
+  # The pieces of each way of cutting the text, trimmed. A cut that leaves
+  # a piece with nothing in it is dropped where it is made, not once the
+  # cuts after it are: text of spaces and digits has such a cut at every
+  # other place, and each would be followed through every later cut.
   defp piece_lists(text, []) do
-    [[text]]
+    case String.trim(text) do
+      "" -> []
+      piece -> [[piece]]
+    end
   end
 
   defp piece_lists(text, [forms | rest]) do
-    cuts = for separator <- forms, cut <- cuts(text, separator), do: cut
+    cuts =
+      for separator <- forms,
+          {left, right} <- cuts(text, separator),
+          piece = String.trim(left),
+          piece != "" do
+        {piece, right}
+      end
 
-    Stream.flat_map(cuts, fn {left, right} ->
-      Stream.map(piece_lists(right, rest), &[left | &1])
+    Stream.flat_map(cuts, fn {piece, right} ->
+      Stream.map(piece_lists(right, rest), &[piece | &1])
     end)
   end
 
@@ -920,10 +952,6 @@ defmodule Localize.DateTime.Parser do
     left = binary_part(text, 0, position)
     right = binary_part(text, position + length, byte_size(text) - position - length)
     {left, right}
-  end
-
-  defp trimmed_pieces(pieces) do
-    Enum.map(pieces, &String.trim/1)
   end
 
   defp date_and_time_texts(kinds, pieces) do

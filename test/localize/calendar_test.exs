@@ -1054,6 +1054,12 @@ defmodule Localize.CalendarTest do
       end
     end
 
+    test "raises for the :calendar_type option of versions before 1.12" do
+      assert_raise Localize.UnknownCalendarError, fn ->
+        Localize.Calendar.strftime_options!(calendar_type: :hebrew)
+      end
+    end
+
     test "the am_pm callback returns an empty string for unknown keys" do
       options = Localize.Calendar.strftime_options!(locale: :en)
       assert options[:am_pm_names].(:bogus) == ""

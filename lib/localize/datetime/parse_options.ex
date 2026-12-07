@@ -20,6 +20,17 @@ defmodule Localize.DateTime.ParseOptions do
   # at or after it. Most input is such text and is returned as it is.
   @may_not_be_nfc ~r/[\x{0300}-\x{10FFFF}]/u
 
+  # Erlang/OTP before 28 composes only the first code point of a grapheme
+  # cluster with what follows it, so its Form C leaves a pair inside a
+  # cluster apart, and takes apart one that was given composed: the two-part
+  # vowel signs of Bengali, Odia, Tamil, Kannada, Malayalam and Sinhala after
+  # their consonant. A consonant and such a sign, which a VM that composes
+  # within a cluster returns as given.
+  @consonant_and_vowel_sign <<0x0995::utf8, 0x09CB::utf8>>
+
+  # No character before U+0300 is the second of a composed pair.
+  @first_composing_code_point 0x0300
+
   @doc """
   Validates the input and options passed to a parse function and returns
   them as the parsers read them.
@@ -90,10 +101,49 @@ defmodule Localize.DateTime.ParseOptions do
   @spec nfc(String.t()) :: String.t()
   def nfc(text) do
     if String.valid?(text) and Regex.match?(@may_not_be_nfc, text) do
-      String.normalize(text, :nfc)
+      text
+      |> String.normalize(:nfc)
+      |> composed_within_clusters()
     else
       text
     end
+  end
+
+  defp composed_within_clusters(text) do
+    if String.normalize(@consonant_and_vowel_sign, :nfc) == @consonant_and_vowel_sign do
+      text
+    else
+      recompose(text)
+    end
+  end
+
+  @doc false
+  # Composes each pair of adjacent code points that has a composed form,
+  # wherever in a grapheme cluster it lies, in text the VM has normalized.
+  # A pair on its own begins a cluster, where every VM composes it, and
+  # nothing lies between adjacent code points to block their composition.
+  @spec recompose(String.t()) :: String.t()
+  def recompose(text) do
+    text
+    |> String.to_charlist()
+    |> compose_pairs([])
+    |> List.to_string()
+  end
+
+  defp compose_pairs([first, second | rest], composed)
+       when second >= @first_composing_code_point do
+    case String.normalize(<<first::utf8, second::utf8>>, :nfc) do
+      <<pair::utf8>> -> compose_pairs([pair | rest], composed)
+      _apart -> compose_pairs([second | rest], [first | composed])
+    end
+  end
+
+  defp compose_pairs([first | rest], composed) do
+    compose_pairs(rest, [first | composed])
+  end
+
+  defp compose_pairs([], composed) do
+    Enum.reverse(composed)
   end
 
   @doc """

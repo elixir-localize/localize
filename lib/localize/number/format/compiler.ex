@@ -709,6 +709,7 @@ defmodule Localize.Number.Format.Compiler do
     )
   end
 
+  @doc false
   @spec precompile_regexes() :: :ok
   def precompile_regexes do
     Enum.each(@regex_sources, fn {key, source} ->

@@ -30,6 +30,22 @@ defmodule Localize.ParserCacheLocaleTest do
                Localize.Time.parse("3:00 PM", locale: "zz-not-a-locale")
     end
 
+    test "is an error from the date and time parsers too" do
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.DateTime.parse("June 16, 2026, 3:00 PM", locale: "zz-not-a-locale")
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.DateTime.Parser.parse("June 16, 2026", locale: "zz-not-a-locale")
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.DateTime.strptime("Jun 16 2026 15:00", "%b %d %Y %H:%M",
+                 locale: "zz-not-a-locale"
+               )
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.Interval.parse("June 16 – 18, 2026", locale: "zz-not-a-locale")
+    end
+
     test "adds nothing to the parser caches" do
       Localize.Date.parse("June 16, 2026", locale: :en)
       before = parser_cache_size()

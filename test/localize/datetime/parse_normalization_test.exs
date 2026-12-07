@@ -19,6 +19,52 @@ defmodule Localize.DateTime.ParseNormalizationTest do
     String.normalize(text, :nfd)
   end
 
+  # Erlang/OTP before 28 takes a two-part vowel sign after its consonant apart
+  # in Form C, so text given in Form C was no longer the text of CLDR's names.
+  @two_part_vowel_locales [:bn, :or, :ta, :kn, :ml, :si, :te, :my]
+
+  describe "text whose Form C composes within a grapheme cluster" do
+    test "is left as it is given" do
+      for locale <- @two_part_vowel_locales, format <- [:medium, :long, :full] do
+        {:ok, text} = Localize.Date.to_string(~D[2024-10-21], locale: locale, format: format)
+        assert Localize.DateTime.ParseOptions.nfc(text) == text, inspect({locale, format, text})
+      end
+    end
+
+    test "reads as a date in either form" do
+      for locale <- @two_part_vowel_locales, format <- [:medium, :long, :full] do
+        {:ok, text} = Localize.Date.to_string(~D[2024-10-21], locale: locale, format: format)
+
+        assert Localize.Date.parse(text, locale: locale) == {:ok, ~D[2024-10-21]},
+               inspect({locale, format, text})
+
+        assert Localize.Date.parse(nfd(text), locale: locale) == {:ok, ~D[2024-10-21]},
+               inspect({locale, format, :nfd, text})
+      end
+    end
+
+    test "is composed from its parts by the pass that makes up for the VM" do
+      recompose = &Localize.DateTime.ParseOptions.recompose/1
+
+      assert recompose.(<<0x0995::utf8, 0x09C7::utf8, 0x09BE::utf8>>) ==
+               <<0x0995::utf8, 0x09CB::utf8>>
+
+      assert recompose.(<<0x0B15::utf8, 0x0B47::utf8, 0x0B3E::utf8>>) ==
+               <<0x0B15::utf8, 0x0B4B::utf8>>
+
+      assert recompose.(<<0x1100::utf8, 0x1161::utf8, 0x11A8::utf8>>) == <<0xAC01::utf8>>
+      assert recompose.("e\u0301") == "é"
+    end
+
+    test "is left apart where Unicode excludes the pair from composition" do
+      excluded = <<0x09AF::utf8, 0x09BC::utf8>>
+
+      assert Localize.DateTime.ParseOptions.recompose(excluded) == excluded
+      assert Localize.DateTime.ParseOptions.nfc(<<0x09DF::utf8>>) == excluded
+      assert Localize.DateTime.ParseOptions.recompose("4 août 2020") == "4 août 2020"
+    end
+  end
+
   describe "text in Normalization Form D" do
     test "is not the text in Form C" do
       refute nfd("4 août 2020") == "4 août 2020"

@@ -765,7 +765,7 @@ defmodule Localize.LanguageTag do
     it, for example `:ca`, `:co`, `:hc`, `:ks`, `:kn` or `:cu`.
 
   * `value` is the keyword's value in the form that struct holds it, for
-    example `:primary` for `-u-ks-level1`, `true` for `-u-kn`, or `:EUR`
+    example `:primary` for `-u-ks-level1`, `:yes` for `-u-kn`, or `:EUR`
     for `-u-cu-eur`. `nil` removes the keyword.
 
   ### Returns
@@ -776,7 +776,7 @@ defmodule Localize.LanguageTag do
     `key`.
 
   * `{:error, %Localize.InvalidValueError{}}` if `key` is not a `-u-`
-    keyword.
+    keyword, or `language_tag` is not a language tag.
 
   ### Examples
 
@@ -805,6 +805,11 @@ defmodule Localize.LanguageTag do
 
   def put_locale_keyword(%__MODULE__{}, key, _value) do
     {:error, Localize.InvalidValueError.exception(value: key, expected: "a -u- keyword")}
+  end
+
+  def put_locale_keyword(language_tag, _key, _value) do
+    {:error,
+     Localize.InvalidValueError.exception(value: language_tag, expected: "a language tag")}
   end
 
   defp locale_keyword(keywords, key) do

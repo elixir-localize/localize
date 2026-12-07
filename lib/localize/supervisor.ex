@@ -204,7 +204,7 @@ defmodule Localize.Supervisor do
       :ok = module.warm()
     end
 
-    :ok
+    :ok = Localize.SupplementalData.warm_day_period_rules()
   end
 
   # Localize decodes JSON with the OTP 27+ `:json` module. On OTP 26

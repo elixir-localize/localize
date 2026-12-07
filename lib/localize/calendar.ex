@@ -1229,7 +1229,9 @@ defmodule Localize.Calendar do
 
   * `:calendar` is a calendar module, `Calendar.ISO` or one
     implementing the Calendrical behaviour. The default is
-    `Calendar.ISO`. Its CLDR calendar type selects the names.
+    `Calendar.ISO`. Its CLDR calendar type selects the names. A CLDR
+    calendar type, or the `:calendar_type` option of versions before
+    1.12, raises `Localize.UnknownCalendarError`.
 
   ### Returns
 
@@ -1264,7 +1266,8 @@ defmodule Localize.Calendar do
     locale = Keyword.get(options, :locale, Localize.get_locale())
     calendar = Keyword.get(options, :calendar, Calendar.ISO)
 
-    with :ok <- validate_calendar(calendar),
+    with :ok <- no_calendar_type(options),
+         :ok <- validate_calendar(calendar),
          calendar_type = cldr_calendar_type(calendar),
          {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, months_data} <- get_calendar_data_raw(language_tag, calendar_type, :months),
@@ -1278,6 +1281,19 @@ defmodule Localize.Calendar do
          day_of_week_names: day_callback(days_data, :wide),
          abbreviated_day_of_week_names: day_callback(days_data, :abbreviated)
        ]}
+    end
+  end
+
+  # `:calendar_type` named the calendar by its CLDR type before 1.12. It is
+  # refused rather than ignored: ignored, it names the months of
+  # `Calendar.ISO` for a caller who asked for another calendar.
+  defp no_calendar_type(options) do
+    case Keyword.fetch(options, :calendar_type) do
+      {:ok, calendar_type} ->
+        {:error, Localize.UnknownCalendarError.exception(calendar: calendar_type)}
+
+      :error ->
+        :ok
     end
   end
 

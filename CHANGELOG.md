@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.12.0] — December 1st, 2026
+## [1.12.0] — December 7th, 2026
 
 ### Breaking changes
 
@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.LanguageTag.new/1` leaves `matched_locale_id` `nil` and sets the new `resolved_locale_id`; only `Localize.validate_locale/1` sets `matched_locale_id`. Resolve a locale with `validate_locale/1`, which carries both.
 
-* The calendar of `Localize.Calendar.eras/2`, `quarters/2`, `months/2`, `days/2`, `day_periods/2`, `cyclic_years/2`, `month_patterns/2`, `Localize.DateTime.numeric_separators/2` and `display_name/3`'s `:calendar` option is a calendar module, `Calendar.ISO` by default; a CLDR type such as `:hebrew` is an `UnknownCalendarError`, and `strftime_options!/1`'s `:calendar_type` is now `:calendar`.
+* The calendar of `Localize.Calendar.eras/2`, `quarters/2`, `months/2`, `days/2`, `day_periods/2`, `cyclic_years/2`, `month_patterns/2`, `Localize.DateTime.numeric_separators/2` and `display_name/3`'s `:calendar` option is a calendar module, `Calendar.ISO` by default; a CLDR type such as `:hebrew` is an `UnknownCalendarError`, and `strftime_options!/1`'s `:calendar_type` is now `:calendar`, the old option raising the same error.
 
 * `Localize.Calendar.first_day_for_locale/1`, `min_days_for_locale/1`, `first_day_for_territory/1`, `min_days_for_territory/1`, `weekend/1` and `weekdays/1` return `{:ok, value}`, and the territory functions validate with `Localize.validate_territory/1`.
 
@@ -58,7 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A `Date`, `Time`, `NaiveDateTime` or `DateTime` struct is formatted without its calendar being checked again, since its calendar built it; a map's calendar and fields are still checked.
 
-* Sort keys of numeric, reordered and tailored collations change, as the fixes below change their weights, so stored sort keys for those collations must be generated again.
+* Sort keys change for numeric, reordered and tailored collations, and for any collation with `:case_first`, `:case_level` or a strength of `:quaternary` or `:identical`, as the fixes below change their weights and levels. Stored sort keys for those must be generated again.
 
 * Localize builds the tables it derives from its bundled data when it starts, rather than on the first call that needs each, so no call writes `:persistent_term` for them; start takes about 250 ms longer. One-time warnings are recorded by a new supervised process, `Localize.WarnOnce`.
 

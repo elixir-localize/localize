@@ -39,10 +39,6 @@ defmodule Localize.Locale.FallbackResilienceTest do
       Agent.start_link(fn -> %{} end, name: __MODULE__)
     end
 
-    def reset do
-      Agent.update(__MODULE__, fn _ -> %{} end)
-    end
-
     def stored_keys do
       Agent.get(__MODULE__, &Map.keys/1)
     end
@@ -83,9 +79,12 @@ defmodule Localize.Locale.FallbackResilienceTest do
     end
   end
 
+  # The provider runs under the test's supervisor, which stops it before the
+  # next test begins. Started linked to the test process instead, it died
+  # some time after that process, and the next test could find it alive and
+  # then call it dead.
   setup do
-    ensure_only_en_provider_alive!()
-    OnlyEnProvider.reset()
+    start_supervised!(%{id: OnlyEnProvider, start: {OnlyEnProvider, :start_link, []}})
     :ok
   end
 
@@ -101,37 +100,6 @@ defmodule Localize.Locale.FallbackResilienceTest do
     :"sr-Latn",
     :"es-419"
   ]
-
-  # The provider is started linked to the test process. When that process exits,
-  # the linked agent is told to die, but the registered-name removal is async to
-  # the test process exit. The next test's setup races: `start_link/0` may see
-  # the name still registered to a pid that's mid-exit, returning
-  # `{:error, {:already_started, OldPid}}` — then `Agent.update/2` against
-  # `OldPid` crashes with "no process". Detect that window via
-  # `Process.alive?/1` and wait for the unregister to complete before starting
-  # a fresh agent.
-  defp ensure_only_en_provider_alive! do
-    case Process.whereis(OnlyEnProvider) do
-      nil ->
-        {:ok, _pid} = OnlyEnProvider.start_link()
-        :ok
-
-      pid ->
-        if Process.alive?(pid) do
-          :ok
-        else
-          ref = Process.monitor(pid)
-
-          receive do
-            {:DOWN, ^ref, :process, _, _} -> :ok
-          after
-            100 -> Process.demonitor(ref, [:flush])
-          end
-
-          ensure_only_en_provider_alive!()
-        end
-    end
-  end
 
   for locale <- @fallback_locales do
     test "Locale.get/3 for #{inspect(locale)} returns ok or structured error, never crashes" do

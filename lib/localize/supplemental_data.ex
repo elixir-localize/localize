@@ -205,6 +205,16 @@ defmodule Localize.SupplementalData do
   # built once. Not through `Localize.DataLoader`, whose load function runs
   # in its own process: resolving a key loads other supplemental data
   # through it.
+  @doc false
+  # Builds the day period rules keyed by locale id when Localize starts,
+  # so that no call writes them. Apart from `warm/0`, since resolving a key
+  # reads tables the modules warmed after this one build.
+  @spec warm_day_period_rules() :: :ok
+  def warm_day_period_rules do
+    _rules = day_period_rules_by_locale()
+    :ok
+  end
+
   defp day_period_rules_by_locale do
     key = {:localize, :supplemental, :day_period_rules_by_locale}
 

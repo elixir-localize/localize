@@ -378,7 +378,7 @@ defmodule Localize.Locale do
 
   The locale is resolved against every CLDR locale, and its chain is that CLDR locale's: `es-PY` and `es-Latn-PY` both resolve to `es-PY` and give `[:"es-PY", :"es-419", :es]`. So the chain is the same whatever Localize is configured for: `pt-BR` gives `[:pt]` even where `Localize.validate_locale/1`, which chooses the configured locale to serve a request from, would answer `en`. A chain is therefore a stable set of keys to store and look up text by; use `:supported` to keep only the locales text is kept for. The root locale, `und`, holds no text of its own and is left out, so a locale that resolves to it gives an empty chain.
 
-  Each step up is `parent/2`'s. The chains of all CLDR locales are built once for each component, on first use, and kept in `:persistent_term` (about 40 KiB each). A CLDR locale id atom is then looked up directly; any other locale is resolved first.
+  Each step up is `parent/2`'s. The chains of all CLDR locales are built once for each component, when Localize starts, and kept in `:persistent_term` (about 40 KiB each). A CLDR locale id atom is then looked up directly; any other locale is resolved first.
 
   ### Arguments
 
@@ -1493,6 +1493,7 @@ defmodule Localize.Locale do
       {:ok, :en}
 
   """
+  @doc deprecated: "Use Localize.Locale.matched_locale_id_from/1; removed in Localize 2.0"
   @spec cldr_locale_id_from(LanguageTag.t() | atom() | String.t() | term()) ::
           {:ok, atom()} | {:error, Exception.t()}
   def cldr_locale_id_from(locale) do

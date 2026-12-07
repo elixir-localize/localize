@@ -118,6 +118,22 @@ defmodule Localize.LanguageTag.PutLocaleKeywordTest do
     end
   end
 
+  describe "anything that is not a language tag" do
+    test "is an InvalidValueError" do
+      for not_a_tag <- ["de", :de, nil, %{}, 42] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 LanguageTag.put_locale_keyword(not_a_tag, :kn, :yes)
+      end
+    end
+  end
+
+  describe "the numeric ordering keyword" do
+    test "takes :yes, as the docs give it", %{base: base} do
+      assert {:ok, tag} = LanguageTag.put_locale_keyword(base, :kn, :yes)
+      assert tag.canonical_locale_id =~ "-kn"
+    end
+  end
+
   defp set_keywords(%LanguageTag{locale: keywords}) do
     keywords
     |> Map.from_struct()
