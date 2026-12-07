@@ -113,6 +113,15 @@ jobs:
         if: matrix.lint
         run: mix test --cover
 
+      # Optional dependencies: `tz` and `elixir_make`. The project always has them,
+      # so only this step compiles the package as an application without
+      # them does.
+      - name: Compile without optional dependencies (warnings as errors)
+        if: matrix.lint
+        env:
+          MIX_ENV: prod
+        run: mix compile --no-optional-deps --warnings-as-errors
+
       - name: Restore PLT cache
         if: matrix.lint
         uses: actions/cache@v6
