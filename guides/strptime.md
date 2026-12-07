@@ -76,6 +76,8 @@ Any other letter in the format is literal text, quoted in the pattern, so `"%Y-%
 
 * **`%c`, `%x` and `%X`** stand for the `:preferred_datetime`, `:preferred_date` and `:preferred_time` options, with the same defaults as `Calendar.strftime/3`, `"%Y-%m-%d %H:%M:%S"`, `"%Y-%m-%d"` and `"%H:%M:%S"`, and the same rule that a preferred format may not itself contain them.
 
+* **A time between the fields of a date.** `"%a %b %e %H:%M:%S %Y"`, which is `%c` in the C locale and what `asctime(3)` writes, reads "Mon Dec  7 14:30:45 2026", and `"%a %b %e %H:%M:%S %Z %Y"` reads what `date(1)` prints.
+
 * **The round trip with `Calendar.strftime/3`.** Every directive it writes but `%s` and `%u` is read, so text it writes with any other format and the names `Localize.Calendar.strftime_options!/1` supplies for a locale reads back with the same format in that locale. The suite checks this for English, German, French, Spanish and Japanese.
 
 * **Padding and width modifiers** are accepted and ignored, as `strptime(3)` largely ignores them on input.

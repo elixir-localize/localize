@@ -70,12 +70,15 @@ defmodule Localize.DateTimeParseFormatTest do
       end
     end
 
-    # A pattern of a date and time writes its date fields in one run and its
-    # time fields in another. One that mixes them, holds one half alone, or
-    # is no pattern is an error whatever the text.
+    # A pattern of a date and time writes date fields and time fields. One
+    # that holds one half alone, or is no pattern, is an error whatever the
+    # text. One that writes a time between the fields of a date is a
+    # pattern, and reads text written with it.
     test "that is not one is an error, and never raises" do
+      assert Localize.DateTime.parse("3 22:05 Apr 2024", locale: :en, format: "d HH:mm MMM y") ==
+               {:ok, ~N[2024-04-03 22:05:00]}
+
       for pattern <- [
-            "d HH:mm MMM y",
             "d/M/y",
             "HH:mm",
             "d/M/y 'at HH:mm",

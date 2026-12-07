@@ -78,6 +78,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.DateTime.parse/2` and `Localize.DateTime.strptime/3` read a pattern that writes a time between the fields of a date, or a zone after the date: `"EEE MMM d HH:mm:ss y"` and `"%a %b %e %H:%M:%S %Y"` read "Mon Dec  7 14:30:45 2026" as `asctime(3)` writes it. Such a pattern was `{:error, %Localize.DateTimeFormatError{reason: :invalid_format}}`.
+
 * The date, time, date-time and interval parsers read a decimal digit of any number system in any locale, as TR35 asks and as `Localize.Number.Parser` does: `hi` reads "४ अगस्त २०२०" and `en` reads fullwidth "２０２０-０８-０４". Only the digits of the locale's default number system were read.
 
 * The date, time, date-time and interval parsers read a tab or a newline as a space, so "2026-03-22\t14:30" is a date and time, and `strptime/3` reads one for a space, `%t` or `%n` as `strptime(3)` does. A pattern written with a run of spaces, `format: "dd  MM  y"`, reads text again: it matched nothing.

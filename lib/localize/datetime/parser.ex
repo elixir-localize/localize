@@ -33,7 +33,8 @@ defmodule Localize.DateTime.Parser do
   # the text was written with, ISO 8601 is not tried: each half is read
   # with its part of the format alone, and a pattern of a date and time
   # is split, with the input, at the text between its date fields and
-  # its time fields (`half_formats/2`).
+  # its time fields (`half_formats/2`), in as many places as the pattern
+  # goes from one to the other.
   #
   # Implements the parts of [TR35 §Parsing Dates
   # Times](https://unicode.org/reports/tr35/tr35-dates.html#Parsing_Dates_Times)
@@ -92,6 +93,20 @@ defmodule Localize.DateTime.Parser do
   # eating a hyphen-glued input before the `" - "` candidate
   # gets to try.
   @fallback_glue_separators [" - ", " @ ", " "]
+
+  # The most ways a text is cut where a pattern writes more than two runs
+  # of date and time fields. A pattern of two runs cuts a text of the 1,024
+  # bytes the parsers read in no more places than this, and text a person
+  # wrote is cut in a handful.
+  @run_split_limit 1_024
+
+  # What joins the runs of a kind into one pattern, and the pieces of the
+  # text they read into one text. Each parser reads it as literal text, so a
+  # field cannot be read from the far side of the run it is written in:
+  # joined with a space, "M d H m y" read "12 7 14 30 2026" as the 30th at
+  # 07:14. It is a control character no date or time is written with, and
+  # text that holds one is read by no pattern.
+  @run_boundary <<0x1F>>
 
   @doc """
   Parses a locale-formatted string as a date, time, datetime, or date
@@ -440,24 +455,49 @@ defmodule Localize.DateTime.Parser do
   # A pattern of a date and time writes its date fields in one run and its
   # time fields in another, with literal text between them: "d/M/y HH:mm",
   # "HH:mm 'on' d MMMM y". The halves are patterns of a date and of a time,
-  # and the text between them is where the input is split. A pattern whose
-  # date and time fields are not two runs, or that is no pattern, is an
-  # error.
+  # and the text between them is where the input is split.
+  #
+  # A pattern may also write more runs than two, a time between the fields
+  # of a date as C's `asctime` does ("EEE MMM d HH:mm:ss y"), or a zone
+  # after a date that follows the time ("HH:mm d MMM y zzz"). The runs of a
+  # kind are then one pattern, joined with `@run_boundary`, and the input is
+  # split at the text between each run and the next.
+  #
+  # A pattern with only a date's fields or only a time's, with a letter
+  # that is no field, or that is no pattern, is an error.
   defp split_pattern(pattern) do
     segments =
       ~r/'(?:[^']|'')*'|([a-zA-Z])\1*|[^'a-zA-Z]+/u
       |> Regex.scan(pattern)
       |> Enum.map(fn [segment | _letter] -> {segment_kind(segment), segment} end)
 
-    kinds = for {kind, _segment} <- segments, kind != :literal, do: kind
-
-    case two_runs(segments, kinds, pattern) do
-      {:ok, first, second} ->
-        split_between_runs(segments, first, second)
-
-      :none ->
-        {:error, Localize.DateTimeFormatError.exception(format: pattern, reason: :invalid_format)}
+    if Enum.map_join(segments, &elem(&1, 1)) == pattern do
+      kinds = for {kind, _segment} <- segments, kind != :literal, do: kind
+      split_runs(Enum.dedup(kinds), segments, pattern)
+    else
+      {:error, invalid_pattern(pattern)}
     end
+  end
+
+  defp split_runs([first, second], segments, _pattern)
+       when first in [:date, :time] and second in [:date, :time] do
+    split_between_runs(segments, first, second)
+  end
+
+  defp split_runs([_first, _second, _third | _rest] = kinds, segments, pattern) do
+    if Enum.all?(kinds, &(&1 in [:date, :time])) do
+      split_between_each_run(segments, kinds, pattern)
+    else
+      {:error, invalid_pattern(pattern)}
+    end
+  end
+
+  defp split_runs(_kinds, _segments, pattern) do
+    {:error, invalid_pattern(pattern)}
+  end
+
+  defp invalid_pattern(pattern) do
+    Localize.DateTimeFormatError.exception(format: pattern, reason: :invalid_format)
   end
 
   defp trim_trailing_literals(segments) do
@@ -496,27 +536,6 @@ defmodule Localize.DateTime.Parser do
   defp without_unwritten(map, unwritten, :map), do: Map.drop(map, unwritten)
   defp without_unwritten(value, _unwritten, :struct), do: value
 
-  # A date and time whose date is one of the calendar's own, as its formats
-  # read a date alone ("2023-11-18 14:30:45" with the Chinese calendar's
-  # `r-MM-dd`; `Localize.Date.Parser.own_format_date/2`), is that
-  # calendar's: the locale's patterns read it before ISO 8601 does, its
-  # `:none` unless the pattern writes one run of date fields and one of time
-  # fields, in either order, with nothing of its own outside them.
-  defp two_runs(segments, kinds, pattern) do
-    if Enum.map_join(segments, &elem(&1, 1)) == pattern do
-      dated_and_timed(Enum.dedup(kinds))
-    else
-      :none
-    end
-  end
-
-  defp dated_and_timed([first, second])
-       when first in [:date, :time] and second in [:date, :time] do
-    {:ok, first, second}
-  end
-
-  defp dated_and_timed(_not_two_runs), do: :none
-
   # The literals between the two runs are the glue that joins them.
   defp split_between_runs(segments, first, second) do
     {before, second_half} = Enum.split_while(segments, &(elem(&1, 0) != second))
@@ -533,6 +552,55 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
+  # The runs of a pattern with more than two: the fields of each run with
+  # the text between them, and the text between one run and the next, which
+  # is where the input is split. Text before the first field is the first
+  # run's and text after the last field the last run's, as the two halves of
+  # a pattern of two runs keep theirs.
+  defp split_between_each_run(segments, kinds, pattern) do
+    {runs, separators} = runs_and_separators(segments)
+
+    date_pattern = run_pattern(kinds, runs, :date)
+    time_pattern = run_pattern(kinds, runs, :time)
+
+    {:ok, {date_pattern, time_pattern, {:runs, pattern, kinds, separators}}}
+  end
+
+  defp run_pattern(kinds, runs, kind) do
+    patterns = for {^kind, pattern} <- Enum.zip(kinds, runs), do: pattern
+    Enum.join(patterns, @run_boundary)
+  end
+
+  defp runs_and_separators(segments) do
+    {runs, separators, _kind, run, literals} =
+      Enum.reduce(segments, {[], [], nil, "", ""}, &add_segment/2)
+
+    runs = Enum.reverse([run <> literals | runs])
+    separators = Enum.reverse(separators)
+
+    {runs, Enum.map(separators, &unquote_cldr_literal/1)}
+  end
+
+  # Literal text is held until the field after it says whose it is: the
+  # run's own where that field is of the run's kind, and the text between
+  # two runs where it is of the other.
+  defp add_segment({:literal, text}, {runs, separators, kind, run, literals}) do
+    {runs, separators, kind, run, literals <> text}
+  end
+
+  defp add_segment({kind, text}, {runs, separators, run_kind, run, literals})
+       when kind == run_kind or is_nil(run_kind) do
+    {runs, separators, kind, run <> literals <> text, ""}
+  end
+
+  defp add_segment({kind, text}, {runs, separators, _run_kind, run, literals}) do
+    {[run | runs], [literals | separators], kind, text, ""}
+  end
+
+  # A date and time whose date is one of the calendar's own, as its formats
+  # read a date alone ("2023-11-18 14:30:45" with the Chinese calendar's
+  # `r-MM-dd`; `Localize.Date.Parser.own_format_date/2`), is that
+  # calendar's: the locale's patterns read it before ISO 8601 does, its
   # offset with it. No locale's pattern joins a date to a time with ISO
   # 8601's `T`, so text with one is ISO 8601's.
   defp own_format_datetime(candidates, locale, options, as) do
@@ -633,37 +701,137 @@ defmodule Localize.DateTime.Parser do
   end
 
   defp try_locale_glue(input, locale, options, as) do
+    glue = Keyword.get(options, :glue)
+    candidates = split_candidates(glue, input, locale, options)
+
+    finder =
+      case as do
+        :map -> &try_split_as_map/3
+        :struct -> &try_split_as_struct/3
+      end
+
+    read =
+      first_split_read(candidates, finder, options) || {:error, no_match_error(input, locale)}
+
+    in_whole_pattern(read, glue)
+  end
+
+  # A half that is no format is reported with the pattern the caller gave
+  # where the half is runs of it joined, which the caller never wrote.
+  defp in_whole_pattern({:error, %{format: format} = exception} = error, {:runs, pattern, _, _})
+       when is_binary(format) do
+    if String.contains?(format, @run_boundary) do
+      {:error, %{exception | format: pattern}}
+    else
+      error
+    end
+  end
+
+  defp in_whole_pattern(read, _glue) do
+    read
+  end
+
+  # The date text and the time text of each place the input may be split.
+  #
+  # A pattern of more than two runs splits it at the text between each run
+  # and the next, and the pieces of a kind are joined with `@run_boundary`,
+  # as the runs of the pattern are.
+  defp split_candidates({:runs, _pattern, kinds, separators}, input, _locale, _options) do
+    run_candidates(input, kinds, separators)
+  end
+
+  # The glue separator (e.g. `, ` in en) often appears inside the date half
+  # too: `MMM d, y` puts a comma between day and year. Every split point of
+  # every candidate separator is offered, and the first that yields a date
+  # half and a time half that read is accepted.
+  defp split_candidates(glue, input, locale, options) do
     cldr_calendar =
       options
       |> Keyword.get(:calendar, Calendar.ISO)
       |> Localize.Date.Parser.cldr_calendar_type()
 
-    case split_separators(Keyword.get(options, :glue), locale, cldr_calendar) do
-      [] ->
-        {:error, no_match_error(input, locale)}
-
-      separators ->
-        # The glue separator (e.g. `, ` in en) often appears
-        # inside the date half too — `MMM d, y` puts a comma
-        # between day and year. Try every split point for every
-        # candidate separator and accept the first that yields
-        # parseable date + time halves.
-        candidates =
-          for {prefix, sep, suffix, order} <- separators,
-              body <- strip_glue_affixes(input, prefix, suffix),
-              {left, right} <- enumerate_splits(body, sep) do
-            date_and_time(order, left, right)
-          end
-
-        finder =
-          case as do
-            :map -> &try_split_as_map/3
-            :struct -> &try_split_as_struct/3
-          end
-
-        first_split_read(candidates, finder, options) ||
-          {:error, no_match_error(input, locale)}
+    for {prefix, sep, suffix, order} <- split_separators(glue, locale, cldr_calendar),
+        body <- strip_glue_affixes(input, prefix, suffix),
+        {left, right} <- enumerate_splits(body, sep) do
+      date_and_time(order, left, right)
     end
+  end
+
+  # Every way of cutting the input at one place for each separator, in
+  # order, up to `@run_split_limit` of them, with the shortest time text
+  # first: a time is the cheaper half to read and the one fewest cuts
+  # satisfy. The cuts are made lazily, so text with a separator at every
+  # other byte costs no more than the limit.
+  defp run_candidates(input, kinds, separators) do
+    input
+    |> piece_lists(Enum.map(separators, &separator_forms/1))
+    |> Stream.map(&trimmed_pieces/1)
+    |> Stream.reject(&Enum.member?(&1, ""))
+    |> Enum.take(@run_split_limit)
+    |> Enum.map(&date_and_time_texts(kinds, &1))
+    |> Enum.sort_by(fn {_date_text, time_text} -> byte_size(time_text) end)
+  end
+
+  defp piece_lists(text, []) do
+    [[text]]
+  end
+
+  defp piece_lists(text, [forms | rest]) do
+    cuts = for separator <- forms, cut <- cuts(text, separator), do: cut
+
+    Stream.flat_map(cuts, fn {left, right} ->
+      Stream.map(piece_lists(right, rest), &[left | &1])
+    end)
+  end
+
+  # A separator is read as the pattern writes it and without the spaces
+  # around it. Runs with nothing between them ("MMddHHmmy") are cut between
+  # any two characters.
+  defp separator_forms("") do
+    [""]
+  end
+
+  defp separator_forms(separator) do
+    [separator, String.trim(separator)]
+    |> Enum.uniq()
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  defp cuts(text, "") do
+    text
+    |> String.codepoints()
+    |> Enum.scan(0, &(byte_size(&1) + &2))
+    |> Enum.drop(-1)
+    |> Enum.map(&cut_at(text, &1, 0))
+  end
+
+  defp cuts(text, separator) do
+    for {position, length} <- :binary.matches(text, separator) do
+      cut_at(text, position, length)
+    end
+  end
+
+  defp cut_at(text, position, length) do
+    left = binary_part(text, 0, position)
+    right = binary_part(text, position + length, byte_size(text) - position - length)
+    {left, right}
+  end
+
+  defp trimmed_pieces(pieces) do
+    Enum.map(pieces, &String.trim/1)
+  end
+
+  defp date_and_time_texts(kinds, pieces) do
+    {date_pieces, time_pieces} =
+      kinds
+      |> Enum.zip(pieces)
+      |> Enum.split_with(fn {kind, _piece} -> kind == :date end)
+
+    {join_pieces(date_pieces), join_pieces(time_pieces)}
+  end
+
+  defp join_pieces(pieces) do
+    Enum.map_join(pieces, @run_boundary, &elem(&1, 1))
   end
 
   # The first reading any of the splits gives, or `nil` where none reads. The
