@@ -190,15 +190,13 @@ defmodule Localize.DateTime.StrptimeTest do
                Localize.DateTime.strptime("2026", "%Y" <> <<0xC3>>, locale: :en)
     end
 
-    test "a tab in the text reads where the format has one, not for a space, %t or %n" do
-      assert Localize.DateTime.strptime("2026-03-04\t07:05", "%F\t%R", locale: :en) ==
-               {:ok, ~N[2026-03-04 07:05:00]}
+    test "a tab or a newline in the text reads for a space, %t or %n, as strptime(3) reads it" do
+      expected = {:ok, ~N[2026-03-04 07:05:00]}
 
-      assert {:error, %Localize.DateTimeParseError{}} =
-               Localize.DateTime.strptime("2026-03-04\t07:05", "%F %R", locale: :en)
-
-      assert {:error, %Localize.DateTimeParseError{}} =
-               Localize.DateTime.strptime("2026-03-04\t07:05", "%F%t%R", locale: :en)
+      for text <- ["2026-03-04\t07:05", "2026-03-04\n07:05", "2026-03-04 \t 07:05"],
+          format <- ["%F %R", "%F%t%R", "%F%n%R", "%F\t%R"] do
+        assert Localize.DateTime.strptime(text, format, locale: :en) == expected
+      end
     end
 
     test "an unsupported directive is an error before any parsing" do

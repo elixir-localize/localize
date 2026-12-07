@@ -128,6 +128,11 @@ defmodule Localize.Date.Parser do
   @space_class "[    　]*"
   @literal_space_class "[    　]+"
 
+  # A run of two or more characters of ASCII white space, or one such
+  # character that is not a space, each of which the text is read with as
+  # one space (`normalise_input/1`).
+  @ascii_white_space ~r/[ \t\n\x0B\f\r]{2,}|[\t\n\x0B\f\r]/
+
   @ordinal_probe_digits [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31]
 
   # The days of a month as text holds them: one or two digits. Which of them
@@ -535,18 +540,24 @@ defmodule Localize.Date.Parser do
     end
   end
 
-  # Trim leading/trailing whitespace AND collapse interior runs of
-  # ASCII space / tab to a single space, so inputs like
-  # `"02/21/2018  9:37:42 AM"` (double space) and
-  # `"Fri Mar  2 09:01:57 2018"` (Unix `date` output) parse without
-  # the parser having to model every possible whitespace variant.
-  # Only ASCII space + tab are collapsed; NBSP / NNBSP / ideographic
-  # space remain because CLDR patterns use them with semantic intent.
+  # Trim leading/trailing whitespace AND read each interior run of ASCII
+  # white space — spaces, tabs, newlines, carriage returns, vertical tabs
+  # and form feeds — and each such character on its own, as a single
+  # space, so inputs like `"02/21/2018  9:37:42 AM"` (double space),
+  # `"Fri Mar  2 09:01:57 2018"` (Unix `date` output) and
+  # `"2018-07-31\t06:44:39"` (a tab-separated export) parse without the
+  # parser having to model every possible whitespace variant. Only ASCII
+  # white space is read so; NBSP / NNBSP / ideographic space remain
+  # because CLDR patterns use them with semantic intent.
+  #
+  # A pattern given as a format is read the same way
+  # (`Localize.DateTime.ParseOptions.prepare/2`), so the white space it
+  # writes between its fields matches the text's whatever either is.
   @doc false
   def normalise_input(input) when is_binary(input) do
     input
     |> String.trim()
-    |> String.replace(~r/[ \t]{2,}/, " ")
+    |> String.replace(@ascii_white_space, " ")
   end
 
   # Two-stage locale-aware preprocessing.

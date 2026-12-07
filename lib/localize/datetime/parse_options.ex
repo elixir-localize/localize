@@ -10,7 +10,9 @@ defmodule Localize.DateTime.ParseOptions do
   @default_max_parse_length 1_024
 
   # The options that may hold a pattern, whose literal text is matched
-  # against the input and so is normalized as the input is.
+  # against the input and so is normalized as the input is: into NFC here,
+  # and its ASCII white space as `Localize.Date.Parser.normalise_input/1`
+  # reads the input's.
   @format_options [:format, :date_format, :time_format]
 
   # Text whose characters all come before U+0300 is in NFC already: every
@@ -27,6 +29,11 @@ defmodule Localize.DateTime.ParseOptions do
   `:date_format` or `:time_format`: "août" typed or stored with a
   combining circumflex is read as the "août" a locale writes.
 
+  The parsers read each run of ASCII white space in the input, and a tab
+  or a newline on its own, as one space. A pattern is given the same
+  reading here, so the white space between its fields matches the
+  input's whichever characters either is written with.
+
   ### Arguments
 
   * `input` is the value to be parsed.
@@ -36,7 +43,8 @@ defmodule Localize.DateTime.ParseOptions do
   ### Returns
 
   * `{:ok, input, options}` with the input and any pattern among the
-    options in Normalization Form C, or
+    options in Normalization Form C, and the pattern's white space as
+    single spaces, or
 
   * `{:error, exception}` as `validate/2` returns it.
 
@@ -48,21 +56,29 @@ defmodule Localize.DateTime.ParseOptions do
       iex> Localize.DateTime.ParseOptions.prepare("May 5, 2026", format: :medium)
       {:ok, "May 5, 2026", [format: :medium]}
 
+      iex> Localize.DateTime.ParseOptions.prepare("5  May", format: "d  MMM")
+      {:ok, "5  May", [format: "d MMM"]}
+
   """
   @spec prepare(term(), term()) ::
           {:ok, String.t(), Keyword.t()}
           | {:error, Localize.InvalidValueError.t() | Localize.DateTimeParseLengthError.t()}
   def prepare(input, options) do
     with :ok <- validate(input, options) do
-      {:ok, nfc(input), Enum.map(options, &nfc_format/1)}
+      {:ok, nfc(input), Enum.map(options, &prepare_format/1)}
     end
   end
 
-  defp nfc_format({option, format}) when option in @format_options and is_binary(format) do
-    {option, nfc(format)}
+  defp prepare_format({option, format}) when option in @format_options and is_binary(format) do
+    pattern =
+      format
+      |> nfc()
+      |> Localize.Date.Parser.normalise_input()
+
+    {option, pattern}
   end
 
-  defp nfc_format(option) do
+  defp prepare_format(option) do
     option
   end
 

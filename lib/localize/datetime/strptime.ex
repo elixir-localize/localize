@@ -60,7 +60,8 @@ defmodule Localize.DateTime.Strptime do
   @preferred_options Enum.map(Map.values(@preferred), &elem(&1, 0))
 
   # A newline or a tab in the format is read as a space, which the
-  # parsers match to a run of spaces in the text.
+  # parsers match to a run of white space in the text: its spaces, tabs
+  # and newlines.
   @whitespace_directives [?n, ?t]
 
   # `%-d`, `%_d`, `%05d`: padding and width that a formatter honours and

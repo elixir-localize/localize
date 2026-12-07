@@ -76,6 +76,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* The date, time, date-time and interval parsers read a tab or a newline as a space, so "2026-03-22\t14:30" is a date and time, and `strptime/3` reads one for a space, `%t` or `%n` as `strptime(3)` does. A pattern written with a run of spaces, `format: "dd  MM  y"`, reads text again: it matched nothing.
+
 * `Localize.Date.parse/2`, `Localize.Time.parse/2`, `Localize.DateTime.parse/2`, `Localize.Interval.parse/2`, `Localize.DateTime.Parser.parse/2` and `Localize.DateTime.Timezone.parse_zone/2` read text in Unicode Normalization Form D, "août" written with a combining circumflex, which they refused. A pattern given as `:format` is read in either form too.
 
 * A time interval given a skeleton as text, `format: {:skeleton, "hm"}`, returns its formatted string rather than raising `FunctionClauseError`.

@@ -61,14 +61,14 @@ Every directive `Calendar.strftime/3` writes is read but `%s` and `%u`, which no
 | `%z` | A UTC offset | `xx` | "+0530" and "+05:30" both read. |
 | `%Z` | A time zone name CLDR gives the locale | `zzzz` | Needs a time zone database; see below. |
 | `%D`, `%F`, `%T`, `%R` | `%m/%d/%y`, `%Y-%m-%d`, `%H:%M:%S`, `%H:%M` | as composed | |
-| `%n`, `%t` | A run of spaces | a space | Not a tab or a newline; see below. |
+| `%n`, `%t` | A run of white space | a space | Spaces, tabs and newlines. |
 | `%%` | A percent sign | `%` | |
 
 Any other letter in the format is literal text, quoted in the pattern, so `"%Y-%m-%dT%H:%M"` becomes `y-MM-dd'T'HH:mm`.
 
 ## Where the reading is what you expect
 
-* **Unpadded fields and runs of spaces.** `"2026-3-4   7:05"` reads with `"%Y-%m-%d %H:%M"`, as `strptime(3)` reads it: a numeric directive takes one or two digits, and a space in the format matches a run of spaces in the text.
+* **Unpadded fields and runs of white space.** `"2026-3-4   7:05"` reads with `"%Y-%m-%d %H:%M"`, as `strptime(3)` reads it: a numeric directive takes one or two digits, and a space, a `%n` or a `%t` in the format matches a run of white space in the text, its spaces, tabs and newlines: `"2026-03-04\t07:05"` reads with `"%F %R"`.
 
 * **Names in either width, in any case.** `%b` reads "March" and `%B` reads "Mar", as `strptime(3)` does; `%p` reads "PM", "pm" and "p.m.".
 
@@ -85,8 +85,6 @@ Any other letter in the format is literal text, quoted in the pattern, so `"%Y-%
 * **Errors are returned, never raised.** An unreadable directive is `{:error, %Localize.DateTimeFormatError{reason: :unsupported_directive}}` naming the directive in `:detail`, before any text is read; text the format does not match is the error `parse/2` returns. `Calendar.strftime/3` raises `ArgumentError` for a directive it does not know.
 
 ## Where it is not
-
-* **A space, `%n` and `%t` match spaces, not any whitespace.** `strptime(3)` matches any run of white space for a space, `%n` or `%t` in the format; here each matches a run of spaces, and a tab or a newline in the text reads only where the format has that character itself: `"2026-03-04\t07:05"` reads with `"%F\t%R"` and not with `"%F %R"` or `"%F%t%R"`.
 
 * **The whole string must match.** `strptime(3)` stops at the end of the format and hands back the rest of the text; here text after the format is an error. `"2026-03-04 07:05 and more"` does not read with `"%Y-%m-%d %H:%M"`.
 
