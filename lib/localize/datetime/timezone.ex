@@ -1378,8 +1378,11 @@ defmodule Localize.DateTime.Timezone do
   def parse_offset(zone_string, options \\ [])
 
   def parse_offset(zone_string, options)
-      when is_binary(zone_string) and is_keyword_list(options),
-      do: read_offset(zone_string, options, :optional)
+      when is_binary(zone_string) and is_keyword_list(options) do
+    zone_string
+    |> Localize.DateTime.ParseOptions.nfc()
+    |> read_offset(options, :optional)
+  end
 
   def parse_offset(_zone_string, options) when not is_keyword_list(options),
     do: {:error, Localize.Utils.Helpers.invalid_options(options)}
@@ -1785,8 +1788,11 @@ defmodule Localize.DateTime.Timezone do
   def parse_zone(zone_string, options \\ [])
 
   def parse_zone(zone_string, options)
-      when is_binary(zone_string) and is_keyword_list(options),
-      do: read_zone(zone_string, options, :optional)
+      when is_binary(zone_string) and is_keyword_list(options) do
+    zone_string
+    |> Localize.DateTime.ParseOptions.nfc()
+    |> read_zone(options, :optional)
+  end
 
   def parse_zone(_zone_string, options) when not is_keyword_list(options),
     do: {:error, Localize.Utils.Helpers.invalid_options(options)}
@@ -1895,6 +1901,7 @@ defmodule Localize.DateTime.Timezone do
       when is_binary(zone_string) and is_keyword_list(options) do
     with {:ok, language_tag} <-
            Localize.validate_locale(Keyword.get(options, :locale) || Localize.get_locale()),
+         zone_string = Localize.DateTime.ParseOptions.nfc(zone_string),
          {:ok, readings} <- zone_readings(zone_string, language_tag) do
       database = Calendar.get_time_zone_database()
       resolve_readings(readings, zone_string, naive_datetime, database, language_tag)

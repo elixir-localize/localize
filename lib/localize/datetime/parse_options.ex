@@ -9,6 +9,77 @@ defmodule Localize.DateTime.ParseOptions do
 
   @default_max_parse_length 1_024
 
+  # The options that may hold a pattern, whose literal text is matched
+  # against the input and so is normalized as the input is.
+  @format_options [:format, :date_format, :time_format]
+
+  # Text whose characters all come before U+0300 is in NFC already: every
+  # combining mark, every character NFC replaces and every Hangul jamo comes
+  # at or after it. Most input is such text and is returned as it is.
+  @may_not_be_nfc ~r/[\x{0300}-\x{10FFFF}]/u
+
+  @doc """
+  Validates the input and options passed to a parse function and returns
+  them as the parsers read them.
+
+  CLDR's names and patterns are in Unicode Normalization Form C, so the
+  input is put into that form, as is a pattern given as `:format`,
+  `:date_format` or `:time_format`: "août" typed or stored with a
+  combining circumflex is read as the "août" a locale writes.
+
+  ### Arguments
+
+  * `input` is the value to be parsed.
+
+  * `options` is the options argument passed to the parse function.
+
+  ### Returns
+
+  * `{:ok, input, options}` with the input and any pattern among the
+    options in Normalization Form C, or
+
+  * `{:error, exception}` as `validate/2` returns it.
+
+  ### Examples
+
+      iex> Localize.DateTime.ParseOptions.prepare("4 aou\u0302t 2020", locale: :fr)
+      {:ok, "4 août 2020", [locale: :fr]}
+
+      iex> Localize.DateTime.ParseOptions.prepare("May 5, 2026", format: :medium)
+      {:ok, "May 5, 2026", [format: :medium]}
+
+  """
+  @spec prepare(term(), term()) ::
+          {:ok, String.t(), Keyword.t()}
+          | {:error, Localize.InvalidValueError.t() | Localize.DateTimeParseLengthError.t()}
+  def prepare(input, options) do
+    with :ok <- validate(input, options) do
+      {:ok, nfc(input), Enum.map(options, &nfc_format/1)}
+    end
+  end
+
+  defp nfc_format({option, format}) when option in @format_options and is_binary(format) do
+    {option, nfc(format)}
+  end
+
+  defp nfc_format(option) do
+    option
+  end
+
+  @doc false
+  # Text in Normalization Form C, for the public parse functions that take
+  # no other options through this module, as
+  # `Localize.DateTime.Timezone.parse_zone/2` does. Text that is not UTF-8
+  # is returned as it is, for its caller to refuse.
+  @spec nfc(String.t()) :: String.t()
+  def nfc(text) do
+    if String.valid?(text) and Regex.match?(@may_not_be_nfc, text) do
+      String.normalize(text, :nfc)
+    else
+      text
+    end
+  end
+
   @doc """
   Validates the input and options passed to a parse function.
 

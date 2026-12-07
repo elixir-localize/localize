@@ -76,6 +76,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.Date.parse/2`, `Localize.Time.parse/2`, `Localize.DateTime.parse/2`, `Localize.Interval.parse/2`, `Localize.DateTime.Parser.parse/2` and `Localize.DateTime.Timezone.parse_zone/2` read text in Unicode Normalization Form D, "août" written with a combining circumflex, which they refused. A pattern given as `:format` is read in either form too.
+
 * A time interval given a skeleton as text, `format: {:skeleton, "hm"}`, returns its formatted string rather than raising `FunctionClauseError`.
 
 * A value a parser caches in `:persistent_term` is written once under a lock on its key, through the new supervised `Localize.LiteralMemory.Writer`, so processes that build it at once no longer replace it: each replace made the VM collect garbage in every process.

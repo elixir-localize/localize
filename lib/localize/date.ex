@@ -770,7 +770,7 @@ defmodule Localize.Date do
   """
   @spec parse(String.t(), Keyword.t()) :: {:ok, Date.t()} | {:error, Exception.t()}
   def parse(string, options \\ []) do
-    with :ok <- Localize.DateTime.ParseOptions.validate(string, options) do
+    with {:ok, string, options} <- Localize.DateTime.ParseOptions.prepare(string, options) do
       Localize.Date.Parser.parse(string, options)
     end
   end

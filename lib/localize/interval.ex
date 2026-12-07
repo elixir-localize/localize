@@ -2334,14 +2334,15 @@ defmodule Localize.Interval do
   def parse(input, options \\ [])
 
   def parse({from_string, to_string}, options) do
-    with :ok <- Localize.DateTime.ParseOptions.validate(from_string, options),
-         :ok <- Localize.DateTime.ParseOptions.validate(to_string, options) do
+    with {:ok, from_string, _options} <-
+           Localize.DateTime.ParseOptions.prepare(from_string, options),
+         {:ok, to_string, options} <- Localize.DateTime.ParseOptions.prepare(to_string, options) do
       Localize.Date.Parser.parse_range_pair(from_string, to_string, options)
     end
   end
 
   def parse(input, options) do
-    with :ok <- Localize.DateTime.ParseOptions.validate(input, options) do
+    with {:ok, input, options} <- Localize.DateTime.ParseOptions.prepare(input, options) do
       Localize.Date.Parser.parse_range(input, options)
     end
   end

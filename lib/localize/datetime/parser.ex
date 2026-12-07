@@ -140,7 +140,7 @@ defmodule Localize.DateTime.Parser do
            | {map(), map()}}
           | {:error, Exception.t()}
   def parse(input, options \\ []) do
-    with :ok <- Localize.DateTime.ParseOptions.validate(input, options) do
+    with {:ok, input, options} <- Localize.DateTime.ParseOptions.prepare(input, options) do
       parse_valid(input, options)
     end
   end

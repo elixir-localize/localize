@@ -987,7 +987,7 @@ defmodule Localize.Time do
   """
   @spec parse(String.t(), Keyword.t()) :: {:ok, Time.t()} | {:error, Exception.t()}
   def parse(string, options \\ []) do
-    with :ok <- Localize.DateTime.ParseOptions.validate(string, options) do
+    with {:ok, string, options} <- Localize.DateTime.ParseOptions.prepare(string, options) do
       Localize.Time.Parser.parse(string, options)
     end
   end
