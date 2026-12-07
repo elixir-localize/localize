@@ -78,6 +78,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* The date, date-time and interval parsers read a date with or without the spaces beside its punctuation, as TR35 asks: `en` reads "Dec 7,2026", `cs` "7.12.2026", `ko` "2026.12.7." and `de` "7. 12. 2026", and "Dec 7, 2026,2:30 PM" is a date and time. A space that alone sets two fields apart is still needed, and a dash with spaces about it still joins two dates.
+
 * `Localize.DateTime.parse/2` and `Localize.DateTime.strptime/3` read a pattern that writes a time between the fields of a date, or a zone after the date: `"EEE MMM d HH:mm:ss y"` and `"%a %b %e %H:%M:%S %Y"` read "Mon Dec  7 14:30:45 2026" as `asctime(3)` writes it. Such a pattern was `{:error, %Localize.DateTimeFormatError{reason: :invalid_format}}`.
 
 * The date, time, date-time and interval parsers read a decimal digit of any number system in any locale, as TR35 asks and as `Localize.Number.Parser` does: `hi` reads "४ अगस्त २०२०" and `en` reads fullwidth "２０２０-０８-０４". Only the digits of the locale's default number system were read.

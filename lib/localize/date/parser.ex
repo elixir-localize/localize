@@ -129,6 +129,13 @@ defmodule Localize.Date.Parser do
   @space_class "[    　]*"
   @literal_space_class "[    　]+"
 
+  # Punctuation and symbols: the characters of a pattern's literal text
+  # that set two fields apart with no space beside them.
+  @mark ~r/\A[\p{P}\p{S}]\z/u
+
+  # The place in a text after a mark that is not a dash.
+  @after_a_mark "(?<=[\\p{P}\\p{S}])(?<![" <> Enum.map_join(@dash_chars, &Regex.escape/1) <> "])"
+
   # A run of two or more characters of ASCII white space, or one such
   # character that is not a space, each of which the text is read with as
   # one space (`normalise_input/1`).
@@ -4614,8 +4621,19 @@ defmodule Localize.Date.Parser do
 
   defp indexed_names(_names), do: []
 
+  # The text a pattern writes between its fields, as a reader may write it.
+  #
+  # A space beside punctuation is the writer's to leave out or put in:
+  # TR35's parsing has spaces "ignored (except to delimit the tokens of the
+  # input string)", and punctuation delimits without them. `en`'s "MMM d, y"
+  # reads "Dec 7,2026", `cs`'s "d. M. y" reads "7.12.2026" and `de`'s
+  # "dd.MM.y" reads "7. 12. 2026". A space beside a word or a field, and
+  # beside nothing else, is what sets the two apart, and is read as written.
+  # So is the text about a dash, since a dash with spaces about it joins the
+  # two dates of an interval.
+  #
   # A comma is optional only in a literal that also has a space, which the
-  # input must still give ("May 5 2026" for "MMM d, y"). A comma that is
+  # input must then give ("May 5 2026" for "MMM d, y"). A comma that is
   # its literal's only separator is kept: `en-ZW`'s "dd MMM,y" would
   # otherwise read "May 2019" as 20 May 2019, its day and year run
   # together.
@@ -4623,7 +4641,90 @@ defmodule Localize.Date.Parser do
     graphemes = String.graphemes(text)
     optional_comma? = Enum.any?(graphemes, &space_char?/1)
 
-    Enum.map_join(graphemes, &expand_char(&1, lenient, optional_comma?))
+    runs = Enum.chunk_by(graphemes, &space_char?/1)
+
+    [nil | runs]
+    |> Enum.concat([nil])
+    |> Enum.chunk_every(3, 1, :discard)
+    |> Enum.map_join(&expand_run(&1, lenient, optional_comma?))
+  end
+
+  defp expand_run([before, [char | _rest] = run, later], lenient, optional_comma?) do
+    cond do
+      not space_char?(char) ->
+        last = length(run) - 1
+
+        run
+        |> Enum.with_index()
+        |> Enum.map_join(fn {char, index} ->
+          spaced? = (index == 0 and is_list(before)) or (index == last and is_list(later))
+          expand_literal_char(char, lenient, optional_comma?, spaced?)
+        end)
+
+      beside_a_mark?(before, later) ->
+        ""
+
+      true ->
+        after_a_mark_or(Enum.map_join(run, &expand_char(&1, lenient, optional_comma?)))
+    end
+  end
+
+  # A space with no punctuation beside it in the pattern may still follow
+  # punctuation in the text, that of a name written with it: `de`'s "d. MMM
+  # y" writes "7. Dez. 2026", whose "Dez." is the month's name, and reads
+  # "7.Dez.2026", as `he` reads the geresh of "בדצמ׳" and `hi` the
+  # abbreviation sign of "दिस॰". The mark sets the name apart as the space
+  # does. A dash does not, as it does not in a pattern.
+  defp after_a_mark_or(spaces) do
+    "(?:" <> spaces <> "|" <> @after_a_mark <> ")"
+  end
+
+  # Whether a run of a literal's spaces is before or after punctuation,
+  # which then reads the spaces about it.
+  defp beside_a_mark?(before, later) do
+    (is_list(before) and mark?(List.last(before))) or (is_list(later) and mark?(hd(later)))
+  end
+
+  # A comma that may be left out is read with any spaces about it, or as
+  # the space its literal has beside it. With no space beside it in the
+  # pattern, the literal's space is elsewhere and still read there.
+  defp expand_literal_char(",", _lenient, true, true) do
+    "(?:" <> @space_class <> "," <> @space_class <> "|" <> @literal_space_class <> ")"
+  end
+
+  defp expand_literal_char(",", _lenient, true, false) do
+    "(?:" <> @space_class <> "," <> @space_class <> ")?"
+  end
+
+  defp expand_literal_char(char, lenient, optional_comma?, _spaced?) do
+    if mark?(char) do
+      lenient
+      |> Map.get(char, [char])
+      |> Enum.split_with(&(&1 in @dash_chars))
+      |> expand_mark()
+    else
+      expand_char(char, lenient, optional_comma?)
+    end
+  end
+
+  # Punctuation is read with any spaces about it. Where the locale reads a
+  # dash for it, as `en` reads "12-7-2026" for "M/d/y", the dash is read
+  # with none: a dash with spaces about it joins the two dates of an
+  # interval, "5/6 - 7/8".
+  defp expand_mark({[], marks}) do
+    @space_class <> character_class(marks) <> @space_class
+  end
+
+  defp expand_mark({[_ | _] = dashes, marks}) do
+    "(?:" <> expand_mark({[], marks}) <> "|" <> character_class(dashes) <> ")"
+  end
+
+  defp character_class(chars) do
+    "[" <> Enum.map_join(chars, &Regex.escape/1) <> "]"
+  end
+
+  defp mark?(char) do
+    char not in @dash_chars and String.match?(char, @mark)
   end
 
   # The text that joins an interval's two dates. Where it has a dash, the

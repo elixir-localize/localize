@@ -108,6 +108,9 @@ defmodule Localize.DateTime.Parser do
   # text that holds one is read by no pattern.
   @run_boundary <<0x1F>>
 
+  # Text that is punctuation and symbols alone.
+  @punctuation ~r/\A[\p{P}\p{S}]+\z/u
+
   @doc """
   Parses a locale-formatted string as a date, time, datetime, or date
   range — whichever matches.
@@ -1232,9 +1235,24 @@ defmodule Localize.DateTime.Parser do
     [cldr_calendar, :gregorian]
     |> Enum.uniq()
     |> Enum.flat_map(&calendar_glue_separators(locale, &1))
+    |> Enum.flat_map(&with_unspaced_punctuation/1)
     |> Kernel.++(fallback)
     |> Enum.uniq()
     |> Enum.sort_by(fn {_prefix, separator, _suffix, _order} -> -byte_size(separator) end)
+  end
+
+  # A separator that is punctuation and spaces is read without the spaces
+  # too, as the punctuation of a date is (`Localize.Date.Parser`): `en`'s
+  # ", " joins "Dec 7, 2026,2:30 PM". A separator of words keeps its spaces,
+  # which set the words apart.
+  defp with_unspaced_punctuation({prefix, separator, suffix, order} = glue) do
+    unspaced = String.trim(separator)
+
+    if unspaced != separator and String.match?(unspaced, @punctuation) do
+      [glue, {prefix, unspaced, suffix, order}]
+    else
+      [glue]
+    end
   end
 
   defp calendar_glue_separators(locale, cldr_calendar) do

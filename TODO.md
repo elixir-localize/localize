@@ -4,6 +4,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
+
 * [ ] **`Localize.Unit.Math` and `Localize.Unit.convert/2` raise on zero, overflow and negative roots** (1.13, user 2026-12-02) — `add`, `sub`, `mult` and `div` raise `ArithmeticError` on a float overflow, `div` by zero (integer, float, `Decimal` or a zero unit) and `invert` of zero raise, `sqrt` and `cbrt` of a negative value raise (`cbrt(-8)` should be `-2`), and `convert/2` of `1.0e308` km to mm raises, though each spec promises `{:error, _}` (rule 2). Check the divisor, the float range and the root's sign before computing, with no rescue. Found by unity's release review; unity checks for zero before calling.
 
 * [ ] **A public way to read a locale's date format patterns for a calendar module** — localize_inputs_playground calls the internal `Localize.DateTime.Format.date_formats/2` with a CLDR calendar type, since no public function returns a locale's date patterns for a calendar module (rule 9). Found 2026-12-02.
