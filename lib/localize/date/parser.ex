@@ -136,6 +136,14 @@ defmodule Localize.Date.Parser do
   # The place in a text after a mark that is not a dash.
   @after_a_mark "(?<=[\\p{P}\\p{S}])(?<![" <> Enum.map_join(@dash_chars, &Regex.escape/1) <> "])"
 
+  # The place in a text between a decimal digit and a letter, in either
+  # order. A letter may carry combining marks, which end a word as it does.
+  @between_number_and_word "(?:(?<=\\p{Nd})(?=\\p{L})|(?<=[\\p{L}\\p{M}])(?=\\p{Nd}))"
+
+  # A letter, a combining mark or a digit: what a word or a number of a
+  # pattern's literal text begins and ends with.
+  @word_character ~r/\A[\p{L}\p{M}\p{N}]/u
+
   # A run of two or more characters of ASCII white space, or one such
   # character that is not a space, each of which the text is read with as
   # one space (`normalise_input/1`).
@@ -4250,39 +4258,69 @@ defmodule Localize.Date.Parser do
     "\\A" <> Enum.join(parts) <> "\\z"
   end
 
-  # Build the list of regex fragments, inserting optional
-  # whitespace between adjacent *field* tokens where the
-  # pattern has no literal separator. This makes
-  # `民國 115年5月16日` (with a space after the era marker)
-  # parse under the CLDR pattern `Gy年M月d日`. Literal
-  # separators in the pattern keep their natural-vs-lenient
-  # equivalence — only the *empty* gap between fields is
-  # relaxed.
+  # Build the list of regex fragments, with optional white space where the
+  # pattern writes two tokens with nothing between them: two fields, or a
+  # field and a word of its literal text. TR35's parsing has spaces "ignored
+  # (except to delimit the tokens of the input string)", so a space between
+  # two tokens the pattern runs together is the writer's to put in:
+  # `民國 115年5月16日` reads under the CLDR pattern `Gy年M月d日`, and
+  # "2026年 12月 7日" and "2026 年 12 月 7 日" under `ja`'s `y年M月d日`.
+  # Punctuation reads the spaces about it itself (`expand_literal/2`), and
+  # a dash and the text that joins an interval's dates take none.
   defp build_regex_parts(tokens, months_data, eras_data, lenient, prefix, ctx) do
     tokens
-    |> Enum.reduce({[], nil}, fn token, {acc, prev_kind} ->
-      {kind, regex} =
-        case field_regex(token, months_data, eras_data, lenient, ctx) do
-          {:capture, _name, regex} -> {:field, maybe_prefix_capture(regex, prefix)}
-          {:plain, regex} -> {classify_plain(token), regex}
-        end
-
-      regex_with_gap =
-        if prev_kind == :field and kind == :field do
-          @space_class <> regex
-        else
-          regex
-        end
-
-      {[regex_with_gap | acc], kind}
+    |> Enum.reduce({[], :other}, fn token, {acc, previous} ->
+      {regex, leading, trailing} = regex_part(token, months_data, eras_data, lenient, prefix, ctx)
+      {[token_gap(previous, leading) <> regex | acc], trailing}
     end)
     |> elem(0)
     |> Enum.reverse()
   end
 
-  defp classify_plain({:lit, _}), do: :literal
-  defp classify_plain({:join, _}), do: :literal
-  defp classify_plain(_), do: :field
+  # A token's regex, and what it begins and ends with: a field, a word of
+  # literal text, or anything else.
+  defp regex_part(token, months_data, eras_data, lenient, prefix, ctx) do
+    case field_regex(token, months_data, eras_data, lenient, ctx) do
+      {:capture, _name, regex} ->
+        {maybe_prefix_capture(regex, prefix), :field, :field}
+
+      {:plain, regex} ->
+        {leading, trailing} = token_edges(token)
+        {regex, leading, trailing}
+    end
+  end
+
+  defp token_edges({:lit, text}) do
+    {edge(String.first(text)), edge(String.last(text))}
+  end
+
+  defp token_edges({:join, _text}) do
+    {:other, :other}
+  end
+
+  defp token_edges(_field) do
+    {:field, :field}
+  end
+
+  defp edge(grapheme) do
+    if is_binary(grapheme) and String.match?(grapheme, @word_character) do
+      :word
+    else
+      :other
+    end
+  end
+
+  defp token_gap(:field, leading) when leading in [:field, :word] do
+    @space_class
+  end
+
+  defp token_gap(:word, :field) do
+    @space_class
+  end
+
+  defp token_gap(_previous, _leading) do
+    ""
+  end
 
   defp maybe_prefix_capture(regex, ""), do: regex
   defp maybe_prefix_capture(regex, prefix), do: rename_capture(regex, prefix)
@@ -4665,18 +4703,26 @@ defmodule Localize.Date.Parser do
         ""
 
       true ->
-        after_a_mark_or(Enum.map_join(run, &expand_char(&1, lenient, optional_comma?)))
+        or_unspaced(Enum.map_join(run, &expand_char(&1, lenient, optional_comma?)))
     end
   end
 
-  # A space with no punctuation beside it in the pattern may still follow
-  # punctuation in the text, that of a name written with it: `de`'s "d. MMM
-  # y" writes "7. Dez. 2026", whose "Dez." is the month's name, and reads
+  # A space with no punctuation beside it in the pattern may still be left
+  # out of the text where the text sets its two sides apart without it.
+  #
+  # After punctuation, that of a name written with it: `de`'s "d. MMM y"
+  # writes "7. Dez. 2026", whose "Dez." is the month's name, and reads
   # "7.Dez.2026", as `he` reads the geresh of "בדצמ׳" and `hi` the
-  # abbreviation sign of "दिस॰". The mark sets the name apart as the space
-  # does. A dash does not, as it does not in a pattern.
-  defp after_a_mark_or(spaces) do
-    "(?:" <> spaces <> "|" <> @after_a_mark <> ")"
+  # abbreviation sign of "दिस॰". A dash does not set them apart, as it does
+  # not in a pattern.
+  #
+  # Between a number and a word, which are two tokens with a space or with
+  # none: `ru`'s "d MMM y 'г'." reads "7 дек. 2026г.", `ko`'s "y년 M월 d일"
+  # reads "2026년12월7일" and `en`'s "d MMM y" reads "7Dec2026". Two numbers
+  # and two words are one without a space, so "Dec 72026" and
+  # "7dediciembrede2026" are no dates.
+  defp or_unspaced(spaces) do
+    "(?:" <> spaces <> "|" <> @after_a_mark <> "|" <> @between_number_and_word <> ")"
   end
 
   # Whether a run of a literal's spaces is before or after punctuation,

@@ -120,10 +120,11 @@ defmodule Localize.DateTime.ParsePunctuationSpacingTest do
   end
 
   describe "a space that sets two fields apart" do
+    # Two numbers, and two words, are one without a space between them.
     test "is still needed where no punctuation does" do
       assert read("Dec 72026", locale: :en) == Localize.DateParseError
-      assert read("Dec7, 2026", locale: :en) == Localize.DateParseError
-      assert read("Mon7 Dec 2026", locale: :en, format: "EEE, d MMM y") == Localize.DateParseError
+      assert read("127 2026", locale: :en, format: "M d y") == Localize.DateParseError
+      assert read("MonDec 7 2026", locale: :en, format: "EEE MMM d y") == Localize.DateParseError
       assert read("7dediciembrede2026", locale: :es) == Localize.DateParseError
       assert read("7 Dezember 2026", locale: :de) == Localize.DateParseError
     end

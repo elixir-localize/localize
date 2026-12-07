@@ -48,6 +48,10 @@ defmodule Localize.Time.Parser do
   # them where the pattern has a space.
   @space_class "[    　]*"
 
+  # A letter, a combining mark or a digit: what a word or a number of a
+  # pattern's literal text begins and ends with.
+  @word_character ~r/\A[\p{L}\p{M}\p{N}]/u
+
   @iso_time ~r/\A(?<hour>[0-9]{2})(?:(?<separator>:?)(?<minute>[0-9]{2})(?:\k<separator>(?<second>[0-9]{2})(?<fraction>[.,][0-9]+)?)?)?(?<offset>[Zz]|[+\-−][0-9]{2}(?::?[0-9]{2})?)?\z/u
 
   @flex_period_keys [
@@ -762,12 +766,46 @@ defmodule Localize.Time.Parser do
   defp cldr_letter?(char) when char in ~w(h H K k m s S a b B z Z v V x X O), do: true
   defp cldr_letter?(_), do: false
 
+  # White space is optional where the pattern writes two tokens with
+  # nothing between them, two fields or a field and a word of its literal
+  # text, as it is for a date (`Localize.Date.Parser`): `ja`'s "aK:mm" reads
+  # "午後 2:30" and its "H時mm分" reads "14時 30分".
   defp compile_regex(tokens, day_periods, lenient) do
-    parts =
-      tokens
-      |> Enum.map(fn token -> field_regex(token, day_periods, lenient) end)
+    {parts, _previous} =
+      Enum.map_reduce(tokens, :other, fn token, previous ->
+        {leading, trailing} = token_edges(token)
+        {token_gap(previous, leading) <> field_regex(token, day_periods, lenient), trailing}
+      end)
 
     "\\A" <> Enum.join(parts) <> "\\z"
+  end
+
+  defp token_edges({:lit, text}) do
+    {edge(String.first(text)), edge(String.last(text))}
+  end
+
+  defp token_edges(_field) do
+    {:field, :field}
+  end
+
+  defp edge(grapheme) do
+    if is_binary(grapheme) and String.match?(grapheme, @word_character) do
+      :word
+    else
+      :other
+    end
+  end
+
+  defp token_gap(:field, leading) when leading in [:field, :word] do
+    @space_class
+  end
+
+  defp token_gap(:word, :field) do
+    @space_class
+  end
+
+  defp token_gap(_previous, _leading) do
+    ""
   end
 
   # Numeric hour fields — relaxed to 1-2 digits regardless of

@@ -108,6 +108,25 @@ defmodule Localize.DateTime.Parser do
   # text that holds one is read by no pattern.
   @run_boundary <<0x1F>>
 
+  # The place in a text between a decimal digit and a letter, in either
+  # order.
+  @number_meets_word ~r/(?<=\p{Nd})(?=\p{L})|(?<=[\p{L}\p{M}])(?=\p{Nd})/u
+
+  # The most places a text is cut where a date and a time are joined with
+  # no space. Text a person wrote has a handful: "2026年12月7日14:30" has
+  # six places where a digit meets a letter.
+  @unspaced_cut_limit 32
+
+  # Text with a letter in it.
+  @holds_a_letter ~r/\p{L}/u
+
+  # Text that ends, and text that begins, with white space or a digit.
+  @ends_set_apart ~r/[\s\p{Nd}]\z/u
+  @begins_set_apart ~r/\A[\s\p{Nd}]/u
+
+  # ISO 8601's time designator, at the start of a time.
+  @iso_time_designator ~r/\A[Tt]\p{Nd}/u
+
   # Text that is punctuation and symbols alone.
   @punctuation ~r/\A[\p{P}\p{S}]+\z/u
 
@@ -753,10 +772,93 @@ defmodule Localize.DateTime.Parser do
       |> Keyword.get(:calendar, Calendar.ISO)
       |> Localize.Date.Parser.cldr_calendar_type()
 
-    for {prefix, sep, suffix, order} <- split_separators(glue, locale, cldr_calendar),
-        body <- strip_glue_affixes(input, prefix, suffix),
-        {left, right} <- enumerate_splits(body, sep) do
-      date_and_time(order, left, right)
+    separators = split_separators(glue, locale, cldr_calendar)
+
+    spaced =
+      for {prefix, sep, suffix, order} <- separators,
+          body <- strip_glue_affixes(input, prefix, suffix),
+          {left, right} <- enumerate_splits(body, sep) do
+        date_and_time(order, left, right)
+      end
+
+    spaced ++
+      unspaced_word_candidates(input, separators) ++ unspaced_candidates(input, separators)
+  end
+
+  # Where a date and a time are joined by a word, the space either side of
+  # the word may be left out beside a number, as it may within a date:
+  # `fi` writes "7.12.2026 klo 14.30" and reads "7.12.2026klo14.30", `bs`
+  # reads "7. 12. 2026. u14:30" and `mk`, whose join is ", во ", reads
+  # "2026 г., во14:30". Beside a letter the space is what sets the word
+  # apart, so `en`'s "at" is not found in "Saturday".
+  defp unspaced_word_candidates(input, separators) do
+    for {"", separator, "", order} <- separators,
+        core = String.trim(separator),
+        core != separator and String.match?(core, @holds_a_letter),
+        {position, length} <- latest(:binary.matches(input, core)),
+        left = binary_part(input, 0, position),
+        right = binary_part(input, position + length, byte_size(input) - position - length),
+        set_apart?(
+          left,
+          String.first(core),
+          @ends_set_apart,
+          String.starts_with?(separator, core)
+        ),
+        set_apart?(
+          right,
+          String.last(core),
+          @begins_set_apart,
+          String.ends_with?(separator, core)
+        ) do
+      date_and_time(order, String.trim(left), String.trim(right))
+    end
+  end
+
+  # The latest places a text may be cut with no space, the last first, and
+  # no more of them than `@unspaced_cut_limit`.
+  defp latest(places) do
+    places
+    |> Enum.reverse()
+    |> Enum.take(@unspaced_cut_limit)
+  end
+
+  # Whether the text one side of a join sets it apart. Where the separator
+  # has no space on that side, or has punctuation there, the join is
+  # written against the text. Where it has a word there, the text has a
+  # space or a digit beside the word.
+  defp set_apart?(text, _edge, _beside, true) do
+    text != ""
+  end
+
+  defp set_apart?(text, edge, beside, false) do
+    if String.match?(edge, @punctuation) do
+      text != ""
+    else
+      String.match?(text, beside)
+    end
+  end
+
+  # Where a date and a time are joined by a space, the space may be left
+  # out between a number and a word, which are two tokens without it, as it
+  # may within a date (`Localize.Date.Parser`): `ja` writes "2026年12月7日
+  # 14:30" and reads "2026年12月7日14:30". The text is cut wherever a
+  # digit meets a letter, the latest place first, after every cut at a
+  # separator the text holds.
+  #
+  # It is not cut before the `T` ISO 8601 joins a date to a time with: text
+  # with one is ISO 8601's to read or to refuse, and "2026-W25T10:30:45",
+  # a week with no day, is no date and time.
+  defp unspaced_candidates(input, separators) do
+    orders =
+      for {"", separator, "", order} <- separators, String.trim(separator) == "", uniq: true do
+        order
+      end
+
+    for order <- orders,
+        [{position, 0}] <- latest(Regex.scan(@number_meets_word, input, return: :index)),
+        right = binary_part(input, position, byte_size(input) - position),
+        not String.match?(right, @iso_time_designator) do
+      date_and_time(order, binary_part(input, 0, position), right)
     end
   end
 
