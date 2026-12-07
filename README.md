@@ -225,7 +225,7 @@ Why `:otp_app` is the recommended anchor: `Application.app_dir/2` is re-resolved
 
 * `:http_retries` is how many times a locale or inflection download is retried after a CDN server error, a timeout or a dropped connection, each retry waiting twice as long as the last, with jitter. A 404 is never retried, and `0` makes a single attempt. The default is `3`.
 
-* `:inflection_word_break` is how `Localize.Inflection` breaks a phrase into words: `:unicode_string` segments by UAX #29 with the `unicode_string` package, which breaks Chinese, Japanese and Thai phrases into dictionary words, and `:regex` scans the phrase as it is. The default, `:auto`, uses `unicode_string` when the project has it. Localize declares no dependency on it.
+* `:inflection_word_break` is how `Localize.Inflection` breaks a phrase into words: `:unicode_string` segments by UAX #29 with the `unicode_string` package, which breaks Chinese, Japanese and Thai phrases into dictionary words once its dictionaries are downloaded with `mix unicode.string.download.dictionaries`, and `:regex` scans the phrase as it is. The default, `:auto`, uses `unicode_string` when the project has it. Localize declares no dependency on it.
 
 * `:http_retry_delay` is the delay in milliseconds before the first retry, doubling up to 8 seconds. The default is `500`.
 
