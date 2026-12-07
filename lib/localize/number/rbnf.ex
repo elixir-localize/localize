@@ -174,7 +174,7 @@ defmodule Localize.Number.Rbnf do
     if Decimal.integer?(decimal) do
       Decimal.to_integer(decimal)
     else
-      Decimal.to_float(decimal)
+      Localize.Utils.Decimal.to_float(decimal)
     end
   end
 

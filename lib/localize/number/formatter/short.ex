@@ -15,6 +15,10 @@ defmodule Localize.Number.Formatter.Short do
 
   @one_thousand Decimal.new(1000)
 
+  # An integer at least this large is divided as a Decimal, since float
+  # division would overflow.
+  @float_safe_integer Integer.pow(10, 300)
+
   # # to_string/3
   # Formats a number using short/long format style.
   #
@@ -181,6 +185,11 @@ defmodule Localize.Number.Formatter.Short do
     Decimal.mult(rounded, Decimal.div(number, mantissa))
   end
 
+  # An integer too large for float division has a `Decimal` mantissa.
+  defp scale_back(number, %Decimal{} = mantissa, rounded) when is_integer(number) do
+    scale_back(Decimal.new(number), mantissa, rounded)
+  end
+
   defp scale_back(number, mantissa, rounded) when is_number(number) and is_number(mantissa) do
     rounded * (number / mantissa)
   end
@@ -289,7 +298,7 @@ defmodule Localize.Number.Formatter.Short do
       # Enough to clamp to zero fraction digits, and avoids converting a
       # large Decimal to a float just to take its logarithm.
       Decimal.compare(absolute, 10) != :lt -> 1
-      true -> absolute |> Decimal.to_float() |> float_magnitude()
+      true -> decimal_magnitude(absolute)
     end
   end
 
@@ -299,6 +308,12 @@ defmodule Localize.Number.Formatter.Short do
 
   defp float_magnitude(absolute) do
     absolute |> :math.log10() |> Float.floor() |> trunc()
+  end
+
+  # The exponent of the leading digit, which is floor(log10(value)) exactly,
+  # with no float conversion to overflow or underflow.
+  defp decimal_magnitude(%Decimal{coef: coef, exp: exp}) do
+    length(Integer.digits(coef)) + exp - 1
   end
 
   # ── Format selection ────────────────────────────────────────
@@ -381,7 +396,7 @@ defmodule Localize.Number.Formatter.Short do
   defp get_short_format_rule(%Decimal{} = number, rules) do
     rule =
       number
-      |> Decimal.round(0, :floor)
+      |> Localize.Utils.Decimal.round(0, :floor)
       |> Decimal.to_integer()
       |> get_short_format_rule(rules)
 
@@ -414,6 +429,11 @@ defmodule Localize.Number.Formatter.Short do
   defp normalise_number(number, _range, _number_of_zeros) when number < 1000, do: number
 
   defp normalise_number(number, _range, ["0", _number_of_zeros]), do: number
+
+  defp normalise_number(number, range, [_format, number_of_zeros])
+       when is_integer(number) and number >= @float_safe_integer do
+    Decimal.div(Decimal.new(number), Decimal.new(adjustment(range, number_of_zeros)))
+  end
 
   defp normalise_number(number, range, [_format, number_of_zeros]) do
     number / adjustment(range, number_of_zeros)
@@ -455,7 +475,7 @@ defmodule Localize.Number.Formatter.Short do
   # whose fraction would leak into plural selection.
   defp round_to_display(%Decimal{} = number, max_fraction) do
     number
-    |> Decimal.round(max_fraction, :half_even)
+    |> Localize.Utils.Decimal.round(max_fraction, :half_even)
     |> Decimal.normalize()
   end
 

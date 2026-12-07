@@ -7,9 +7,21 @@ defmodule Localize.Utils.MathTest do
 
   doctest Localize.Utils.Math
 
-  property "check rounding for decimals is the same as Decimal.round/3" do
+  # `Decimal.round/3` raises from decimal 3.2.0 when the result needs more
+  # digits than the default precision of 34, so it is the reference only
+  # where the result fits (28 digits, with room to spare); elsewhere the
+  # result must be within half a unit.
+  property "check rounding for decimals is the same as Decimal.round/3 where it fits" do
     check all(decimal <- GenerateNumber.decimal(), max_runs: 1_000) do
-      assert Decimal.round(decimal, 0, :half_up) == Math.round(decimal, 0, :half_up)
+      rounded = Math.round(decimal, 0, :half_up)
+
+      if result_digits(decimal, 0) <= 28 do
+        assert Decimal.round(decimal, 0, :half_up) == rounded
+      else
+        difference = Decimal.abs(Decimal.sub(decimal, rounded))
+        assert Decimal.compare(difference, Decimal.new("0.5")) != :gt
+        assert rounded.exp == 0
+      end
     end
   end
 
@@ -346,5 +358,9 @@ defmodule Localize.Utils.MathTest do
       assert %Decimal{} = result
       assert_in_delta Decimal.to_float(result), :math.pow(2, 2.5), 1.0e-9
     end
+  end
+
+  defp result_digits(%Decimal{coef: coef, exp: exp}, places) do
+    max(length(Integer.digits(coef)) + exp, 1) + places
   end
 end

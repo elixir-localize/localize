@@ -6,6 +6,18 @@ defmodule Localize.Utils.Decimal do
   #
   @moduledoc false
 
+  # The largest float, and the smallest normal one. `Decimal.to_float/1`
+  # raises `Decimal.Error` for a value outside them.
+  @max_float 1.797_693_134_862_315_7e308
+  @max_float_decimal Decimal.from_float(1.797_693_134_862_315_7e308)
+  @min_float_decimal Decimal.from_float(2.225_073_858_507_201_4e-308)
+
+  # Rounding pads a coefficient with zeros when it has fewer fraction
+  # digits than asked for. Past the width of any decimal128 value
+  # (precision 34 plus emax 6144) the value is returned unpadded, since the
+  # padding would only build an enormous integer.
+  @max_padding 6_178
+
   @doc """
   Normalizes a `Decimal` value by removing trailing zeros from the coefficient.
 
@@ -26,6 +38,184 @@ defmodule Localize.Utils.Decimal do
   @spec reduce(Decimal.t()) :: Decimal.t()
   def reduce(decimal) do
     Decimal.normalize(decimal)
+  end
+
+  @doc """
+  Rounds a `Decimal` to a number of decimal places, exactly.
+
+  Unlike `Decimal.round/3`, the result is not limited to the context
+  precision: the coefficient is rounded with integer arithmetic, so a
+  value wider than the precision (a percent of `1.0e305`) keeps every
+  digit. NaN and ±Infinity are returned unchanged. From `decimal` 3.2.0,
+  `Decimal.round/3` raises `Decimal.Error` in both of those cases.
+
+  ### Arguments
+
+  * `number` — a `Decimal.t()`, an integer or a string a `Decimal` can
+    be made from.
+
+  * `places` — the number of decimal places to keep. A negative number
+    rounds to tens, hundreds and so on. The default is `0`.
+
+  * `mode` — one of `:down`, `:up`, `:ceiling`, `:floor`, `:half_up`,
+    `:half_down` or `:half_even`. The default is `:half_up`.
+
+  ### Returns
+
+  * A `Decimal.t()` with exponent `-places`, or
+
+  * `number` unchanged when it is NaN or ±Infinity, or when reaching
+    exponent `-places` would pad it with more than 6178 zeros.
+
+  ### Examples
+
+      iex> Localize.Utils.Decimal.round(Decimal.new("1.25"), 1, :half_even)
+      Decimal.new("1.2")
+
+      iex> rounded = Localize.Utils.Decimal.round(Decimal.new("1e40"), 2)
+      iex> {rounded.coef, rounded.exp}
+      {Integer.pow(10, 42), -2}
+
+      iex> Localize.Utils.Decimal.round(Decimal.new("-Inf"), 2)
+      Decimal.new("-Infinity")
+
+  """
+  @spec round(Decimal.t() | integer() | String.t(), integer(), atom()) :: Decimal.t()
+  def round(number, places \\ 0, mode \\ :half_up)
+
+  def round(%Decimal{coef: coef} = number, _places, _mode) when coef in [:NaN, :inf] do
+    number
+  end
+
+  def round(%Decimal{} = number, places, _mode) when number.exp + places > @max_padding do
+    number
+  end
+
+  def round(%Decimal{sign: sign, coef: coef, exp: exp}, places, _mode) when exp >= -places do
+    Decimal.new(sign, coef * Integer.pow(10, exp + places), -places)
+  end
+
+  def round(%Decimal{sign: sign, coef: coef, exp: exp}, places, mode) do
+    shift = -places - exp
+
+    if shift > length(Integer.digits(coef)) do
+      # Every digit is discarded: the quotient is zero, the remainder is the
+      # whole coefficient and it is below half the divisor, so only the
+      # direction of the mode decides, and no power of ten is built.
+      Decimal.new(sign, increment(mode, sign, 0, 2 * coef, 4 * coef + 1), -places)
+    else
+      divisor = Integer.pow(10, shift)
+      quotient = div(coef, divisor)
+      remainder = rem(coef, divisor)
+      increment = increment(mode, sign, quotient, 2 * remainder, divisor)
+
+      Decimal.new(sign, quotient + increment, -places)
+    end
+  end
+
+  def round(number, places, mode) when is_integer(number) or is_binary(number) do
+    number
+    |> Decimal.new()
+    |> round(places, mode)
+  end
+
+  # How much to add to the truncated coefficient. `twice` is twice the
+  # discarded remainder, compared with the divisor to find a tie.
+  defp increment(_mode, _sign, _quotient, 0, _divisor) do
+    0
+  end
+
+  defp increment(:down, _sign, _quotient, _twice, _divisor) do
+    0
+  end
+
+  defp increment(:up, _sign, _quotient, _twice, _divisor) do
+    1
+  end
+
+  defp increment(:ceiling, 1, _quotient, _twice, _divisor) do
+    1
+  end
+
+  defp increment(:floor, -1, _quotient, _twice, _divisor) do
+    1
+  end
+
+  defp increment(:half_up, _sign, _quotient, twice, divisor) when twice >= divisor do
+    1
+  end
+
+  defp increment(:half_down, _sign, _quotient, twice, divisor) when twice > divisor do
+    1
+  end
+
+  defp increment(:half_even, _sign, _quotient, twice, divisor) when twice > divisor do
+    1
+  end
+
+  defp increment(:half_even, _sign, quotient, twice, divisor)
+       when twice == divisor and rem(quotient, 2) == 1 do
+    1
+  end
+
+  defp increment(_mode, _sign, _quotient, _twice, _divisor) do
+    0
+  end
+
+  @doc """
+  Converts a `Decimal` to a float without raising for a value outside the
+  float range.
+
+  ### Arguments
+
+  * `decimal` — a `Decimal.t()`.
+
+  ### Returns
+
+  * The nearest float, as `Decimal.to_float/1` gives it, for a value
+    within the float range.
+
+  * The largest float with the value's sign for a value above it,
+    ±Infinity included.
+
+  * `0.0` with the value's sign for a nonzero value below the smallest
+    normal float.
+
+  * `0.0` for NaN.
+
+  ### Examples
+
+      iex> Localize.Utils.Decimal.to_float(Decimal.new("1.5"))
+      1.5
+
+      iex> Localize.Utils.Decimal.to_float(Decimal.new("1e400"))
+      1.797_693_134_862_315_7e308
+
+      iex> Localize.Utils.Decimal.to_float(Decimal.new("1e-400"))
+      0.0
+
+  """
+  @spec to_float(Decimal.t()) :: float()
+  def to_float(%Decimal{coef: :NaN}) do
+    0.0
+  end
+
+  def to_float(%Decimal{sign: sign, coef: :inf}) do
+    sign * @max_float
+  end
+
+  def to_float(%Decimal{coef: 0, sign: sign}) do
+    sign * 0.0
+  end
+
+  def to_float(%Decimal{sign: sign} = decimal) do
+    magnitude = Decimal.abs(decimal)
+
+    cond do
+      Decimal.compare(magnitude, @max_float_decimal) == :gt -> sign * @max_float
+      Decimal.compare(magnitude, @min_float_decimal) == :lt -> sign * 0.0
+      true -> Decimal.to_float(decimal)
+    end
   end
 
   @doc """

@@ -212,7 +212,7 @@ defmodule Localize.Number.Formatter.Ratio do
     {:ok, rational}
   end
 
-  defp to_float(%Decimal{} = d), do: Decimal.to_float(d)
+  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
   defp to_float(number) when is_float(number), do: number
   defp to_float(number) when is_integer(number), do: number * 1.0
 

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.1] — December 7th, 2026
+
+### Changed
+
+* Localize requires `decimal` 3.1 or later. Decimal 2 computes at a precision of 28 digits where Decimal 3 uses 34, so results differed between them, and Ecto 3.15 already requires Decimal 3.
+
+### Fixed
+
+* Number, unit and message formatting no longer raise `Decimal.Error` with `decimal` 3.2.0, whose `Decimal.round/3` raises for ±Infinity and for a result wider than the precision. Localize now rounds exactly itself, so a percent of `1.0e305` or an infinite currency amount formats as it did with 3.1.
+
+* Numbers outside the float range, NaN and ±Infinity no longer raise in plural rules, compact, long and spellout formats, significant-digit formatting, unit rounding and decomposition, or MF2 `:number` and `:integer`. A relative time of NaN or infinite seconds returns `{:error, %Localize.InvalidValueError{}}`, and a Decimal beyond the decimal128 exponent range formats as infinity.
+
 ## [1.12.0] — December 7th, 2026
 
 ### Breaking changes

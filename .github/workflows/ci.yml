@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Weekly, so a new release of a dependency that breaks Localize fails
+  # the dependencies job below between pushes.
+  schedule:
+    - cron: "0 6 * * 1"
 
 env:
   MIX_ENV: test
@@ -105,6 +109,9 @@ jobs:
       - name: Compile (warnings as errors)
         run: mix compile --warnings-as-errors
 
+      - name: Download the unicode_string dictionaries
+        run: mix unicode.string.download.dictionaries
+
       - name: Run tests
         if: ${{ !matrix.lint }}
         run: mix test
@@ -142,6 +149,59 @@ jobs:
         env:
           MIX_ENV: release
         run: mix docs --warnings-as-errors
+
+  # The test rows run the committed lock, but a consumer resolves the
+  # newest versions the requirements allow, and `{:decimal, "~> 3.1"}`
+  # allows Decimal 3.1 as well as the latest 3. This job runs the suite on
+  # fresh dependencies, and on the latest Decimal 3.1, on the lint row's
+  # toolchain. Nothing is cached: resolving afresh is the point.
+  dependencies:
+    name: "Dependencies: ${{ matrix.name }}"
+    runs-on: ubuntu-latest
+    needs: check-locales
+    if: ${{ !cancelled() && (needs.check-locales.result == 'success' || needs.check-locales.result == 'skipped') }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: latest
+            elixir: "1.20.5-otp-29"
+            otp: "29.1.3"
+            decimal: ""
+          - name: Decimal 3.1
+            elixir: "1.20.5-otp-29"
+            otp: "29.1.3"
+            decimal: "~> 3.1.0"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+
+      - name: Resolve dependencies afresh
+        run: |
+          if [ -n "${{ matrix.decimal }}" ]; then
+            sed -i 's/{:decimal, "~> 3.1"}/{:decimal, "${{ matrix.decimal }}"}/' mix.exs
+            grep -F '{:decimal, "${{ matrix.decimal }}"}' mix.exs
+          fi
+          mix deps.unlock --all
+          mix deps.get
+          grep '"decimal"' mix.lock
+
+      - name: Compile (warnings as errors)
+        run: mix compile --warnings-as-errors
+
+      - name: Download the unicode_string dictionaries
+        run: mix unicode.string.download.dictionaries
+
+      - name: Run tests
+        run: mix test
 
   # The ICU NIF is optional, so the test rows above build without it and
   # every NIF test skips there. This job builds it against ICU from the
@@ -208,6 +268,9 @@ jobs:
       - name: Check the NIF is loaded
         run: |
           mix run -e 'unless Localize.Nif.available?() do raise "the ICU NIF did not load" end'
+
+      - name: Download the unicode_string dictionaries
+        run: mix unicode.string.download.dictionaries
 
       - name: Run tests
         run: mix test

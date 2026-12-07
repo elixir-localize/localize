@@ -38,6 +38,12 @@ defmodule Localize.Utils.Math do
 
   @ln10 Decimal.from_float(2.30258509299)
 
+  # A coefficient below this, scaled by a power of ten no larger than
+  # 10^300 either way, converts to a float by plain float arithmetic;
+  # anything wider is converted by `Localize.Utils.Decimal.to_float/1`,
+  # which does not overflow.
+  @float_safe_limit Integer.pow(10, 300)
+
   @initial_old_estimate Decimal.from_float(0.0001)
 
   @root_precision 0.0001
@@ -441,7 +447,7 @@ defmodule Localize.Utils.Math do
     modulo =
       number
       |> Decimal.div(modulus)
-      |> Decimal.round(0, :floor)
+      |> Localize.Utils.Decimal.round(0, :floor)
       |> Decimal.mult(modulus)
 
     Decimal.sub(number, modulo)
@@ -582,8 +588,24 @@ defmodule Localize.Utils.Math do
 
   """
   @spec to_float(Decimal.t()) :: float()
-  def to_float(%Decimal{sign: sign, coef: coef, exp: exp}) do
+  def to_float(%Decimal{sign: sign, coef: coef, exp: exp})
+      when is_integer(coef) and coef < @float_safe_limit and exp <= 0 and exp >= -300 do
     sign * coef * 1.0 * power_of_10(exp)
+  end
+
+  def to_float(%Decimal{sign: sign, coef: coef, exp: exp} = decimal)
+      when is_integer(coef) and exp > 0 and exp <= 300 do
+    integer = coef * power_of_10(exp)
+
+    if integer < @float_safe_limit do
+      sign * integer * 1.0
+    else
+      Localize.Utils.Decimal.to_float(decimal)
+    end
+  end
+
+  def to_float(%Decimal{} = decimal) do
+    Localize.Utils.Decimal.to_float(decimal)
   end
 
   @doc """
@@ -647,21 +669,33 @@ defmodule Localize.Utils.Math do
   # clause warning that fails CI's `--warnings-as-errors`.
   def round_significant(number, _n) when is_number(number) and number == 0, do: number
 
+  # NaN and ±Infinity have no significant digits to round.
+  def round_significant(%Decimal{coef: coef} = number, _n) when coef in [:NaN, :inf] do
+    number
+  end
+
+  # An integer too large for a float is rounded as a Decimal.
+  def round_significant(number, n)
+      when is_integer(number) and n > 0 and abs(number) >= @float_safe_limit do
+    number
+    |> Decimal.new()
+    |> round_significant(n)
+    |> Decimal.to_integer()
+  end
+
   def round_significant(number, n) when is_number(number) and n > 0 do
-    sign = if number < 0, do: -1, else: 1
-    number = abs(number)
-    d = Float.ceil(:math.log10(number))
+    d = Float.ceil(:math.log10(abs(number)))
     power = n - d
 
-    magnitude = :math.pow(10, power)
-    rounded = Float.round(number * magnitude) / magnitude
-
-    sign *
-      if is_integer(number) do
-        trunc(rounded)
-      else
-        rounded
-      end
+    if power > 300 do
+      # 10^power would overflow a float, so a tiny float is rounded as a
+      # Decimal and stays one.
+      number
+      |> Decimal.from_float()
+      |> round_significant(n)
+    else
+      round_by_power(number, power)
+    end
   end
 
   def round_significant(%Decimal{sign: sign} = number, n) when sign < 0 and n > 0 do
@@ -673,7 +707,7 @@ defmodule Localize.Utils.Math do
     d =
       number
       |> log10
-      |> Decimal.round(0, :ceiling)
+      |> Localize.Utils.Decimal.round(0, :ceiling)
 
     power =
       n
@@ -685,8 +719,23 @@ defmodule Localize.Utils.Math do
 
     number
     |> Decimal.mult(magnitude)
-    |> Decimal.round(0)
+    |> Localize.Utils.Decimal.round(0)
     |> Decimal.div(magnitude)
+  end
+
+  defp round_by_power(number, power) when number < 0 do
+    -round_by_power(-number, power)
+  end
+
+  defp round_by_power(number, power) do
+    magnitude = :math.pow(10, power)
+    rounded = Float.round(number * magnitude) / magnitude
+
+    if is_integer(number) do
+      trunc(rounded)
+    else
+      rounded
+    end
   end
 
   @doc """
@@ -736,7 +785,7 @@ defmodule Localize.Utils.Math do
     places = -(number.exp + digits - n)
 
     number
-    |> Decimal.round(places, rounding_mode)
+    |> Localize.Utils.Decimal.round(places, rounding_mode)
     |> Decimal.normalize()
   end
 
@@ -754,7 +803,7 @@ defmodule Localize.Utils.Math do
     number
     |> Decimal.from_float()
     |> round_significant(n, rounding_mode)
-    |> Decimal.to_float()
+    |> Localize.Utils.Decimal.to_float()
   end
 
   @doc """
@@ -978,7 +1027,7 @@ defmodule Localize.Utils.Math do
   # always returns a Decimal result.
   defp do_power(%Decimal{} = number, n, _mod) when n < 1 do
     number
-    |> Decimal.to_float()
+    |> Localize.Utils.Decimal.to_float()
     |> :math.pow(n)
     |> Decimal.from_float()
   end
@@ -1035,6 +1084,14 @@ defmodule Localize.Utils.Math do
     def power_of_10(unquote(x)), do: unquote(acc)
     acc * 10
   end)
+
+  def power_of_10(n) when n > 326 do
+    Integer.pow(10, n)
+  end
+
+  def power_of_10(n) when n < -308 do
+    :math.pow(10.0, n)
+  end
 
   def power_of_10(n) when n < 0 do
     1 / power_of_10(abs(n))
@@ -1349,13 +1406,13 @@ defmodule Localize.Utils.Math do
   def round(number, places \\ 0, mode \\ :half_even)
 
   def round(%Decimal{} = number, places, mode) do
-    Decimal.round(number, places, mode)
+    Localize.Utils.Decimal.round(number, places, mode)
   end
 
   def round(number, places, mode) when is_integer(number) do
     number
     |> Decimal.new()
-    |> Decimal.round(places, mode)
+    |> Localize.Utils.Decimal.round(places, mode)
     |> Decimal.to_integer()
   end
 

@@ -170,7 +170,7 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   def pluralize(%Decimal{} = number, %LanguageTag{} = locale, %{} = substitutions) do
     number
-    |> Decimal.to_float()
+    |> Localize.Utils.Decimal.to_float()
     |> do_pluralize(locale, substitutions)
   end
 

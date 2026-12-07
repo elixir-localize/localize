@@ -362,7 +362,7 @@ defmodule Localize.Unit.Preference do
     end
   end
 
-  defp to_float(%Decimal{} = d), do: Decimal.to_float(d)
+  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
   defp to_float(n) when is_number(n), do: n * 1.0
   defp to_float(nil), do: 0.0
 

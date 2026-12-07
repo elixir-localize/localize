@@ -755,7 +755,8 @@ defmodule Localize.Unit do
 
   defp mixed_to_scalar(value, _name, _parsed) when is_number(value), do: value * 1.0
 
-  defp mixed_to_scalar(%Decimal{} = value, _name, _parsed), do: Decimal.to_float(value)
+  defp mixed_to_scalar(%Decimal{} = value, _name, _parsed),
+    do: Localize.Utils.Decimal.to_float(value)
 
   defp format_single_unit_name(unit_options) do
     prefix = Keyword.get(unit_options, :prefix)
@@ -2353,6 +2354,18 @@ defmodule Localize.Unit do
 
   def decompose(unit, _target_units, _format_options), do: {:error, invalid_unit(unit)}
 
+  # NaN and ±Infinity have no integer part to carry into the larger unit, so
+  # the whole value stays with it.
+  defp split_for_decompose(
+         %__MODULE__{value: %Decimal{coef: coef}} = converted,
+         target,
+         rest,
+         format_options
+       )
+       when coef in [:NaN, :inf] do
+    cons_part(converted, converted.value, Decimal.new(0), target, rest, format_options)
+  end
+
   defp split_for_decompose(
          %__MODULE__{value: %Decimal{} = d} = converted,
          target,
@@ -2363,7 +2376,7 @@ defmodule Localize.Unit do
     # of `trunc/1` for floats. The remainder stays in Decimal so any
     # subsequent recursion preserves precision instead of round-tripping
     # through float.
-    trunc_decimal = Decimal.round(d, 0, :down)
+    trunc_decimal = Localize.Utils.Decimal.round(d, 0, :down)
     integer_part = Decimal.to_integer(trunc_decimal)
     remainder = Decimal.sub(d, trunc_decimal)
 
@@ -2950,7 +2963,7 @@ defmodule Localize.Unit do
 
   # ── Private helpers ───────────────────────────────────────────
 
-  defp to_float(%Decimal{} = d), do: Decimal.to_float(d)
+  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
   defp to_float(n) when is_number(n), do: n * 1.0
   defp to_float(n), do: n
 

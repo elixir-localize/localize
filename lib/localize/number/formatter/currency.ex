@@ -253,7 +253,7 @@ defmodule Localize.Number.Formatter.Currency do
   # the displayed fraction digits makes the plural rule see the
   # same operands the reader sees.
   defp display_value_for_plural(number, %{fractional_digits: digits}) when is_integer(digits) do
-    number |> to_decimal() |> Decimal.round(digits)
+    number |> to_decimal() |> Localize.Utils.Decimal.round(digits)
   end
 
   defp display_value_for_plural(number, _options), do: number

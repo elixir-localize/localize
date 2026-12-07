@@ -373,11 +373,17 @@ defmodule Localize.DateTime.Relative do
     {:ok, {relative, unit}}
   end
 
+  # NaN and ±Infinity are no count of seconds.
+  defp relative_count(%Decimal{coef: coef} = relative, _relative_to, nil, _locale)
+       when coef in [:NaN, :inf] do
+    {:error, Localize.Utils.Helpers.invalid_value(relative, "a finite number of seconds")}
+  end
+
   # A `Decimal` number of seconds is counted as its whole seconds are.
   defp relative_count(%Decimal{} = relative, relative_to, nil, locale) do
     seconds =
       relative
-      |> Decimal.round(0, :down)
+      |> Localize.Utils.Decimal.round(0, :down)
       |> Decimal.to_integer()
 
     relative_count(seconds, relative_to, nil, locale)

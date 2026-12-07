@@ -1219,36 +1219,52 @@ defmodule Localize.Unit.Math do
   # through Decimal so we get consistent semantics for `:half_even`,
   # `:ceiling`, `:floor`, and `:down` — Erlang/Elixir's built-in float
   # round only handles `:half_up`.
-  defp round_value(%Decimal{} = value, places, mode), do: Decimal.round(value, places, mode)
+  defp round_value(%Decimal{} = value, places, mode),
+    do: Localize.Utils.Decimal.round(value, places, mode)
 
   defp round_value(value, _places, _mode) when is_integer(value), do: value
 
   defp round_value(value, places, mode) when is_float(value) do
     value
     |> Decimal.from_float()
-    |> Decimal.round(places, mode)
-    |> Decimal.to_float()
+    |> Localize.Utils.Decimal.round(places, mode)
+    |> Localize.Utils.Decimal.to_float()
+  end
+
+  # NaN and ±Infinity have no integer part; the value is kept as it is.
+  defp ceil_value(%Decimal{coef: coef} = value) when coef in [:NaN, :inf] do
+    value
   end
 
   defp ceil_value(%Decimal{} = value),
-    do: Decimal.round(value, 0, :ceiling) |> Decimal.to_integer()
+    do: Localize.Utils.Decimal.round(value, 0, :ceiling) |> Decimal.to_integer()
 
   defp ceil_value(value) when is_float(value), do: Kernel.ceil(value)
   defp ceil_value(value) when is_integer(value), do: value
 
+  # NaN and ±Infinity have no integer part; the value is kept as it is.
+  defp floor_value(%Decimal{coef: coef} = value) when coef in [:NaN, :inf] do
+    value
+  end
+
   defp floor_value(%Decimal{} = value),
-    do: Decimal.round(value, 0, :floor) |> Decimal.to_integer()
+    do: Localize.Utils.Decimal.round(value, 0, :floor) |> Decimal.to_integer()
 
   defp floor_value(value) when is_float(value), do: Kernel.floor(value)
   defp floor_value(value) when is_integer(value), do: value
 
+  # NaN and ±Infinity have no integer part; the value is kept as it is.
+  defp trunc_value(%Decimal{coef: coef} = value) when coef in [:NaN, :inf] do
+    value
+  end
+
   defp trunc_value(%Decimal{} = value),
-    do: Decimal.round(value, 0, :down) |> Decimal.to_integer()
+    do: Localize.Utils.Decimal.round(value, 0, :down) |> Decimal.to_integer()
 
   defp trunc_value(value) when is_float(value), do: Kernel.trunc(value)
   defp trunc_value(value) when is_integer(value), do: value
 
-  defp to_float(%Decimal{} = d), do: Decimal.to_float(d)
+  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
   defp to_float(value) when is_integer(value), do: value / 1
   defp to_float(value) when is_float(value), do: value
 

@@ -1,7 +1,7 @@
 defmodule Localize.MixProject do
   use Mix.Project
 
-  @version "1.12.0"
+  @version "1.12.1"
   @cldr_version_path "priv/localize/version"
   @localize_patch_version_path "priv/localize/localize_patch_version"
 
@@ -328,7 +328,7 @@ defmodule Localize.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:decimal, "~> 2.0 or ~> 3.0"},
+      {:decimal, "~> 3.1"},
       {:gettext, "~> 1.0"},
       {:expo, "~> 1.1"},
       {:ex_doc, "~> 0.18", only: [:dev, :release]},

@@ -67,10 +67,16 @@ defmodule Localize.Inflection.NumberConcept do
   end
 
   # The whole part of the number, truncated as upstream's `longValue`
-  # truncates it.
+  # truncates it. NaN and ±Infinity have none, and give `nil`.
+  def whole(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
+    nil
+  end
+
   def whole(number) when is_integer(number), do: number
   def whole(number) when is_float(number), do: trunc(number)
-  def whole(%Decimal{} = number), do: number |> Decimal.round(0, :down) |> Decimal.to_integer()
+
+  def whole(%Decimal{} = number),
+    do: number |> Localize.Utils.Decimal.round(0, :down) |> Decimal.to_integer()
 
   defp rule_sets(prefix, nil, default, best), do: [prefix <> default, best]
   defp rule_sets(prefix, variant, default, best), do: [prefix <> variant, prefix <> default, best]
@@ -102,14 +108,22 @@ defmodule Localize.Inflection.NumberConcept do
     do: Localize.Number.to_string(number, locale: "it-IT")
 
   defp regional_digits(:fr, :CH, number, locale, _print) do
-    if abs(whole(number)) < 60,
+    if under_sixty?(whole(number)),
       do: Localize.Number.to_string(number, locale: "fr-FR"),
       else: words(number, locale)
   end
 
   defp regional_digits(:fr, :BE, number, locale, print) do
-    if abs(whole(number)) < 60, do: {:ok, print}, else: words(number, locale)
+    if under_sixty?(whole(number)), do: {:ok, print}, else: words(number, locale)
   end
 
   defp regional_digits(_language, _territory, _number, _locale, print), do: {:ok, print}
+
+  defp under_sixty?(nil) do
+    false
+  end
+
+  defp under_sixty?(whole) do
+    abs(whole) < 60
+  end
 end

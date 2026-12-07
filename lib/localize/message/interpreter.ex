@@ -1398,7 +1398,7 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp to_float(%Decimal{} = number), do: Decimal.to_float(number)
+  defp to_float(%Decimal{} = number), do: Localize.Utils.Decimal.to_float(number)
   defp to_float(number) when is_number(number), do: number * 1.0
 
   # Formats a resolved numeric value honouring the MF2 `signDisplay`
@@ -1418,7 +1418,7 @@ defmodule Localize.Message.Interpreter do
   end
 
   defp adjust_number("integer", %Decimal{} = number, _func_opts) do
-    {:ok, Decimal.round(number, 0, :down)}
+    {:ok, Localize.Utils.Decimal.round(number, 0, :down)}
   end
 
   defp adjust_number("integer", number, _func_opts), do: {:ok, trunc(number)}

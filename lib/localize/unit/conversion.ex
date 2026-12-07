@@ -180,7 +180,7 @@ defmodule Localize.Unit.Conversion do
         end
 
       _special ->
-        do_convert(Decimal.to_float(value), from_ast, to_ast)
+        do_convert(Localize.Utils.Decimal.to_float(value), from_ast, to_ast)
     end
   end
 

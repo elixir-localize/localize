@@ -18,6 +18,10 @@ defmodule Localize.Number.Formatter.Decimal do
   @group_separator Compiler.placeholder(:group)
   @decimal_separator Compiler.placeholder(:decimal)
   @exponent_separator Compiler.placeholder(:exponent)
+
+  # The largest adjusted exponent of Decimal's default decimal128 context.
+  # Every Decimal operation overflows a larger value to ±Infinity.
+  @decimal_emax 6_144
   @exponent_sign Compiler.placeholder(:exponent_sign)
   @minus_placeholder Compiler.placeholder(:minus)
   @nbsp "\u200b"
@@ -50,6 +54,7 @@ defmodule Localize.Number.Formatter.Decimal do
   def to_string(number, format, %Options{} = options) when is_binary(format) do
     case metadata(format) do
       {:ok, meta} ->
+        number = within_decimal_range(number)
         meta = update_meta(meta, number, options)
         result = do_to_string(number, meta, options)
         {:ok, result}
@@ -75,6 +80,7 @@ defmodule Localize.Number.Formatter.Decimal do
   def to_parts(number, format, %Options{} = options) when is_binary(format) do
     case metadata(format) do
       {:ok, meta} ->
+        number = within_decimal_range(number)
         meta = update_meta(meta, number, options)
         {:ok, do_to_parts(number, meta, options)}
 
@@ -280,6 +286,22 @@ defmodule Localize.Number.Formatter.Decimal do
   # TR35, Special Values: NaN "is the only value for which the prefixes
   # and suffixes are not used", so no sign, currency symbol, percent sign
   # or padding is added to the locale's NaN symbol.
+  # A Decimal whose adjusted exponent is beyond the default context's emax
+  # overflows to ±Infinity in the first Decimal operation the pipeline
+  # applies, so it is formatted as the infinity it becomes.
+  defp within_decimal_range(%Decimal{sign: sign, coef: coef, exp: exp} = number)
+       when is_integer(coef) and coef > 0 do
+    if length(Integer.digits(coef)) + exp - 1 > @decimal_emax do
+      Decimal.new(sign, :inf, 0)
+    else
+      number
+    end
+  end
+
+  defp within_decimal_range(number) do
+    number
+  end
+
   defp do_to_string(%Decimal{coef: :NaN}, _meta, options) do
     options.symbols.nan
   end
@@ -1538,6 +1560,12 @@ defmodule Localize.Number.Formatter.Decimal do
          %{significant_digits: %{max: 0, min: 0}} = meta,
          _number
        ) do
+    meta
+  end
+
+  # NaN and ±Infinity have no digits to count; they format as their symbols.
+  defp adjust_fraction_for_significant_digits(meta, %Decimal{coef: coef})
+       when coef in [:NaN, :inf] do
     meta
   end
 
