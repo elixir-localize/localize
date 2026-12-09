@@ -7,8 +7,13 @@ defmodule Localize.Unit.Arithmetic do
   # A float operation whose result would pass the float range raises, and
   # so does turning an integer past that range into a float, so each float
   # operation is checked against the range first. Where it would pass it,
-  # the operation is done exactly in Decimal and the result is a Decimal.
-  # Two integers add, subtract and multiply exactly as integers.
+  # the operation is done in Decimal, to Decimal's 34 significant digits,
+  # and the result is a Decimal. Two integers add, subtract and multiply
+  # exactly as integers.
+  #
+  # Decimal turns a result past its own exponent range, ±6144, into
+  # infinity. A finite result from finite operands that comes back infinite
+  # is an error here, never an infinity the operands did not hold.
   #
   # Decimal raises where IEEE 754 gives NaN: infinity minus infinity,
   # infinity times zero, zero over zero and infinity over infinity, and for
@@ -29,7 +34,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   def add(number_1, number_2) do
-    if floats?(number_1, number_2) and abs(number_1) <= @max_float - abs(number_2) do
+    if floats?(number_1, number_2) and sum_fits?(number_1, number_2) do
       {:ok, number_1 + number_2}
     else
       decimal_add(to_decimal(number_1), to_decimal(number_2))
@@ -42,7 +47,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   def sub(number_1, number_2) do
-    if floats?(number_1, number_2) and abs(number_1) <= @max_float - abs(number_2) do
+    if floats?(number_1, number_2) and sum_fits?(number_1, -number_2) do
       {:ok, number_1 - number_2}
     else
       decimal_sub(to_decimal(number_1), to_decimal(number_2))
@@ -134,7 +139,7 @@ defmodule Localize.Unit.Arithmetic do
     if float_root?(number) do
       :math.pow(abs(to_float(number)), 1.0 / degree)
     else
-      decimal_root(Decimal.abs(to_decimal(number)), degree)
+      decimal_root(magnitude(to_decimal(number)), degree)
     end
   end
 
@@ -143,7 +148,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   defp float_root?(%Decimal{} = decimal) do
-    magnitude = Decimal.abs(decimal)
+    magnitude = magnitude(decimal)
 
     Decimal.compare(magnitude, @max_float_decimal) != :gt and
       Decimal.compare(magnitude, @min_float_decimal) != :lt
@@ -153,6 +158,12 @@ defmodule Localize.Unit.Arithmetic do
     float_range?(number)
   end
 
+  # `Decimal.abs/1` rounds to the context, which turns a value past its
+  # exponent range into infinity, so the sign is cleared on the struct.
+  defp magnitude(%Decimal{} = decimal) do
+    %{decimal | sign: 1}
+  end
+
   # `decimal` is m × 10^(k × degree) with 1 ≤ m < 10^degree, so its root is
   # the float root of m times 10^k.
   defp decimal_root(%Decimal{coef: coef, exp: exp}, degree) do
@@ -160,8 +171,12 @@ defmodule Localize.Unit.Arithmetic do
     k = Integer.floor_div(leading_exponent, degree)
     mantissa = Decimal.to_float(Decimal.new(1, coef, exp - k * degree))
 
-    root =
-      Decimal.mult(Decimal.from_float(:math.pow(mantissa, 1.0 / degree)), Decimal.new(1, 1, k))
+    # The root's digits times 10^k, built on the struct, since
+    # `Decimal.mult/2` would round a k past the context's range to infinity.
+    %Decimal{coef: root_coef, exp: root_exp} =
+      Decimal.from_float(:math.pow(mantissa, 1.0 / degree))
+
+    root = Decimal.new(1, root_coef, root_exp + k)
 
     if float_root?(root) do
       Decimal.to_float(root)
@@ -184,6 +199,11 @@ defmodule Localize.Unit.Arithmetic do
 
   defp to_float(number) do
     number / 1
+  end
+
+  # Numbers of opposite sign never sum past the float range.
+  defp sum_fits?(number_1, number_2) do
+    number_1 < 0 != number_2 < 0 or abs(number_1) <= @max_float - abs(number_2)
   end
 
   defp floats?(number_1, number_2) do
@@ -211,7 +231,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   defp decimal_add(decimal_1, decimal_2) do
-    {:ok, Decimal.add(decimal_1, decimal_2)}
+    within_range(Decimal.add(decimal_1, decimal_2), decimal_1, decimal_2)
   end
 
   defp decimal_sub(%Decimal{coef: :inf, sign: sign}, %Decimal{coef: :inf, sign: sign} = infinity) do
@@ -219,7 +239,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   defp decimal_sub(decimal_1, decimal_2) do
-    {:ok, Decimal.sub(decimal_1, decimal_2)}
+    within_range(Decimal.sub(decimal_1, decimal_2), decimal_1, decimal_2)
   end
 
   defp decimal_mult(%Decimal{coef: :inf}, %Decimal{coef: 0} = zero) do
@@ -231,7 +251,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   defp decimal_mult(decimal_1, decimal_2) do
-    {:ok, Decimal.mult(decimal_1, decimal_2)}
+    within_range(Decimal.mult(decimal_1, decimal_2), decimal_1, decimal_2)
   end
 
   defp decimal_divide(%Decimal{coef: :inf}, %Decimal{coef: :inf} = infinity) do
@@ -239,7 +259,26 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   defp decimal_divide(decimal_1, decimal_2) do
-    {:ok, Decimal.div(decimal_1, decimal_2)}
+    within_range(Decimal.div(decimal_1, decimal_2), decimal_1, decimal_2)
+  end
+
+  # An infinite result from two finite operands passed Decimal's exponent
+  # range, which is an error rather than the infinity Decimal gives.
+  @spec within_range(Decimal.t(), Decimal.t(), Decimal.t()) ::
+          {:ok, Decimal.t()} | {:error, Exception.t()}
+  defp within_range(%Decimal{coef: :inf}, %Decimal{coef: coef_1} = decimal_1, %Decimal{
+         coef: coef_2
+       })
+       when is_integer(coef_1) and is_integer(coef_2) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(
+       decimal_1,
+       "an operand whose result lies within the Decimal exponent range"
+     )}
+  end
+
+  defp within_range(result, _decimal_1, _decimal_2) do
+    {:ok, result}
   end
 
   defp to_decimal(%Decimal{} = decimal) do

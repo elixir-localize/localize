@@ -269,8 +269,11 @@ defmodule Localize.Utils.Decimal do
 
   """
   @spec parse(String.t()) :: {Decimal.t(), String.t()} | {:error, String.t()}
+  # `Decimal.parse/1` refuses more than 34 significant digits, which
+  # `Integer.parse/1` reads, so the limit is lifted to keep every number
+  # type in agreement. Callers bound the input's size and exponent.
   def parse(string) do
-    case Decimal.parse(string) do
+    case Decimal.parse(string, max_digits: :infinity) do
       {decimal, ""} -> {decimal, ""}
       _other -> {:error, string}
     end

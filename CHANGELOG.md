@@ -14,9 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Number.Parser.resolve_per/2`, `resolve_currency/2` and `find_and_replace/3` return an error for blank text, as for any text without a match; they returned the text, which their specs do not allow.
 
-* `Localize.Unit.Math` and `Localize.Unit.Conversion.convert/3` never raise: a result past the float range is the exact `Decimal`, and division by zero, ∞ − ∞, ∞ × 0, ∞ ÷ ∞ and an even root of a negative number are errors. A cube root keeps a negative sign.
+* `Localize.Unit.Math` and `Localize.Unit.Conversion.convert/3` never raise: a result past the float range is a `Decimal`, and division by zero, ∞ − ∞, ∞ × 0, ∞ ÷ ∞, an even root of a negative number and a result past Decimal's exponent range are errors. Decimal NaN converted to Beaufort stays NaN.
 
-* `Localize.Number.to_ratio_string/2` formats an integer of any size, a `Decimal` NaN or infinity, and any number from 2^53 up as `to_string/2` does; it raised past the float range and gave the largest float for infinity.
+* `Localize.Number.to_ratio_string/2` formats an integer of any size and a `Decimal` NaN or infinity as `to_string/2` does, and splits a `Decimal` on its own digits at any size. It raised past the float range, gave the largest float for infinity, and dropped the minus sign of a negative proper fraction (`-0.5` was "1⁄2").
+
+* `Localize.Number.Parser.parse/2` with `number: :decimal` reads more than 34 significant digits, as `:integer` does; Decimal 3's default limit refused them.
 
 * `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.
 

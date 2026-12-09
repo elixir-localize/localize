@@ -75,7 +75,8 @@ defmodule Localize.Unit.Math do
     `Decimal` when the sum lies past the float range, or
 
   * `{:error, reason}` if the units are not convertible, or the values
-    are infinities of opposite sign.
+    are infinities of opposite sign, or the sum lies past Decimal's
+    exponent range.
 
   ### Examples
 
@@ -125,7 +126,8 @@ defmodule Localize.Unit.Math do
     `Decimal` when it lies past the float range, or
 
   * `{:error, reason}` if the units are not convertible, or the values
-    are infinities of the same sign.
+    are infinities of the same sign, or the difference lies past
+    Decimal's exponent range.
 
   ### Examples
 
@@ -172,8 +174,8 @@ defmodule Localize.Unit.Math do
   * `{:ok, unit}` with the inverted unit and value, a `Decimal` when
     the inverse lies past the float range, or
 
-  * `{:error, reason}` if the unit cannot be inverted or its value is
-    zero.
+  * `{:error, reason}` if the unit cannot be inverted, its value is
+    zero, or the inverse lies past Decimal's exponent range.
 
   ### Examples
 
@@ -235,7 +237,8 @@ defmodule Localize.Unit.Math do
     `Decimal` when the product lies past the float range, or
 
   * `{:error, reason}` if the resulting unit name cannot be parsed, or
-    the product is infinity times zero.
+    the product is infinity times zero or lies past Decimal's exponent
+    range.
 
   ### Examples
 
@@ -332,7 +335,8 @@ defmodule Localize.Unit.Math do
     `Decimal` when the quotient lies past the float range, or
 
   * `{:error, reason}` if the resulting unit name cannot be parsed, the
-    divisor is zero, or both values are infinite.
+    divisor is zero, both values are infinite, or the quotient lies
+    past Decimal's exponent range.
 
   ### Examples
 

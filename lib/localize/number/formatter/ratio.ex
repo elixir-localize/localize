@@ -137,13 +137,15 @@ defmodule Localize.Number.Formatter.Ratio do
          {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, number_system} <- Localize.Number.System.number_system_from_locale(language_tag),
          {:ok, formats} <- Localize.Number.Format.formats_for(language_tag, number_system),
-         {:ok, rational_formats} <- extract_rational_formats(formats, language_tag) do
+         {:ok, rational_formats} <- extract_rational_formats(formats, language_tag),
+         {:ok, symbols} <- Localize.Number.Symbol.number_symbols_for(language_tag, number_system) do
       # A number with no fraction to show formats as itself, exactly: an
-      # integer of any size, a Decimal NaN or infinity, and anything from
-      # 2^53 up, which a float would turn into the largest float or raise.
+      # integer of any size, a Decimal NaN or infinity or with no digits
+      # after the point, and a float from 2^53 up, which has no fraction.
       if fractionless?(number) do
         Localize.Number.to_string(number, number_options)
       else
+        rational_formats = Map.put(rational_formats, :minus_sign, symbols.minus_sign)
         ratio_string(number, rational_formats, prefer, ratio_options, number_options)
       end
     end
@@ -211,8 +213,8 @@ defmodule Localize.Number.Formatter.Ratio do
     true
   end
 
-  defp fractionless?(%Decimal{} = number) do
-    Decimal.compare(Decimal.abs(number), @whole_float) != :lt
+  defp fractionless?(%Decimal{exp: exp}) do
+    exp >= 0
   end
 
   # A fraction within `:epsilon` of zero has no continued fraction to
@@ -220,12 +222,15 @@ defmodule Localize.Number.Formatter.Ratio do
   defp ratio_string(number, rational_formats, prefer, ratio_options, number_options) do
     epsilon = ratio_options[:epsilon]
 
-    case number_to_integer_and_fraction(to_float(number)) do
+    case integer_and_fraction(number) do
       {0, fraction} when abs(fraction) < epsilon ->
         Localize.Number.to_string(number, number_options)
 
       {0, fraction} ->
-        format_fraction(fraction, rational_formats, prefer, ratio_options, number_options)
+        with {:ok, fraction_string} <-
+               format_fraction(fraction, rational_formats, prefer, ratio_options, number_options) do
+          {:ok, signed_fraction(fraction, fraction_string, rational_formats)}
+        end
 
       {integer, fraction} when abs(fraction) < epsilon ->
         Localize.Number.to_string(integer, number_options)
@@ -242,14 +247,35 @@ defmodule Localize.Number.Formatter.Ratio do
     end
   end
 
-  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
-  defp to_float(number) when is_float(number), do: number
-  defp to_float(number) when is_integer(number), do: number * 1.0
-
-  defp number_to_integer_and_fraction(number) when is_float(number) do
+  # The integer and the fraction of a number that has a fraction to show.
+  # A Decimal is split on its own digits, so its integer is exact at any
+  # size and only the fraction, less than one, becomes a float.
+  defp integer_and_fraction(number) when is_float(number) do
     integer = trunc(number)
-    fraction = number - integer
-    {integer, fraction}
+    {integer, number - integer}
+  end
+
+  defp integer_and_fraction(%Decimal{coef: coef, exp: exp} = decimal) do
+    if -exp > length(Integer.digits(coef)) do
+      {0, Localize.Utils.Decimal.to_float(decimal)}
+    else
+      split_decimal(decimal)
+    end
+  end
+
+  defp split_decimal(%Decimal{sign: sign, coef: coef, exp: exp}) do
+    scale = Integer.pow(10, -exp)
+    fraction = Localize.Utils.Decimal.to_float(Decimal.new(sign, rem(coef, scale), exp))
+    {sign * div(coef, scale), fraction}
+  end
+
+  # A fraction with no integer before it carries the sign itself.
+  defp signed_fraction(fraction, fraction_string, formats) when fraction < 0 do
+    formats.minus_sign <> fraction_string
+  end
+
+  defp signed_fraction(_fraction, fraction_string, _formats) do
+    fraction_string
   end
 
   defp format_integer_and_fraction(
@@ -260,13 +286,10 @@ defmodule Localize.Number.Formatter.Ratio do
          ratio_options,
          number_options
        ) do
-    # For the fraction part of a negative number, force positive display
-    fraction_options =
-      if integer > 0, do: number_options, else: number_options
-
+    # The integer carries the sign, so the fraction is shown positive.
     with {:ok, integer_string} <- Localize.Number.to_string(integer, number_options),
          {:ok, fraction_string} <-
-           format_fraction(abs(fraction), formats, prefer, ratio_options, fraction_options) do
+           format_fraction(abs(fraction), formats, prefer, ratio_options, number_options) do
       pattern =
         if :super_sub in prefer,
           do: formats.integer_and_rational_pattern.super_sub,

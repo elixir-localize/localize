@@ -535,4 +535,31 @@ defmodule Localize.Unit.MathTest do
       assert Decimal.nan?(nan)
     end
   end
+
+  describe "arithmetic past the Decimal exponent range" do
+    test "a square or cube root of a value past 10^6144 is a Decimal" do
+      {:ok, area} = Unit.new(Integer.pow(10, 6145), "pow2-meter")
+      assert {:ok, %Unit{value: %Decimal{} = side}} = Math.sqrt(area)
+      assert Decimal.compare(side, Decimal.new("3.16E+3072")) == :gt
+      assert Decimal.compare(side, Decimal.new("3.17E+3072")) == :lt
+
+      {:ok, volume} = Unit.new(Decimal.new(-1, 1, 6201), "pow3-meter")
+      assert {:ok, %Unit{value: %Decimal{sign: -1}}} = Math.cbrt(volume)
+    end
+
+    test "a finite sum past the range is an error, never infinity" do
+      {:ok, length} = Unit.new(Decimal.new(1, 1, 6200), "meter")
+      assert {:error, %Localize.InvalidValueError{}} = Math.add(length, length)
+      assert {:error, %Localize.InvalidValueError{}} = Math.mult(length, length)
+    end
+
+    test "floats of opposite sign near the limit sum to a float" do
+      {:ok, a} = Unit.new(1.7e308, "meter")
+      {:ok, b} = Unit.new(-1.7e308, "meter")
+      {:ok, c} = Unit.new(1.0e308, "meter")
+      assert {:ok, %Unit{value: +0.0}} = Math.add(a, b)
+      assert {:ok, %Unit{value: value}} = Math.sub(a, c)
+      assert is_float(value)
+    end
+  end
 end

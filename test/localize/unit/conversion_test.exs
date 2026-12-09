@@ -203,4 +203,19 @@ defmodule Localize.Unit.ConversionTest do
       assert {:ok, 17.0} = Conversion.convert(1.0e308, "kilometer-per-hour", "beaufort")
     end
   end
+
+  describe "convert/3 past the Decimal exponent range" do
+    test "a finite value is never converted to infinity" do
+      assert {:error, %Localize.InvalidValueError{}} =
+               Conversion.convert(Integer.pow(10, 6200), "meter", "kilometer")
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Conversion.convert(Integer.pow(10, 6100), "quettameter", "quectometer")
+    end
+
+    test "Decimal NaN converted to Beaufort stays NaN" do
+      assert {:ok, %Decimal{coef: :NaN}} =
+               Conversion.convert(Decimal.new("NaN"), "kilometer-per-hour", "beaufort")
+    end
+  end
 end

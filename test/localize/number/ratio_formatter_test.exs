@@ -32,4 +32,19 @@ defmodule Localize.Number.RatioFormatterTest do
     assert {:ok, "1⁄2"} = Localize.Number.to_ratio_string(0.5, locale: :en)
     assert {:ok, "2\u202F1⁄2"} = Localize.Number.to_ratio_string(Decimal.new("2.5"), locale: :en)
   end
+
+  describe "signs and large Decimals" do
+    test "a negative proper fraction keeps its sign" do
+      assert {:ok, "-1⁄2"} = Localize.Number.to_ratio_string(-0.5, locale: :en)
+      assert {:ok, "-1⁄4"} = Localize.Number.to_ratio_string(Decimal.new("-0.25"), locale: :en)
+    end
+
+    test "a Decimal around 2^53 keeps its integer and its fraction" do
+      assert {:ok, "9,007,199,254,740,992\u202F1⁄2"} =
+               Localize.Number.to_ratio_string(Decimal.new("9007199254740992.5"), locale: :en)
+
+      assert {:ok, "9,007,199,254,740,991\u202F1⁄2"} =
+               Localize.Number.to_ratio_string(Decimal.new("9007199254740991.5"), locale: :en)
+    end
+  end
 end

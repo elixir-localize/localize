@@ -79,9 +79,10 @@ defmodule Localize.Unit.Conversion do
 
   * `{:ok, converted_value}` where the result is a float, or a
     `Decimal` when the value is a `Decimal` or the result lies past the
-    float range, which is then computed exactly, or
+    float range, computed then to Decimal's 34 significant digits, or
 
-  * `{:error, reason}` if the units cannot be parsed or are not convertible.
+  * `{:error, reason}` if the units cannot be parsed or are not
+    convertible, or if the result lies past Decimal's exponent range.
 
   ### Examples
 
@@ -121,7 +122,7 @@ defmodule Localize.Unit.Conversion do
     do_convert_decimal(value, parsed_from, parsed_to)
   end
 
-  # An integer past the float range converts exactly, in Decimal.
+  # An integer past the float range converts in Decimal.
   defp converted(value, parsed_from, parsed_to)
        when is_integer(value) and abs(value) > @max_float_integer do
     do_convert_decimal(Decimal.new(value), parsed_from, parsed_to)
@@ -147,7 +148,10 @@ defmodule Localize.Unit.Conversion do
 
   ### Returns
 
-  * The converted value as a float.
+  * The converted value: a float, or a `Decimal` as `convert/3`
+    describes.
+
+  * Raises an exception if `convert/3` returns an error.
 
   ### Examples
 
@@ -190,12 +194,36 @@ defmodule Localize.Unit.Conversion do
             |> sub_offset(to_params.offset)
             |> Decimal.div(Decimal.from_float(to_params.factor))
 
-          {:ok, result}
+          finite_result(result, value)
         end
 
       _special ->
-        do_convert(Localize.Utils.Decimal.to_float(value), from_ast, to_ast)
+        special_decimal(value, from_ast, to_ast)
     end
+  end
+
+  # A special conversion takes a float, which has no NaN, so NaN is kept
+  # as it is rather than read as zero.
+  defp special_decimal(%Decimal{coef: :NaN} = nan, _from_ast, _to_ast) do
+    {:ok, nan}
+  end
+
+  defp special_decimal(value, from_ast, to_ast) do
+    do_convert(Localize.Utils.Decimal.to_float(value), from_ast, to_ast)
+  end
+
+  # Decimal turns a result past its exponent range, ±6144, into infinity.
+  # A finite value is never converted to an infinity: that is an error.
+  defp finite_result(%Decimal{coef: :inf}, %Decimal{coef: coef} = value) when is_integer(coef) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(
+       value,
+       "a value whose conversion lies within the Decimal exponent range"
+     )}
+  end
+
+  defp finite_result(result, _value) do
+    {:ok, result}
   end
 
   defp add_offset(value, +0.0), do: value
@@ -227,8 +255,8 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
-  # A result past the float range is computed in Decimal, exactly, and
-  # returned as a Decimal.
+  # A result past the float range is computed in Decimal, to its 34
+  # significant digits, and returned as a Decimal.
   defp linear(value, from_params, to_params, from_ast, to_ast) do
     case float_steps(value, from_params, to_params) do
       {:ok, result} -> {:ok, result}
@@ -245,8 +273,14 @@ defmodule Localize.Unit.Conversion do
   defp convert_from_base(base_value, to_ast) do
     with {:ok, to_params} <- conversion_params(to_ast) do
       case from_base(base_value, to_params) do
-        {:ok, result} -> {:ok, result}
-        :overflow -> {:ok, decimal_from_base(decimal_of(base_value), to_params)}
+        {:ok, result} ->
+          {:ok, result}
+
+        :overflow ->
+          finite_result(
+            decimal_from_base(decimal_of(base_value), to_params),
+            decimal_of(base_value)
+          )
       end
     end
   end

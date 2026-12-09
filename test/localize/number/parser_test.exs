@@ -1027,4 +1027,15 @@ defmodule Localize.Number.ParserTest do
       assert {:error, _} = Parser.parse("۱۲۳٤", locale: :fa, number_system: :arabext)
     end
   end
+
+  describe "parse/2 reads long numbers under every number type" do
+    test "more than 34 significant digits read as a decimal" do
+      digits = String.duplicate("9", 40)
+      integer = String.to_integer(digits)
+
+      assert {:ok, ^integer} = Parser.parse(digits, locale: :en, number: :integer)
+      assert {:ok, decimal} = Parser.parse(digits, locale: :en, number: :decimal)
+      assert Decimal.equal?(decimal, Decimal.new(integer))
+    end
+  end
 end
