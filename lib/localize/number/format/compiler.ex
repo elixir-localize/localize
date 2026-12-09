@@ -581,7 +581,17 @@ defmodule Localize.Number.Format.Compiler do
   defp padding_length(nil, _format), do: 0
 
   defp padding_length(_pad, format) do
-    String.length(format[:positive][:format])
+    pattern_length(format[:positive][:format])
+  end
+
+  # A literal-only pattern such as "*xa" has a pad and no digits, so there
+  # is nothing to pad to.
+  defp pattern_length(nil) do
+    0
+  end
+
+  defp pattern_length(pattern) do
+    String.length(pattern)
   end
 
   @doc false

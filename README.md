@@ -71,7 +71,7 @@ Add `localize` to your dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:localize, "~> 1.12"}
+    {:localize, "~> 1.13"}
   ]
 end
 ```
@@ -81,7 +81,7 @@ On OTP 26 only:
 ```elixir
 def deps do
   [
-    {:localize, "~> 1.12"},
+    {:localize, "~> 1.13"},
     {:json_polyfill, "~> 0.2 or ~> 1.0"}
   ]
 end

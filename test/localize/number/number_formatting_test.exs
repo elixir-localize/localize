@@ -22,6 +22,13 @@ defmodule Localize.Number.FormattingTest do
       assert {:ok, "xxx"} = Localize.Number.to_string(1234, format: "xxx")
     end
 
+    test "a pad in a literal-only format has nothing to pad" do
+      assert {:ok, ""} = Localize.Number.to_string(1234.5, format: "*b", locale: :en)
+      assert {:ok, "a"} = Localize.Number.to_string(1234.5, format: "a*b", locale: :en)
+      assert {:ok, "a"} = Localize.Number.to_string(1234.5, format: "*xa", locale: :en)
+      assert {:ok, _metadata} = Localize.Number.Format.Compiler.format_to_metadata("*b")
+    end
+
     test "formatted float with rounding" do
       assert {:ok, "1.40"} = Localize.Number.to_string(1.4, fractional_digits: 2)
     end

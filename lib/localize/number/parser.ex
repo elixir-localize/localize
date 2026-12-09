@@ -64,6 +64,11 @@ defmodule Localize.Number.Parser do
   # The power of ten a percent and a per mille figure are divided by.
   @per_exponents %{percent: 2, permille: 3}
 
+  # The largest exponent a percent or per mille figure read for a float may
+  # carry, past the float range, so that `Float.parse/1` and not the exponent
+  # limit for decimals decides, as it does for a plain number.
+  @float_exponent_limit 330
+
   # Maximum byte length accepted by `parse/2`. A 1 KB cap fits even
   # very long localised group/decimal-separated representations of a
   # value with hundreds of digits. Override with
@@ -319,8 +324,12 @@ defmodule Localize.Number.Parser do
     grouped as the percent pattern groups it. The value
     is the figure divided by 100 or 1000, which moves the decimal point
     and so is exact: `"29%"` is the float 0.29 and the decimal `0.29`.
-    Under `number: :integer` a value that is not whole is refused. The
-    default is `nil`, a plain number.
+    Under `number: :integer` the figure is written as a whole number and
+    a value that is not whole is refused; with no `:number` the value is
+    an integer where it is whole and the figure has no fraction or
+    exponent, and a float otherwise, as for a plain number. The
+    default, `nil` or `:standard`, reads a plain number; any other
+    value is an error.
 
   ### Returns
 
@@ -387,21 +396,25 @@ defmodule Localize.Number.Parser do
     end
   end
 
-  # `:format` names a number written as a percent or a per mille; `nil` is
-  # a plain number.
-  defp per_format(format) when format in [nil, :percent, :permille] do
+  # `:format` names a number written as a percent or a per mille; `nil` and
+  # `:standard`, the default format of `Localize.Number.to_string/2`, are a
+  # plain number.
+  defp per_format(format) when format in [nil, :standard] do
+    {:ok, nil}
+  end
+
+  defp per_format(format) when format in [:percent, :permille] do
     {:ok, format}
   end
 
   defp per_format(format) do
-    {:error, Localize.Utils.Helpers.invalid_value(format, ":percent or :permille")}
+    {:error, Localize.Utils.Helpers.invalid_value(format, ":standard, :percent or :permille")}
   end
 
   # A percent is grouped as the locale's percent pattern groups it, which
-  # in `tok` differs from a plain number. CLDR has no per mille pattern, so
-  # a per mille is grouped as a plain number.
-  # A per mille is written with the locale's percent pattern, so both
-  # are grouped as that pattern groups.
+  # in `tok` differs from a plain number. CLDR has no per mille pattern and
+  # a per mille is written with the percent pattern, so it is grouped the
+  # same way.
   defp pattern(options, per) when per in [:percent, :permille] do
     Keyword.put(options, :pattern, :percent)
   end
@@ -424,17 +437,30 @@ defmodule Localize.Number.Parser do
   defp read_number(string, lexicon, per, number_type, grouping) do
     signs = per_signs(lexicon.locale, lexicon.number_system, per)
 
+    exponent = Map.fetch!(@per_exponents, per)
+
     with {:ok, tokens} <- without_per_sign(Lexer.tokens(string, lexicon), signs, string),
          {:ok, figure} <-
            Grammar.read_tokens(tokens, string, lexicon,
              number: :decimal,
              grouping: grouping,
-             max_decimal_exponent: max_decimal_exponent()
+             max_decimal_exponent: figure_exponent_limit(number_type, exponent)
            ) do
-      figure
-      |> per_value(Map.fetch!(@per_exponents, per))
-      |> typed_per_value(number_type, string)
+      typed_per_value(figure, per_value(figure, exponent), number_type, string)
     end
+  end
+
+  # The figure may carry an exponent that the division brings within the
+  # limit, so it is read with the limit widened by the division, and a
+  # decimal is checked against the limit once divided, as a plain number
+  # read as a decimal is. An integer figure has no exponent to widen. A
+  # float is bounded by the float range alone, as a plain one is.
+  defp figure_exponent_limit(number_type, exponent) when number_type in [:decimal, :integer] do
+    max_decimal_exponent() + exponent
+  end
+
+  defp figure_exponent_limit(_number_type, exponent) do
+    @float_exponent_limit + exponent
   end
 
   # How a grouping separator's position is checked: `:sizes` when asked for,
@@ -539,14 +565,53 @@ defmodule Localize.Number.Parser do
     figure
   end
 
-  # The value in the type asked for: an integer only where the value is
-  # one ("200%" is 2), a float rounded once from the exact value, and with
-  # no type an integer where the value is one and a float otherwise.
-  defp typed_per_value(value, :decimal, _string) do
+  # The value in the type asked for, as a plain number is typed: a decimal
+  # within the exponent limit, an integer only where the figure is written
+  # as one and the value is whole, a float rounded once from the exact value,
+  # and with no type an integer where an integer would be read ("200%" is 2,
+  # "200.0%" is 2.0), a float otherwise. A figure written as an integer has
+  # an exponent of zero; a fraction or an exponent gives it another.
+  defp typed_per_value(_figure, value, :decimal, string) do
+    within_exponent_limit(value, string)
+  end
+
+  defp typed_per_value(%Decimal{exp: 0}, value, :integer, string) do
+    whole_value(value, string)
+  end
+
+  defp typed_per_value(_figure, _value, :integer, string) do
+    {:error, parse_error(string)}
+  end
+
+  defp typed_per_value(_figure, value, :float, string) do
+    float_value(value, string)
+  end
+
+  defp typed_per_value(%Decimal{exp: 0}, value, nil, string) do
+    if Decimal.integer?(value) do
+      whole_value(value, string)
+    else
+      float_value(value, string)
+    end
+  end
+
+  defp typed_per_value(_figure, value, nil, string) do
+    float_value(value, string)
+  end
+
+  defp within_exponent_limit(%Decimal{exp: exp} = value, string) when is_integer(exp) do
+    if abs(exp) > max_decimal_exponent() do
+      {:error, parse_error(string)}
+    else
+      {:ok, value}
+    end
+  end
+
+  defp within_exponent_limit(value, _string) do
     {:ok, value}
   end
 
-  defp typed_per_value(value, :integer, string) do
+  defp whole_value(value, string) do
     if Decimal.integer?(value) do
       {:ok, Decimal.to_integer(value)}
     else
@@ -554,18 +619,10 @@ defmodule Localize.Number.Parser do
     end
   end
 
-  defp typed_per_value(value, :float, string) do
+  defp float_value(value, string) do
     case Float.parse(Decimal.to_string(value, :scientific)) do
       {float, ""} -> {:ok, float}
       _other -> {:error, parse_error(string)}
-    end
-  end
-
-  defp typed_per_value(value, nil, string) do
-    if Decimal.integer?(value) do
-      typed_per_value(value, :integer, string)
-    else
-      typed_per_value(value, :float, string)
     end
   end
 

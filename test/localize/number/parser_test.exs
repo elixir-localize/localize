@@ -729,6 +729,70 @@ defmodule Localize.Number.ParserTest do
     test "returns an error for an unknown format" do
       assert {:error, %Localize.InvalidValueError{value: :bogus}} =
                Parser.parse("45", format: :bogus)
+
+      assert {:error, %Localize.InvalidValueError{value: :currency}} =
+               Parser.parse("45", format: :currency)
+    end
+
+    test "checks a percent's grouping against the digits of the percent pattern alone" do
+      assert {:ok, 12.34} ==
+               Parser.parse("1,234%", locale: :en, format: :percent, lenient: false)
+
+      assert {:ok, 12.34} ==
+               Parser.parse("1.234 %", locale: :de, format: :percent, grouping: :sizes)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("1,2345%", locale: :en, format: :percent)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("1.2345 %", locale: :de, format: :percent)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("%\u00A01\u202F2345678\u202F90",
+                 locale: :blo,
+                 format: :percent,
+                 grouping: :sizes
+               )
+    end
+
+    test "measures the percent pattern's grouping without its sign or negative subpattern" do
+      sizes = fn locale ->
+        {:ok, tag} = Localize.validate_locale(locale)
+        Localize.Number.Lexicon.grouping_sizes(tag, :latn, :percent)
+      end
+
+      assert {3, 3} == sizes.(:en)
+      assert {3, 3} == sizes.(:de)
+      assert {3, 2} == sizes.(:"en-IN")
+      assert {3, 3} == sizes.(:tok)
+      assert {2, 2} == sizes.(:blo)
+    end
+
+    test "types the value as a plain number is typed" do
+      assert {:ok, 2} == Parser.parse("200%", format: :percent)
+      assert {:ok, 2.0} == Parser.parse("200.0%", format: :percent)
+      assert {:ok, 1.0e98} == Parser.parse("1e100%", format: :percent)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("200.0%", format: :percent, number: :integer)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("1e100%", format: :percent, number: :integer)
+    end
+
+    test "applies the exponent limit to the value, not the figure" do
+      assert {:ok, 1.0e148} == Parser.parse("1e150%", format: :percent)
+
+      assert {:ok, Decimal.new("1E+100")} ==
+               Parser.parse("1e102%", format: :percent, number: :decimal)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("1e-99%", format: :percent, number: :decimal)
+    end
+
+    test "reads format: :standard as a plain number" do
+      assert {:ok, 1234.5} == Parser.parse("1.234,5", locale: :de, format: :standard)
+      assert {:ok, 45} == Parser.parse("45", format: :standard)
     end
 
     test "leaves a plain number's parsing unchanged" do

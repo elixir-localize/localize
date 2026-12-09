@@ -1098,9 +1098,15 @@ defmodule Localize.Number.Lexicon do
     |> Enum.reject(&(String.trim(&1) == ""))
   end
 
+  # A run is measured by its digit placeholders alone, in the positive
+  # subpattern, so the percent sign, a space before it and a negative
+  # subpattern are not counted: `de` "#,##0 %" groups in threes and `blo`
+  # "%\u00A0#,#0;%\u00A0-#,#0" in twos.
   defp sizes_from_pattern(pattern) do
     runs =
       pattern
+      |> String.split(";")
+      |> hd()
       |> String.split(".")
       |> hd()
       |> String.split(",")
@@ -1110,7 +1116,7 @@ defmodule Localize.Number.Lexicon do
         @default_grouping_sizes
 
       runs ->
-        primary = runs |> List.last() |> String.length()
+        primary = runs |> List.last() |> digit_placeholders()
         secondary = secondary_size(runs, primary)
         {primary, secondary}
     end
@@ -1122,11 +1128,17 @@ defmodule Localize.Number.Lexicon do
   defp secondary_size([_, _, _ | _] = runs, _primary) do
     runs
     |> Enum.at(-2)
-    |> String.length()
+    |> digit_placeholders()
   end
 
   defp secondary_size(_runs, primary) do
     primary
+  end
+
+  defp digit_placeholders(run) do
+    run
+    |> String.to_charlist()
+    |> Enum.count(&(&1 in ~c"#0@"))
   end
 
   @compile {:inline, cached: 2}

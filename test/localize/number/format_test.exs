@@ -18,6 +18,14 @@ defmodule Localize.Number.FormatTest do
       latn = formats[:latn]
       assert is_binary(latn.standard)
     end
+
+    test "derives the per mille pattern from the percent pattern" do
+      {:ok, formats} = Format.all_formats_for(:en)
+      assert "#,##0\u2030" == formats[:latn].permille
+
+      {:ok, formats} = Format.all_formats_for(:tr)
+      assert "\u2030#,##0" == formats[:latn].permille
+    end
   end
 
   describe "formats_for/2" do

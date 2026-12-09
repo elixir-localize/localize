@@ -111,9 +111,14 @@ defmodule Localize.Number.Format do
   @spec all_formats_for(Localize.LanguageTag.t() | atom() | String.t()) ::
           {:ok, map()} | {:error, Exception.t()}
   def all_formats_for(locale) do
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      Localize.Locale.get(language_tag, [:number_formats])
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, formats} <- Localize.Locale.get(language_tag, [:number_formats]) do
+      {:ok, Map.new(formats, &system_with_permille/1)}
     end
+  end
+
+  defp system_with_permille({number_system, formats}) do
+    {number_system, with_permille(formats)}
   end
 
   @doc """

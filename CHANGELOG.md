@@ -4,11 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.13.0] — Unreleased
+## [1.13.0] — December 9th, 2026
 
 ### Added
 
-* `Localize.Number.Parser.parse/2` takes `format: :percent` (and `:permille`) and returns the value, so `"45 %"`, `"%45"` and `"٤٥٪؜"` read as 0.45 in `de`, `tr` and `ar-EG`. The division by 100 is exact, and the figure is grouped as the locale's percent pattern groups it.
+* `Localize.Number.Parser.parse/2` takes `format: :percent` (and `:permille`) and returns the value, so `"45 %"`, `"%45"` and `"٤٥٪؜"` read as 0.45 in `de`, `tr` and `ar-EG`. The division by 100 is exact; `format: :standard` reads a plain number and any other `:format` is an error.
 
 * `Localize.Number.to_string/2` takes `format: :permille`, the locale's percent pattern with its per mille sign, since CLDR has no per mille pattern: `de` gives `"45 ‰"`, `tr` `"‰45"`, `fa` `"۴۵؉"`.
 
@@ -16,7 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A pattern with `‰` after literal text, such as `"#,##0 ‰"`, multiplies by 1000; the sign was read as part of the literal, so 0.045 formatted as `"0 ‰"`.
 
-* `Localize.Number.Parser.resolve_per/2` reads the percent sign of the locale's own number system, so `ar-EG` "٤٥٪؜" resolves to `[45, :percent]`.
+* A format pattern with a pad and no digits, such as `"*xa"`, formats its literal text; it raised `FunctionClauseError`.
+
+* `Localize.Number.Parser.resolve_per/2` reads the percent sign of the locale's own number system, so `ar-EG` "٤٥٪؜" resolves to `["٤٥", :percent]`.
 
 ## [1.12.1] — December 7th, 2026
 
