@@ -1665,8 +1665,10 @@ defmodule Localize.LanguageTag do
   `"und-u-nu-latn"`, since extensions choose preferences, not the locale.
   `"und-US"` and `"und-Latn"` are not the root: there `und` asks for the
   likely language. A tag made by `Localize.validate_locale/1` or
-  `Localize.LanguageTag.new/1` is the root when its data is the root's,
-  which includes a valid language CLDR has no data for, such as `tlh`.
+  `Localize.LanguageTag.new/1` is the root when its data is the root's.
+  `new/1` resolves against CLDR, so a valid language CLDR has no data
+  for, such as `tlh`, is the root; `validate_locale/1` matches it to a
+  configured locale, which is the root only when `:und` is the closest.
 
   ### Arguments
 
@@ -1694,7 +1696,7 @@ defmodule Localize.LanguageTag do
       iex> {tag.language, Localize.LanguageTag.root_locale?(tag)}
       {:en, true}
 
-      iex> {:ok, tag} = Localize.validate_locale("tlh")
+      iex> {:ok, tag} = Localize.LanguageTag.new("tlh")
       iex> Localize.LanguageTag.root_locale?(tag)
       true
 
