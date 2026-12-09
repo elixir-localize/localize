@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Number.to_ratio_string/2` formats an integer of any size, a `Decimal` NaN or infinity, and any number from 2^53 up as `to_string/2` does; it raised past the float range and gave the largest float for infinity.
 
+* `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.
+
 ## [1.13.0] — December 9th, 2026
 
 ### Added

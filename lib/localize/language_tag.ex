@@ -976,7 +976,10 @@ defmodule Localize.LanguageTag do
 
   ### Returns
 
-  * A canonical string representation of the language tag.
+  * A canonical string representation of the language tag, or
+
+  * `{:error, %Localize.InvalidValueError{}}` if `language_tag` is not
+    a `t:Localize.LanguageTag.t/0`.
 
   ### Examples
 
@@ -997,8 +1000,9 @@ defmodule Localize.LanguageTag do
     |> build_canonical_name()
   end
 
-  def to_string(language_tag),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: language_tag)}
+  def to_string(language_tag) do
+    {:error, not_a_language_tag(language_tag)}
+  end
 
   @doc false
   # Checks the shape of a struct's fields, so that a struct built by hand is
@@ -1137,7 +1141,9 @@ defmodule Localize.LanguageTag do
   * `{:ok, canonicalized_tag}` with the `canonical_locale_id`
     field populated, or
 
-  * `{:error, reason}` if extension validation fails.
+  * `{:error, reason}` if extension validation fails, or
+    `{:error, %Localize.InvalidValueError{}}` if `language_tag` is not a
+    `t:Localize.LanguageTag.t/0`.
 
   ### Examples
 
@@ -1160,8 +1166,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def canonicalize(language_tag),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: language_tag)}
+  def canonicalize(language_tag) do
+    {:error, not_a_language_tag(language_tag)}
+  end
 
   @doc """
   Canonicalize a parsed language tag, raising on error.
@@ -1857,7 +1864,9 @@ defmodule Localize.LanguageTag do
   * `{:ok, maximized_tag}` with all subtags filled in and
     `canonical_locale_id` updated, or
 
-  * `{:error, reason}` if no likely subtags data is found.
+  * `{:error, reason}` if no likely subtags data is found, or
+    `{:error, %Localize.InvalidValueError{}}` if `language_tag` is not a
+    `t:Localize.LanguageTag.t/0`.
 
   ### Examples
 
@@ -1879,8 +1888,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def add_likely_subtags(language_tag),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: language_tag)}
+  def add_likely_subtags(language_tag) do
+    {:error, not_a_language_tag(language_tag)}
+  end
 
   defp maximize(language_tag) do
     subtags = {language_tag.language, language_tag.script, language_tag.territory}
@@ -2045,7 +2055,9 @@ defmodule Localize.LanguageTag do
   * `{:ok, minimized_tag}` with redundant subtags removed and
     `canonical_locale_id` updated, or
 
-  * `{:error, reason}` if maximization fails or `:favor` is invalid.
+  * `{:error, reason}` if maximization fails or `:favor` is invalid,
+    or `{:error, %Localize.InvalidValueError{}}` if `language_tag` is
+    not a `t:Localize.LanguageTag.t/0`.
 
   ### Examples
 
@@ -2079,8 +2091,16 @@ defmodule Localize.LanguageTag do
   def remove_likely_subtags(_language_tag, options) when not is_keyword_list(options),
     do: {:error, Localize.Utils.Helpers.invalid_options(options)}
 
-  def remove_likely_subtags(language_tag, _options),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: language_tag)}
+  def remove_likely_subtags(language_tag, _options) do
+    {:error, not_a_language_tag(language_tag)}
+  end
+
+  # These functions take a tag already parsed or validated. Anything else,
+  # a locale string included, is the wrong argument rather than an
+  # invalid locale: validate it with `Localize.validate_locale/1` first.
+  defp not_a_language_tag(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a %Localize.LanguageTag{}")
+  end
 
   # The favor variant decides which subtag survives when either the
   # script or the territory alone round-trips through maximization:

@@ -747,4 +747,24 @@ defmodule Localize.LanguageTag.SubtagsAndSegmentsTest do
       assert {:error, %Localize.InvalidValueError{}} = LanguageTag.url_segment("en", "territory")
     end
   end
+
+  describe "functions that take a parsed tag" do
+    test "a locale string or other value is the wrong argument, not an invalid locale" do
+      for value <- ["en", :en, nil] do
+        for result <- [
+              LanguageTag.to_string(value),
+              LanguageTag.canonicalize(value),
+              LanguageTag.add_likely_subtags(value),
+              LanguageTag.remove_likely_subtags(value, [])
+            ] do
+          assert {:error,
+                  %Localize.InvalidValueError{
+                    value: ^value,
+                    expected: "a %Localize.LanguageTag{}"
+                  }} =
+                   result
+        end
+      end
+    end
+  end
 end

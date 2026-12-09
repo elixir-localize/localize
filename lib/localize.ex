@@ -563,7 +563,7 @@ defmodule Localize do
   booleans, and `nil` produce the same output they would from
   `Kernel.to_string/1`. Types with no `String.Chars` implementation
   either (tuples, plain maps, PIDs, references, anonymous functions)
-  raise `Protocol.UndefinedError`.
+  return `{:error, %Localize.InvalidValueError{}}`.
 
   See `Localize.Chars` for the full list and instructions on
   adding implementations for your own types.
