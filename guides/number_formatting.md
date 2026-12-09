@@ -37,6 +37,18 @@ iex> Localize.Number.to_string(0.456, format: :percent)
 {:ok, "46%"}
 ```
 
+### Per mille
+
+Multiplies by 1000 and writes the locale's per mille sign where its percent pattern puts the percent sign. CLDR ships no per mille pattern, so Localize derives one from the percent pattern:
+
+```elixir
+iex> Localize.Number.to_string(0.045, format: :permille)
+{:ok, "45‰"}
+
+iex> Localize.Number.to_string(0.045, format: :permille, locale: :de)
+{:ok, "45 ‰"}
+```
+
 ### Scientific notation
 
 Formats in exponential notation:
@@ -216,6 +228,7 @@ Atom values map to named patterns in the locale's number format data:
 | `:currency` | `¤#,##0.00` | Currency with symbol prefix. |
 | `:accounting` | `¤#,##0.00;(¤#,##0.00)` | Parentheses for negative. |
 | `:percent` | `#,##0%` | Percentage. |
+| `:permille` | `#,##0‰` | Per mille, derived from the percent pattern. |
 | `:scientific` | `#E0` | Scientific notation. |
 | `:decimal_short` | (magnitude table) | Compact form: "1M", "2K". |
 | `:decimal_long` | (magnitude table) | Word form: "1 million". |
@@ -592,6 +605,16 @@ iex> Localize.Number.scan("The price is $1,234.56 per unit")
 ```
 
 Parsing respects locale-specific separators and can resolve embedded currency symbols and percent signs. See `Localize.Number.parse/2` and `Localize.Number.scan/2` for details.
+
+A percent reads back to its value with `format: :percent`, wherever the locale puts the sign, and the division by 100 is exact. `format: :permille` does the same for a per mille.
+
+```elixir
+iex> Localize.Number.parse("45,5 %", locale: :de, format: :percent, number: :decimal)
+{:ok, Decimal.new("0.455")}
+
+iex> Localize.Number.parse("%45", locale: :tr, format: :percent)
+{:ok, 0.45}
+```
 
 A number is digits joined by the locale's separators, read leniently: CLDR's look-alike characters fold onto the locale's own, so a Unicode minus or a typographic apostrophe reads, bidi marks are ignored, and a trailing sign or accounting parentheses negate the number, though not both at once. Text that is not a number of the locale is refused rather than guessed: a space between digits in `en`, a grouping separator after the decimal mark, or a period in `fr` that could group thousands, as in `1.234`. A period the locale does not write reads as the decimal point only where it can be nothing else, so `fr` `100.00` is 100.
 

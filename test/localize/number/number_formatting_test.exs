@@ -73,6 +73,42 @@ defmodule Localize.Number.FormattingTest do
                )
     end
 
+    test "permille format writes the percent pattern with the per mille sign" do
+      cases = [
+        {:en, "45\u2030"},
+        {:de, "45\u00A0\u2030"},
+        {:tr, "\u203045"},
+        {:eu, "\u2030\u00A045"},
+        {:fa, "\u06F4\u06F5\u0609"},
+        {:"ar-EG", "\u0664\u0665\u0609"}
+      ]
+
+      for {locale, expected} <- cases do
+        assert {:ok, expected} ==
+                 Localize.Number.to_string(Decimal.new("0.045"),
+                   format: :permille,
+                   locale: locale
+                 ),
+               inspect(locale)
+      end
+
+      assert {:ok, "-1,234.5\u2030"} =
+               Localize.Number.to_string(-1.2345, format: :permille, fractional_digits: 1)
+    end
+
+    test "permille format is one of a locale's format styles" do
+      assert {:ok, "#,##0\u00A0\u2030"} ==
+               {:ok, Localize.Number.Format.formats_for!(:de).permille}
+
+      assert {:ok, styles} = Localize.Number.Format.format_styles_for(:en)
+      assert :permille in styles
+    end
+
+    test "a per mille sign after a literal in a pattern multiplies by 1000" do
+      assert {:ok, "45 \u2030"} = Localize.Number.to_string(0.045, format: "#,##0 \u2030")
+      assert {:ok, "\u2030 45"} = Localize.Number.to_string(0.045, format: "\u2030 #,##0")
+    end
+
     test "scientific format" do
       {:ok, result} = Localize.Number.to_string(1234, format: :scientific)
       assert String.contains?(result, "E")

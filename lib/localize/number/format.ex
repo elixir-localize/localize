@@ -25,6 +25,7 @@ defmodule Localize.Number.Format do
                    :scientific,
                    :engineering,
                    :percent,
+                   :permille,
                    :accounting_alpha_next_to_number,
                    :accounting_no_symbol,
                    :currency_alpha_next_to_number,
@@ -209,7 +210,7 @@ defmodule Localize.Number.Format do
         |> System.fallback_systems_in(system_name)
         |> Enum.find_value(&Map.get(formats, &1))
 
-      case merge_formats(requested, fallback) do
+      case with_permille(merge_formats(requested, fallback)) do
         nil ->
           {:error,
            Localize.InvalidValueError.exception(
@@ -222,6 +223,38 @@ defmodule Localize.Number.Format do
           {:ok, format}
       end
     end
+  end
+
+  # CLDR has no per mille pattern. A per mille is written as the
+  # locale's percent is, with the per mille sign where the percent
+  # sign stands: the formatter reads the sign and multiplies by 1000.
+  defp with_permille(nil) do
+    nil
+  end
+
+  defp with_permille(formats) do
+    Map.put(formats, :permille, permille_pattern(Map.get(formats, :percent)))
+  end
+
+  defp permille_pattern(percent) when is_binary(percent) do
+    percent
+    |> String.split("'")
+    |> Enum.with_index()
+    |> Enum.map_join("'", &unquoted_permille/1)
+  end
+
+  defp permille_pattern(_percent) do
+    nil
+  end
+
+  # Every other segment between apostrophes is quoted literal text,
+  # where a percent sign stays as it is.
+  defp unquoted_permille({segment, index}) when rem(index, 2) == 0 do
+    String.replace(segment, "%", "\u2030")
+  end
+
+  defp unquoted_permille({segment, _index}) do
+    segment
   end
 
   defp merge_formats(nil, default_formats), do: default_formats
@@ -445,7 +478,7 @@ defmodule Localize.Number.Format do
 
   Format styles standardise access to formats for common use cases
   such as `:standard`, `:currency`, `:accounting`, `:scientific`,
-  `:engineering`, `:percent`, etc.
+  `:engineering`, `:percent`, `:permille`, etc.
 
   ### Arguments
 

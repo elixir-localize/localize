@@ -5,6 +5,11 @@ defmodule Localize.Number.ParserTest do
 
   alias Localize.Number.Parser
 
+  # Locales whose percent signs and placements differ, and values to
+  # format and read back with them.
+  @percent_locales [:en, :de, :fr, :tr, :eu, :ar, :"ar-EG", :fa, :he, :ckb, :ur, :bn, :tok]
+  @percent_values ["0.4512", "-0.45", "0", "12.5", "0.07", "-1234.5"]
+
   describe "parse/2" do
     test "parses an integer string" do
       assert {:ok, 1234} = Parser.parse("1234")
@@ -634,10 +639,151 @@ defmodule Localize.Number.ParserTest do
     end
   end
 
+  # A percent is read back as the value `Localize.Number.to_string/2`
+  # formatted with `format: :percent`, wherever the locale puts the sign:
+  # after the digits (en), after a no-break space (de, ckb), before them
+  # (tr), before them and a no-break space (eu), between left-to-right
+  # marks (ar), and as the Arabic percent with its letter mark (ar-EG).
+  describe "parse/2 with format: :percent" do
+    test "reads back what to_string/2 formats as a percent" do
+      for locale <- @percent_locales, value <- @percent_values do
+        decimal = Decimal.new(value)
+
+        {:ok, string} =
+          Localize.Number.to_string(decimal,
+            format: :percent,
+            locale: locale,
+            max_fractional_digits: 4
+          )
+
+        assert {:ok, parsed} =
+                 Parser.parse(string, locale: locale, number: :decimal, format: :percent),
+               "#{locale} #{inspect(string)}"
+
+        assert Decimal.equal?(parsed, decimal), "#{locale} #{inspect(string)}"
+      end
+    end
+
+    test "reads the sign before or after the digits, or none" do
+      for string <- ["45", "45%", "45 %", "%45", " 45 % ", "45％"] do
+        assert {:ok, Decimal.new("0.45")} ==
+                 Parser.parse(string, locale: :en, number: :decimal, format: :percent)
+      end
+    end
+
+    test "reads a minus on either side of a leading sign" do
+      assert {:ok, Decimal.new("-0.45")} ==
+               Parser.parse("-%45", locale: :tr, number: :decimal, format: :percent)
+
+      assert {:ok, Decimal.new("-0.45")} ==
+               Parser.parse("%-45", locale: :tr, number: :decimal, format: :percent)
+
+      assert {:ok, Decimal.new("-0.45")} ==
+               Parser.parse("(45%)", locale: :en, number: :decimal, format: :percent)
+    end
+
+    test "reads the ASCII and the Arabic percent in any locale" do
+      assert {:ok, Decimal.new("0.45")} ==
+               Parser.parse("۴۵%", locale: :fa, number: :decimal, format: :percent)
+
+      assert {:ok, Decimal.new("0.45")} ==
+               Parser.parse("45٪", locale: :fa, number: :decimal, format: :percent)
+
+      assert {:ok, Decimal.new("0.45")} ==
+               Parser.parse("٤٥ %", locale: :"ar-EG", number: :decimal, format: :percent)
+    end
+
+    test "groups a percent as the locale's percent pattern does" do
+      assert {:ok, Decimal.new("12.50")} ==
+               Parser.parse("1 250%", locale: :tok, number: :decimal, format: :percent)
+
+      assert {:ok, Decimal.new("12345.67")} ==
+               Parser.parse("12,34,567%", locale: :"en-IN", number: :decimal, format: :percent)
+    end
+
+    test "divides exactly" do
+      assert {:ok, 0.29} = Parser.parse("29%", format: :percent, number: :float)
+      assert {:ok, 0.07} = Parser.parse("7%", format: :percent, number: :float)
+
+      assert {:ok, Decimal.new("0.4512")} ==
+               Parser.parse("45.12%", format: :percent, number: :decimal)
+    end
+
+    test "returns an integer only where the value is one" do
+      assert {:ok, 2} = Parser.parse("200%", format: :percent, number: :integer)
+      assert {:ok, 2} = Parser.parse("200%", format: :percent)
+      assert {:ok, 0.45} = Parser.parse("45%", format: :percent)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Parser.parse("45%", format: :percent, number: :integer)
+    end
+
+    test "returns an error for text that is not a percent" do
+      for string <- ["", "%", "%45%", "45%%", "45%5", "abc%", "45‰"] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Parser.parse(string, locale: :en, format: :percent),
+               inspect(string)
+      end
+    end
+
+    test "returns an error for an unknown format" do
+      assert {:error, %Localize.InvalidValueError{value: :bogus}} =
+               Parser.parse("45", format: :bogus)
+    end
+
+    test "leaves a plain number's parsing unchanged" do
+      assert {:error, %Localize.InvalidValueError{}} = Parser.parse("45%", locale: :en)
+    end
+  end
+
+  describe "parse/2 with format: :permille" do
+    test "reads back what to_string/2 formats as a per mille" do
+      for locale <- @percent_locales, value <- @percent_values do
+        decimal = Decimal.new(value)
+
+        {:ok, string} =
+          Localize.Number.to_string(decimal,
+            format: :permille,
+            locale: locale,
+            max_fractional_digits: 4
+          )
+
+        assert {:ok, parsed} =
+                 Parser.parse(string, locale: locale, number: :decimal, format: :permille),
+               "#{locale} #{inspect(string)}"
+
+        assert Decimal.equal?(parsed, decimal), "#{locale} #{inspect(string)}"
+      end
+    end
+
+    test "groups as the percent pattern does" do
+      assert {:ok, Decimal.new("1.234")} ==
+               Parser.parse("1\u00A0234\u2030", locale: :tok, number: :decimal, format: :permille)
+    end
+
+    test "reads a per mille sign and divides by 1000" do
+      assert {:ok, Decimal.new("0.012")} ==
+               Parser.parse("12‰", number: :decimal, format: :permille)
+
+      assert {:ok, Decimal.new("0.012")} ==
+               Parser.parse("١٢؉", locale: :ar, number: :decimal, format: :permille)
+    end
+
+    test "returns an error for a percent sign" do
+      assert {:error, %Localize.InvalidValueError{}} = Parser.parse("12%", format: :permille)
+    end
+  end
+
   describe "resolve_per/2" do
     test "resolves percent symbol" do
       result = Parser.resolve_per("11%")
       assert ["11", :percent] = result
+    end
+
+    test "reads the percent sign of the locale's own digits" do
+      scanned = Parser.scan("\u0664\u0665\u066A\u061C", locale: "ar-EG")
+      assert [45, :percent] = Parser.resolve_pers(scanned, locale: "ar-EG")
+      assert [:percent] = Parser.resolve_per("\u066A", locale: "ar-EG")
     end
   end
 

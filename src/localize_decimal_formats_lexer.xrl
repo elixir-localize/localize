@@ -17,7 +17,7 @@ Pad                   = \*.
 Quoted                = \'.\'
 QuotedString          = \'([^\']|\'\')+\'
 Quote                 = \'\'
-Literal               = [^*@#0-9¤\+\-;%\']+
+Literal               = [^*@#0-9¤\+\-;%‰\']+
 
 Rules.
 

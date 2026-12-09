@@ -23,7 +23,7 @@ defmodule Localize.Number.Parser do
 
   """
 
-  alias Localize.Number.{Grammar, Lexicon, Scanner}
+  alias Localize.Number.{Grammar, Lexer, Lexicon, Scanner}
   alias Localize.Number.Parser.Amount
 
   @type per :: :percent | :permille
@@ -42,6 +42,27 @@ defmodule Localize.Number.Parser do
   # start or the end of a string.
   @leading_bidi_controls Regex.compile!("\\A[" <> @bidi_control_class <> "]+", "u")
   @trailing_bidi_controls Regex.compile!("[" <> @bidi_control_class <> "]+\\z", "u")
+
+  # Any one of the Bidi_Control characters, which a locale's percent and
+  # per mille signs may carry: `ar` writes its percent sign between two
+  # left-to-right marks and `ar-EG` follows its own with an Arabic letter mark.
+  @bidi_control Regex.compile!("[" <> @bidi_control_class <> "]", "u")
+
+  # The percent and per mille signs read in every locale besides its own:
+  # the ASCII percent, the Arabic percent (U+066A), the small and fullwidth
+  # percent (U+FE6A, U+FF05), the per mille sign (U+2030) and the Arabic
+  # per mille (U+0609).
+  @common_per_strings %{
+    "%" => :percent,
+    "\u066A" => :percent,
+    "\uFE6A" => :percent,
+    "\uFF05" => :percent,
+    "\u2030" => :permille,
+    "\u0609" => :permille
+  }
+
+  # The power of ten a percent and a per mille figure are divided by.
+  @per_exponents %{percent: 2, permille: 3}
 
   # Maximum byte length accepted by `parse/2`. A 1 KB cap fits even
   # very long localised group/decimal-separated representations of a
@@ -285,6 +306,22 @@ defmodule Localize.Number.Parser do
     its `:standard` set and `1,234.56` with its `:us` set. A locale without
     the named set reads with its standard one. The default is `:standard`.
 
+  * `:format` set to `:percent` reads a percent, as
+    `Localize.Number.to_string/2` formats one with `format: :percent`,
+    and returns its value: `"45%"` is 0.45. The sign is the locale's,
+    the ASCII `%`, the Arabic `٪` or the fullwidth `％`, written once
+    before or after the digits, with or without a space, and may stand
+    between the minus and the digits, as `tr` writes `"-%45"`. A figure
+    written with no sign reads as a percent too. The figure is grouped
+    as the locale's percent pattern groups it. `:permille` reads a per
+    mille the same way, with the locale's sign, `‰` or `؉`, as
+    `Localize.Number.to_string/2` writes one with `format: :permille`,
+    grouped as the percent pattern groups it. The value
+    is the figure divided by 100 or 1000, which moves the decimal point
+    and so is exact: `"29%"` is the float 0.29 and the decimal `0.29`.
+    Under `number: :integer` a value that is not whole is refused. The
+    default is `nil`, a plain number.
+
   ### Returns
 
   * `{:ok, number}` on success, or
@@ -298,6 +335,12 @@ defmodule Localize.Number.Parser do
 
       iex> Localize.Number.Parser.parse("-1_000_000.34")
       {:ok, -1000000.34}
+
+      iex> Localize.Number.Parser.parse("45,5 %", locale: :de, format: :percent, number: :decimal)
+      {:ok, Decimal.new("0.455")}
+
+      iex> Localize.Number.Parser.parse("%45", locale: :tr, format: :percent)
+      {:ok, 0.45}
 
   """
   @spec parse(String.t(), Keyword.t()) ::
@@ -336,14 +379,61 @@ defmodule Localize.Number.Parser do
 
     with {:ok, language_tag} <- parsing_locale(locale),
          {:ok, number_type} <- number_type(Keyword.get(options, :number)),
+         {:ok, per} <- per_format(Keyword.get(options, :format)),
          {:ok, number_system} <- Lexicon.number_system(language_tag, string, options),
          {:ok, grouping} <- grouping_mode(options),
-         {:ok, lexicon} <- Lexicon.fetch(language_tag, number_system, options) do
-      Grammar.read(string, lexicon,
-        number: number_type,
-        grouping: grouping,
-        max_decimal_exponent: max_decimal_exponent()
-      )
+         {:ok, lexicon} <- Lexicon.fetch(language_tag, number_system, pattern(options, per)) do
+      read_number(string, lexicon, per, number_type, grouping)
+    end
+  end
+
+  # `:format` names a number written as a percent or a per mille; `nil` is
+  # a plain number.
+  defp per_format(format) when format in [nil, :percent, :permille] do
+    {:ok, format}
+  end
+
+  defp per_format(format) do
+    {:error, Localize.Utils.Helpers.invalid_value(format, ":percent or :permille")}
+  end
+
+  # A percent is grouped as the locale's percent pattern groups it, which
+  # in `tok` differs from a plain number. CLDR has no per mille pattern, so
+  # a per mille is grouped as a plain number.
+  # A per mille is written with the locale's percent pattern, so both
+  # are grouped as that pattern groups.
+  defp pattern(options, per) when per in [:percent, :permille] do
+    Keyword.put(options, :pattern, :percent)
+  end
+
+  defp pattern(options, _per) do
+    Keyword.delete(options, :pattern)
+  end
+
+  defp read_number(string, lexicon, nil, number_type, grouping) do
+    Grammar.read(string, lexicon,
+      number: number_type,
+      grouping: grouping,
+      max_decimal_exponent: max_decimal_exponent()
+    )
+  end
+
+  # A percent or per mille is the figure written, read as a decimal with
+  # its sign taken away, divided by 100 or 1000. The division moves the
+  # decimal point, so it is exact: "29%" is 0.29, never 0.28999999999999998.
+  defp read_number(string, lexicon, per, number_type, grouping) do
+    signs = per_signs(lexicon.locale, lexicon.number_system, per)
+
+    with {:ok, tokens} <- without_per_sign(Lexer.tokens(string, lexicon), signs, string),
+         {:ok, figure} <-
+           Grammar.read_tokens(tokens, string, lexicon,
+             number: :decimal,
+             grouping: grouping,
+             max_decimal_exponent: max_decimal_exponent()
+           ) do
+      figure
+      |> per_value(Map.fetch!(@per_exponents, per))
+      |> typed_per_value(number_type, string)
     end
   end
 
@@ -363,6 +453,120 @@ defmodule Localize.Number.Parser do
 
   defp lenient_grouping(_lenient) do
     :lenient
+  end
+
+  # The signs a percent or a per mille may be written with, without the
+  # bidi marks the lexer reads as tokens of their own.
+  defp per_signs(language_tag, number_system, per) do
+    for {string, ^per} <- per_strings(language_tag, number_system),
+        into: MapSet.new(),
+        do: String.replace(string, @bidi_control, "")
+  end
+
+  # The percent and per mille strings of a locale: the signs of the number
+  # system the text is written in and of the locale's own, which differ
+  # where `ar-EG` text is written in Latin digits, as written and without
+  # their bidi marks, and the signs read in every locale.
+  defp per_strings(language_tag, number_system) do
+    systems = Enum.uniq([number_system | locale_number_systems(language_tag)])
+
+    locale_strings =
+      for system <- systems,
+          {:ok, symbols} <- [Lexicon.number_symbols(language_tag, system, [])],
+          {string, per} <- [{symbols.percent_sign, :percent}, {symbols.per_mille, :permille}],
+          is_binary(string),
+          variant <- [string, String.replace(string, @bidi_control, "")],
+          variant != "",
+          do: {variant, per}
+
+    Map.merge(@common_per_strings, Map.new(locale_strings))
+  end
+
+  defp locale_number_systems(language_tag) do
+    case Localize.Number.System.number_system_from_locale(language_tag) do
+      {:ok, number_system} -> [number_system]
+      {:error, _reason} -> []
+    end
+  end
+
+  # The sign of a percent or per mille is written once, before or after
+  # the digits, and may stand between the minus and the digits, as `tr`
+  # writes "-%45". It is taken from the tokens before the first digit and
+  # after the last; a sign among the digits stays, for the grammar to
+  # refuse. A figure written with no sign reads as a percent all the same.
+  defp without_per_sign(tokens, signs, string) do
+    {lead, rest} = Enum.split_while(tokens, &(not digits_token?(&1)))
+
+    {reversed_trail, reversed_body} =
+      rest
+      |> Enum.reverse()
+      |> Enum.split_while(&(not digits_token?(&1)))
+
+    affixes = lead ++ reversed_trail
+
+    if Enum.count(affixes, &per_sign?(&1, signs)) > 1 do
+      {:error, parse_error(string)}
+    else
+      trail = Enum.reverse(reversed_trail)
+      body = Enum.reverse(reversed_body)
+      {:ok, reject_per_sign(lead, signs) ++ body ++ reject_per_sign(trail, signs)}
+    end
+  end
+
+  defp digits_token?({kind, _value, _source}) do
+    kind == :digits
+  end
+
+  defp per_sign?({kind, _value, source}, signs) when kind in [:mark, :text] do
+    MapSet.member?(signs, source)
+  end
+
+  defp per_sign?(_token, _signs) do
+    false
+  end
+
+  defp reject_per_sign(tokens, signs) do
+    Enum.reject(tokens, &per_sign?(&1, signs))
+  end
+
+  # Dividing by a power of ten moves the decimal point: exact at any
+  # precision, where `Decimal.div/2` rounds to the context's.
+  defp per_value(%Decimal{coef: coef, exp: exp} = figure, exponent) when is_integer(coef) do
+    struct!(figure, exp: exp - exponent)
+  end
+
+  defp per_value(figure, _exponent) do
+    figure
+  end
+
+  # The value in the type asked for: an integer only where the value is
+  # one ("200%" is 2), a float rounded once from the exact value, and with
+  # no type an integer where the value is one and a float otherwise.
+  defp typed_per_value(value, :decimal, _string) do
+    {:ok, value}
+  end
+
+  defp typed_per_value(value, :integer, string) do
+    if Decimal.integer?(value) do
+      {:ok, Decimal.to_integer(value)}
+    else
+      {:error, parse_error(string)}
+    end
+  end
+
+  defp typed_per_value(value, :float, string) do
+    case Float.parse(Decimal.to_string(value, :scientific)) do
+      {float, ""} -> {:ok, float}
+      _other -> {:error, parse_error(string)}
+    end
+  end
+
+  defp typed_per_value(value, nil, string) do
+    if Decimal.integer?(value) do
+      typed_per_value(value, :integer, string)
+    else
+      typed_per_value(value, :float, string)
+    end
   end
 
   @doc """
@@ -965,10 +1169,8 @@ defmodule Localize.Number.Parser do
     with :ok <- validate_arguments(string, :string, options),
          locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0),
          {:ok, language_tag} <- parsing_locale(locale),
-         {:ok, number_system} <- Lexicon.number_system(language_tag, string, options),
-         {:ok, symbol} <- Lexicon.number_symbols(language_tag, number_system, []) do
-      per_strings =
-        build_per_strings(symbol)
+         {:ok, number_system} <- Lexicon.number_system(language_tag, string, options) do
+      per_strings = per_strings(language_tag, number_system)
 
       case find_and_replace(per_strings, string, nil) do
         {:ok, result} -> result
@@ -1171,27 +1373,6 @@ defmodule Localize.Number.Parser do
       value ->
         value
     end
-  end
-
-  defp build_per_strings(symbols) do
-    percent = symbols.percent_sign
-    per_mille = symbols.per_mille
-
-    entries =
-      if percent, do: [{percent, :percent}], else: []
-
-    entries =
-      if per_mille, do: entries ++ [{per_mille, :permille}], else: entries
-
-    # Add common ASCII equivalents
-    entries =
-      entries ++
-        [
-          {"%", :percent},
-          {"‰", :permille}
-        ]
-
-    Map.new(entries)
   end
 
   defp locale_id(%Localize.LanguageTag{matched_locale_id: id}) when not is_nil(id) do

@@ -72,6 +72,7 @@ defmodule Localize.Number.Format.Options do
     :scientific,
     :engineering,
     :percent,
+    :permille,
     :currency_no_symbol,
     :accounting_no_symbol,
     :currency_alpha_next_to_number,

@@ -37,11 +37,13 @@ defmodule Localize.Number do
 
   * `:format` is a format style atom or a format pattern string.
     The default is `:standard`. Common styles include `:standard`,
-    `:currency`, `:accounting`, `:percent`, `:scientific`,
+    `:currency`, `:accounting`, `:percent`, `:permille`, `:scientific`,
     `:engineering`, `:decimal_short`, `:decimal_long`. The aliases
     `:short` and `:long` resolve to `:decimal_short` and
     `:decimal_long`, or to `:currency_short` and `:currency_long`
-    when a `:currency` is specified. `:scientific`
+    when a `:currency` is specified. `:permille` multiplies by 1000
+    and writes the locale's per mille sign where its percent pattern
+    puts the percent sign; CLDR ships no per mille pattern. `:scientific`
     resolves to the locale's CLDR `scientificFormats/standard` pattern
     (e.g. `"#E0"`). `:engineering` resolves to `"##0.######E0"`,
     forcing the exponent to a multiple of 3 — CLDR ships no
@@ -144,6 +146,9 @@ defmodule Localize.Number do
 
       iex> Localize.Number.to_string(0.56, format: :percent, locale: :en)
       {:ok, "56%"}
+
+      iex> Localize.Number.to_string(0.045, format: :permille, locale: :tr)
+      {:ok, "\u203045"}
 
       iex> Localize.Number.to_string(3, format: :ordinal, locale: :ru, grammatical_gender: :masculine)
       {:ok, "3-й"}
@@ -1152,6 +1157,12 @@ defmodule Localize.Number do
 
   * `:number_system` is a number system name or type.
 
+  * `:format` set to `:percent` or `:permille` reads a percent or a
+    per mille and returns its value, so `"45%"` is 0.45. See
+    `Localize.Number.Parser.parse/2`.
+
+  The other options of `Localize.Number.Parser.parse/2` apply too.
+
   ### Returns
 
   * `{:ok, number}` on success.
@@ -1162,6 +1173,9 @@ defmodule Localize.Number do
 
       iex> Localize.Number.parse("+1.000,34", locale: :de)
       {:ok, 1000.34}
+
+      iex> Localize.Number.parse("45 %", locale: :fr, format: :percent, number: :decimal)
+      {:ok, Decimal.new("0.45")}
 
       iex> Localize.Number.parse("-1_000_000.34")
       {:ok, -1000000.34}

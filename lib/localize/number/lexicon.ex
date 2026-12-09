@@ -176,6 +176,10 @@ defmodule Localize.Number.Lexicon do
   * `:root_separators` set to `true` adds the root locale's separators
     as a reading.
 
+  * `:pattern` names the locale's number pattern whose grouping sizes
+    a number is checked against: `:standard`, the default, or
+    `:percent`.
+
   ### Returns
 
   * `{:ok, lexicon}`, or
@@ -215,7 +219,7 @@ defmodule Localize.Number.Lexicon do
     if is_nil(currency) or is_atom(currency) do
       key =
         {language_tag.matched_locale_id, number_system, currency, separators, root?,
-         any_digit?(options)}
+         any_digit?(options), pattern(options)}
 
       cached({:lexicon, key}, fn -> build(language_tag, number_system, options) end)
     else
@@ -374,15 +378,18 @@ defmodule Localize.Number.Lexicon do
 
   @doc false
   # The primary and secondary grouping sizes: the rightmost run in the
-  # locale's standard pattern and the one before it. They differ in the
-  # Indian system, where `en-IN` patterns as `#,##,##0.###`.
-  @spec grouping_sizes(Localize.LanguageTag.t(), atom()) :: {pos_integer(), pos_integer()}
-  def grouping_sizes(%Localize.LanguageTag{} = language_tag, number_system) do
-    cached({:grouping_sizes, language_tag.matched_locale_id, number_system}, fn ->
-      keys = [:number_formats, number_system, :standard]
+  # locale's pattern and the one before it, the standard pattern unless
+  # another is named. They differ in the Indian system, where `en-IN`
+  # patterns as `#,##,##0.###`, and between patterns in `tok`, which groups
+  # a number in twos and a percent in threes.
+  @spec grouping_sizes(Localize.LanguageTag.t(), atom(), atom()) ::
+          {pos_integer(), pos_integer()}
+  def grouping_sizes(%Localize.LanguageTag{} = language_tag, number_system, pattern \\ :standard) do
+    cached({:grouping_sizes, language_tag.matched_locale_id, number_system, pattern}, fn ->
+      keys = [:number_formats, number_system, pattern]
 
       case Localize.Locale.get(language_tag, keys, fallback: true) do
-        {:ok, pattern} -> sizes_from_pattern(pattern)
+        {:ok, format} -> sizes_from_pattern(format)
         {:error, _reason} -> @default_grouping_sizes
       end
     end)
@@ -754,7 +761,8 @@ defmodule Localize.Number.Lexicon do
     plus = sign_family("+", sets)
 
     with {:ok, symbol_sets} <- symbol_sets(language_tag, number_system, options) do
-      readings = Enum.map(symbol_sets, &reading(&1, number_system))
+      pattern = pattern(options)
+      readings = Enum.map(symbol_sets, &reading(&1, number_system, pattern))
       period = MapSet.new(family(".", sets))
 
       {:ok,
@@ -771,6 +779,17 @@ defmodule Localize.Number.Lexicon do
          period_separator?: Enum.any?(readings, & &1.period?),
          readings: readings
        )}
+    end
+  end
+
+  # The CLDR pattern whose grouping sizes a number is checked against. Any
+  # other value is the standard pattern, so a caller's option adds no
+  # lexicon of its own.
+  defp pattern(options) do
+    if Keyword.get(options, :pattern) == :percent do
+      :percent
+    else
+      :standard
     end
   end
 
@@ -791,7 +810,7 @@ defmodule Localize.Number.Lexicon do
     |> MapSet.new()
   end
 
-  defp reading({tag, symbols}, number_system) do
+  defp reading({tag, symbols}, number_system, pattern) do
     sets = lenient_sets(tag)
     group = separator(symbols.group)
     decimal = separator(symbols.decimal)
@@ -808,7 +827,7 @@ defmodule Localize.Number.Lexicon do
       group: group_family,
       space_group?: String.match?(group, @single_space),
       period?: MapSet.member?(decimal_family, ".") or MapSet.member?(group_family, "."),
-      sizes: grouping_sizes(tag, number_system)
+      sizes: grouping_sizes(tag, number_system, pattern)
     }
   end
 
