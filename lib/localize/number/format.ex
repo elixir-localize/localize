@@ -44,7 +44,10 @@ defmodule Localize.Number.Format do
 
   @type format :: String.t()
 
-  @type t :: %__MODULE__{}
+  # The per mille pattern is derived from the percent pattern by
+  # `formats_for/2` and `all_formats_for/1`, so it is always a pattern or
+  # `nil`. The other fields hold the locale's data as it was generated.
+  @type t :: %__MODULE__{permille: format() | nil}
 
   @impl Access
   def fetch(struct, key), do: Map.fetch(struct, key)
