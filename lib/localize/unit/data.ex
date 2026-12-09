@@ -69,7 +69,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec prefix_components() :: [String.t()]
-  def prefix_components, do: @prefix_components
+  def prefix_components do
+    @prefix_components
+  end
 
   @doc """
   Returns the list of unit ID suffix components.
@@ -85,7 +87,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec suffix_components() :: [String.t()]
-  def suffix_components, do: @suffix_components
+  def suffix_components do
+    @suffix_components
+  end
 
   @doc """
   Returns the list of power components.
@@ -101,7 +105,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec power_components() :: [String.t()]
-  def power_components, do: @power_components
+  def power_components do
+    @power_components
+  end
 
   @doc """
   Returns the list of SI prefix names.
@@ -117,7 +123,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec si_prefix_names() :: [String.t()]
-  def si_prefix_names, do: @si_prefix_names
+  def si_prefix_names do
+    @si_prefix_names
+  end
 
   @doc """
   Returns the atom form of a parsed SI prefix string, or `nil` if
@@ -141,8 +149,13 @@ defmodule Localize.Unit.Data do
 
   """
   @spec si_prefix_atom(String.t()) :: atom() | nil
-  def si_prefix_atom(name) when is_binary(name), do: Map.get(@si_prefix_atom_map, name)
-  def si_prefix_atom(_name), do: nil
+  def si_prefix_atom(name) when is_binary(name) do
+    Map.get(@si_prefix_atom_map, name)
+  end
+
+  def si_prefix_atom(_name) do
+    nil
+  end
 
   @doc """
   Returns detailed SI prefix data including symbols and powers.
@@ -162,7 +175,9 @@ defmodule Localize.Unit.Data do
           %{type: String.t(), symbol: String.t(), power10: String.t(), power2: String.t()},
           ...
         ]
-  def si_prefix_data, do: @si_prefix_data
+  def si_prefix_data do
+    @si_prefix_data
+  end
 
   @doc """
   Returns the list of known base unit names from CLDR conversion data.
@@ -178,7 +193,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec base_units() :: [String.t()]
-  def base_units, do: @base_units
+  def base_units do
+    @base_units
+  end
 
   @doc """
   Returns all valid CLDR unit identifiers with regular status.
@@ -194,7 +211,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec valid_unit_identifiers() :: [String.t()]
-  def valid_unit_identifiers, do: @valid_unit_identifiers
+  def valid_unit_identifiers do
+    @valid_unit_identifiers
+  end
 
   @doc """
   Returns all deprecated CLDR unit identifiers.
@@ -210,7 +229,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec deprecated_unit_identifiers() :: [String.t()]
-  def deprecated_unit_identifiers, do: @deprecated_unit_identifiers
+  def deprecated_unit_identifiers do
+    @deprecated_unit_identifiers
+  end
 
   @doc """
   Returns CLDR's unit types, the prefixes of long unit identifiers
@@ -233,7 +254,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec categories() :: [String.t()]
-  def categories, do: @categories
+  def categories do
+    @categories
+  end
 
   # Root's unit aliases, keyed as the unit formatter names units: a unit
   # here takes whatever display data a locale leaves out of it from the
@@ -258,7 +281,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec conversions() :: %{String.t() => String.t()}
-  def conversions, do: @conversions
+  def conversions do
+    @conversions
+  end
 
   @doc """
   Returns a map from unit name to the measurement systems CLDR lists
@@ -268,14 +293,16 @@ defmodule Localize.Unit.Data do
 
   * A map such as `%{"fun" => ["jpsystem"], "day-person" => ["person_age"], ...}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Data.unit_systems()["fun"]
       ["jpsystem"]
 
   """
   @spec unit_systems() :: %{String.t() => [String.t()]}
-  def unit_systems, do: @unit_systems
+  def unit_systems do
+    @unit_systems
+  end
 
   @doc """
   Returns the list of fundamental (simple) base units.
@@ -294,7 +321,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec simple_base_units() :: [String.t()]
-  def simple_base_units, do: @simple_base_units
+  def simple_base_units do
+    @simple_base_units
+  end
 
   @doc """
   Returns the canonical ordering of base units from `unitQuantities`.
@@ -315,7 +344,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec base_unit_order() :: [String.t()]
-  def base_unit_order, do: @base_unit_order
+  def base_unit_order do
+    @base_unit_order
+  end
 
   @doc """
   Returns the resolved unit constants as a map of name to float value.
@@ -331,7 +362,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec unit_constants() :: %{String.t() => float()}
-  def unit_constants, do: @unit_constants
+  def unit_constants do
+    @unit_constants
+  end
 
   @doc """
   Returns the conversion factor and offset for each source unit.
@@ -349,7 +382,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec conversion_factors() :: %{String.t() => %{factor: float() | :special, offset: float()}}
-  def conversion_factors, do: @conversion_factors
+  def conversion_factors do
+    @conversion_factors
+  end
 
   @doc """
   Returns SI prefix multipliers as a map of prefix name to numeric multiplier.
@@ -365,7 +400,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec si_prefix_multipliers() :: %{String.t() => float()}
-  def si_prefix_multipliers, do: @si_prefix_multipliers
+  def si_prefix_multipliers do
+    @si_prefix_multipliers
+  end
 
   @doc """
   Returns a map from base unit string to its CLDR quantity name.
@@ -381,7 +418,9 @@ defmodule Localize.Unit.Data do
 
   """
   @spec base_unit_to_quantity() :: %{String.t() => String.t()}
-  def base_unit_to_quantity, do: @base_unit_to_quantity
+  def base_unit_to_quantity do
+    @base_unit_to_quantity
+  end
 
   @doc """
   Returns the CLDR unit preference data.
@@ -404,7 +443,9 @@ defmodule Localize.Unit.Data do
           %{category: String.t(), usage: String.t(), preferences: [map(), ...]},
           ...
         ]
-  def unit_preferences, do: @unit_preferences
+  def unit_preferences do
+    @unit_preferences
+  end
 
   # Raw lookups against the compile-time data. The runtime overlay
   # (custom registry first, then compile-time data) lives in
@@ -414,9 +455,13 @@ defmodule Localize.Unit.Data do
   @doc false
   @spec conversion_factor_raw(String.t()) ::
           %{factor: number() | :special, offset: number()} | nil
-  def conversion_factor_raw(unit_name), do: Map.get(@conversion_factors, unit_name)
+  def conversion_factor_raw(unit_name) do
+    Map.get(@conversion_factors, unit_name)
+  end
 
   @doc false
   @spec conversion_raw(String.t()) :: String.t() | nil
-  def conversion_raw(unit_name), do: Map.get(@conversions, unit_name)
+  def conversion_raw(unit_name) do
+    Map.get(@conversions, unit_name)
+  end
 end

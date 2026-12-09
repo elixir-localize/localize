@@ -74,7 +74,9 @@ defmodule Localize.Inflection.Synthesizer.Pl do
     end
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # ── Preposition vocalisation ─────────────────────────────────
 
@@ -97,7 +99,9 @@ defmodule Localize.Inflection.Synthesizer.Pl do
     end
   end
 
-  defp two_consonant?(_word, []), do: false
+  defp two_consonant?(_word, []) do
+    false
+  end
 
   defp two_consonant?(word, prefix_letters) do
     {first, rest} = String.next_codepoint(word)
@@ -151,7 +155,9 @@ defmodule Localize.Inflection.Synthesizer.Pl do
 
   # `nil` where the suffix has no exemplar, or where the exemplar will not
   # inflect: the next shorter suffix is tried.
-  defp spliced_exemplar(_word, [], _constraint_values, _disambiguation), do: nil
+  defp spliced_exemplar(_word, [], _constraint_values, _disambiguation) do
+    nil
+  end
 
   defp spliced_exemplar(word, [exemplar | _rest], constraint_values, disambiguation) do
     inflected = inflected_stem(exemplar, constraint_values, disambiguation)
@@ -212,7 +218,9 @@ defmodule Localize.Inflection.Synthesizer.Pl do
     common_prefix_length(rest_a, rest_b, count + 1)
   end
 
-  defp common_prefix_length(_a, _b, count), do: count
+  defp common_prefix_length(_a, _b, count) do
+    count
+  end
 
   # ── Display function ─────────────────────────────────────────
 

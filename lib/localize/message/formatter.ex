@@ -48,9 +48,17 @@ defmodule Localize.Message.Formatter do
           String.t() | {:error, Exception.t()}
   def render(tokens, format, options \\ [])
 
-  def render(tokens, :plain, _options), do: Plain.render(tokens)
-  def render(tokens, :html, options), do: HTML.render(tokens, options)
-  def render(tokens, :ansi, options), do: ANSI.render(tokens, options)
+  def render(tokens, :plain, _options) do
+    Plain.render(tokens)
+  end
+
+  def render(tokens, :html, options) do
+    HTML.render(tokens, options)
+  end
+
+  def render(tokens, :ansi, options) do
+    ANSI.render(tokens, options)
+  end
 
   def render(_tokens, format, _options) do
     {:error,

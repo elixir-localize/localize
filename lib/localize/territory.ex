@@ -79,7 +79,9 @@ defmodule Localize.Territory do
 
   """
   @spec known_styles() :: [:short | :standard | :variant, ...]
-  def known_styles, do: @styles
+  def known_styles do
+    @styles
+  end
 
   @doc """
   Returns the list of all territory code atoms known to CLDR.
@@ -184,7 +186,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def territory_names_for(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def territory_names_for(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # ── Display names ───────────────────────────────────────────
 
@@ -249,8 +253,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def display_name(_territory, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def display_name(_territory, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp territory_name_for_style(territories, territory_atom, style_atom, style) do
     case territories do
@@ -362,8 +367,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def translate_territory(_name, _from_locale, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def translate_territory(_name, _from_locale, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Same as `translate_territory/3` but raises on error.
@@ -448,8 +454,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def to_territory_code(name, _locale),
-    do: {:error, Localize.Utils.Helpers.invalid_value(name, "a territory name string")}
+  def to_territory_code(name, _locale) do
+    {:error, Localize.Utils.Helpers.invalid_value(name, "a territory name string")}
+  end
 
   @doc false
   # The code that `name` picks out of a locale's `%{code => names}` map, or
@@ -552,7 +559,9 @@ defmodule Localize.Territory do
   """
   @spec parent(atom() | String.t() | LanguageTag.t()) ::
           {:ok, [atom()]} | {:error, Exception.t()}
-  def parent(%LanguageTag{territory: territory}), do: parent(territory)
+  def parent(%LanguageTag{territory: territory}) do
+    parent(territory)
+  end
 
   def parent(territory) do
     with {:ok, code} <- Localize.validate_territory(territory) do
@@ -628,7 +637,9 @@ defmodule Localize.Territory do
   """
   @spec children(atom() | String.t() | LanguageTag.t()) ::
           {:ok, [atom()]} | {:error, Exception.t()}
-  def children(%LanguageTag{territory: territory}), do: children(territory)
+  def children(%LanguageTag{territory: territory}) do
+    children(territory)
+  end
 
   def children(territory) do
     with {:ok, code} <- Localize.validate_territory(territory) do
@@ -708,8 +719,13 @@ defmodule Localize.Territory do
           atom() | String.t() | LanguageTag.t(),
           atom() | String.t() | LanguageTag.t()
         ) :: boolean()
-  def contains?(%LanguageTag{territory: parent}, child), do: contains?(parent, child)
-  def contains?(parent, %LanguageTag{territory: child}), do: contains?(parent, child)
+  def contains?(%LanguageTag{territory: parent}, child) do
+    contains?(parent, child)
+  end
+
+  def contains?(parent, %LanguageTag{territory: child}) do
+    contains?(parent, child)
+  end
 
   def contains?(parent, child) do
     case {Localize.validate_territory(parent), Localize.validate_territory(child)} do
@@ -756,7 +772,9 @@ defmodule Localize.Territory do
   """
   @spec info(atom() | String.t() | LanguageTag.t()) ::
           {:ok, map()} | {:error, Exception.t()}
-  def info(%LanguageTag{territory: territory}), do: info(territory)
+  def info(%LanguageTag{territory: territory}) do
+    info(territory)
+  end
 
   def info(territory) do
     with {:ok, code} <- Localize.validate_territory(territory) do
@@ -852,7 +870,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def territory_codes(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def territory_codes(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp iso_3166?(%{numeric: numeric}) when is_binary(numeric) do
     case Integer.parse(numeric) do
@@ -861,7 +881,9 @@ defmodule Localize.Territory do
     end
   end
 
-  defp iso_3166?(_), do: false
+  defp iso_3166?(_) do
+    false
+  end
 
   # ── Currency helpers ────────────────────────────────────────
 
@@ -892,7 +914,9 @@ defmodule Localize.Territory do
   """
   @spec to_currency_code(atom() | String.t() | LanguageTag.t()) ::
           {:ok, atom()} | {:error, Exception.t()}
-  def to_currency_code(%LanguageTag{territory: territory}), do: to_currency_code(territory)
+  def to_currency_code(%LanguageTag{territory: territory}) do
+    to_currency_code(territory)
+  end
 
   def to_currency_code(territory) do
     case to_currency_codes(territory) do
@@ -955,7 +979,9 @@ defmodule Localize.Territory do
   """
   @spec to_currency_codes(atom() | String.t() | LanguageTag.t()) ::
           {:ok, [atom()]} | {:error, Exception.t()}
-  def to_currency_codes(%LanguageTag{territory: territory}), do: to_currency_codes(territory)
+  def to_currency_codes(%LanguageTag{territory: territory}) do
+    to_currency_codes(territory)
+  end
 
   def to_currency_codes(territory) do
     case info(territory) do
@@ -1148,7 +1174,9 @@ defmodule Localize.Territory do
     |> Kernel.to_string()
   end
 
-  defp generate_flag(_), do: ""
+  defp generate_flag(_) do
+    ""
+  end
 
   # ── Utility ──────────────────────────────────────────────────
 
@@ -1166,7 +1194,9 @@ defmodule Localize.Territory do
 
   """
   @spec the_world() :: :"001"
-  def the_world, do: :"001"
+  def the_world do
+    :"001"
+  end
 
   @doc """
   Returns the territory fallback chain for a territory.
@@ -1286,8 +1316,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def normalize_name(name),
-    do: {:error, Localize.Utils.Helpers.invalid_value(name, "a territory name string")}
+  def normalize_name(name) do
+    {:error, Localize.Utils.Helpers.invalid_value(name, "a territory name string")}
+  end
 
   # A binary that is not UTF-8 names no territory, and case folding raises on
   # it.
@@ -1307,7 +1338,9 @@ defmodule Localize.Territory do
     Localize.validate_territory(territory)
   end
 
-  defp validate_style(style) when style in @styles, do: {:ok, style}
+  defp validate_style(style) when style in @styles do
+    {:ok, style}
+  end
 
   defp validate_style(style) do
     {:error, Localize.UnknownStyleError.exception(style: style, territory: nil)}
@@ -1373,8 +1406,9 @@ defmodule Localize.Territory do
     end
   end
 
-  def territory_from_locale(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def territory_from_locale(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   # A region override names a region, or a subdivision of one, whose region
   # is the territory (TR35, "Region Override").
@@ -1434,5 +1468,7 @@ defmodule Localize.Territory do
     end
   end
 
-  def region_of(_no_subdivision), do: nil
+  def region_of(_no_subdivision) do
+    nil
+  end
 end

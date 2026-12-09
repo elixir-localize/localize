@@ -43,7 +43,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_escape)
   end
 
-  def wrap_escape([char]), do: {:escape, char}
+  def wrap_escape([char]) do
+    {:escape, char}
+  end
 
   # ── Character classes ──────────────────────────────────────────────
 
@@ -166,8 +168,13 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_identifier)
   end
 
-  def wrap_identifier([name]), do: name
-  def wrap_identifier([namespace, name]), do: {:namespace, namespace, name}
+  def wrap_identifier([name]) do
+    name
+  end
+
+  def wrap_identifier([namespace, name]) do
+    {:namespace, namespace, name}
+  end
 
   # ── Literals ───────────────────────────────────────────────────────
 
@@ -260,7 +267,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_option)
   end
 
-  def wrap_option([name, value]), do: {:option, name, value}
+  def wrap_option([name, value]) do
+    {:option, name, value}
+  end
 
   # attribute = "@" identifier [o "=" o literal]
   def attribute do
@@ -274,8 +283,13 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_attribute)
   end
 
-  def wrap_attribute([name]), do: {:attribute, name, nil}
-  def wrap_attribute([name, value]), do: {:attribute, name, value}
+  def wrap_attribute([name]) do
+    {:attribute, name, nil}
+  end
+
+  def wrap_attribute([name, value]) do
+    {:attribute, name, value}
+  end
 
   # function = ":" identifier *(s option)
   def function do
@@ -285,7 +299,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_function)
   end
 
-  def wrap_function([name | options]), do: {:function, name, options}
+  def wrap_function([name | options]) do
+    {:function, name, options}
+  end
 
   # ── Expressions ────────────────────────────────────────────────────
 
@@ -421,7 +437,9 @@ defmodule Localize.Message.Parser.Combinator do
     )
   end
 
-  def wrap_text(chars), do: {:text, List.to_string(chars)}
+  def wrap_text(chars) do
+    {:text, List.to_string(chars)}
+  end
 
   # quoted-pattern = "{{" pattern "}}"
   def quoted_pattern do
@@ -431,7 +449,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_quoted_pattern)
   end
 
-  def wrap_quoted_pattern(parts), do: {:quoted_pattern, parts}
+  def wrap_quoted_pattern(parts) do
+    {:quoted_pattern, parts}
+  end
 
   # ── Declarations ───────────────────────────────────────────────────
 
@@ -443,7 +463,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_input)
   end
 
-  def wrap_input([expr]), do: {:input, expr}
+  def wrap_input([expr]) do
+    {:input, expr}
+  end
 
   # local-declaration = local s variable o "=" o expression
   def local_declaration do
@@ -457,7 +479,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> reduce(:wrap_local)
   end
 
-  def wrap_local([var, expr]), do: {:local, var, expr}
+  def wrap_local([var, expr]) do
+    {:local, var, expr}
+  end
 
   # declaration = input-declaration / local-declaration
   def declaration do
@@ -467,7 +491,9 @@ defmodule Localize.Message.Parser.Combinator do
   # ── Matcher ────────────────────────────────────────────────────────
 
   # selector = variable
-  def selector, do: variable()
+  def selector do
+    variable()
+  end
 
   # key = literal / "*"
   def key do
@@ -564,7 +590,9 @@ defmodule Localize.Message.Parser.Combinator do
     |> post_traverse(:coalesce_text)
   end
 
-  def maybe_wrap_leading_ws(rest, [], context, _line, _offset), do: {rest, [], context}
+  def maybe_wrap_leading_ws(rest, [], context, _line, _offset) do
+    {rest, [], context}
+  end
 
   def maybe_wrap_leading_ws(rest, chars, context, _line, _offset) do
     text = chars |> Enum.reverse() |> List.to_string()
@@ -593,7 +621,9 @@ defmodule Localize.Message.Parser.Combinator do
 
   # Process in forward order, build result in reverse (which is what
   # NimbleParsec expects as accumulator)
-  defp coalesce_text_forward([], result), do: result
+  defp coalesce_text_forward([], result) do
+    result
+  end
 
   defp coalesce_text_forward([{:text, t1}, {:text, t2} | rest], result) do
     coalesce_text_forward([{:text, t1 <> t2} | rest], result)

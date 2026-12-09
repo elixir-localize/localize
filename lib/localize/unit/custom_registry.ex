@@ -215,8 +215,9 @@ defmodule Localize.Unit.CustomRegistry do
     end
   end
 
-  def register_batch(definitions),
-    do: {:error, Localize.Utils.Helpers.invalid_value(definitions, "a map of unit definitions")}
+  def register_batch(definitions) do
+    {:error, Localize.Utils.Helpers.invalid_value(definitions, "a map of unit definitions")}
+  end
 
   # A definition the registry will not take is left out of the batch rather
   # than failing the whole of it.
@@ -283,7 +284,9 @@ defmodule Localize.Unit.CustomRegistry do
     end
   end
 
-  def load_file(path), do: {:error, "a file path string was expected, got: #{inspect(path)}"}
+  def load_file(path) do
+    {:error, "a file path string was expected, got: #{inspect(path)}"}
+  end
 
   defp file_exists_or_error(expanded) do
     if File.exists?(expanded) do
@@ -496,7 +499,9 @@ defmodule Localize.Unit.CustomRegistry do
     end
   end
 
-  defp normalize_base(definition), do: {:ok, definition}
+  defp normalize_base(definition) do
+    {:ok, definition}
+  end
 
   # The linear parameters `{factor, offset}` that convert one unit of
   # `base` into `true_base`, such that
@@ -577,7 +582,9 @@ defmodule Localize.Unit.CustomRegistry do
     end
   end
 
-  defp validate_category(category) when is_binary(category) and category != "", do: :ok
+  defp validate_category(category) when is_binary(category) and category != "" do
+    :ok
+  end
 
   defp validate_category(category) do
     {:error, "invalid category: #{inspect(category)}, expected a non-empty string"}
@@ -602,7 +609,9 @@ defmodule Localize.Unit.CustomRegistry do
     end
   end
 
-  defp validate_positive_factor(factor) when factor > 0, do: :ok
+  defp validate_positive_factor(factor) when factor > 0 do
+    :ok
+  end
 
   defp validate_positive_factor(factor) do
     {:error, "factor must be positive, got #{inspect(factor)}"}

@@ -98,8 +98,9 @@ defmodule Localize.Locale.Provider.Cache do
     read_first(locale_id, search_paths)
   end
 
-  def get(locale_id),
-    do: {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  def get(locale_id) do
+    {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  end
 
   defp read_first(locale_id, [file_path]) do
     read_and_validate(locale_id, file_path)
@@ -288,11 +289,13 @@ defmodule Localize.Locale.Provider.Cache do
     end
   end
 
-  def store(locale_id, content) when is_atom(locale_id),
-    do: {:error, Localize.Utils.Helpers.invalid_value(content, "a binary of locale data")}
+  def store(locale_id, content) when is_atom(locale_id) do
+    {:error, Localize.Utils.Helpers.invalid_value(content, "a binary of locale data")}
+  end
 
-  def store(locale_id, _content),
-    do: {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  def store(locale_id, _content) do
+    {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  end
 
   defp written_atomically(dir, temp_path, file_path, content) do
     with :ok <- File.mkdir_p(dir),

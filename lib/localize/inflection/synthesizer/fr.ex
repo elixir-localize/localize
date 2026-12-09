@@ -118,7 +118,9 @@ defmodule Localize.Inflection.Synthesizer.Fr do
     Articles.create_preposition(display_value, article, include?, false)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp determine_gender(phrase) do
     GrammemeLookup.determine(@locale, phrase, @gender_tags,
@@ -270,7 +272,9 @@ defmodule Localize.Inflection.Synthesizer.Fr do
   end
 
   # `nil` where the value does not open with a definite article to contract.
-  defp contracted("", _sg_m, _plural), do: nil
+  defp contracted("", _sg_m, _plural) do
+    nil
+  end
 
   defp contracted(display_string, sg_m, plural) do
     case Tokenizer.first_word(@locale, display_string) do
@@ -287,10 +291,17 @@ defmodule Localize.Inflection.Synthesizer.Fr do
     binary_part(display_string, stop + 1, byte_size(display_string) - stop - 1)
   end
 
-  defp after_article(_display_string, _stop), do: ""
+  defp after_article(_display_string, _stop) do
+    ""
+  end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   @impl true
   def display_value(display_data, constraints, guess?) do
@@ -466,6 +477,11 @@ defmodule Localize.Inflection.Synthesizer.Fr do
     )
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

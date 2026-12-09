@@ -27,19 +27,25 @@ defmodule Localize.Locale.LocaleDisplay.U do
   }
 
   @doc false
-  def display_key(field), do: Map.get(@field_to_display_key, field, field)
+  def display_key(field) do
+    Map.get(@field_to_display_key, field, field)
+  end
 
   # The CLDR name a type value is displayed under. A BCP 47 value maps to
   # it through the validity data, so `level1` is `:primary` and `false` is
   # `:no`, and a CLDR name such as `:primary` is its own.
   @doc false
-  def type_value(display_key, value) when is_atom(value),
-    do: type_value(display_key, Atom.to_string(value))
+  def type_value(display_key, value) when is_atom(value) do
+    type_value(display_key, Atom.to_string(value))
+  end
 
-  def type_value(display_key, value) when is_binary(value),
-    do: {:ok, canonicalize_value(field_for_display_key(display_key), value)}
+  def type_value(display_key, value) when is_binary(value) do
+    {:ok, canonicalize_value(field_for_display_key(display_key), value)}
+  end
 
-  def type_value(_display_key, _value), do: :error
+  def type_value(_display_key, _value) do
+    :error
+  end
 
   # The extension field a CLDR display key names: `:calendar` is `:ca`, and
   # a key that is its own field, such as `:hc`, is that field.
@@ -99,7 +105,9 @@ defmodule Localize.Locale.LocaleDisplay.U do
   # library code answers rather than raising, and `Localize.validate_locale/1`
   # trusts a tag that carries a `:matched_locale_id` rather than walking its
   # fields to find this.
-  defp get_fields(_no_fields), do: []
+  defp get_fields(_no_fields) do
+    []
+  end
 
   defp get_field(%Localize.LanguageTag.U{} = struct, field) do
     Map.get(struct, field)
@@ -149,7 +157,9 @@ defmodule Localize.Locale.LocaleDisplay.U do
   # TR35's `SeparateKeyValue`: the key's name and the value's `scope="core"`
   # name joined by the locale's key-type pattern, "Calendar: Gregorian".
   # A pair without both names is written whole, as TR35 directs.
-  defp separate_key_value(:whole, _field, _value, _display_names), do: nil
+  defp separate_key_value(:whole, _field, _value, _display_names) do
+    nil
+  end
 
   defp separate_key_value(:separate, field, value, display_names) do
     display_key = display_key(field)
@@ -163,11 +173,13 @@ defmodule Localize.Locale.LocaleDisplay.U do
     end
   end
 
-  defp core_type(display_key, [value], display_names),
-    do: core_type(display_key, value, display_names)
+  defp core_type(display_key, [value], display_names) do
+    core_type(display_key, value, display_names)
+  end
 
-  defp core_type(display_key, value, display_names),
-    do: get_in(display_names, [:core_types, display_key, value])
+  defp core_type(display_key, value, display_names) do
+    get_in(display_names, [:core_types, display_key, value])
+  end
 
   # Canonicalize a BCP47 value using validity data.
   # BCP47 values use hyphens (e.g., "islamic-civil") while CLDR
@@ -186,13 +198,20 @@ defmodule Localize.Locale.LocaleDisplay.U do
     safe_to_atom(canonical)
   end
 
-  defp canonicalize_value(_field, value) when is_atom(value), do: value
-  defp canonicalize_value(_field, value), do: value
+  defp canonicalize_value(_field, value) when is_atom(value) do
+    value
+  end
+
+  defp canonicalize_value(_field, value) do
+    value
+  end
 
   # Look up the canonical form of a value in the validity data.
   # Try the value as-is first (short BCP47 alias like "islamicc"),
   # then try the de-hyphenated form.
-  defp canonical_validity_value(nil, value), do: value
+  defp canonical_validity_value(nil, value) do
+    value
+  end
 
   defp canonical_validity_value(bcp47_key, value) do
     validity = Localize.SupplementalData.validity(:u)
@@ -420,6 +439,11 @@ defmodule Localize.Locale.LocaleDisplay.U do
   # Validity values for deprecated spellings are tagged
   # `{:deprecated, preferred}`; display always uses the preferred
   # form.
-  defp unwrap_deprecated({:deprecated, preferred}), do: preferred
-  defp unwrap_deprecated(value), do: value
+  defp unwrap_deprecated({:deprecated, preferred}) do
+    preferred
+  end
+
+  defp unwrap_deprecated(value) do
+    value
+  end
 end

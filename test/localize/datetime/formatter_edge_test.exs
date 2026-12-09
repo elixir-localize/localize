@@ -4,7 +4,9 @@ defmodule Localize.DateTime.FormatterEdgeTest.CalendarYearCalendar do
   # era-aware calendar numbers its years within the era.
   use Localize.Test.StandInCalendar
 
-  def calendar_year(_year, _month, _day), do: 12
+  def calendar_year(_year, _month, _day) do
+    12
+  end
 end
 
 defmodule Localize.DateTime.FormatterEdgeTest.BadYearOfEraCalendar do
@@ -13,7 +15,9 @@ defmodule Localize.DateTime.FormatterEdgeTest.BadYearOfEraCalendar do
   # year of era and an era.
   use Localize.Test.StandInCalendar
 
-  def year_of_era(_year, _month, _day), do: :not_a_tuple
+  def year_of_era(_year, _month, _day) do
+    :not_a_tuple
+  end
 end
 
 defmodule Localize.DateTime.FormatterEdgeTest.BeforeEraCalendar do
@@ -23,8 +27,13 @@ defmodule Localize.DateTime.FormatterEdgeTest.BeforeEraCalendar do
   # from the era, year 0 being 1 BC.
   use Localize.Test.StandInCalendar
 
-  def year_of_era(year, _month, _day) when year > 0, do: {year, 1}
-  def year_of_era(year, _month, _day), do: {1 - year, 0}
+  def year_of_era(year, _month, _day) when year > 0 do
+    {year, 1}
+  end
+
+  def year_of_era(year, _month, _day) do
+    {1 - year, 0}
+  end
 end
 
 defmodule Localize.DateTime.FormatterEdgeTest.NoYearZeroCalendar do
@@ -33,8 +42,13 @@ defmodule Localize.DateTime.FormatterEdgeTest.NoYearZeroCalendar do
   # year -1 is 1 BC.
   use Localize.Test.StandInCalendar
 
-  def year_of_era(year, _month, _day) when year > 0, do: {year, 1}
-  def year_of_era(year, _month, _day), do: {-year, 0}
+  def year_of_era(year, _month, _day) when year > 0 do
+    {year, 1}
+  end
+
+  def year_of_era(year, _month, _day) do
+    {-year, 0}
+  end
 end
 
 defmodule Localize.DateTime.FormatterEdgeTest do

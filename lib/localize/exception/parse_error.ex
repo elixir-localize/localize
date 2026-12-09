@@ -57,8 +57,8 @@ defmodule Localize.ParseError do
         }
 
   @impl Localize.Exception
-  def reason_atoms,
-    do: [
+  def reason_atoms do
+    [
       :unexpected_trailing_input,
       :unexpected_input,
       :incomplete_input,
@@ -66,6 +66,7 @@ defmodule Localize.ParseError do
       :input_too_large,
       :missing_currency
     ]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do
@@ -221,15 +222,33 @@ defmodule Localize.ParseError do
     )
   end
 
-  defp detail_or_default(nil), do: ""
-  defp detail_or_default(detail) when is_binary(detail), do: detail
+  defp detail_or_default(nil) do
+    ""
+  end
 
-  defp detail_or_default(nil, default), do: default
-  defp detail_or_default(detail, _default) when is_binary(detail), do: detail
+  defp detail_or_default(detail) when is_binary(detail) do
+    detail
+  end
 
-  defp rest_suffix(nil), do: ""
-  defp rest_suffix(""), do: ""
-  defp rest_suffix(rest) when is_binary(rest), do: " (remaining: #{inspect(rest)})"
+  defp detail_or_default(nil, default) do
+    default
+  end
+
+  defp detail_or_default(detail, _default) when is_binary(detail) do
+    detail
+  end
+
+  defp rest_suffix(nil) do
+    ""
+  end
+
+  defp rest_suffix("") do
+    ""
+  end
+
+  defp rest_suffix(rest) when is_binary(rest) do
+    " (remaining: #{inspect(rest)})"
+  end
 
   @doc """
   Computes 1-indexed line and column for a byte offset into `input`.
@@ -286,7 +305,9 @@ defmodule Localize.ParseError do
 
   # A negative offset, or input that is not a string, has no position
   # beyond the first.
-  def line_column(_input, _offset), do: {1, 1}
+  def line_column(_input, _offset) do
+    {1, 1}
+  end
 
   @doc false
   # Called from `exception/1` to fill in `:line` and `:column` from

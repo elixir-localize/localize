@@ -146,6 +146,11 @@ defmodule Localize.Inflection.Lookup do
     Dictionary.property_name(locale, masked) || ""
   end
 
-  defp single_bit?(0), do: false
-  defp single_bit?(mask), do: (mask &&& mask - 1) == 0
+  defp single_bit?(0) do
+    false
+  end
+
+  defp single_bit?(mask) do
+    (mask &&& mask - 1) == 0
+  end
 end

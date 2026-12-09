@@ -194,7 +194,9 @@ defmodule Localize.FormatCache do
   # bounded eviction strategy without per-entry bookkeeping.
   # True LRU would require an access-order index whose write cost
   # exceeds the cache's protection benefit.
-  defp evict(count) when count <= 0, do: :ok
+  defp evict(count) when count <= 0 do
+    :ok
+  end
 
   defp evict(count) do
     case :ets.first(@table) do

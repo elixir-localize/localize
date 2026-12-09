@@ -180,7 +180,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
     that set is unbounded.
 
     """
-    def known_units, do: Enum.uniq(Map.keys(@conversions) ++ @simple_base_units)
+    def known_units do
+      Enum.uniq(Map.keys(@conversions) ++ @simple_base_units)
+    end
 
     defp canonical(normalized) do
       case Map.fetch(@aliases, normalized) do
@@ -221,12 +223,16 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp decompose({:single_unit, _} = single), do: decompose_single(single)
+    defp decompose({:single_unit, _} = single) do
+      decompose_single(single)
+    end
 
     # A mixed unit ("foot-and-inch") is a way of displaying one quantity, not a
     # unit with a conversion — one foot-and-inch is not a length. Localize
     # refuses to convert them too.
-    defp decompose(_other), do: {:error, :unsupported_unit}
+    defp decompose(_other) do
+      {:error, :unsupported_unit}
+    end
 
     defp decompose_list(units) do
       Enum.reduce_while(units, {:ok, %{}}, fn unit, {:ok, acc} ->
@@ -254,10 +260,17 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp decompose_single({:constant, _value}), do: {:ok, %{}}
-    defp decompose_single(_other), do: {:error, :unsupported_unit}
+    defp decompose_single({:constant, _value}) do
+      {:ok, %{}}
+    end
 
-    defp parse_base_string("per-" <> denominator), do: product(denominator, -1)
+    defp decompose_single(_other) do
+      {:error, :unsupported_unit}
+    end
+
+    defp parse_base_string("per-" <> denominator) do
+      product(denominator, -1)
+    end
 
     defp parse_base_string(string) do
       case String.split(string, "-per-", parts: 2) do
@@ -266,10 +279,17 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp product("", _sign), do: %{}
-    defp product(string, sign), do: product_tokens(string, sign, %{})
+    defp product("", _sign) do
+      %{}
+    end
 
-    defp product_tokens("", _sign, acc), do: acc
+    defp product(string, sign) do
+      product_tokens(string, sign, %{})
+    end
+
+    defp product_tokens("", _sign, acc) do
+      acc
+    end
 
     defp product_tokens(string, sign, acc) do
       {multiplier, rest} = consume_power_prefix(string)
@@ -283,8 +303,13 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp consume_power_prefix("square-" <> rest), do: {2, rest}
-    defp consume_power_prefix("cubic-" <> rest), do: {3, rest}
+    defp consume_power_prefix("square-" <> rest) do
+      {2, rest}
+    end
+
+    defp consume_power_prefix("cubic-" <> rest) do
+      {3, rest}
+    end
 
     defp consume_power_prefix("pow" <> rest = string) do
       case Integer.parse(rest) do
@@ -293,7 +318,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp consume_power_prefix(string), do: {1, string}
+    defp consume_power_prefix(string) do
+      {1, string}
+    end
 
     # Base unit names may themselves contain hyphens, so the longest match
     # wins — @simple_base_units is emitted longest-first for that reason.
@@ -310,10 +337,21 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp apply_power(powers, nil), do: powers
-    defp apply_power(powers, :square), do: Map.new(powers, fn {u, p} -> {u, p * 2} end)
-    defp apply_power(powers, :cubic), do: Map.new(powers, fn {u, p} -> {u, p * 3} end)
-    defp apply_power(powers, {:pow, n}), do: Map.new(powers, fn {u, p} -> {u, p * n} end)
+    defp apply_power(powers, nil) do
+      powers
+    end
+
+    defp apply_power(powers, :square) do
+      Map.new(powers, fn {u, p} -> {u, p * 2} end)
+    end
+
+    defp apply_power(powers, :cubic) do
+      Map.new(powers, fn {u, p} -> {u, p * 3} end)
+    end
+
+    defp apply_power(powers, {:pow, n}) do
+      Map.new(powers, fn {u, p} -> {u, p * n} end)
+    end
 
     defp merge_powers(left, right) do
       left
@@ -322,7 +360,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       |> Map.new()
     end
 
-    defp recompose(powers) when powers == %{}, do: ""
+    defp recompose(powers) when powers == %{} do
+      ""
+    end
 
     defp recompose(powers) do
       {numerator, denominator} =
@@ -350,16 +390,29 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       Enum.sort_by(units, fn {unit, _power} -> Map.get(@simple_unit_order, unit, 999) end)
     end
 
-    defp format_product([]), do: ""
+    defp format_product([]) do
+      ""
+    end
 
     defp format_product(units) do
       Enum.map_join(units, "-", fn {unit, power} -> powered_unit(unit, power) end)
     end
 
-    defp powered_unit(unit, 1), do: unit
-    defp powered_unit(unit, 2), do: "square-" <> unit
-    defp powered_unit(unit, 3), do: "cubic-" <> unit
-    defp powered_unit(unit, n), do: "pow" <> Integer.to_string(n) <> "-" <> unit
+    defp powered_unit(unit, 1) do
+      unit
+    end
+
+    defp powered_unit(unit, 2) do
+      "square-" <> unit
+    end
+
+    defp powered_unit(unit, 3) do
+      "cubic-" <> unit
+    end
+
+    defp powered_unit(unit, n) do
+      "pow" <> Integer.to_string(n) <> "-" <> unit
+    end
 
     # ── Factor composition ────────────────────────────────────────
 
@@ -373,7 +426,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp scale(_other), do: {:error, :unsupported_unit}
+    defp scale(_other) do
+      {:error, :unsupported_unit}
+    end
 
     # An offset only means something for a unit standing on its own.
     # "celsius" is an affine temperature; "kilocelsius" and "celsius-per-hour"
@@ -383,7 +438,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       if Keyword.get(keyword, :prefix), do: 0.0, else: offset
     end
 
-    defp offset(_offset, _numerator, _denominator), do: 0.0
+    defp offset(_offset, _numerator, _denominator) do
+      0.0
+    end
 
     defp scale_list(units) do
       Enum.reduce_while(units, {:ok, 1.0, 0.0}, fn unit, {:ok, factor, offset} ->
@@ -417,7 +474,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp scale_single({:constant, value}) when is_number(value), do: {:ok, value * 1.0, 0.0}
+    defp scale_single({:constant, value}) when is_number(value) do
+      {:ok, value * 1.0, 0.0}
+    end
 
     defp scale_single({:constant, value}) when is_binary(value) do
       case Float.parse(value) do
@@ -426,17 +485,36 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       end
     end
 
-    defp scale_single(_other), do: {:error, :unsupported_unit}
+    defp scale_single(_other) do
+      {:error, :unsupported_unit}
+    end
 
     # The parser tags prefixes as atoms; the multiplier table is keyed the same
     # way so no conversion is needed at call time.
-    defp prefix_multiplier(nil), do: 1.0
-    defp prefix_multiplier(prefix), do: Map.get(@si_prefixes, prefix, 1.0)
+    defp prefix_multiplier(nil) do
+      1.0
+    end
 
-    defp power_exponent(nil), do: 1
-    defp power_exponent(:square), do: 2
-    defp power_exponent(:cubic), do: 3
-    defp power_exponent({:pow, n}), do: n
+    defp prefix_multiplier(prefix) do
+      Map.get(@si_prefixes, prefix, 1.0)
+    end
+
+    defp power_exponent(nil) do
+      1
+    end
+
+    defp power_exponent(:square) do
+      2
+    end
+
+    defp power_exponent(:cubic) do
+      3
+    end
+
+    defp power_exponent({:pow, n}) do
+      n
+    end
+
   '''
 
   @impl Mix.Task
@@ -601,7 +679,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
     )
     |> strip_docs()
     |> append_to_module("""
-        defp parse_error(bindings), do: {:parse_error, bindings}
+        defp parse_error(bindings) do
+          {:parse_error, bindings}
+        end
     """)
   end
 
@@ -656,7 +736,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
     #{body}
       @si_prefix_atoms %{#{si_prefix_atom_pairs()}}
 
-      defp si_prefix_atom(name), do: Map.get(@si_prefix_atoms, name)
+      defp si_prefix_atom(name) do
+        Map.get(@si_prefix_atoms, name)
+      end
 
       @reserved_categories MapSet.new(#{inspect(Data.categories())})
 
@@ -675,7 +757,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
       # caller is expected to commit and compile with `--warnings-as-errors`.
       @custom_units MapSet.new()
 
-      def custom_unit?(name), do: MapSet.member?(@custom_units, name)
+      def custom_unit?(name) do
+        MapSet.member?(@custom_units, name)
+      end
 
       def validate_prefixed_custom_unit(rest, args, context, _line, _offset) do
         case List.keyfind(args, :base, 0) do
@@ -900,7 +984,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
 
   # Not every factor is a number: `:special` marks a conversion the factor
   # table cannot express, and it is emitted unchanged.
-  defp number_literal(other), do: inspect(other)
+  defp number_literal(other) do
+    inspect(other)
+  end
 
   # Only the integer part is grouped: a fractional tail or an exponent must be
   # left alone, and `inspect/1` puts the integer part first in both forms.

@@ -72,14 +72,25 @@ defmodule Localize.Inflection.NumberConcept do
     nil
   end
 
-  def whole(number) when is_integer(number), do: number
-  def whole(number) when is_float(number), do: trunc(number)
+  def whole(number) when is_integer(number) do
+    number
+  end
 
-  def whole(%Decimal{} = number),
-    do: number |> Localize.Utils.Decimal.round(0, :down) |> Decimal.to_integer()
+  def whole(number) when is_float(number) do
+    trunc(number)
+  end
 
-  defp rule_sets(prefix, nil, default, best), do: [prefix <> default, best]
-  defp rule_sets(prefix, variant, default, best), do: [prefix <> variant, prefix <> default, best]
+  def whole(%Decimal{} = number) do
+    number |> Localize.Utils.Decimal.round(0, :down) |> Decimal.to_integer()
+  end
+
+  defp rule_sets(prefix, nil, default, best) do
+    [prefix <> default, best]
+  end
+
+  defp rule_sets(prefix, variant, default, best) do
+    [prefix <> variant, prefix <> default, best]
+  end
 
   defp format_with_rule_sets(number, [rule_set | fallbacks], locale) do
     case Localize.Number.Rbnf.to_string(number, rule_set, locale: locale) do
@@ -101,11 +112,13 @@ defmodule Localize.Inflection.NumberConcept do
     end
   end
 
-  defp regional_digits(:de, territory, number, _locale, _print) when territory in [:AT, :CH],
-    do: Localize.Number.to_string(number, locale: "de-DE")
+  defp regional_digits(:de, territory, number, _locale, _print) when territory in [:AT, :CH] do
+    Localize.Number.to_string(number, locale: "de-DE")
+  end
 
-  defp regional_digits(:it, :CH, number, _locale, _print),
-    do: Localize.Number.to_string(number, locale: "it-IT")
+  defp regional_digits(:it, :CH, number, _locale, _print) do
+    Localize.Number.to_string(number, locale: "it-IT")
+  end
 
   defp regional_digits(:fr, :CH, number, locale, _print) do
     if under_sixty?(whole(number)),
@@ -117,7 +130,9 @@ defmodule Localize.Inflection.NumberConcept do
     if under_sixty?(whole(number)), do: {:ok, print}, else: words(number, locale)
   end
 
-  defp regional_digits(_language, _territory, _number, _locale, print), do: {:ok, print}
+  defp regional_digits(_language, _territory, _number, _locale, print) do
+    {:ok, print}
+  end
 
   defp under_sixty?(nil) do
     false

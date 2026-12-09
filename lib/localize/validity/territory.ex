@@ -15,7 +15,9 @@ defmodule Localize.Validity.Territory do
     end
   end
 
-  def validate(code), do: {:error, code}
+  def validate(code) do
+    {:error, code}
+  end
 
   def normalize(code) when is_integer(code) do
     case code do

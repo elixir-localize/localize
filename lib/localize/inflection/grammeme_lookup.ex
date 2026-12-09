@@ -36,7 +36,9 @@ defmodule Localize.Inflection.GrammemeLookup do
     `:disambiguation` or `:default` is given, mirroring upstream).
 
   """
-  def determine(_locale, "", _tags, _options), do: ""
+  def determine(_locale, "", _tags, _options) do
+    ""
+  end
 
   def determine(locale, word, tags, options) do
     disambiguation = Keyword.get(options, :disambiguation, [])
@@ -74,7 +76,9 @@ defmodule Localize.Inflection.GrammemeLookup do
     end
   end
 
-  defp out_or_suffix(out, _tokens, _suffix_function) when is_binary(out), do: out
+  defp out_or_suffix(out, _tokens, _suffix_function) when is_binary(out) do
+    out
+  end
 
   defp first_word_determine(locale, tokens, tags, disambiguation, relevant) do
     first_relevant =

@@ -404,8 +404,13 @@ defmodule Localize.Utils.Digits do
 
   """
 
-  def to_digits(float_0) when float_0 == 0.0, do: {[0], 1, 1}
-  def to_digits(0), do: {[0], 1, 1}
+  def to_digits(float_0) when float_0 == 0.0 do
+    {[0], 1, 1}
+  end
+
+  def to_digits(0) do
+    {[0], 1, 1}
+  end
 
   # OTP's shortest representation is the fewest digits that read back as
   # the float, and of two such the one nearer its value, the even one on a
@@ -553,13 +558,29 @@ defmodule Localize.Utils.Digits do
       123.0
 
   """
-  def to_number(digits, number) when is_integer(number), do: to_integer(digits)
-  def to_number(digits, number) when is_float(number), do: to_float(digits)
-  def to_number(digits, %Decimal{}), do: to_decimal(digits)
+  def to_number(digits, number) when is_integer(number) do
+    to_integer(digits)
+  end
 
-  def to_number(digits, :integer), do: to_integer(digits)
-  def to_number(digits, :float), do: to_float(digits)
-  def to_number(digits, :decimal), do: to_decimal(digits)
+  def to_number(digits, number) when is_float(number) do
+    to_float(digits)
+  end
+
+  def to_number(digits, %Decimal{}) do
+    to_decimal(digits)
+  end
+
+  def to_number(digits, :integer) do
+    to_integer(digits)
+  end
+
+  def to_number(digits, :float) do
+    to_float(digits)
+  end
+
+  def to_number(digits, :decimal) do
+    to_decimal(digits)
+  end
 
   @doc """
   Converts a digit tuple to an integer.
@@ -744,6 +765,11 @@ defmodule Localize.Utils.Digits do
     bitwise_length(value, 0)
   end
 
-  defp bitwise_length(0, n), do: n
-  defp bitwise_length(value, n), do: bitwise_length(bsr(value, 1), n + 1)
+  defp bitwise_length(0, n) do
+    n
+  end
+
+  defp bitwise_length(value, n) do
+    bitwise_length(bsr(value, 1), n + 1)
+  end
 end

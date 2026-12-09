@@ -20,11 +20,25 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def month_of_year(_year, month, _day), do: month
-    def cardinal_month(month), do: Integer.mod(month + 7 - 2, 12) + 1
-    def year_of_era(year, _month, _day), do: {year, 1}
-    def calendar_year(year, _month, _day), do: year
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def cardinal_month(month) do
+      Integer.mod(month + 7 - 2, 12) + 1
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 1}
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
 
     def day_of_week(year, month, day, starting_on) do
       {civil_year, civil_month} = civil(year, month)
@@ -36,11 +50,17 @@ defmodule Localize.CalendarCallbacksTest do
       Calendar.ISO.days_in_month(civil_year, civil_month)
     end
 
-    def valid_date?(year, month, day),
-      do: month in 1..12 and day in 1..days_in_month(year, month)
+    def valid_date?(year, month, day) do
+      month in 1..12 and day in 1..days_in_month(year, month)
+    end
 
-    defp civil(year, month) when month <= 6, do: {year - 1, cardinal_month(month)}
-    defp civil(year, month), do: {year, cardinal_month(month)}
+    defp civil(year, month) when month <= 6 do
+      {year - 1, cardinal_month(month)}
+    end
+
+    defp civil(year, month) do
+      {year, cardinal_month(month)}
+    end
   end
 
   # A calendar of ISO 8601's weeks, as Calendrical builds a calendar of
@@ -182,11 +202,13 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def day_of_week(year, month, day, :default),
-      do: Calendar.ISO.day_of_week(year, month, day, :sunday)
+    def day_of_week(year, month, day, :default) do
+      Calendar.ISO.day_of_week(year, month, day, :sunday)
+    end
 
-    def day_of_week(year, month, day, starting_on),
-      do: Calendar.ISO.day_of_week(year, month, day, starting_on)
+    def day_of_week(year, month, day, starting_on) do
+      Calendar.ISO.day_of_week(year, month, day, starting_on)
+    end
   end
 
   # A calendar of thirteen months, twelve of 30 days and a thirteenth of 5,
@@ -196,11 +218,25 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def months_in_year(_year), do: 13
-    def days_in_month(_year, 13), do: 5
-    def days_in_month(_year, _month), do: 30
-    def valid_date?(_year, month, day), do: month in 1..13 and day in 1..days_in_month(1, month)
-    def quarter_of_year(_year, month, _day), do: min(div(month - 1, 3) + 1, 4)
+    def months_in_year(_year) do
+      13
+    end
+
+    def days_in_month(_year, 13) do
+      5
+    end
+
+    def days_in_month(_year, _month) do
+      30
+    end
+
+    def valid_date?(_year, month, day) do
+      month in 1..13 and day in 1..days_in_month(1, month)
+    end
+
+    def quarter_of_year(_year, month, _day) do
+      min(div(month - 1, 3) + 1, 4)
+    end
   end
 
   # A calendar of months whose years are numbered one ahead of the
@@ -235,17 +271,49 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def calendar_year(_year, _month, _day), do: :no_year
-    def extended_year(_year, _month, _day), do: :no_year
-    def related_gregorian_year(_year, _month, _day), do: :no_year
-    def cyclic_year(_year, _month, _day), do: :no_year
-    def week_of_year(_year, _month, _day), do: :no_week
-    def day_of_year(_year, _month, _day), do: :no_day
-    def day_of_week(_year, _month, _day, _starting_on), do: :no_day
-    def quarter_of_year(_year, _month, _day), do: :no_quarter
-    def week_of_month(_year, _month, _day), do: :no_week
-    def year(_year), do: :no_days
-    def diff(_from, _to, _date_part), do: :no_count
+    def calendar_year(_year, _month, _day) do
+      :no_year
+    end
+
+    def extended_year(_year, _month, _day) do
+      :no_year
+    end
+
+    def related_gregorian_year(_year, _month, _day) do
+      :no_year
+    end
+
+    def cyclic_year(_year, _month, _day) do
+      :no_year
+    end
+
+    def week_of_year(_year, _month, _day) do
+      :no_week
+    end
+
+    def day_of_year(_year, _month, _day) do
+      :no_day
+    end
+
+    def day_of_week(_year, _month, _day, _starting_on) do
+      :no_day
+    end
+
+    def quarter_of_year(_year, _month, _day) do
+      :no_quarter
+    end
+
+    def week_of_month(_year, _month, _day) do
+      :no_week
+    end
+
+    def year(_year) do
+      :no_days
+    end
+
+    def diff(_from, _to, _date_part) do
+      :no_count
+    end
   end
 
   # A calendar that counts the months between two dates but cannot say what
@@ -254,8 +322,13 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def diff(_from, _to, _date_part), do: 1
-    def shift(_year, _month, _day, _date_part, _increment, _options), do: :no_date
+    def diff(_from, _to, _date_part) do
+      1
+    end
+
+    def shift(_year, _month, _day, _date_part, _increment, _options) do
+      :no_date
+    end
   end
 
   # A calendar that counts the days and periods between two dates but cannot
@@ -265,8 +338,13 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def shift_date(_year, _month, _day, _duration), do: :no_date
-    def diff(from, to, date_part), do: Localize.Calendar.ISO.diff(from, to, date_part)
+    def shift_date(_year, _month, _day, _duration) do
+      :no_date
+    end
+
+    def diff(from, to, date_part) do
+      Localize.Calendar.ISO.diff(from, to, date_part)
+    end
   end
 
   # A calendar whose shifting does not move on: a year or a month on from a
@@ -275,8 +353,13 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def shift_date(year, month, day, _duration), do: {year, month, day}
-    def diff(from, to, date_part), do: Localize.Calendar.ISO.diff(from, to, date_part)
+    def shift_date(year, month, day, _duration) do
+      {year, month, day}
+    end
+
+    def diff(from, to, date_part) do
+      Localize.Calendar.ISO.diff(from, to, date_part)
+    end
   end
 
   # A calendar that cannot say which month of its year a date is in.
@@ -284,7 +367,9 @@ defmodule Localize.CalendarCallbacksTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def month_of_year(_year, _month, _day), do: :no_month
+    def month_of_year(_year, _month, _day) do
+      :no_month
+    end
   end
 
   # A calendar answering every question but `info/0`, the one answer a
@@ -299,23 +384,65 @@ defmodule Localize.CalendarCallbacksTest do
   defmodule Unconvertible do
     @moduledoc false
 
-    def cldr_calendar_type, do: :gregorian
-    def era_calendar_type, do: :gregorian
-    def parsing_calendar, do: __MODULE__
-    def month_of_year(_year, month, _day), do: month
-    def cardinal_month(month), do: month
-    def calendar_year(year, _month, _day), do: year
-    def related_gregorian_year(year, _month, _day), do: year
-    def cyclic_year(year, _month, _day), do: year
-    def week_of_year(year, month, day), do: :calendar.iso_week_number({year, month, day})
-    def week(year, week), do: Localize.Calendar.ISO.week(year, week)
-    def week_of_month(year, month, day), do: Localize.Calendar.ISO.week_of_month(year, month, day)
-    def quarter(year, quarter), do: Localize.Calendar.ISO.quarter(year, quarter)
-    def year(year), do: Localize.Calendar.ISO.year(year)
-    def diff(from, to, date_part), do: Localize.Calendar.ISO.diff(from, to, date_part)
+    def cldr_calendar_type do
+      :gregorian
+    end
 
-    def shift(year, month, day, date_part, increment, options),
-      do: Localize.Calendar.ISO.shift(year, month, day, date_part, increment, options)
+    def era_calendar_type do
+      :gregorian
+    end
+
+    def parsing_calendar do
+      __MODULE__
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def related_gregorian_year(year, _month, _day) do
+      year
+    end
+
+    def cyclic_year(year, _month, _day) do
+      year
+    end
+
+    def week_of_year(year, month, day) do
+      :calendar.iso_week_number({year, month, day})
+    end
+
+    def week(year, week) do
+      Localize.Calendar.ISO.week(year, week)
+    end
+
+    def week_of_month(year, month, day) do
+      Localize.Calendar.ISO.week_of_month(year, month, day)
+    end
+
+    def quarter(year, quarter) do
+      Localize.Calendar.ISO.quarter(year, quarter)
+    end
+
+    def year(year) do
+      Localize.Calendar.ISO.year(year)
+    end
+
+    def diff(from, to, date_part) do
+      Localize.Calendar.ISO.diff(from, to, date_part)
+    end
+
+    def shift(year, month, day, date_part, increment, options) do
+      Localize.Calendar.ISO.shift(year, month, day, date_part, increment, options)
+    end
   end
 
   # A complete calendar of Elixir's `Calendar` behaviour alone, every
@@ -329,13 +456,15 @@ defmodule Localize.CalendarCallbacksTest do
       arguments = Macro.generate_arguments(arity, __MODULE__)
 
       @impl true
-      def unquote(name)(unquote_splicing(arguments)),
-        do: Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+      def unquote(name)(unquote_splicing(arguments)) do
+        Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+      end
     end
   end
 
-  defp date(year, month, day, calendar),
-    do: %{year: year, month: month, day: day, calendar: calendar}
+  defp date(year, month, day, calendar) do
+    %{year: year, month: month, day: day, calendar: calendar}
+  end
 
   # The day of a week of a year in a calendar of weeks, whose own fields are
   # a month of its pattern of weeks and a day of that month.

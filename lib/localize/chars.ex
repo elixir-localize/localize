@@ -79,7 +79,9 @@ defprotocol Localize.Chars do
   through `Localize.to_string/1` and `Localize.to_string/2`:
 
       defimpl Localize.Chars, for: MyApp.Money do
-        def to_string(money), do: Localize.Chars.to_string(money, [])
+        def to_string(money) do
+          Localize.Chars.to_string(money, [])
+        end
 
         def to_string(%MyApp.Money{amount: amount, currency: currency}, options) do
           options = Keyword.put_new(options, :currency, currency)
@@ -177,7 +179,9 @@ end
 # implementations of their own below, so they never reach this one.
 
 defimpl Localize.Chars, for: Any do
-  def to_string(value), do: to_string(value, [])
+  def to_string(value) do
+    to_string(value, [])
+  end
 
   def to_string(value, _options) do
     case String.Chars.impl_for(value) do
@@ -194,50 +198,94 @@ end
 # ── Built-in implementations ─────────────────────────────────────
 
 defimpl Localize.Chars, for: Integer do
-  def to_string(value), do: Localize.Number.to_string(value, [])
-  def to_string(value, options), do: Localize.Number.to_string(value, options)
+  def to_string(value) do
+    Localize.Number.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Number.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Float do
-  def to_string(value), do: Localize.Number.to_string(value, [])
-  def to_string(value, options), do: Localize.Number.to_string(value, options)
+  def to_string(value) do
+    Localize.Number.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Number.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Decimal do
-  def to_string(value), do: Localize.Number.to_string(value, [])
-  def to_string(value, options), do: Localize.Number.to_string(value, options)
+  def to_string(value) do
+    Localize.Number.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Number.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Date do
-  def to_string(value), do: Localize.Date.to_string(value, [])
-  def to_string(value, options), do: Localize.Date.to_string(value, options)
+  def to_string(value) do
+    Localize.Date.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Date.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Time do
-  def to_string(value), do: Localize.Time.to_string(value, [])
-  def to_string(value, options), do: Localize.Time.to_string(value, options)
+  def to_string(value) do
+    Localize.Time.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Time.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: DateTime do
-  def to_string(value), do: Localize.DateTime.to_string(value, [])
-  def to_string(value, options), do: Localize.DateTime.to_string(value, options)
+  def to_string(value) do
+    Localize.DateTime.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.DateTime.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: NaiveDateTime do
-  def to_string(value), do: Localize.DateTime.to_string(value, [])
-  def to_string(value, options), do: Localize.DateTime.to_string(value, options)
+  def to_string(value) do
+    Localize.DateTime.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.DateTime.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Range do
-  def to_string(value), do: Localize.Number.to_range_string(value, [])
-  def to_string(value, options), do: Localize.Number.to_range_string(value, options)
+  def to_string(value) do
+    Localize.Number.to_range_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Number.to_range_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: BitString do
   # A bitstring that is not a whole number of bytes has no string form.
-  def to_string(value), do: to_string(value, [])
+  def to_string(value) do
+    to_string(value, [])
+  end
 
-  def to_string(value, _options) when is_binary(value), do: {:ok, value}
+  def to_string(value, _options) when is_binary(value) do
+    {:ok, value}
+  end
 
   def to_string(value, _options) do
     {:error,
@@ -251,8 +299,13 @@ defimpl Localize.Chars, for: List do
   # mirroring how `String.Chars`'s `List` impl handles them.
   # Anything else is formatted as a localized list-join.
 
-  def to_string(value), do: do_to_string(value, [])
-  def to_string(value, options), do: do_to_string(value, options)
+  def to_string(value) do
+    do_to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    do_to_string(value, options)
+  end
 
   defp do_to_string(list, options) do
     if list != [] and List.ascii_printable?(list) do
@@ -264,23 +317,41 @@ defimpl Localize.Chars, for: List do
 end
 
 defimpl Localize.Chars, for: Localize.Unit do
-  def to_string(value), do: Localize.Unit.to_string(value, [])
-  def to_string(value, options), do: Localize.Unit.to_string(value, options)
+  def to_string(value) do
+    Localize.Unit.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Unit.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Localize.Duration do
-  def to_string(value), do: Localize.Duration.to_string(value, [])
-  def to_string(value, options), do: Localize.Duration.to_string(value, options)
+  def to_string(value) do
+    Localize.Duration.to_string(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Duration.to_string(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Localize.LanguageTag do
-  def to_string(value), do: Localize.Locale.LocaleDisplay.display_name(value, [])
+  def to_string(value) do
+    Localize.Locale.LocaleDisplay.display_name(value, [])
+  end
 
-  def to_string(value, options),
-    do: Localize.Locale.LocaleDisplay.display_name(value, options)
+  def to_string(value, options) do
+    Localize.Locale.LocaleDisplay.display_name(value, options)
+  end
 end
 
 defimpl Localize.Chars, for: Localize.Currency do
-  def to_string(value), do: Localize.Currency.display_name(value, [])
-  def to_string(value, options), do: Localize.Currency.display_name(value, options)
+  def to_string(value) do
+    Localize.Currency.display_name(value, [])
+  end
+
+  def to_string(value, options) do
+    Localize.Currency.display_name(value, options)
+  end
 end

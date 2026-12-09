@@ -116,7 +116,9 @@ defmodule Localize.Data.Locale do
     Map.put(content, :currency_strings, Localize.Currency.build_currency_strings(currencies))
   end
 
-  defp put_currency_strings(content), do: content
+  defp put_currency_strings(content) do
+    content
+  end
 
   @doc """
   Generates, transforms, and saves a locale ETF file.
@@ -151,10 +153,21 @@ defmodule Localize.Data.Locale do
     if content == "", do: %{}, else: :json.decode(content)
   end
 
-  defp merge_maps([]), do: %{}
-  defp merge_maps([single]), do: single
-  defp merge_maps([first, second]), do: LMap.deep_merge(first, second)
-  defp merge_maps([first | rest]), do: LMap.deep_merge(first, merge_maps(rest))
+  defp merge_maps([]) do
+    %{}
+  end
+
+  defp merge_maps([single]) do
+    single
+  end
+
+  defp merge_maps([first, second]) do
+    LMap.deep_merge(first, second)
+  end
+
+  defp merge_maps([first | rest]) do
+    LMap.deep_merge(first, merge_maps(rest))
+  end
 
   defp level_up_locale(content, locale) do
     get_in(content, ["main", locale])
@@ -250,7 +263,9 @@ defmodule Localize.Data.Locale do
     %{content | dates: %{dates | calendars: tokenized}}
   end
 
-  defp put_format_key_tokens(content), do: content
+  defp put_format_key_tokens(content) do
+    content
+  end
 
   defp put_calendar_format_tokens(calendar) when is_map(calendar) do
     alias Localize.DateTime.Format.Match
@@ -264,7 +279,9 @@ defmodule Localize.Data.Locale do
     |> put_tokens(:interval_formats, :interval_format_tokens, &Match.tokenize_interval_formats/1)
   end
 
-  defp put_calendar_format_tokens(calendar), do: calendar
+  defp put_calendar_format_tokens(calendar) do
+    calendar
+  end
 
   defp put_tokens(calendar, source_key, token_key, tokenize) do
     case Map.get(calendar, source_key) do
@@ -290,7 +307,9 @@ defmodule Localize.Data.Locale do
     %{content | languages: languages}
   end
 
-  defp restore_alt_language_code(content), do: content
+  defp restore_alt_language_code(content) do
+    content
+  end
 
   # ── Normalization pipeline ────────────────────────────────────
 

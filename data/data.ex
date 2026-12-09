@@ -758,7 +758,9 @@ defmodule Localize.Data do
     version |> String.split(".") |> hd()
   end
 
-  defp major_component(_), do: nil
+  defp major_component(_) do
+    nil
+  end
 
   defp reset_patch_version(cldr_version) do
     File.write!(patch_version_path(), "#{cldr_version}:0")

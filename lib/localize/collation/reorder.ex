@@ -44,7 +44,9 @@ defmodule Localize.Collation.Reorder do
 
   """
   @spec build_mapping([atom()]) :: (non_neg_integer() -> non_neg_integer()) | nil
-  def build_mapping([]), do: nil
+  def build_mapping([]) do
+    nil
+  end
 
   def build_mapping(reorder_codes) do
     script_ranges = load_script_ranges()
@@ -343,7 +345,9 @@ defmodule Localize.Collation.Reorder do
     put_frac_lead(String.to_integer(allkeys_hex, 16), frac_lead, List.first(sub_bytes, 0), acc)
   end
 
-  defp frac_lead([], _allkeys_hex, acc), do: acc
+  defp frac_lead([], _allkeys_hex, acc) do
+    acc
+  end
 
   # The implicit primary weight 0 belongs to no lead byte.
   defp put_frac_lead(allkeys_primary, frac_lead, frac_sub, acc) when allkeys_primary > 0 do
@@ -352,7 +356,9 @@ defmodule Localize.Collation.Reorder do
     |> Map.put_new({:sub, allkeys_primary}, frac_sub)
   end
 
-  defp put_frac_lead(_allkeys_primary, _frac_lead, _frac_sub, acc), do: acc
+  defp put_frac_lead(_allkeys_primary, _frac_lead, _frac_sub, acc) do
+    acc
+  end
 
   defp frac_bytes(frac_hex) do
     frac_hex
@@ -452,8 +458,13 @@ defmodule Localize.Collation.Reorder do
   """
   @spec apply_mapping((non_neg_integer() -> non_neg_integer()) | nil, non_neg_integer()) ::
           non_neg_integer()
-  def apply_mapping(nil, primary), do: primary
-  def apply_mapping(mapping_fn, primary), do: mapping_fn.(primary)
+  def apply_mapping(nil, primary) do
+    primary
+  end
+
+  def apply_mapping(mapping_fn, primary) do
+    mapping_fn.(primary)
+  end
 
   @doc false
   # Builds the tables this module keeps from the collation table, which

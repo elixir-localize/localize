@@ -62,8 +62,9 @@ defmodule Localize.Unit.Parser do
     end
   end
 
-  def parse(input),
-    do: {:error, Localize.Utils.Helpers.invalid_value(input, "a unit identifier string")}
+  def parse(input) do
+    {:error, Localize.Utils.Helpers.invalid_value(input, "a unit identifier string")}
+  end
 
   # A runtime-registered custom unit name matches wholesale before
   # the grammar runs: hyphenated custom names ("double-cubit") would
@@ -282,8 +283,9 @@ defmodule Localize.Unit.Parser do
              non_neg_integer()}
   def unit_identifier(binary, options \\ [])
 
-  def unit_identifier(binary, options) when is_binary(binary) and is_list(options),
-    do: parse_unit_identifier(binary, options)
+  def unit_identifier(binary, options) when is_binary(binary) and is_list(options) do
+    parse_unit_identifier(binary, options)
+  end
 
   def unit_identifier(binary, options) do
     message =

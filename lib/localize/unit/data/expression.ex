@@ -62,7 +62,9 @@ defmodule Localize.Unit.Data.Expression do
   end
 
   @doc false
-  def resolve_all(all_raw, resolved) when map_size(all_raw) == map_size(resolved), do: resolved
+  def resolve_all(all_raw, resolved) when map_size(all_raw) == map_size(resolved) do
+    resolved
+  end
 
   def resolve_all(all_raw, resolved) do
     newly_resolved =

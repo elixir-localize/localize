@@ -201,23 +201,57 @@ defmodule Localize.Collation.Nif do
     Enum.all?(reorder_codes, &Map.has_key?(@script_codes, &1))
   end
 
-  defp encode_strength(:tertiary), do: @opt_default
-  defp encode_strength(:primary), do: @ucol_primary
-  defp encode_strength(:secondary), do: @ucol_secondary
-  defp encode_strength(:quaternary), do: @ucol_quaternary
-  defp encode_strength(:identical), do: @ucol_identical
+  defp encode_strength(:tertiary) do
+    @opt_default
+  end
 
-  defp encode_bool(false), do: @opt_default
-  defp encode_bool(true), do: @ucol_on
+  defp encode_strength(:primary) do
+    @ucol_primary
+  end
 
-  defp encode_alternate(:non_ignorable), do: @opt_default
-  defp encode_alternate(:shifted), do: @ucol_shifted
+  defp encode_strength(:secondary) do
+    @ucol_secondary
+  end
 
-  defp encode_case_first(false), do: @opt_default
-  defp encode_case_first(:upper), do: @ucol_upper_first
-  defp encode_case_first(:lower), do: @ucol_lower_first
+  defp encode_strength(:quaternary) do
+    @ucol_quaternary
+  end
 
-  defp encode_reorder_codes([]), do: <<>>
+  defp encode_strength(:identical) do
+    @ucol_identical
+  end
+
+  defp encode_bool(false) do
+    @opt_default
+  end
+
+  defp encode_bool(true) do
+    @ucol_on
+  end
+
+  defp encode_alternate(:non_ignorable) do
+    @opt_default
+  end
+
+  defp encode_alternate(:shifted) do
+    @ucol_shifted
+  end
+
+  defp encode_case_first(false) do
+    @opt_default
+  end
+
+  defp encode_case_first(:upper) do
+    @ucol_upper_first
+  end
+
+  defp encode_case_first(:lower) do
+    @ucol_lower_first
+  end
+
+  defp encode_reorder_codes([]) do
+    <<>>
+  end
 
   defp encode_reorder_codes(codes) do
     codes

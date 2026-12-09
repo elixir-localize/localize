@@ -85,8 +85,9 @@ defmodule Localize.LanguageTag.U do
     end
   end
 
-  def parse(u_extension),
-    do: {:error, Localize.Utils.Helpers.invalid_value(u_extension, "a -u- extension string")}
+  def parse(u_extension) do
+    {:error, Localize.Utils.Helpers.invalid_value(u_extension, "a -u- extension string")}
+  end
 
   @doc """
   Same as `parse/1` but raises on error.
@@ -183,10 +184,9 @@ defmodule Localize.LanguageTag.U do
     |> Enum.sort()
   end
 
-  def encode(u_extension),
-    do:
-      {:error,
-       Localize.Utils.Helpers.invalid_value(u_extension, "a Localize.LanguageTag.U struct")}
+  def encode(u_extension) do
+    {:error, Localize.Utils.Helpers.invalid_value(u_extension, "a Localize.LanguageTag.U struct")}
+  end
 
   @doc false
   def to_string(%__MODULE__{} = u_extension) do

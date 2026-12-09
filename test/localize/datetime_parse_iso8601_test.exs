@@ -45,8 +45,13 @@ defmodule Localize.DateTimeParseIso8601Test do
     {"−05:30", -19_800}
   ]
 
-  defp fraction(%Time{microsecond: {_microseconds, 0}}), do: %{}
-  defp fraction(%Time{microsecond: microsecond}), do: %{microsecond: microsecond}
+  defp fraction(%Time{microsecond: {_microseconds, 0}}) do
+    %{}
+  end
+
+  defp fraction(%Time{microsecond: microsecond}) do
+    %{microsecond: microsecond}
+  end
 
   describe "the day this file's dates name" do
     test "is 16 June 2026 by Erlang's calendar" do

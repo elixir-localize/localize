@@ -114,8 +114,9 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  def display_name(_locale, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def display_name(_locale, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # The parts a display name is written from, as a plain map: the subtags
   # as the caller asked for them rather than the maximized ones the tag
@@ -285,8 +286,13 @@ defmodule Localize.Locale.LocaleDisplay do
           {:ok, String.t()} | {:error, Exception.t()}
   def type_value_name(value, options \\ [])
 
-  def type_value_name(true, options), do: type_value_name("yes", options)
-  def type_value_name(false, options), do: type_value_name("no", options)
+  def type_value_name(true, options) do
+    type_value_name("yes", options)
+  end
+
+  def type_value_name(false, options) do
+    type_value_name("no", options)
+  end
 
   def type_value_name(value, options) when value in ["yes", "no"] and is_keyword_list(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
@@ -300,8 +306,9 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  def type_value_name(_value, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def type_value_name(_value, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def type_value_name(value, _options) do
     {:error,
@@ -362,7 +369,9 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  def key_name(_key, options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def key_name(_key, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Returns the localized name of one of a BCP 47 key's type values.
@@ -429,13 +438,17 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  def type_name(_key, _value, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def type_name(_key, _value, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  defp found_name(name, _locale, _keys) when is_binary(name), do: {:ok, name}
+  defp found_name(name, _locale, _keys) when is_binary(name) do
+    {:ok, name}
+  end
 
-  defp found_name(_absent, locale, keys),
-    do: {:error, Localize.ItemNotFoundError.exception(locale: locale, keys: keys)}
+  defp found_name(_absent, locale, keys) do
+    {:error, Localize.ItemNotFoundError.exception(locale: locale, keys: keys)}
+  end
 
   # A key or value that is no known atom names nothing in any locale, which is
   # the same answer as a locale that does not carry the name.
@@ -455,10 +468,13 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  defp found_map(%{} = map, _locale, _keys), do: {:ok, map}
+  defp found_map(%{} = map, _locale, _keys) do
+    {:ok, map}
+  end
 
-  defp found_map(_absent, locale, keys),
-    do: {:error, Localize.ItemNotFoundError.exception(locale: locale, keys: keys)}
+  defp found_map(_absent, locale, keys) do
+    {:error, Localize.ItemNotFoundError.exception(locale: locale, keys: keys)}
+  end
 
   # The menu name is CLDR's `scope="core"` name for the value. There is no
   # fallback to the full name: a caller asking for this one name is told
@@ -483,7 +499,9 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  defp display_key(_key), do: :error
+  defp display_key(_key) do
+    :error
+  end
 
   # ── Language Name Resolution ─────────────────────────────────
 
@@ -604,7 +622,9 @@ defmodule Localize.Locale.LocaleDisplay do
 
   # ── Subtag Display Names ─────────────────────────────────────
 
-  defp subtag_names(_locale, [], _prefer, _display_names), do: []
+  defp subtag_names(_locale, [], _prefer, _display_names) do
+    []
+  end
 
   defp subtag_names(locale, subtags, prefer, display_names) do
     subtags
@@ -730,7 +750,9 @@ defmodule Localize.Locale.LocaleDisplay do
   # ── Helpers ──────────────────────────────────────────────────
 
   @doc false
-  def known_preferences, do: @known_preferences
+  def known_preferences do
+    @known_preferences
+  end
 
   # `:style` is the older spelling, kept working in the modules that shipped
   # with it. `:prefer` wins when both are given.
@@ -761,9 +783,17 @@ defmodule Localize.Locale.LocaleDisplay do
   end
 
   @doc false
-  def get_display_preference(nil, _preference), do: nil
-  def get_display_preference(value, _preference) when is_binary(value), do: value
-  def get_display_preference(value, _preference) when is_atom(value), do: to_string(value)
+  def get_display_preference(nil, _preference) do
+    nil
+  end
+
+  def get_display_preference(value, _preference) when is_binary(value) do
+    value
+  end
+
+  def get_display_preference(value, _preference) when is_atom(value) do
+    to_string(value)
+  end
 
   def get_display_preference(values, preference) when is_list(values) do
     Enum.map(values, &get_display_preference(&1, preference))
@@ -795,25 +825,36 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  def replace_nested_brackets(value, _display_names), do: value
+  def replace_nested_brackets(value, _display_names) do
+    value
+  end
 
   @doc false
-  def join_field_values([], _display_names), do: []
+  def join_field_values([], _display_names) do
+    []
+  end
 
   def join_field_values(fields, display_names) do
     join_pattern = get_in(display_names, [:locale_display_pattern, :locale_separator])
     Enum.reduce(fields, &Localize.Substitution.substitute([&2, &1], join_pattern))
   end
 
-  defp join_subtags([], _display_names), do: []
-  defp join_subtags([field], _display_names), do: [field]
+  defp join_subtags([], _display_names) do
+    []
+  end
+
+  defp join_subtags([field], _display_names) do
+    [field]
+  end
 
   defp join_subtags(fields, display_names) do
     join_pattern = get_in(display_names, [:locale_display_pattern, :locale_separator])
     Enum.reduce(fields, &Localize.Substitution.substitute([&2, &1], join_pattern))
   end
 
-  defp validate_language_display(style) when style in [:standard, :dialect], do: :ok
+  defp validate_language_display(style) when style in [:standard, :dialect] do
+    :ok
+  end
 
   defp validate_language_display(invalid) do
     {:error,
@@ -823,7 +864,9 @@ defmodule Localize.Locale.LocaleDisplay do
      )}
   end
 
-  defp validate_key_value_display(style) when style in [:whole, :separate], do: :ok
+  defp validate_key_value_display(style) when style in [:whole, :separate] do
+    :ok
+  end
 
   defp validate_key_value_display(invalid) do
     {:error,
@@ -847,9 +890,23 @@ defmodule Localize.Locale.LocaleDisplay do
     end
   end
 
-  defp empty?(nil), do: true
-  defp empty?([]), do: true
-  defp empty?(""), do: true
-  defp empty?(%{} = map) when map == %{}, do: true
-  defp empty?(_), do: false
+  defp empty?(nil) do
+    true
+  end
+
+  defp empty?([]) do
+    true
+  end
+
+  defp empty?("") do
+    true
+  end
+
+  defp empty?(%{} = map) when map == %{} do
+    true
+  end
+
+  defp empty?(_) do
+    false
+  end
 end

@@ -15,7 +15,9 @@ defmodule Localize.IntervalSkeletonTest do
   @thin " "
   @narrow " "
 
-  defp interval(from, to, options), do: Localize.Interval.to_string(from, to, options)
+  defp interval(from, to, options) do
+    Localize.Interval.to_string(from, to, options)
+  end
 
   describe "a date interval" do
     test "takes a skeleton" do

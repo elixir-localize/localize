@@ -430,7 +430,9 @@ defmodule Localize.Message.Interpreter do
     |> Map.put({:spoken, name}, speakable)
   end
 
-  defp bind_output(bindings, name, formatted), do: Map.put(bindings, name, formatted)
+  defp bind_output(bindings, name, formatted) do
+    Map.put(bindings, name, formatted)
+  end
 
   # `.local $b = {$a}` speaks as `$a` does.
   defp carry_spoken({:cont, {bindings, bound, sel_meta}}, name, {:variable, operand}, nil) do
@@ -443,7 +445,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp carry_spoken(result, _name, _operand, _func), do: result
+  defp carry_spoken(result, _name, _operand, _func) do
+    result
+  end
 
   # ── Pattern formatting ──────────────────────────────────────────
 
@@ -682,10 +686,13 @@ defmodule Localize.Message.Interpreter do
     {selector_info, unbound}
   end
 
-  defp match_result(output, bound, []), do: {:ok, output, Enum.uniq(bound), []}
+  defp match_result(output, bound, []) do
+    {:ok, output, Enum.uniq(bound), []}
+  end
 
-  defp match_result(output, bound, unbound),
-    do: {:error, output, Enum.uniq(bound), Enum.uniq(unbound)}
+  defp match_result(output, bound, unbound) do
+    {:error, output, Enum.uniq(bound), Enum.uniq(unbound)}
+  end
 
   # Walk the parts list pairing markup open/close tags into nested nodes.
   # The stack holds in-progress markup frames: each frame is
@@ -910,17 +917,25 @@ defmodule Localize.Message.Interpreter do
   end
 
   # A placeholder that names a declaration speaks as the declaration does.
-  defp spoken_declaration(formatted, {:variable, name}, nil, bindings),
-    do: Map.get(bindings, {:spoken, name}, formatted)
+  defp spoken_declaration(formatted, {:variable, name}, nil, bindings) do
+    Map.get(bindings, {:spoken, name}, formatted)
+  end
 
-  defp spoken_declaration(formatted, _operand, _func, _bindings), do: formatted
+  defp spoken_declaration(formatted, _operand, _func, _bindings) do
+    formatted
+  end
 
   defp ssml({print, speak}) when is_binary(print) and is_binary(speak) and print != speak do
     ["<sub alias=\"", xml_escape(speak, true), "\">", xml_escape(print, false), "</sub>"]
   end
 
-  defp ssml({print, _speak}) when is_binary(print), do: xml_escape(print, false)
-  defp ssml(text), do: text |> IO.iodata_to_binary() |> xml_escape(false)
+  defp ssml({print, _speak}) when is_binary(print) do
+    xml_escape(print, false)
+  end
+
+  defp ssml(text) do
+    text |> IO.iodata_to_binary() |> xml_escape(false)
+  end
 
   defp xml_escape(text, attribute?) do
     escaped =
@@ -932,7 +947,9 @@ defmodule Localize.Message.Interpreter do
     if attribute?, do: String.replace(escaped, "\"", "&quot;"), else: escaped
   end
 
-  defp ssml?(options), do: Keyword.get(options, :output) == :ssml
+  defp ssml?(options) do
+    Keyword.get(options, :output) == :ssml
+  end
 
   # An `i:` function's speakable result: its printed form, or in SSML
   # output the speakable itself.
@@ -1066,14 +1083,21 @@ defmodule Localize.Message.Interpreter do
   # The parser represents a namespaced function name (`:ns:name`) as
   # `{:namespace, ns, name}`; everywhere downstream works with the
   # flat "ns:name" string form.
-  defp function_name({:namespace, namespace, name}), do: namespace <> ":" <> name
-  defp function_name(name) when is_binary(name), do: name
+  defp function_name({:namespace, namespace, name}) do
+    namespace <> ":" <> name
+  end
+
+  defp function_name(name) when is_binary(name) do
+    name
+  end
 
   defp normalize_function({:function, raw_name, options}) do
     {:function, function_name(raw_name), options}
   end
 
-  defp normalize_function(func), do: func
+  defp normalize_function(func) do
+    func
+  end
 
   # TR35 requires some options to be set by a literal, since a variable
   # could change what the expression means, and a variable in one is a Bad
@@ -1398,8 +1422,13 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp to_float(%Decimal{} = number), do: Localize.Utils.Decimal.to_float(number)
-  defp to_float(number) when is_number(number), do: number * 1.0
+  defp to_float(%Decimal{} = number) do
+    Localize.Utils.Decimal.to_float(number)
+  end
+
+  defp to_float(number) when is_number(number) do
+    number * 1.0
+  end
 
   # Formats a resolved numeric value honouring the MF2 `signDisplay`
   # option (auto | always | exceptZero | negative | never) by mapping
@@ -1421,7 +1450,9 @@ defmodule Localize.Message.Interpreter do
     {:ok, Localize.Utils.Decimal.round(number, 0, :down)}
   end
 
-  defp adjust_number("integer", number, _func_opts), do: {:ok, trunc(number)}
+  defp adjust_number("integer", number, _func_opts) do
+    {:ok, trunc(number)}
+  end
 
   defp adjust_number("offset", number, func_opts) do
     with {:ok, adjustment} <- offset_adjustment(func_opts) do
@@ -1429,13 +1460,17 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp adjust_number(_name, number, _func_opts), do: {:ok, number}
+  defp adjust_number(_name, number, _func_opts) do
+    {:ok, number}
+  end
 
   defp numeric_options("percent", options, func_opts) do
     build_number_options(options, func_opts, format: :percent)
   end
 
-  defp numeric_options(_name, options, func_opts), do: build_number_options(options, func_opts)
+  defp numeric_options(_name, options, func_opts) do
+    build_number_options(options, func_opts)
+  end
 
   defp format_number_result(number, options_struct, func_opts) do
     with {:ok, sign_display} <- sign_display_option(func_opts) do
@@ -1653,9 +1688,17 @@ defmodule Localize.Message.Interpreter do
     end)
   end
 
-  defp key_literal({:literal, value}), do: value
-  defp key_literal({:number_literal, value}), do: value
-  defp key_literal(:catchall), do: "*"
+  defp key_literal({:literal, value}) do
+    value
+  end
+
+  defp key_literal({:number_literal, value}) do
+    value
+  end
+
+  defp key_literal(:catchall) do
+    "*"
+  end
 
   defp match_keys?(selector_info, keys, options) do
     if length(selector_info) != length(keys) do
@@ -1746,7 +1789,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp selector_value(value, _func), do: value
+  defp selector_value(value, _func) do
+    value
+  end
 
   # The `i:` selectors match the function's projection rather than its
   # operand (see `inflect_projection/4`), as upstream's selectors do.
@@ -1760,8 +1805,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp declaration_selector_value(value, func, _bindings, _options),
-    do: selector_value(value, func)
+  defp declaration_selector_value(value, func, _bindings, _options) do
+    selector_value(value, func)
+  end
 
   defp projected_selector(name, value, func_options, bindings, locale) do
     with {:ok, func_opts} <- resolve_func_options(func_options, bindings) do
@@ -1769,11 +1815,13 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp inflection_selection("i:inflect", value, func_opts, locale),
-    do: inflect_projection(value, func_opts, locale, :select)
+  defp inflection_selection("i:inflect", value, func_opts, locale) do
+    inflect_projection(value, func_opts, locale, :select)
+  end
 
-  defp inflection_selection("i:pronoun", value, func_opts, locale),
-    do: pronoun_projection(value, func_opts, locale)
+  defp inflection_selection("i:pronoun", value, func_opts, locale) do
+    pronoun_projection(value, func_opts, locale)
+  end
 
   defp offset_selector_value(number, func_options) do
     case resolved_adjustment(func_options) do
@@ -1816,8 +1864,13 @@ defmodule Localize.Message.Interpreter do
        "as a non-negative integer, got add=#{inspect(add)} subtract=#{inspect(subtract)}"}
   end
 
-  defp apply_offset(%Decimal{} = number, adjustment), do: Decimal.add(number, adjustment)
-  defp apply_offset(number, adjustment), do: number + adjustment
+  defp apply_offset(%Decimal{} = number, adjustment) do
+    Decimal.add(number, adjustment)
+  end
+
+  defp apply_offset(number, adjustment) do
+    number + adjustment
+  end
 
   # The MF2 `:percent` function multiplies its operand by 100 at the
   # start of selection. The default fraction digits are zero, so an
@@ -1833,11 +1886,15 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp integerize(value), do: value
+  defp integerize(value) do
+    value
+  end
 
   # ── Plural category resolution ────────────────────────────────
 
-  defp plural_match_type(nil), do: nil
+  defp plural_match_type(nil) do
+    nil
+  end
 
   defp plural_match_type({:function, name, func_options})
        when name in ["number", "integer", "offset", "percent"] do
@@ -1854,7 +1911,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp plural_match_type(_), do: nil
+  defp plural_match_type(_) do
+    nil
+  end
 
   # MF2 rule selection applies the plural rules to the operand "as modified
   # by function options" (tr35-messageFormat.md, Rule Selection), and TR35
@@ -1871,7 +1930,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp plural_operand(_value, _func, _bindings, _options, fallback), do: fallback
+  defp plural_operand(_value, _func, _bindings, _options, fallback) do
+    fallback
+  end
 
   defp prepared_number(name, value, func_options, bindings, options) do
     with {:ok, func_opts} <- resolve_func_options(func_options, bindings) do
@@ -1897,7 +1958,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp resolve_plural_category(_, _, _), do: nil
+  defp resolve_plural_category(_, _, _) do
+    nil
+  end
 
   # ── Value comparison ───────────────────────────────────────────
 
@@ -1928,7 +1991,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp nfc(string), do: :unicode.characters_to_nfc_binary(string)
+  defp nfc(string) do
+    :unicode.characters_to_nfc_binary(string)
+  end
 
   # ── Number option mapping ──────────────────────────────────────
 
@@ -2213,26 +2278,42 @@ defmodule Localize.Message.Interpreter do
 
   # ── Date/time option mapping ───────────────────────────────────
 
-  defp format_date_time("date", operand, format_options),
-    do: Localize.Date.to_string(to_date(operand), format_options)
+  defp format_date_time("date", operand, format_options) do
+    Localize.Date.to_string(to_date(operand), format_options)
+  end
 
-  defp format_date_time("time", operand, format_options),
-    do: Localize.Time.to_string(operand, format_options)
+  defp format_date_time("time", operand, format_options) do
+    Localize.Time.to_string(operand, format_options)
+  end
 
-  defp format_date_time("datetime", operand, format_options),
-    do: Localize.DateTime.to_string(operand, format_options)
+  defp format_date_time("datetime", operand, format_options) do
+    Localize.DateTime.to_string(operand, format_options)
+  end
 
-  defp to_date(%NaiveDateTime{} = datetime), do: NaiveDateTime.to_date(datetime)
-  defp to_date(%DateTime{} = datetime), do: DateTime.to_date(datetime)
-  defp to_date(date), do: date
+  defp to_date(%NaiveDateTime{} = datetime) do
+    NaiveDateTime.to_date(datetime)
+  end
+
+  defp to_date(%DateTime{} = datetime) do
+    DateTime.to_date(datetime)
+  end
+
+  defp to_date(date) do
+    date
+  end
 
   # TR35 §Date and Time Override Options. `input` keeps the operand's own
   # zone, which a floating value lacks; `UTC` or an IANA zone converts a
   # zoned value into that zone and places a floating one in it. A date or a
   # time alone has no instant to convert. A conversion the time zone
   # database cannot make is a Bad Option error.
-  defp convert_time_zone(operand, nil), do: {:ok, operand}
-  defp convert_time_zone(%DateTime{} = operand, "input"), do: {:ok, operand}
+  defp convert_time_zone(operand, nil) do
+    {:ok, operand}
+  end
+
+  defp convert_time_zone(%DateTime{} = operand, "input") do
+    {:ok, operand}
+  end
 
   defp convert_time_zone(operand, "input") do
     {:error,
@@ -2240,7 +2321,9 @@ defmodule Localize.Message.Interpreter do
        "got #{inspect(operand)}"}
   end
 
-  defp convert_time_zone(operand, "UTC"), do: convert_time_zone(operand, "Etc/UTC")
+  defp convert_time_zone(operand, "UTC") do
+    convert_time_zone(operand, "Etc/UTC")
+  end
 
   defp convert_time_zone(%DateTime{} = operand, zone) when is_binary(zone) do
     case DateTime.shift_zone(utc_instant(operand), zone) do
@@ -2253,7 +2336,9 @@ defmodule Localize.Message.Interpreter do
     place_in_time_zone(operand, zone)
   end
 
-  defp convert_time_zone(operand, zone) when is_binary(zone), do: {:ok, operand}
+  defp convert_time_zone(operand, zone) when is_binary(zone) do
+    {:ok, operand}
+  end
 
   defp convert_time_zone(_operand, zone) do
     {:error, "the timeZone option must be a time zone identifier, got #{inspect(zone)}"}
@@ -2295,7 +2380,9 @@ defmodule Localize.Message.Interpreter do
     DateTime.add(%{datetime | utc_offset: 0, std_offset: 0, zone_abbr: "UTC"}, -(utc + std))
   end
 
-  defp utc_instant(datetime), do: datetime
+  defp utc_instant(datetime) do
+    datetime
+  end
 
   # TR35 names a calendar by its Unicode identifier (`hebrew`,
   # `islamic-umalqura`), and the option overrides the calendar the locale's
@@ -2303,7 +2390,9 @@ defmodule Localize.Message.Interpreter do
   # value is written in that calendar when it is formatted. The calendars
   # themselves come from the library that supplies them, which answers for
   # its own family: Localize names none of them.
-  defp put_locale_calendar(options, nil), do: {:ok, options}
+  defp put_locale_calendar(options, nil) do
+    {:ok, options}
+  end
 
   defp put_locale_calendar(options, identifier) when is_binary(identifier) do
     # The `-u-` parser canonicalizes the identifier and its aliases, so
@@ -2317,7 +2406,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp put_locale_calendar(_options, identifier), do: bad_calendar_option(identifier)
+  defp put_locale_calendar(_options, identifier) do
+    bad_calendar_option(identifier)
+  end
 
   defp bad_calendar_option(identifier) do
     {:error,
@@ -2344,9 +2435,17 @@ defmodule Localize.Message.Interpreter do
 
   # `hour12` asks for a 12- or 24-hour clock in the locale's own style,
   # TR35's Clock12 and Clock24.
-  defp hour_cycle_option(nil), do: {:ok, nil}
-  defp hour_cycle_option(value) when value in [true, "true"], do: {:ok, :clock12}
-  defp hour_cycle_option(value) when value in [false, "false"], do: {:ok, :clock24}
+  defp hour_cycle_option(nil) do
+    {:ok, nil}
+  end
+
+  defp hour_cycle_option(value) when value in [true, "true"] do
+    {:ok, :clock12}
+  end
+
+  defp hour_cycle_option(value) when value in [false, "false"] do
+    {:ok, :clock24}
+  end
 
   defp hour_cycle_option(value) do
     {:error, "the hour12 option must be true or false, got #{inspect(value)}"}
@@ -2444,16 +2543,21 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp standard_format_options("date", localize_options, func_opts),
-    do: map_date_options(localize_options, func_opts, :format)
+  defp standard_format_options("date", localize_options, func_opts) do
+    map_date_options(localize_options, func_opts, :format)
+  end
 
-  defp standard_format_options("time", localize_options, func_opts),
-    do: map_time_options(localize_options, func_opts, :format)
+  defp standard_format_options("time", localize_options, func_opts) do
+    map_time_options(localize_options, func_opts, :format)
+  end
 
-  defp standard_format_options("datetime", localize_options, func_opts),
-    do: map_datetime_options(localize_options, func_opts)
+  defp standard_format_options("datetime", localize_options, func_opts) do
+    map_datetime_options(localize_options, func_opts)
+  end
 
-  defp put_hour_cycle(localize_options, nil), do: {:ok, localize_options}
+  defp put_hour_cycle(localize_options, nil) do
+    {:ok, localize_options}
+  end
 
   defp put_hour_cycle(localize_options, hour_cycle) do
     with {:ok, language_tag} <- Localize.validate_locale(Keyword.get(localize_options, :locale)),
@@ -2541,10 +2645,21 @@ defmodule Localize.Message.Interpreter do
     |> add_unit_inflect(localize_option(func_opts, :inflect))
   end
 
-  defp add_unit_display(opts, "long"), do: Keyword.put(opts, :format, :long)
-  defp add_unit_display(opts, "short"), do: Keyword.put(opts, :format, :short)
-  defp add_unit_display(opts, "narrow"), do: Keyword.put(opts, :format, :narrow)
-  defp add_unit_display(opts, _other), do: opts
+  defp add_unit_display(opts, "long") do
+    Keyword.put(opts, :format, :long)
+  end
+
+  defp add_unit_display(opts, "short") do
+    Keyword.put(opts, :format, :short)
+  end
+
+  defp add_unit_display(opts, "narrow") do
+    Keyword.put(opts, :format, :narrow)
+  end
+
+  defp add_unit_display(opts, _other) do
+    opts
+  end
 
   # MF2 `grammaticalCase`/`grammaticalGender` values for the `:unit`
   # function, read through `Localize.GrammaticalFeature`'s compiled tables
@@ -2558,7 +2673,9 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp add_unit_grammar(opts, _key, _value), do: opts
+  defp add_unit_grammar(opts, _key, _value) do
+    opts
+  end
 
   # Localize's own option on a standard function, written in the
   # `localize` namespace, or deprecated, without it, as it shipped.
@@ -2577,9 +2694,17 @@ defmodule Localize.Message.Interpreter do
   # `:safe` inflects only through attested dictionary paths; `:always`
   # also enables suffix-exemplar guessing. Anything else leaves the
   # nominative fallback in place.
-  defp add_unit_inflect(opts, "safe"), do: Keyword.put(opts, :inflect, :safe)
-  defp add_unit_inflect(opts, "always"), do: Keyword.put(opts, :inflect, :always)
-  defp add_unit_inflect(opts, _other), do: opts
+  defp add_unit_inflect(opts, "safe") do
+    Keyword.put(opts, :inflect, :safe)
+  end
+
+  defp add_unit_inflect(opts, "always") do
+    Keyword.put(opts, :inflect, :always)
+  end
+
+  defp add_unit_inflect(opts, _other) do
+    opts
+  end
 
   # ── Inflection options (`i:` functions) ───────────────────────
   #
@@ -2612,7 +2737,9 @@ defmodule Localize.Message.Interpreter do
 
   # The locale's features by name, loaded only when an option needs
   # them.
-  defp locale_features([], _locale), do: {:ok, %{}}
+  defp locale_features([], _locale) do
+    {:ok, %{}}
+  end
 
   defp locale_features(_options, locale) do
     with {:ok, features} <- Localize.Inflection.features(locale) do
@@ -2757,17 +2884,21 @@ defmodule Localize.Message.Interpreter do
     {:error, "the :i:list function requires a list of strings, got the item #{inspect(item)}"}
   end
 
-  defp new_concept_list(nil, locale, concepts),
-    do: Localize.Inflection.ConceptList.plain_list(locale, concepts)
+  defp new_concept_list(nil, locale, concepts) do
+    Localize.Inflection.ConceptList.plain_list(locale, concepts)
+  end
 
-  defp new_concept_list("and", locale, concepts),
-    do: Localize.Inflection.ConceptList.and_list(locale, concepts)
+  defp new_concept_list("and", locale, concepts) do
+    Localize.Inflection.ConceptList.and_list(locale, concepts)
+  end
 
-  defp new_concept_list("or", locale, concepts),
-    do: Localize.Inflection.ConceptList.or_list(locale, concepts)
+  defp new_concept_list("or", locale, concepts) do
+    Localize.Inflection.ConceptList.or_list(locale, concepts)
+  end
 
-  defp new_concept_list(type, _locale, _concepts),
-    do: {:error, "the :i:list function has no type #{inspect(type)}"}
+  defp new_concept_list(type, _locale, _concepts) do
+    {:error, "the :i:list function has no type #{inspect(type)}"}
+  end
 
   defp put_list_settings(list, func_opts) do
     Enum.reduce_while(func_opts, {:ok, list}, fn {key, value}, {:ok, list} ->
@@ -2832,8 +2963,13 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp unprojected(value, :format) when is_binary(value), do: value
-  defp unprojected(_value, _mode), do: ""
+  defp unprojected(value, :format) when is_binary(value) do
+    value
+  end
+
+  defp unprojected(_value, _mode) do
+    ""
+  end
 
   defp pronoun_projection(value, func_opts, locale) do
     with {:ok, to} <- string_option(func_opts, "to"),
@@ -2873,11 +3009,13 @@ defmodule Localize.Message.Interpreter do
   end
 
   # A string operand becomes a concept; a concept is used as it is.
-  defp inflection_concept(_function, %Localize.Inflection.Concept{} = concept, _locale),
-    do: {:ok, concept}
+  defp inflection_concept(_function, %Localize.Inflection.Concept{} = concept, _locale) do
+    {:ok, concept}
+  end
 
-  defp inflection_concept(_function, value, locale) when is_binary(value),
-    do: Localize.Inflection.Concept.new(locale, value)
+  defp inflection_concept(_function, value, locale) when is_binary(value) do
+    Localize.Inflection.Concept.new(locale, value)
+  end
 
   defp inflection_concept(function, value, _locale) do
     {:error,
@@ -2886,14 +3024,17 @@ defmodule Localize.Message.Interpreter do
 
   # A pronoun concept is used as it is and a string seeds one; with no
   # operand the locale's default pronoun is the starting point.
-  defp pronoun_concept(%Localize.Inflection.PronounConcept{} = pronoun, _locale),
-    do: {:ok, pronoun}
+  defp pronoun_concept(%Localize.Inflection.PronounConcept{} = pronoun, _locale) do
+    {:ok, pronoun}
+  end
 
-  defp pronoun_concept(value, locale) when value in [nil, ""],
-    do: Localize.Inflection.PronounConcept.new(locale)
+  defp pronoun_concept(value, locale) when value in [nil, ""] do
+    Localize.Inflection.PronounConcept.new(locale)
+  end
 
-  defp pronoun_concept(seed, locale) when is_binary(seed),
-    do: Localize.Inflection.PronounConcept.new(locale, initial_pronoun: seed)
+  defp pronoun_concept(seed, locale) when is_binary(seed) do
+    Localize.Inflection.PronounConcept.new(locale, initial_pronoun: seed)
+  end
 
   defp pronoun_concept(value, _locale) do
     {:error,
@@ -2901,9 +3042,17 @@ defmodule Localize.Message.Interpreter do
   end
 
   # A feature value as a string or speakable; grammemes come as atoms.
-  defp feature_projection(nil), do: nil
-  defp feature_projection(value) when is_atom(value), do: Atom.to_string(value)
-  defp feature_projection(value), do: value
+  defp feature_projection(nil) do
+    nil
+  end
+
+  defp feature_projection(value) when is_atom(value) do
+    Atom.to_string(value)
+  end
+
+  defp feature_projection(value) do
+    value
+  end
 
   defp format_numeral(value, func_opts, locale) do
     with {:ok, number} <- ensure_number(value),
@@ -2921,20 +3070,25 @@ defmodule Localize.Message.Interpreter do
   # names the rule set; one the locale lacks falls back to the default,
   # `spellout-numbering` or `digits-ordinal`, and that to the
   # locale's best available rules.
-  defp numeral(number, nil, _variant, locale),
-    do: Localize.Inflection.NumberConcept.digits(number, locale)
+  defp numeral(number, nil, _variant, locale) do
+    Localize.Inflection.NumberConcept.digits(number, locale)
+  end
 
-  defp numeral(number, "asDigits", nil, locale),
-    do: Localize.Inflection.NumberConcept.digits(number, locale)
+  defp numeral(number, "asDigits", nil, locale) do
+    Localize.Inflection.NumberConcept.digits(number, locale)
+  end
 
-  defp numeral(number, "asSpokenWords", variant, locale),
-    do: Localize.Inflection.NumberConcept.spoken_words(number, locale, variant)
+  defp numeral(number, "asSpokenWords", variant, locale) do
+    Localize.Inflection.NumberConcept.spoken_words(number, locale, variant)
+  end
 
-  defp numeral(number, "asWords", variant, locale),
-    do: Localize.Inflection.NumberConcept.words(number, locale, variant)
+  defp numeral(number, "asWords", variant, locale) do
+    Localize.Inflection.NumberConcept.words(number, locale, variant)
+  end
 
-  defp numeral(number, style, variant, locale) when style in ["asDigits", "asOrdinalDigits"],
-    do: Localize.Inflection.NumberConcept.ordinal_digits(number, locale, variant)
+  defp numeral(number, style, variant, locale) when style in ["asDigits", "asOrdinalDigits"] do
+    Localize.Inflection.NumberConcept.ordinal_digits(number, locale, variant)
+  end
 
   defp numeral(_number, style, _variant, _locale) do
     {:error, "the :i:numeral function has no style #{inspect(style)}"}
@@ -2962,16 +3116,45 @@ defmodule Localize.Message.Interpreter do
     add_list_style(localize_opts, style)
   end
 
-  defp add_list_style(opts, nil), do: opts
-  defp add_list_style(opts, "and"), do: Keyword.put(opts, :list_style, :standard)
-  defp add_list_style(opts, "and-short"), do: Keyword.put(opts, :list_style, :standard_short)
-  defp add_list_style(opts, "and-narrow"), do: Keyword.put(opts, :list_style, :standard_narrow)
-  defp add_list_style(opts, "or"), do: Keyword.put(opts, :list_style, :or)
-  defp add_list_style(opts, "or-short"), do: Keyword.put(opts, :list_style, :or_short)
-  defp add_list_style(opts, "or-narrow"), do: Keyword.put(opts, :list_style, :or_narrow)
-  defp add_list_style(opts, "unit"), do: Keyword.put(opts, :list_style, :unit)
-  defp add_list_style(opts, "unit-short"), do: Keyword.put(opts, :list_style, :unit_short)
-  defp add_list_style(opts, "unit-narrow"), do: Keyword.put(opts, :list_style, :unit_narrow)
+  defp add_list_style(opts, nil) do
+    opts
+  end
+
+  defp add_list_style(opts, "and") do
+    Keyword.put(opts, :list_style, :standard)
+  end
+
+  defp add_list_style(opts, "and-short") do
+    Keyword.put(opts, :list_style, :standard_short)
+  end
+
+  defp add_list_style(opts, "and-narrow") do
+    Keyword.put(opts, :list_style, :standard_narrow)
+  end
+
+  defp add_list_style(opts, "or") do
+    Keyword.put(opts, :list_style, :or)
+  end
+
+  defp add_list_style(opts, "or-short") do
+    Keyword.put(opts, :list_style, :or_short)
+  end
+
+  defp add_list_style(opts, "or-narrow") do
+    Keyword.put(opts, :list_style, :or_narrow)
+  end
+
+  defp add_list_style(opts, "unit") do
+    Keyword.put(opts, :list_style, :unit)
+  end
+
+  defp add_list_style(opts, "unit-short") do
+    Keyword.put(opts, :list_style, :unit_short)
+  end
+
+  defp add_list_style(opts, "unit-narrow") do
+    Keyword.put(opts, :list_style, :unit_narrow)
+  end
 
   defp add_list_style(opts, value) when is_binary(value) do
     # Surface unknown MF2 style names as an invalid value so messages
@@ -3087,8 +3270,13 @@ defmodule Localize.Message.Interpreter do
 
   # ── Type coercion and validation ───────────────────────────────
 
-  defp ensure_number(value) when is_number(value), do: {:ok, value}
-  defp ensure_number(%Decimal{} = value), do: {:ok, value}
+  defp ensure_number(value) when is_number(value) do
+    {:ok, value}
+  end
+
+  defp ensure_number(%Decimal{} = value) do
+    {:ok, value}
+  end
 
   defp ensure_number(value) when is_binary(value) do
     # TR35 Bad Operand: a string operand must match the MF2
@@ -3114,11 +3302,25 @@ defmodule Localize.Message.Interpreter do
   # ISO 8601 date, or a datetime whose offset, if it has one, is kept. A
   # datetime without an offset is a floating time, and `:time` and
   # `:datetime` read a date as its midnight.
-  defp date_time_operand("time", %Time{} = time), do: {:ok, time}
-  defp date_time_operand("date", %Date{} = date), do: {:ok, date}
-  defp date_time_operand(_name, %Date{} = date), do: at_midnight(date)
-  defp date_time_operand(_name, %NaiveDateTime{} = datetime), do: {:ok, datetime}
-  defp date_time_operand(_name, %DateTime{} = datetime), do: {:ok, datetime}
+  defp date_time_operand("time", %Time{} = time) do
+    {:ok, time}
+  end
+
+  defp date_time_operand("date", %Date{} = date) do
+    {:ok, date}
+  end
+
+  defp date_time_operand(_name, %Date{} = date) do
+    at_midnight(date)
+  end
+
+  defp date_time_operand(_name, %NaiveDateTime{} = datetime) do
+    {:ok, datetime}
+  end
+
+  defp date_time_operand(_name, %DateTime{} = datetime) do
+    {:ok, datetime}
+  end
 
   defp date_time_operand(name, value) when is_binary(value) do
     case date_time_literal(value) do
@@ -3169,8 +3371,13 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp operand_kind("date"), do: "a date"
-  defp operand_kind(_name), do: "a datetime"
+  defp operand_kind("date") do
+    "a date"
+  end
+
+  defp operand_kind(_name) do
+    "a datetime"
+  end
 
   # ── Variable and binding helpers ───────────────────────────────
 
@@ -3200,7 +3407,9 @@ defmodule Localize.Message.Interpreter do
 
   # A list of `{name, value}` bindings as a map. An entry that is not a pair
   # is ignored rather than raised on.
-  defp bindings_map(bindings), do: for({name, value} <- bindings, into: %{}, do: {name, value})
+  defp bindings_map(bindings) do
+    for({name, value} <- bindings, into: %{}, do: {name, value})
+  end
 
   defp normalize_binding_keys(bindings) when is_map(bindings) do
     Map.new(bindings, fn
@@ -3318,11 +3527,25 @@ defmodule Localize.Message.Interpreter do
   # without a `String.Chars` implementation, a bitstring that is not whole
   # bytes, or a list that is not chardata — where `Kernel.to_string/1` would
   # raise.
-  defp to_string_value(nil), do: {:ok, ""}
-  defp to_string_value(value) when is_binary(value), do: {:ok, value}
-  defp to_string_value(value) when is_bitstring(value), do: {:error, no_string_form(value)}
-  defp to_string_value(value) when is_integer(value), do: {:ok, Integer.to_string(value)}
-  defp to_string_value(value) when is_float(value), do: {:ok, Float.to_string(value)}
+  defp to_string_value(nil) do
+    {:ok, ""}
+  end
+
+  defp to_string_value(value) when is_binary(value) do
+    {:ok, value}
+  end
+
+  defp to_string_value(value) when is_bitstring(value) do
+    {:error, no_string_form(value)}
+  end
+
+  defp to_string_value(value) when is_integer(value) do
+    {:ok, Integer.to_string(value)}
+  end
+
+  defp to_string_value(value) when is_float(value) do
+    {:ok, Float.to_string(value)}
+  end
 
   defp to_string_value(value) when is_list(value) do
     if chardata?(value) do
@@ -3351,10 +3574,21 @@ defmodule Localize.Message.Interpreter do
   # `:unicode.characters_to_binary/1` raises unless every element is an
   # integer, a binary or a list of them, and the tail is `[]` or a binary. An
   # integer that is not a code point is an error it returns, not a raise.
-  defp chardata?([]), do: true
-  defp chardata?([head | tail]) when is_integer(head) or is_binary(head), do: chardata?(tail)
-  defp chardata?([head | tail]) when is_list(head), do: chardata?(head) and chardata?(tail)
-  defp chardata?(tail), do: is_binary(tail)
+  defp chardata?([]) do
+    true
+  end
+
+  defp chardata?([head | tail]) when is_integer(head) or is_binary(head) do
+    chardata?(tail)
+  end
+
+  defp chardata?([head | tail]) when is_list(head) do
+    chardata?(head) and chardata?(tail)
+  end
+
+  defp chardata?(tail) do
+    is_binary(tail)
+  end
 
   defp no_string_form(value) do
     Helpers.invalid_value(value, "a value that can be converted to a string")
@@ -3530,10 +3764,21 @@ defmodule Localize.Message.Interpreter do
     nil
   end
 
-  defp bidi_marks_for_dir("ltr"), do: {@lri, @pdi}
-  defp bidi_marks_for_dir("rtl"), do: {@rli, @pdi}
-  defp bidi_marks_for_dir("auto"), do: {@fsi, @pdi}
-  defp bidi_marks_for_dir(_), do: {@fsi, @pdi}
+  defp bidi_marks_for_dir("ltr") do
+    {@lri, @pdi}
+  end
+
+  defp bidi_marks_for_dir("rtl") do
+    {@rli, @pdi}
+  end
+
+  defp bidi_marks_for_dir("auto") do
+    {@fsi, @pdi}
+  end
+
+  defp bidi_marks_for_dir(_) do
+    {@fsi, @pdi}
+  end
 
   # A locale that does not validate is not right-to-left.
   defp locale_is_rtl?(options) do

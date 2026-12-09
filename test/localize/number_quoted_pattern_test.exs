@@ -26,8 +26,13 @@ defmodule Localize.NumberQuotedPatternTest do
     end
   end
 
-  defp joined({:ok, parts}), do: {:ok, Enum.map_join(parts, & &1.value)}
-  defp joined(other), do: other
+  defp joined({:ok, parts}) do
+    {:ok, Enum.map_join(parts, & &1.value)}
+  end
+
+  defp joined(other) do
+    other
+  end
 
   test "quoted literal text formats as literal text, spaces included" do
     for {pattern, number, expected} <- [

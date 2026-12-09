@@ -230,5 +230,7 @@ defmodule Localize.Test.Number.FormatData do
   #        [format: :currency_long, currency: "BTC"]}
   #     ]
   # end
-  defp merge_crypto_tests(tests, _version), do: tests
+  defp merge_crypto_tests(tests, _version) do
+    tests
+  end
 end

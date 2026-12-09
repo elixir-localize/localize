@@ -361,7 +361,9 @@ defmodule Localize.DateTime.Format.Match do
     end
   end
 
-  defp best_subset([], _skeleton_ordered), do: :error
+  defp best_subset([], _skeleton_ordered) do
+    :error
+  end
 
   defp best_subset([{format_id, missing_keys, _distance, _rank} | _rest], skeleton_ordered) do
     missing_tokens =
@@ -454,7 +456,9 @@ defmodule Localize.DateTime.Format.Match do
     end)
   end
 
-  defp id_tokens(nil), do: []
+  defp id_tokens(nil) do
+    []
+  end
 
   defp id_tokens(matched_id) do
     {:ok, tokens} = tokenize_skeleton(Kernel.to_string(matched_id))
@@ -514,8 +518,13 @@ defmodule Localize.DateTime.Format.Match do
   # created when the locale data loads, so a form that is not already an atom
   # cannot name a format; handing the matcher the string lets it take its
   # ordinary best-match path rather than growing the atom table.
-  defp skeleton_or_string(skeleton) when is_atom(skeleton), do: skeleton
-  defp skeleton_or_string(skeleton) when is_binary(skeleton), do: interned_or_string(skeleton)
+  defp skeleton_or_string(skeleton) when is_atom(skeleton) do
+    skeleton
+  end
+
+  defp skeleton_or_string(skeleton) when is_binary(skeleton) do
+    interned_or_string(skeleton)
+  end
 
   defp interned_or_string(string) do
     Localize.Utils.Helpers.existing_atom(string) || string
@@ -531,7 +540,9 @@ defmodule Localize.DateTime.Format.Match do
   # A count of 0, a pattern without an unquoted seconds field, or a
   # non-binary pattern passes through unchanged.
   @spec append_fractional_seconds(term(), non_neg_integer(), Localize.locale()) :: term()
-  def append_fractional_seconds(pattern, 0, _locale_id), do: pattern
+  def append_fractional_seconds(pattern, 0, _locale_id) do
+    pattern
+  end
 
   def append_fractional_seconds(pattern, count, _locale_id) when is_binary(pattern) do
     case last_unquoted_seconds_index(pattern) do
@@ -544,7 +555,9 @@ defmodule Localize.DateTime.Format.Match do
     end
   end
 
-  def append_fractional_seconds(pattern, _count, _locale_id), do: pattern
+  def append_fractional_seconds(pattern, _count, _locale_id) do
+    pattern
+  end
 
   # Index (in graphemes) of the last "s" outside single-quoted
   # literal text. A doubled apostrophe toggles the quote state twice,
@@ -655,8 +668,9 @@ defmodule Localize.DateTime.Format.Match do
     |> Enum.join()
   end
 
-  defp skeleton_position(field),
-    do: Enum.find_index(@skeleton_order, &(&1 == String.first(field)))
+  defp skeleton_position(field) do
+    Enum.find_index(@skeleton_order, &(&1 == String.first(field)))
+  end
 
   # A pattern's fields are runs of one letter, but text in single quotes is
   # literal and passes through untouched: dsb's `jjm` pattern is
@@ -667,7 +681,9 @@ defmodule Localize.DateTime.Format.Match do
     |> tokenize_format([])
   end
 
-  defp tokenize_format([], tokens), do: Enum.reverse(tokens)
+  defp tokenize_format([], tokens) do
+    Enum.reverse(tokens)
+  end
 
   defp tokenize_format(["'" | rest], tokens) do
     {quoted, rest} = take_quoted(rest, ["'"])
@@ -681,10 +697,21 @@ defmodule Localize.DateTime.Format.Match do
 
   # A doubled quote inside quoted text is an escaped quote. An unterminated
   # quote runs to the end of the pattern.
-  defp take_quoted(["'", "'" | rest], taken), do: take_quoted(rest, ["'", "'" | taken])
-  defp take_quoted(["'" | rest], taken), do: {Enum.join(Enum.reverse(["'" | taken])), rest}
-  defp take_quoted([char | rest], taken), do: take_quoted(rest, [char | taken])
-  defp take_quoted([], taken), do: {Enum.join(Enum.reverse(taken)), []}
+  defp take_quoted(["'", "'" | rest], taken) do
+    take_quoted(rest, ["'", "'" | taken])
+  end
+
+  defp take_quoted(["'" | rest], taken) do
+    {Enum.join(Enum.reverse(["'" | taken])), rest}
+  end
+
+  defp take_quoted([char | rest], taken) do
+    take_quoted(rest, [char | taken])
+  end
+
+  defp take_quoted([], taken) do
+    {Enum.join(Enum.reverse(taken)), []}
+  end
 
   defp get_available_format_tokens(locale, calendar_type) do
     case Format.available_format_tokens(locale, calendar_type) do
@@ -725,15 +752,17 @@ defmodule Localize.DateTime.Format.Match do
   # ordering below, so a change to either means the locale data has to be
   # regenerated to match.
   @spec tokenize_available_formats(map()) :: [{atom(), term()}]
-  def tokenize_available_formats(formats) when is_map(formats),
-    do: tokenize_format_keys(formats, [])
+  def tokenize_available_formats(formats) when is_map(formats) do
+    tokenize_format_keys(formats, [])
+  end
 
   @doc false
   # The same for the interval table, whose two non-skeleton siblings — the
   # fallback pattern and the range separators — are not matched.
   @spec tokenize_interval_formats(map()) :: [{atom(), term()}]
-  def tokenize_interval_formats(formats) when is_map(formats),
-    do: tokenize_format_keys(formats, @non_skeleton_interval_keys)
+  def tokenize_interval_formats(formats) when is_map(formats) do
+    tokenize_format_keys(formats, @non_skeleton_interval_keys)
+  end
 
   # Sorted by format id, so the table is the same list wherever it is built.
   # `best_match/3` ranks candidates with `Enum.sort_by/2`, which is stable, so
@@ -792,7 +821,9 @@ defmodule Localize.DateTime.Format.Match do
     token_keys == skeleton_keys
   end
 
-  defp candidates_with_the_same_tokens(_format_tokens, _skeleton_keys), do: false
+  defp candidates_with_the_same_tokens(_format_tokens, _skeleton_keys) do
+    false
+  end
 
   # ── Distance calculation ────────────────────────────────────
 
@@ -855,9 +886,17 @@ defmodule Localize.DateTime.Format.Match do
   # than widths of one kind, so a `y` request is nearer `yyyyMd` than `UMd`,
   # the cyclic year's name: `yMd` for a Chinese date in `en` is "M/d/r",
   # "5/2/2026", as ICU writes it, where it was "5/2/bing-wu".
-  defp text_field?(symbol, _count) when symbol in @always_alpha, do: true
-  defp text_field?(symbol, _count) when symbol in @always_numeric, do: false
-  defp text_field?(_symbol, count), do: count > 2
+  defp text_field?(symbol, _count) when symbol in @always_alpha do
+    true
+  end
+
+  defp text_field?(symbol, _count) when symbol in @always_numeric do
+    false
+  end
+
+  defp text_field?(_symbol, count) do
+    count > 2
+  end
 
   defp width_distance(sym_a, count_a, sym_b, count_b) do
     cond do
@@ -872,8 +911,13 @@ defmodule Localize.DateTime.Format.Match do
     end
   end
 
-  defp two_digit_year?(symbol, 2) when symbol in ["y", "Y"], do: true
-  defp two_digit_year?(_symbol, _count), do: false
+  defp two_digit_year?(symbol, 2) when symbol in ["y", "Y"] do
+    true
+  end
+
+  defp two_digit_year?(_symbol, _count) do
+    false
+  end
 
   defp mixed_width_distance(candidate_symbol, candidate_count, requested_count) do
     if text_field?(candidate_symbol, candidate_count),
@@ -881,11 +925,25 @@ defmodule Localize.DateTime.Format.Match do
       else: abs(candidate_count - requested_count)
   end
 
-  defp text_width_rank(count) when count <= 3, do: 3
-  defp text_width_rank(4), do: 4
-  defp text_width_rank(5), do: 1
-  defp text_width_rank(6), do: 2
-  defp text_width_rank(count), do: count
+  defp text_width_rank(count) when count <= 3 do
+    3
+  end
+
+  defp text_width_rank(4) do
+    4
+  end
+
+  defp text_width_rank(5) do
+    1
+  end
+
+  defp text_width_rank(6) do
+    2
+  end
+
+  defp text_width_rank(count) do
+    count
+  end
 
   # TR35 §Missing Skeleton Fields: formats that lack a requested field and
   # are otherwise equally close are ranked "by their matching fields in the
@@ -906,7 +964,9 @@ defmodule Localize.DateTime.Format.Match do
   # created in the VM, and the same skeleton could resolve to a different
   # pattern from one run to the next. The format id breaks the tie the same
   # way `subset_match/3` breaks its own.
-  defp rank({format_id, distance}), do: {distance, Atom.to_string(format_id)}
+  defp rank({format_id, distance}) do
+    {distance, Atom.to_string(format_id)}
+  end
 
   # ── Canonical key mapping ───────────────────────────────────
 
@@ -1174,8 +1234,13 @@ defmodule Localize.DateTime.Format.Match do
 
   # One to three letters of `E` are all the abbreviated weekday, the width
   # `ccc` and `eee` spell with three.
-  defp effective_width(symbol, count) when symbol in @always_alpha, do: max(count, 3)
-  defp effective_width(_symbol, count), do: count
+  defp effective_width(symbol, count) when symbol in @always_alpha do
+    max(count, 3)
+  end
+
+  defp effective_width(_symbol, count) do
+    count
+  end
 
   defp find_substitutable_field(fields, skeleton) do
     Enum.reduce_while(fields, {"", 0}, fn field, acc ->
@@ -1240,7 +1305,9 @@ defmodule Localize.DateTime.Format.Match do
     end)
   end
 
-  defp do_replace_time_symbols("", _preferred, _allowed), do: ""
+  defp do_replace_time_symbols("", _preferred, _allowed) do
+    ""
+  end
 
   defp do_replace_time_symbols(<<"j", rest::binary>>, preferred, allowed) do
     preferred <> do_replace_time_symbols(rest, preferred, allowed)

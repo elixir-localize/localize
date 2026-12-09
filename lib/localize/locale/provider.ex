@@ -269,7 +269,9 @@ defmodule Localize.Locale.Provider do
     end
   end
 
-  defp warn_stale_locale(_locale_id, _error), do: :ok
+  defp warn_stale_locale(_locale_id, _error) do
+    :ok
+  end
 
   # The first of the locale's parents that loads, from its fallback chain
   # kept to the supported locales (`Localize.Locale.data_parents/1`). The
@@ -453,7 +455,9 @@ defmodule Localize.Locale.Provider do
     end
   end
 
-  defp resolve_relative_cache_dir(path, {:ok, otp_app}), do: Application.app_dir(otp_app, path)
+  defp resolve_relative_cache_dir(path, {:ok, otp_app}) do
+    Application.app_dir(otp_app, path)
+  end
 
   defp resolve_relative_cache_dir(path, :error) do
     raise Localize.LocaleCacheDirError,
@@ -486,7 +490,9 @@ defmodule Localize.Locale.Provider do
   # (POSIX) or a drive letter (Windows). `:relative` covers everything
   # else, including `"./foo"` and `"~/foo"` (Localize does not expand
   # `~` — that's a shell convention, not a path one).
-  defp absolute_path?(path), do: Path.type(path) == :absolute
+  defp absolute_path?(path) do
+    Path.type(path) == :absolute
+  end
 
   @doc """
   Validates the `:locale_cache_dir` / `:otp_app` configuration and
@@ -693,8 +699,9 @@ defmodule Localize.Locale.Provider do
     end
   end
 
-  def download_locale(locale_id),
-    do: {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  def download_locale(locale_id) do
+    {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  end
 
   # ── Download integrity ───────────────────────────────────────────
   #

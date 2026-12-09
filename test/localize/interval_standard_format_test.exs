@@ -28,8 +28,9 @@ defmodule Localize.IntervalStandardFormatTest do
     module.to_string(value, locale: locale, format: format)
   end
 
-  defp interval(from, to, locale, format),
-    do: Localize.Interval.to_string(from, to, locale: locale, format: format)
+  defp interval(from, to, locale, format) do
+    Localize.Interval.to_string(from, to, locale: locale, format: format)
+  end
 
   describe "a date interval at a standard format" do
     # `vi.xml`: short date "d/M/yy", its `datetimeSkeleton` inherited from

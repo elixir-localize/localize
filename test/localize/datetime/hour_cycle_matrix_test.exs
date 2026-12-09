@@ -135,7 +135,9 @@ defmodule Localize.DateTime.HourCycleMatrixTest do
     end)
   end
 
-  defp expected_fields(fields), do: fields
+  defp expected_fields(fields) do
+    fields
+  end
 
   defp check_case(["time", tag, style, hour, minute, second, expected]) do
     time = time(hour, minute, second)

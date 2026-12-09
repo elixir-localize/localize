@@ -7,8 +7,13 @@ defmodule Localize.Data.Normalize.Helpers do
   Returns a default value if the input is nil.
 
   """
-  def default(nil, default_value), do: default_value
-  def default(value, _default_value), do: value
+  def default(nil, default_value) do
+    default_value
+  end
+
+  def default(value, _default_value) do
+    value
+  end
 
   @doc """
   Groups map entries by alternate key variants.
@@ -18,7 +23,10 @@ defmodule Localize.Data.Normalize.Helpers do
 
   """
   def group_by_alt(map, key, options \\ [])
-  def group_by_alt(nil, _key, _options), do: nil
+
+  def group_by_alt(nil, _key, _options) do
+    nil
+  end
 
   def group_by_alt(map, key, options) when is_map(map) and is_binary(key) do
     default_key = Keyword.get(options, :default, "default")
@@ -92,11 +100,21 @@ defmodule Localize.Data.Normalize.Helpers do
   # the entry whose own code is the key last makes that one win: `fil` is
   # "Filipino" and `ak` is "Akan", not the names of the codes CLDR retired in
   # their favour.
-  defp merge_precedence({[key | _rest], code, _value}), do: {code == key, code}
+  defp merge_precedence({[key | _rest], code, _value}) do
+    {code == key, code}
+  end
 
-  defp alt_content({[_key], _code, value}), do: %{"default" => value}
-  defp alt_content({[_key, "_alt_", alt], _code, value}), do: %{alt => value}
-  defp alt_content({[_key, "_menu_", menu], _code, value}), do: %{"menu" => %{menu => value}}
+  defp alt_content({[_key], _code, value}) do
+    %{"default" => value}
+  end
+
+  defp alt_content({[_key, "_alt_", alt], _code, value}) do
+    %{alt => value}
+  end
+
+  defp alt_content({[_key, "_menu_", menu], _code, value}) do
+    %{"menu" => %{menu => value}}
+  end
 
   @doc """
   Groups prefixed content with alt variants.

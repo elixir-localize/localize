@@ -42,7 +42,9 @@ defmodule Localize.Number.RbnfConformanceTest do
 
   # `%spellout-cardinal` in the fixture is `spellout_cardinal` here, and an
   # empty rule name means the group's default rule set.
-  defp rule_name(""), do: :default
+  defp rule_name("") do
+    :default
+  end
 
   defp rule_name(rule) do
     rule |> String.trim_leading("%") |> String.replace("-", "_")

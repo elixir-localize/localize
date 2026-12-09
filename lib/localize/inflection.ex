@@ -85,8 +85,9 @@ defmodule Localize.Inflection do
     end
   end
 
-  def inflect(phrase, _locale, _constraints) when not is_binary(phrase),
-    do: {:error, Localize.Utils.Helpers.invalid_value(phrase, "a word or phrase string")}
+  def inflect(phrase, _locale, _constraints) when not is_binary(phrase) do
+    {:error, Localize.Utils.Helpers.invalid_value(phrase, "a word or phrase string")}
+  end
 
   def inflect(_phrase, _locale, constraints) do
     {:error,
@@ -131,8 +132,9 @@ defmodule Localize.Inflection do
     end
   end
 
-  def feature(_phrase, _locale, feature),
-    do: {:error, Localize.Utils.Helpers.invalid_value(feature, "a feature name atom or string")}
+  def feature(_phrase, _locale, feature) do
+    {:error, Localize.Utils.Helpers.invalid_value(feature, "a feature name atom or string")}
+  end
 
   @doc """
   Returns true when every significant word of a phrase is in the
@@ -181,7 +183,9 @@ defmodule Localize.Inflection do
     String.valid?(phrase) and known_in_loaded?(phrase, locale)
   end
 
-  def known?(_phrase, _locale), do: false
+  def known?(_phrase, _locale) do
+    false
+  end
 
   defp known_in_loaded?(phrase, locale) do
     case Localize.Inflection.Locale.resolve(locale) do
@@ -395,8 +399,9 @@ defmodule Localize.Inflection do
     end
   end
 
-  def quantify(_formatted_number, _phrase, _locale, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def quantify(_formatted_number, _phrase, _locale, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # An entry that is not a `{name, value}` pair is ignored.
   defp put_pronoun_constraints(concept, constraints) do

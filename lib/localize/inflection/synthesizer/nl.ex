@@ -81,7 +81,9 @@ defmodule Localize.Inflection.Synthesizer.Nl do
     definite_article(display_value, false)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # ── de/het article choice ────────────────────────────────────
 
@@ -286,7 +288,9 @@ defmodule Localize.Inflection.Synthesizer.Nl do
       (index > 0 and char == "j" and String.at(string, index - 1) == "i")
   end
 
-  defp vowel_at?(_string, _index), do: false
+  defp vowel_at?(_string, _index) do
+    false
+  end
 
   # ── Inflection patterns ──────────────────────────────────────
 
@@ -360,9 +364,17 @@ defmodule Localize.Inflection.Synthesizer.Nl do
     end
   end
 
-  defp inflect_with_declension(lemma, "undeclined"), do: lemma
-  defp inflect_with_declension(lemma, "declined"), do: heuristic_declension(lemma)
-  defp inflect_with_declension(_lemma, _declension), do: ""
+  defp inflect_with_declension(lemma, "undeclined") do
+    lemma
+  end
+
+  defp inflect_with_declension(lemma, "declined") do
+    heuristic_declension(lemma)
+  end
+
+  defp inflect_with_declension(_lemma, _declension) do
+    ""
+  end
 
   # Add "-e" with Dutch spelling adjustments (rood→rode, wit→witte,
   # boos→boze).
@@ -408,7 +420,9 @@ defmodule Localize.Inflection.Synthesizer.Nl do
     :binary.first(char) in @vowels
   end
 
-  defp simple_vowel?(_char), do: false
+  defp simple_vowel?(_char) do
+    false
+  end
 
   defp combined_vowel?(c1, c2) do
     (simple_vowel?(c1) and c1 == c2) or
@@ -718,9 +732,19 @@ defmodule Localize.Inflection.Synthesizer.Nl do
     output <> binary_part(display_string, position, byte_size(display_string) - position)
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
+
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

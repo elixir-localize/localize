@@ -92,7 +92,9 @@ defmodule Localize.Inflection.Inflector do
     end
   end
 
-  def inflect(_locale, _word, _word_grammemes, _constraints, _options), do: :error
+  def inflect(_locale, _word, _word_grammemes, _constraints, _options) do
+    :error
+  end
 
   @doc """
   Inflects a word without trying case variants.
@@ -126,8 +128,13 @@ defmodule Localize.Inflection.Inflector do
       {:ok, "cats"}
 
   """
-  def inflect_word(_locale, _word, 0, _constraints, _options), do: :error
-  def inflect_word(_locale, _word, nil, _constraints, _options), do: :error
+  def inflect_word(_locale, _word, 0, _constraints, _options) do
+    :error
+  end
+
+  def inflect_word(_locale, _word, nil, _constraints, _options) do
+    :error
+  end
 
   def inflect_word(locale, word, word_grammemes, constraints, options)
       when is_atom(locale) and is_binary(word) and is_integer(word_grammemes) and
@@ -150,9 +157,13 @@ defmodule Localize.Inflection.Inflector do
     end
   end
 
-  def inflect_word(_locale, _word, _word_grammemes, _constraints, _options), do: :error
+  def inflect_word(_locale, _word, _word_grammemes, _constraints, _options) do
+    :error
+  end
 
-  defp try_candidates([], _to_mask, _optional_masks, _word, _fallback?, _tie_break), do: :error
+  defp try_candidates([], _to_mask, _optional_masks, _word, _fallback?, _tie_break) do
+    :error
+  end
 
   defp try_candidates([candidate | rest], to_mask, optional_masks, word, fallback?, tie_break) do
     case candidate do
@@ -223,7 +234,9 @@ defmodule Localize.Inflection.Inflector do
         tie_break \\ :first
       )
 
-  def reinflect(_pattern, _from, 0, _optional, surface_form, _tie_break), do: {:ok, surface_form}
+  def reinflect(_pattern, _from, 0, _optional, surface_form, _tie_break) do
+    {:ok, surface_form}
+  end
 
   def reinflect(
         %{inflections: inflections},
@@ -270,8 +283,9 @@ defmodule Localize.Inflection.Inflector do
     end
   end
 
-  def reinflect(_pattern, _from_grammemes, _to_mask, _optional_masks, _surface_form, _tie_break),
-    do: :error
+  def reinflect(_pattern, _from_grammemes, _to_mask, _optional_masks, _surface_form, _tie_break) do
+    :error
+  end
 
   defp update_strip(strip, grammemes, suffix, from_grammemes, surface_form) do
     if (from_grammemes == 0 or contains_all?(from_grammemes, grammemes)) and
@@ -377,11 +391,21 @@ defmodule Localize.Inflection.Inflector do
     end)
   end
 
-  defp contains_all?(superset, subset), do: (superset &&& subset) == subset
+  defp contains_all?(superset, subset) do
+    (superset &&& subset) == subset
+  end
 
-  defp bit_count(mask) when mask >= 0, do: bit_count(mask, 0)
-  defp bit_count(0, count), do: count
-  defp bit_count(mask, count), do: bit_count(mask >>> 1, count + (mask &&& 1))
+  defp bit_count(mask) when mask >= 0 do
+    bit_count(mask, 0)
+  end
+
+  defp bit_count(0, count) do
+    count
+  end
+
+  defp bit_count(mask, count) do
+    bit_count(mask >>> 1, count + (mask &&& 1))
+  end
 
   defp all_caps?(word) do
     String.upcase(word) == word and String.downcase(word) != word
@@ -404,5 +428,7 @@ defmodule Localize.Inflection.Inflector do
   end
 
   @doc false
-  def metadata(locale), do: Data.metadata!(locale)
+  def metadata(locale) do
+    Data.metadata!(locale)
+  end
 end

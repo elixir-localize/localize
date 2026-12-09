@@ -3,7 +3,9 @@ defmodule Localize.Message.NumberOptionsTest do
 
   alias Localize.Message.{Interpreter, Parser}
 
-  defp format(source, bindings), do: format_with_locale(source, bindings, "en-US")
+  defp format(source, bindings) do
+    format_with_locale(source, bindings, "en-US")
+  end
 
   defp format_with_locale(source, bindings, locale) do
     {:ok, parsed} = Parser.parse(source)

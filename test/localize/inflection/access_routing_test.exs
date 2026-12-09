@@ -24,8 +24,13 @@ defmodule Localize.Inflection.AccessRoutingTest do
     defdelegate loaded?(locale), to: @default
 
     @impl true
-    def get(_locale, [:inflection, :custom_marker], _options), do: {:ok, :intercepted}
-    def get(locale, keys, options), do: @default.get(locale, keys, options)
+    def get(_locale, [:inflection, :custom_marker], _options) do
+      {:ok, :intercepted}
+    end
+
+    def get(locale, keys, options) do
+      @default.get(locale, keys, options)
+    end
   end
 
   test "[:inflection | rest] routes to the inflection term" do

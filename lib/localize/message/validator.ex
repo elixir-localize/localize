@@ -146,8 +146,13 @@ defmodule Localize.Message.Validator do
     {name, expression_refs(operand, func)}
   end
 
-  defp local?({:local, _variable, _expression}), do: true
-  defp local?(_declaration), do: false
+  defp local?({:local, _variable, _expression}) do
+    true
+  end
+
+  defp local?(_declaration) do
+    false
+  end
 
   defp expression_refs(operand, func) do
     operand_refs =
@@ -244,7 +249,9 @@ defmodule Localize.Message.Validator do
     if MapSet.member?(annotated, source), do: MapSet.put(annotated, name), else: annotated
   end
 
-  defp annotated_name(_unannotated, annotated), do: annotated
+  defp annotated_name(_unannotated, annotated) do
+    annotated
+  end
 
   # ── Variant key arity and fallback ────────────────────────────────
 
@@ -286,9 +293,17 @@ defmodule Localize.Message.Validator do
 
   # The catch-all key is kept distinct from a literal `*` key
   # (`|*|`), which is an ordinary literal.
-  defp normalize_key(:catchall), do: :catchall
-  defp normalize_key({:literal, value}), do: {:key, String.normalize(value, :nfc)}
-  defp normalize_key({:number_literal, value}), do: {:key, value}
+  defp normalize_key(:catchall) do
+    :catchall
+  end
+
+  defp normalize_key({:literal, value}) do
+    {:key, String.normalize(value, :nfc)}
+  end
+
+  defp normalize_key({:number_literal, value}) do
+    {:key, value}
+  end
 
   defp display_keys(normalized_keys) do
     Enum.map_join(normalized_keys, " ", fn

@@ -430,7 +430,9 @@ defmodule Localize.Data.CldrJson do
     end
   end
 
-  defp committed(_repository, ""), do: :ok
+  defp committed(_repository, "") do
+    :ok
+  end
 
   defp committed(repository, _changes) do
     {:error,
@@ -463,7 +465,9 @@ defmodule Localize.Data.CldrJson do
     end
   end
 
-  defp clear(_output, []), do: :ok
+  defp clear(_output, []) do
+    :ok
+  end
 
   defp clear(output, entries) do
     if Enum.any?(entries, &(&1 == @stamp_file or String.starts_with?(&1, "cldr-"))) do

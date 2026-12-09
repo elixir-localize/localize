@@ -40,8 +40,8 @@ defmodule Localize.FormatError do
         }
 
   @impl Localize.Exception
-  def reason_atoms,
-    do: [
+  def reason_atoms do
+    [
       :unbalanced_markup,
       :mismatched_close,
       :formatter_failed,
@@ -55,6 +55,7 @@ defmodule Localize.FormatError do
       :unknown_function,
       :invalid_number_pattern
     ]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do

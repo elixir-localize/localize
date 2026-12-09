@@ -650,14 +650,18 @@ defmodule Localize.Utils.Math do
   # because `Localize.Number.Formatter.Decimal.set_exponent/2` calls
   # `round_significant(coef, 0)` and only the `is_number/1` n=0 clause
   # exists.
-  def round_significant(%Decimal{} = number, n) when n <= 0, do: number
+  def round_significant(%Decimal{} = number, n) when n <= 0 do
+    number
+  end
 
   # Decimal zero (any sign): every significant-digit rounding of zero is
   # zero. Without this guard the n > 0 clauses below fall into
   # `log10(0)`, which raises `:invalid_operation` deep inside the
   # Decimal square-root path. Matches the `number == 0` shortcut for
   # native numbers at the top of this function.
-  def round_significant(%Decimal{coef: 0} = number, _n), do: number
+  def round_significant(%Decimal{coef: 0} = number, _n) do
+    number
+  end
 
   # Zero is special-cased: `:math.log10(0)` raises `ArithmeticError`
   # but zero is its own significant-digit-rounded form regardless
@@ -669,7 +673,9 @@ defmodule Localize.Utils.Math do
   # `+0.0`/`-0.0` is strict in Elixir 1.20+ but equivalent on
   # 1.17–1.19, where the distinct clauses produce a redundant-
   # clause warning that fails CI's `--warnings-as-errors`.
-  def round_significant(number, _n) when is_number(number) and number == 0, do: number
+  def round_significant(number, _n) when is_number(number) and number == 0 do
+    number
+  end
 
   # NaN and ±Infinity have no significant digits to round.
   def round_significant(%Decimal{coef: coef} = number, _n) when coef in [:NaN, :inf] do
@@ -754,11 +760,14 @@ defmodule Localize.Utils.Math do
 
   """
   @spec round_significant(number_or_decimal, integer, atom()) :: number_or_decimal
-  def round_significant(number, n, _rounding_mode) when n <= 0, do: number
+  def round_significant(number, n, _rounding_mode) when n <= 0 do
+    number
+  end
 
   def round_significant(%Decimal{coef: coef} = number, _n, _rounding_mode)
-      when coef in [0, :NaN, :inf],
-      do: number
+      when coef in [0, :NaN, :inf] do
+    number
+  end
 
   def round_significant(%Decimal{} = number, n, rounding_mode) do
     # A Decimal is `coef * 10^exp`; rounding at `digits - n` places from the
@@ -773,8 +782,9 @@ defmodule Localize.Utils.Math do
     |> Localize.Utils.Decimal.reduce()
   end
 
-  def round_significant(number, _n, _rounding_mode) when is_number(number) and number == 0,
-    do: number
+  def round_significant(number, _n, _rounding_mode) when is_number(number) and number == 0 do
+    number
+  end
 
   def round_significant(number, n, rounding_mode) when is_integer(number) do
     number
@@ -1077,7 +1087,10 @@ defmodule Localize.Utils.Math do
   """
   @spec power_of_10(integer()) :: number()
   Enum.reduce(0..326, 1, fn x, acc ->
-    def power_of_10(unquote(x)), do: unquote(acc)
+    def power_of_10(unquote(x)) do
+      unquote(acc)
+    end
+
     acc * 10
   end)
 
@@ -1240,7 +1253,9 @@ defmodule Localize.Utils.Math do
     Decimal.from_float(precision)
   end
 
-  defp sqrt_threshold(%Decimal{} = precision), do: precision
+  defp sqrt_threshold(%Decimal{} = precision) do
+    precision
+  end
 
   defp do_sqrt(
          %Decimal{} = number,
@@ -1440,8 +1455,13 @@ defmodule Localize.Utils.Math do
   defp round_digits(digits_t, options)
 
   # Passing true for decimal places avoids rounding and uses whatever is necessary
-  defp round_digits(digits_t, %{scientific: true}), do: digits_t
-  defp round_digits(digits_t, %{decimals: true}), do: digits_t
+  defp round_digits(digits_t, %{scientific: true}) do
+    digits_t
+  end
+
+  defp round_digits(digits_t, %{decimals: true}) do
+    digits_t
+  end
 
   # The rounding point falls at or before the first significant digit
   # (`dp + place <= 0`, e.g. 0.4 rounded to 0 places, or 0.06 rounded
@@ -1541,14 +1561,21 @@ defmodule Localize.Utils.Math do
 
   # Generates convergents, stopping when denominator exceeds the limit.
   # Also includes semi-convergents (intermediate fractions) for better approximations.
-  defp convergents_with_limit([], _max_denom), do: []
-  defp convergents_with_limit([a0], _max_denom), do: [{a0, 1}]
+  defp convergents_with_limit([], _max_denom) do
+    []
+  end
+
+  defp convergents_with_limit([a0], _max_denom) do
+    [{a0, 1}]
+  end
 
   defp convergents_with_limit([a0 | rest], max_denom) do
     do_convergents_with_limit(rest, {a0, 1}, {1, 0}, max_denom, [{a0, 1}])
   end
 
-  defp do_convergents_with_limit([], _curr, _prev, _max_denom, acc), do: acc
+  defp do_convergents_with_limit([], _curr, _prev, _max_denom, acc) do
+    acc
+  end
 
   defp do_convergents_with_limit(
          [a | rest],
@@ -1603,7 +1630,9 @@ defmodule Localize.Utils.Math do
     do_continued_fraction(x, max_iterations, epsilon, [])
   end
 
-  defp do_continued_fraction(_x, 0, _epsilon, acc), do: Enum.reverse(acc)
+  defp do_continued_fraction(_x, 0, _epsilon, acc) do
+    Enum.reverse(acc)
+  end
 
   defp do_continued_fraction(x, _n, epsilon, acc) when abs(x) < epsilon do
     Enum.reverse(acc)
@@ -1638,8 +1667,13 @@ defmodule Localize.Utils.Math do
       [{333, 106}, {355, 113}, {22, 7}, {333, 106}, {3, 1}, {22, 7}]
 
   """
-  def convergents([]), do: []
-  def convergents([a0]), do: [{a0, 1}]
+  def convergents([]) do
+    []
+  end
+
+  def convergents([a0]) do
+    [{a0, 1}]
+  end
 
   def convergents([a0, a1 | rest]) do
     initial = [{a0, 1}, {a0 * a1 + 1, a1}]
@@ -1683,8 +1717,14 @@ defmodule Localize.Utils.Math do
   #
   # Helper functions for round/2-3
   #
-  defp do_incr(l, least_sig, false), do: [l, least_sig]
-  defp do_incr(l, least_sig, true) when least_sig < 9, do: [l, least_sig + 1]
+  defp do_incr(l, least_sig, false) do
+    [l, least_sig]
+  end
+
+  defp do_incr(l, least_sig, true) when least_sig < 9 do
+    [l, least_sig + 1]
+  end
+
   # else need to cascade the increment
   defp do_incr(l, 9, true) do
     l
@@ -1694,39 +1734,86 @@ defmodule Localize.Utils.Math do
   end
 
   # cascade an increment of decimal digits which could be rolling over 9 -> 0
-  defp cascade_incr([9 | rest]), do: [0 | cascade_incr(rest)]
-  defp cascade_incr([d | rest]), do: [d + 1 | rest]
-  defp cascade_incr([]), do: [1, :rollover]
+  defp cascade_incr([9 | rest]) do
+    [0 | cascade_incr(rest)]
+  end
+
+  defp cascade_incr([d | rest]) do
+    [d + 1 | rest]
+  end
+
+  defp cascade_incr([]) do
+    [1, :rollover]
+  end
 
   @spec increment?(boolean, non_neg_integer | nil, non_neg_integer | nil, list(), atom()) ::
           boolean
   defp increment?(positive, least_sig, tie, rest, round)
 
   # Directed rounding towards 0 (truncate)
-  defp increment?(_, _ls, _tie, _, :down), do: false
+  defp increment?(_, _ls, _tie, _, :down) do
+    false
+  end
+
   # Directed rounding away from 0 (non IEEE option)
-  defp increment?(_, _ls, nil, _, :up), do: false
-  defp increment?(_, _ls, _tie, _, :up), do: true
+  defp increment?(_, _ls, nil, _, :up) do
+    false
+  end
+
+  defp increment?(_, _ls, _tie, _, :up) do
+    true
+  end
 
   # Directed rounding towards +infinity (rounding up / ceiling)
-  defp increment?(true, _ls, tie, _, :ceiling) when tie != nil, do: true
-  defp increment?(_, _ls, _tie, _, :ceiling), do: false
+  defp increment?(true, _ls, tie, _, :ceiling) when tie != nil do
+    true
+  end
+
+  defp increment?(_, _ls, _tie, _, :ceiling) do
+    false
+  end
 
   # Directed rounding towards -infinity (rounding down / floor)
-  defp increment?(false, _ls, tie, _, :floor) when tie != nil, do: true
-  defp increment?(_, _ls, _tie, _, :floor), do: false
+  defp increment?(false, _ls, tie, _, :floor) when tie != nil do
+    true
+  end
+
+  defp increment?(_, _ls, _tie, _, :floor) do
+    false
+  end
 
   # Round to nearest - tiebreaks by rounding to even
-  defp increment?(_, ls, 5, [], :half_even) when Integer.is_even(ls), do: false
-  defp increment?(_, _ls, tie, _rest, :half_even) when tie >= 5, do: true
-  defp increment?(_, _ls, _tie, _rest, :half_even), do: false
+  defp increment?(_, ls, 5, [], :half_even) when Integer.is_even(ls) do
+    false
+  end
+
+  defp increment?(_, _ls, tie, _rest, :half_even) when tie >= 5 do
+    true
+  end
+
+  defp increment?(_, _ls, _tie, _rest, :half_even) do
+    false
+  end
 
   # Round to nearest - tiebreaks by rounding away from zero
-  defp increment?(_, _ls, tie, _rest, :half_up) when tie >= 5, do: true
-  defp increment?(_, _ls, _tie, _rest, :half_up), do: false
+  defp increment?(_, _ls, tie, _rest, :half_up) when tie >= 5 do
+    true
+  end
+
+  defp increment?(_, _ls, _tie, _rest, :half_up) do
+    false
+  end
 
   # Round to nearest - tiebreaks by rounding towards zero
-  defp increment?(_, _ls, 5, [], :half_down), do: false
-  defp increment?(_, _ls, tie, _rest, :half_down) when tie >= 5, do: true
-  defp increment?(_, _ls, _tie, _rest, :half_down), do: false
+  defp increment?(_, _ls, 5, [], :half_down) do
+    false
+  end
+
+  defp increment?(_, _ls, tie, _rest, :half_down) when tie >= 5 do
+    true
+  end
+
+  defp increment?(_, _ls, _tie, _rest, :half_down) do
+    false
+  end
 end

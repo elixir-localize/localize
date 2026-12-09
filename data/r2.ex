@@ -210,10 +210,13 @@ defmodule Localize.Data.R2 do
     end
   end
 
-  defp retryable?({:ok, {{_http, status, _reason}, _headers, _body}}),
-    do: status in @retryable_statuses
+  defp retryable?({:ok, {{_http, status, _reason}, _headers, _body}}) do
+    status in @retryable_statuses
+  end
 
-  defp retryable?({:error, _reason}), do: true
+  defp retryable?({:error, _reason}) do
+    true
+  end
 
   defp check_key(key) do
     if Regex.match?(@key_pattern, key),
@@ -283,7 +286,11 @@ defmodule Localize.Data.R2 do
     ]
   end
 
-  defp hex_sha256(data), do: :crypto.hash(:sha256, data) |> Base.encode16(case: :lower)
+  defp hex_sha256(data) do
+    :crypto.hash(:sha256, data) |> Base.encode16(case: :lower)
+  end
 
-  defp hmac_sha256(key, data), do: :crypto.mac(:hmac, :sha256, key, data)
+  defp hmac_sha256(key, data) do
+    :crypto.mac(:hmac, :sha256, key, data)
+  end
 end

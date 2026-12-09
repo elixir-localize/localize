@@ -76,7 +76,9 @@ defmodule Localize.Inflection.Synthesizer.He do
     conditional_hyphen(display_value.display_string)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp determine_definiteness(word) do
     case Lookup.determine(@locale, word, ["definite", "indefinite", "construct"]) do
@@ -112,8 +114,13 @@ defmodule Localize.Inflection.Synthesizer.He do
     end
   end
 
-  defp first_alphanumeric(<<_byte, rest::binary>>), do: first_alphanumeric(rest)
-  defp first_alphanumeric(<<>>), do: nil
+  defp first_alphanumeric(<<_byte, rest::binary>>) do
+    first_alphanumeric(rest)
+  end
+
+  defp first_alphanumeric(<<>>) do
+    nil
+  end
 
   defp hebrew?(codepoint) do
     <<codepoint::utf8>> =~ ~r/\p{Hebrew}/u
@@ -375,7 +382,9 @@ defmodule Localize.Inflection.Synthesizer.He do
     end
   end
 
-  defp apply_definiteness(input, _definiteness), do: input
+  defp apply_definiteness(input, _definiteness) do
+    input
+  end
 
   defp prefix_he(string) do
     if String.starts_with?(string, "ה"), do: string, else: "ה" <> string
@@ -407,8 +416,15 @@ defmodule Localize.Inflection.Synthesizer.He do
     Dictionary.combined_grammemes(@locale, rest) != nil
   end
 
-  defp known_behind_prefix?(_not_prefixed), do: false
+  defp known_behind_prefix?(_not_prefixed) do
+    false
+  end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

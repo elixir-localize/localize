@@ -15,12 +15,19 @@ defmodule Localize.Inflection.Feature do
   string form.
 
   """
-  def to_internal(value) when is_atom(value), do: Atom.to_string(value)
-  def to_internal(value) when is_binary(value), do: value
+  def to_internal(value) when is_atom(value) do
+    Atom.to_string(value)
+  end
+
+  def to_internal(value) when is_binary(value) do
+    value
+  end
 
   # A value of another type names no feature or grammeme, so its inspected
   # form fails validation as an unknown one would.
-  def to_internal(value), do: inspect(value)
+  def to_internal(value) do
+    inspect(value)
+  end
 
   @doc """
   Normalizes a constraints map or keyword list to internal string
@@ -31,15 +38,18 @@ defmodule Localize.Inflection.Feature do
     for {name, value} <- constraints, into: %{}, do: {to_internal(name), to_internal(value)}
   end
 
-  def normalize_constraints(_constraints), do: %{}
+  def normalize_constraints(_constraints) do
+    %{}
+  end
 
   @doc """
   Returns `{:ok, constraints}` normalized as `normalize_constraints/1`
   does, or `{:error, exception}` when they are not a map or list.
 
   """
-  def constraints(constraints) when is_map(constraints) or is_list(constraints),
-    do: {:ok, normalize_constraints(constraints)}
+  def constraints(constraints) when is_map(constraints) or is_list(constraints) do
+    {:ok, normalize_constraints(constraints)}
+  end
 
   def constraints(constraints) do
     {:error,
@@ -68,7 +78,9 @@ defmodule Localize.Inflection.Feature do
     end
   end
 
-  def to_public(_locale, _feature_name, value), do: value
+  def to_public(_locale, _feature_name, value) do
+    value
+  end
 
   @doc """
   Returns the public form of a locale's feature definitions: a map

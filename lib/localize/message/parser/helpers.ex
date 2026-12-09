@@ -6,7 +6,9 @@ defmodule Localize.Message.Parser.Helpers do
   # NimbleParsec dependency is not needed at runtime.
 
   @doc false
-  def wrap_escape([char]), do: {:escape, char}
+  def wrap_escape([char]) do
+    {:escape, char}
+  end
 
   @doc false
   def to_nfc_string(chars) do
@@ -14,8 +16,13 @@ defmodule Localize.Message.Parser.Helpers do
   end
 
   @doc false
-  def wrap_identifier([name]), do: name
-  def wrap_identifier([namespace, name]), do: {:namespace, namespace, name}
+  def wrap_identifier([name]) do
+    name
+  end
+
+  def wrap_identifier([namespace, name]) do
+    {:namespace, namespace, name}
+  end
 
   # TR35 Part 9: a literal's code points are all preserved. Keys are
   # normalized when they are compared, not when they are parsed.
@@ -62,14 +69,23 @@ defmodule Localize.Message.Parser.Helpers do
   end
 
   @doc false
-  def wrap_option([name, value]), do: {:option, name, value}
+  def wrap_option([name, value]) do
+    {:option, name, value}
+  end
 
   @doc false
-  def wrap_attribute([name]), do: {:attribute, name, nil}
-  def wrap_attribute([name, value]), do: {:attribute, name, value}
+  def wrap_attribute([name]) do
+    {:attribute, name, nil}
+  end
+
+  def wrap_attribute([name, value]) do
+    {:attribute, name, value}
+  end
 
   @doc false
-  def wrap_function([name | options]), do: {:function, name, options}
+  def wrap_function([name | options]) do
+    {:function, name, options}
+  end
 
   @doc false
   def wrap_expression(parts) do
@@ -108,16 +124,24 @@ defmodule Localize.Message.Parser.Helpers do
   end
 
   @doc false
-  def wrap_text(chars), do: {:text, List.to_string(chars)}
+  def wrap_text(chars) do
+    {:text, List.to_string(chars)}
+  end
 
   @doc false
-  def wrap_quoted_pattern(parts), do: {:quoted_pattern, parts}
+  def wrap_quoted_pattern(parts) do
+    {:quoted_pattern, parts}
+  end
 
   @doc false
-  def wrap_input([expr]), do: {:input, expr}
+  def wrap_input([expr]) do
+    {:input, expr}
+  end
 
   @doc false
-  def wrap_local([var, expr]), do: {:local, var, expr}
+  def wrap_local([var, expr]) do
+    {:local, var, expr}
+  end
 
   @doc false
   def wrap_variant(parts) do
@@ -149,7 +173,9 @@ defmodule Localize.Message.Parser.Helpers do
   end
 
   @doc false
-  def maybe_wrap_leading_ws(rest, [], context, _line, _offset), do: {rest, [], context}
+  def maybe_wrap_leading_ws(rest, [], context, _line, _offset) do
+    {rest, [], context}
+  end
 
   def maybe_wrap_leading_ws(rest, chars, context, _line, _offset) do
     text = chars |> Enum.reverse() |> List.to_string()
@@ -166,7 +192,9 @@ defmodule Localize.Message.Parser.Helpers do
     {rest, coalesced, context}
   end
 
-  defp coalesce_text_forward([], result), do: result
+  defp coalesce_text_forward([], result) do
+    result
+  end
 
   defp coalesce_text_forward([{:text, t1}, {:text, t2} | rest], result) do
     coalesce_text_forward([{:text, t1 <> t2} | rest], result)

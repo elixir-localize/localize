@@ -82,5 +82,7 @@ defmodule Localize.Inflection.Quantify.Join do
     <<codepoint::utf8>> =~ ~r/[\p{Hangul}\p{Han}\p{Hiragana}\p{Katakana}]/u
   end
 
-  defp no_whitespace?(_other), do: false
+  defp no_whitespace?(_other) do
+    false
+  end
 end

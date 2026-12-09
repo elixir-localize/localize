@@ -85,7 +85,9 @@ defmodule Localize.DateTime.Format.AppendItems do
 
   @doc false
   @spec symbol_to_field(String.t()) :: atom() | nil
-  def symbol_to_field(symbol), do: Map.get(@symbol_to_field, symbol)
+  def symbol_to_field(symbol) do
+    Map.get(@symbol_to_field, symbol)
+  end
 
   @doc """
   Resolves a skeleton no available format covers by augmenting the closest
@@ -155,13 +157,17 @@ defmodule Localize.DateTime.Format.AppendItems do
   # inherit, and one of time fields against the Gregorian calendar's too, as
   # every calendar's times are.
   @spec format_calendars(atom() | String.t(), atom()) :: [atom(), ...]
-  def format_calendars(_skeleton, :gregorian), do: [:gregorian]
+  def format_calendars(_skeleton, :gregorian) do
+    [:gregorian]
+  end
 
   def format_calendars(skeleton, calendar_type) when calendar_type in @own_date_formats_alone do
     if Match.only_fields?(skeleton, :time), do: [calendar_type, :gregorian], else: [calendar_type]
   end
 
-  def format_calendars(_skeleton, calendar_type), do: [calendar_type, :gregorian]
+  def format_calendars(_skeleton, calendar_type) do
+    [calendar_type, :gregorian]
+  end
 
   @doc false
   # A skeleton's pattern in the formats its calendar inherits, the Gregorian
@@ -364,13 +370,17 @@ defmodule Localize.DateTime.Format.AppendItems do
   # A skeleton that names no known format is not an error here — it just
   # means the match path is the one to take. Only an existing atom is
   # looked up, so an unknown skeleton cannot mint one.
-  defp existing_format_id(skeleton) when is_atom(skeleton), do: skeleton
+  defp existing_format_id(skeleton) when is_atom(skeleton) do
+    skeleton
+  end
 
   defp existing_format_id(skeleton) when is_binary(skeleton) do
     Localize.Utils.Helpers.existing_atom(skeleton)
   end
 
-  defp variant_pattern(pattern, _options) when is_binary(pattern), do: {:ok, pattern}
+  defp variant_pattern(pattern, _options) when is_binary(pattern) do
+    {:ok, pattern}
+  end
 
   defp variant_pattern(%{} = variants, options) do
     case Format.resolve_variant(variants, options) do
@@ -379,12 +389,16 @@ defmodule Localize.DateTime.Format.AppendItems do
     end
   end
 
-  defp variant_pattern(_pattern, _options), do: :error
+  defp variant_pattern(_pattern, _options) do
+    :error
+  end
 
   # Only a field TR35 names as an append item can be appended. A symbol
   # outside the table — a fractional second — leaves the skeleton
   # unresolvable rather than being tacked on as a parenthesised item.
-  defp appendable?({symbol, _count}), do: Map.has_key?(@symbol_to_field, symbol)
+  defp appendable?({symbol, _count}) do
+    Map.has_key?(@symbol_to_field, symbol)
+  end
 
   # The matched format's own pattern, with any variant resolved the way the
   # ordinary skeleton path resolves it.
@@ -443,8 +457,13 @@ defmodule Localize.DateTime.Format.AppendItems do
     end
   end
 
-  defp template_for(nil, _templates), do: nil
-  defp template_for(field, templates), do: Map.get(templates, field)
+  defp template_for(nil, _templates) do
+    nil
+  end
+
+  defp template_for(field, templates) do
+    Map.get(templates, field)
+  end
 
   @doc false
   # TR35 §Missing Skeleton Fields, step 3. Two append items are glue rather
@@ -490,8 +509,13 @@ defmodule Localize.DateTime.Format.AppendItems do
 
   # A value a lookup did not find. `:none` rather than an error, because the
   # callers here fall back to another path and name no reason.
-  defp present(nil), do: :none
-  defp present(value), do: {:ok, value}
+  defp present(nil) do
+    :none
+  end
+
+  defp present(value) do
+    {:ok, value}
+  end
 
   # Integers in the template are the placeholders; everything else is a
   # literal. `{1}` is a pattern fragment, so it is quoted only if the

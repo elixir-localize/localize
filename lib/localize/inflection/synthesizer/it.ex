@@ -108,7 +108,9 @@ defmodule Localize.Inflection.Synthesizer.It do
     definite_article(feature, display_value, derived != nil)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp determine_number(phrase) do
     GrammemeLookup.determine(@locale, phrase, @number_tags,
@@ -156,8 +158,13 @@ defmodule Localize.Inflection.Synthesizer.It do
 
   # ── Phonology ────────────────────────────────────────────────
 
-  defp digit_start?(<<c::utf8, _rest::binary>>) when c in ?0..?9, do: true
-  defp digit_start?(_word), do: false
+  defp digit_start?(<<c::utf8, _rest::binary>>) when c in ?0..?9 do
+    true
+  end
+
+  defp digit_start?(_word) do
+    false
+  end
 
   defp leading_number(word) do
     case Integer.parse(word) do
@@ -166,13 +173,25 @@ defmodule Localize.Inflection.Synthesizer.It do
     end
   end
 
-  defp ordinal_suffix?(word), do: after_digits(word) in ["º", "ª"]
+  defp ordinal_suffix?(word) do
+    after_digits(word) in ["º", "ª"]
+  end
 
-  defp feminine_ordinal_suffix?(word), do: after_digits(word) == "ª"
+  defp feminine_ordinal_suffix?(word) do
+    after_digits(word) == "ª"
+  end
 
-  defp after_digits(<<c::utf8, rest::binary>>) when c in ?0..?9, do: after_digits(rest)
-  defp after_digits(<<c::utf8, _rest::binary>>), do: <<c::utf8>>
-  defp after_digits(<<>>), do: ""
+  defp after_digits(<<c::utf8, rest::binary>>) when c in ?0..?9 do
+    after_digits(rest)
+  end
+
+  defp after_digits(<<c::utf8, _rest::binary>>) do
+    <<c::utf8>>
+  end
+
+  defp after_digits(<<>>) do
+    ""
+  end
 
   # Whether a leading number is pronounced with an initial vowel
   # (otto, undici, ottanta…).
@@ -198,13 +217,21 @@ defmodule Localize.Inflection.Synthesizer.It do
     end
   end
 
-  defp reduce_millions(number) when number >= 1_000_000,
-    do: reduce_millions(div(number, 1_000_000))
+  defp reduce_millions(number) when number >= 1_000_000 do
+    reduce_millions(div(number, 1_000_000))
+  end
 
-  defp reduce_millions(number), do: number
+  defp reduce_millions(number) do
+    number
+  end
 
-  defp vowel_number?(1, word), do: not ordinal_suffix?(word)
-  defp vowel_number?(number, _word), do: number == 8 or number == 11 or number in 80..89
+  defp vowel_number?(1, word) do
+    not ordinal_suffix?(word)
+  end
+
+  defp vowel_number?(number, _word) do
+    number == 8 or number == 11 or number in 80..89
+  end
 
   # s-impura, gn-, ps-, pn-, x/y/z — the lo/gli/uno trigger.
   defp consonant_subset?(word) do
@@ -235,7 +262,9 @@ defmodule Localize.Inflection.Synthesizer.It do
   end
 
   # Elision (l’, all’, un’) phonology.
-  defp vowel_for_elision?(""), do: false
+  defp vowel_for_elision?("") do
+    false
+  end
 
   defp vowel_for_elision?(word) do
     {first, rest} = String.next_codepoint(word)
@@ -366,8 +395,13 @@ defmodule Localize.Inflection.Synthesizer.It do
     {count, gender}
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   # ── Display function ─────────────────────────────────────────
 
@@ -500,6 +534,11 @@ defmodule Localize.Inflection.Synthesizer.It do
     end
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

@@ -197,5 +197,7 @@ defmodule Localize.LocaleMatchingTest do
     end
   end
 
-  defp pick_better_match({:error, _}, _position, best), do: best
+  defp pick_better_match({:error, _}, _position, best) do
+    best
+  end
 end

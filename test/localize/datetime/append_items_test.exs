@@ -25,24 +25,58 @@ defmodule Localize.DateTime.AppendItemsTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :hebrew
-    def year_of_era(year, _month, _day), do: {year, 0}
-    def week_of_year(year, _month, _day), do: {year, 39}
-    def week_of_month(_year, month, _day), do: {month, 1}
-    def quarter_of_year(_year, _month, _day), do: 4
-    def day_of_week(_year, _month, _day, _starting_on), do: {2, 1, 7}
+    def cldr_calendar_type do
+      :hebrew
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def week_of_year(year, _month, _day) do
+      {year, 39}
+    end
+
+    def week_of_month(_year, month, _day) do
+      {month, 1}
+    end
+
+    def quarter_of_year(_year, _month, _day) do
+      4
+    end
+
+    def day_of_week(_year, _month, _day, _starting_on) do
+      {2, 1, 7}
+    end
   end
 
   defmodule Buddhist do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :buddhist
-    def year_of_era(year, _month, _day), do: {year, 0}
-    def week_of_year(year, _month, _day), do: {year, 25}
-    def week_of_month(_year, month, _day), do: {month, 3}
-    def quarter_of_year(_year, _month, _day), do: 2
-    def day_of_week(_year, _month, _day, _starting_on), do: {2, 1, 7}
+    def cldr_calendar_type do
+      :buddhist
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def week_of_year(year, _month, _day) do
+      {year, 25}
+    end
+
+    def week_of_month(_year, month, _day) do
+      {month, 3}
+    end
+
+    def quarter_of_year(_year, _month, _day) do
+      2
+    end
+
+    def day_of_week(_year, _month, _day, _starting_on) do
+      {2, 1, 7}
+    end
   end
 
   # The year that began in 2026 is the forty-third of its sixty-year cycle,
@@ -51,26 +85,66 @@ defmodule Localize.DateTime.AppendItemsTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def cyclic_year(_year, _month, _day), do: 43
-    def related_gregorian_year(_year, _month, _day), do: 2026
-    def week_of_year(year, _month, _day), do: {year, 18}
-    def week_of_month(_year, month, _day), do: {month, 1}
-    def quarter_of_year(_year, _month, _day), do: 2
-    def day_of_week(_year, _month, _day, _starting_on), do: {2, 1, 7}
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def cyclic_year(_year, _month, _day) do
+      43
+    end
+
+    def related_gregorian_year(_year, _month, _day) do
+      2026
+    end
+
+    def week_of_year(year, _month, _day) do
+      {year, 18}
+    end
+
+    def week_of_month(_year, month, _day) do
+      {month, 1}
+    end
+
+    def quarter_of_year(_year, _month, _day) do
+      2
+    end
+
+    def day_of_week(_year, _month, _day, _starting_on) do
+      {2, 1, 7}
+    end
   end
 
   defmodule Dangi do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :dangi
-    def cyclic_year(_year, _month, _day), do: 43
-    def related_gregorian_year(_year, _month, _day), do: 2026
-    def week_of_year(year, _month, _day), do: {year, 18}
-    def week_of_month(_year, month, _day), do: {month, 1}
-    def quarter_of_year(_year, _month, _day), do: 2
-    def day_of_week(_year, _month, _day, _starting_on), do: {2, 1, 7}
+    def cldr_calendar_type do
+      :dangi
+    end
+
+    def cyclic_year(_year, _month, _day) do
+      43
+    end
+
+    def related_gregorian_year(_year, _month, _day) do
+      2026
+    end
+
+    def week_of_year(year, _month, _day) do
+      {year, 18}
+    end
+
+    def week_of_month(_year, month, _day) do
+      {month, 1}
+    end
+
+    def quarter_of_year(_year, _month, _day) do
+      2
+    end
+
+    def day_of_week(_year, _month, _day, _starting_on) do
+      {2, 1, 7}
+    end
   end
 
   @hebrew %{calendar: Hebrew, year: 5786, month: 11, day: 1}
@@ -312,6 +386,11 @@ defmodule Localize.DateTime.AppendItemsTest do
   end
 
   # The formatter emits a narrow no-break space before the day period.
-  defp replace_nbsp({:ok, string}), do: {:ok, String.replace(string, " ", " ")}
-  defp replace_nbsp(other), do: other
+  defp replace_nbsp({:ok, string}) do
+    {:ok, String.replace(string, " ", " ")}
+  end
+
+  defp replace_nbsp(other) do
+    other
+  end
 end

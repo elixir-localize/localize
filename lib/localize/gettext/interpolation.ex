@@ -185,7 +185,9 @@ defmodule Localize.Gettext.Interpolation do
 
   """
   @spec skip_interpolation_sentinel() :: %{__localize_skip_interpolation__: true}
-  def skip_interpolation_sentinel, do: %{__localize_skip_interpolation__: true}
+  def skip_interpolation_sentinel do
+    %{__localize_skip_interpolation__: true}
+  end
 
   @impl Gettext.Interpolation
   def runtime_interpolate(message, bindings) when is_binary(message) do
@@ -446,10 +448,13 @@ defmodule Localize.Gettext.Interpolation do
   # variable. The previous fallback to `String.to_atom/1` was an
   # atom-table DOS vector when binding names came from MF2 messages
   # outside the developer's vocabulary.
-  defp safe_to_atom(name) when is_binary(name),
-    do: Helpers.existing_atom(name) || name
+  defp safe_to_atom(name) when is_binary(name) do
+    Helpers.existing_atom(name) || name
+  end
 
-  defp safe_to_atom(name) when is_atom(name), do: name
+  defp safe_to_atom(name) when is_atom(name) do
+    name
+  end
 
   @doc false
   @spec expand_to_binary!(term(), Macro.Env.t()) :: binary() | no_return()

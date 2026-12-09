@@ -34,14 +34,23 @@ defmodule Localize.Test.CountedMonthCalendar do
 
   @months_after_the_year_turns [11, 12, 13]
 
-  def months_in_year(_year), do: 13
+  def months_in_year(_year) do
+    13
+  end
 
-  def cardinal_month(month), do: Map.fetch!(@named_month, month)
+  def cardinal_month(month) do
+    Map.fetch!(@named_month, month)
+  end
 
   # The day the Julian calendar names: month 1 counts from its 25th, month 13
   # from its 1st, and the months between hold the named month whole.
-  def cardinal_day(_year, 1, day), do: day + 24
-  def cardinal_day(_year, _month, day), do: day
+  def cardinal_day(_year, 1, day) do
+    day + 24
+  end
+
+  def cardinal_day(_year, _month, day) do
+    day
+  end
 
   # The date named by a date of the Julian calendar, as Calendrical's
   # `date_from_julian_date/3` answers it: its argument is a Julian date, so a
@@ -56,8 +65,9 @@ defmodule Localize.Test.CountedMonthCalendar do
   # does, so that a parser reading the year from here would be caught.
   # The written date, as Calendrical's kernel writes a year-start variant:
   # the counted year, and the Julian month and day that name the date.
-  def written_date(year, month, day),
-    do: {year, cardinal_month(month), cardinal_day(year, month, day)}
+  def written_date(year, month, day) do
+    {year, cardinal_month(month), cardinal_day(year, month, day)}
+  end
 
   # The date written figures name: the month and day that
   # `date_from_julian_date/3` counts, with the year as written.
@@ -69,23 +79,43 @@ defmodule Localize.Test.CountedMonthCalendar do
       else: {:error, :invalid_date}
   end
 
-  def date_from_julian_date(year, 3, day) when day >= 25, do: {year, 1, day - 24}
-  def date_from_julian_date(year, 3, day), do: {year - 1, 13, day}
-  def date_from_julian_date(year, month, day) when month >= 4, do: {year, month - 2, day}
-  def date_from_julian_date(year, month, day), do: {year - 1, month + 10, day}
+  def date_from_julian_date(year, 3, day) when day >= 25 do
+    {year, 1, day - 24}
+  end
 
-  def days_in_month(_year, 1), do: 7
-  def days_in_month(_year, 13), do: 24
+  def date_from_julian_date(year, 3, day) do
+    {year - 1, 13, day}
+  end
 
-  def days_in_month(year, month),
-    do: Calendar.ISO.days_in_month(named_year(year, month), cardinal_month(month))
+  def date_from_julian_date(year, month, day) when month >= 4 do
+    {year, month - 2, day}
+  end
+
+  def date_from_julian_date(year, month, day) do
+    {year - 1, month + 10, day}
+  end
+
+  def days_in_month(_year, 1) do
+    7
+  end
+
+  def days_in_month(_year, 13) do
+    24
+  end
+
+  def days_in_month(year, month) do
+    Calendar.ISO.days_in_month(named_year(year, month), cardinal_month(month))
+  end
 
   def valid_date?(year, month, day)
       when is_integer(year) and is_integer(month) and is_integer(day) and month in 1..13 and
-             day >= 1,
-      do: day <= days_in_month(year, month)
+             day >= 1 do
+    day <= days_in_month(year, month)
+  end
 
-  def valid_date?(_year, _month, _day), do: false
+  def valid_date?(_year, _month, _day) do
+    false
+  end
 
   def naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond) do
     {named_year, named_month, named_day} = named_date(year, month, day)
@@ -112,9 +142,15 @@ defmodule Localize.Test.CountedMonthCalendar do
   # The Gregorian year a counted month falls in: January, February and the
   # March that closes the year fall in the year after the one the counted
   # year is named for.
-  defp named_year(year, month) when month in @months_after_the_year_turns, do: year + 1
-  defp named_year(year, _month), do: year
+  defp named_year(year, month) when month in @months_after_the_year_turns do
+    year + 1
+  end
 
-  defp named_date(year, month, day),
-    do: {named_year(year, month), cardinal_month(month), cardinal_day(year, month, day)}
+  defp named_year(year, _month) do
+    year
+  end
+
+  defp named_date(year, month, day) do
+    {named_year(year, month), cardinal_month(month), cardinal_day(year, month, day)}
+  end
 end

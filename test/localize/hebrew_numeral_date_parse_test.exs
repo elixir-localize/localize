@@ -18,7 +18,9 @@ defmodule Localize.HebrewNumeralDateParseTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :hebrew
+    def cldr_calendar_type do
+      :hebrew
+    end
   end
 
   describe "Localize.Number.HebrewNumerals.parse/1" do

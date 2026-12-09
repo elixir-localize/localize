@@ -37,10 +37,21 @@ defmodule Localize.Utils.Helpers do
       false
 
   """
-  def empty?([]), do: true
-  def empty?(%{} = map) when map == %{}, do: true
-  def empty?(nil), do: true
-  def empty?(_), do: false
+  def empty?([]) do
+    true
+  end
+
+  def empty?(%{} = map) when map == %{} do
+    true
+  end
+
+  def empty?(nil) do
+    true
+  end
+
+  def empty?(_) do
+    false
+  end
 
   @doc """
   Converts a string to an existing atom, returning `nil` if the atom
@@ -68,7 +79,9 @@ defmodule Localize.Utils.Helpers do
     ArgumentError -> nil
   end
 
-  def existing_atom(_), do: nil
+  def existing_atom(_) do
+    nil
+  end
 
   @doc """
   Runs a function in a separate process and returns its result.
@@ -124,7 +137,9 @@ defmodule Localize.Utils.Helpers do
     Exception.normalize(:error, reason, stacktrace)
   end
 
-  defp exit_exception(reason), do: Exception.normalize(:error, reason, [])
+  defp exit_exception(reason) do
+    Exception.normalize(:error, reason, [])
+  end
 
   @doc false
   # The error for options that are not a keyword list, as `Localize.Number`

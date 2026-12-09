@@ -50,7 +50,9 @@ defmodule Localize.MinimalPairs do
   """
   @spec cardinal(Localize.locale()) ::
           {:ok, %{atom() => String.t()}} | {:error, Exception.t()}
-  def cardinal(locale), do: category(locale, :cardinal)
+  def cardinal(locale) do
+    category(locale, :cardinal)
+  end
 
   @doc """
   Returns the ordinal minimal pairs for a locale.
@@ -76,7 +78,9 @@ defmodule Localize.MinimalPairs do
   """
   @spec ordinal(Localize.locale()) ::
           {:ok, %{atom() => String.t()}} | {:error, Exception.t()}
-  def ordinal(locale), do: category(locale, :ordinal)
+  def ordinal(locale) do
+    category(locale, :ordinal)
+  end
 
   @doc """
   Returns the grammatical-case minimal pairs for a locale.
@@ -105,7 +109,9 @@ defmodule Localize.MinimalPairs do
   """
   @spec grammatical_case(Localize.locale()) ::
           {:ok, %{atom() => String.t()}} | {:error, Exception.t()}
-  def grammatical_case(locale), do: category(locale, :case)
+  def grammatical_case(locale) do
+    category(locale, :case)
+  end
 
   @doc """
   Returns the grammatical-gender minimal pairs for a locale.
@@ -131,7 +137,9 @@ defmodule Localize.MinimalPairs do
   """
   @spec grammatical_gender(Localize.locale()) ::
           {:ok, %{atom() => String.t()}} | {:error, Exception.t()}
-  def grammatical_gender(locale), do: category(locale, :gender)
+  def grammatical_gender(locale) do
+    category(locale, :gender)
+  end
 
   @doc """
   Formats a number into the minimal pair its plural category selects.
@@ -198,11 +206,13 @@ defmodule Localize.MinimalPairs do
   end
 
   def format(_number, category, options)
-      when category in [:cardinal, :ordinal] and not is_keyword_list(options),
-      do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+      when category in [:cardinal, :ordinal] and not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def format(number, category, _options) when category in [:cardinal, :ordinal],
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  def format(number, category, _options) when category in [:cardinal, :ordinal] do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
 
   def format(_number, category, _options) do
     {:error,
@@ -227,7 +237,9 @@ defmodule Localize.MinimalPairs do
 
   """
   @spec categories() :: [category(), ...]
-  def categories, do: @categories
+  def categories do
+    @categories
+  end
 
   # ── Private helpers ─────────────────────────────────────────
 
@@ -238,14 +250,21 @@ defmodule Localize.MinimalPairs do
     end
   end
 
-  defp plural_category(number, :cardinal, locale),
-    do: wrap_plural(PluralRule.Cardinal.plural_rule(number, locale))
+  defp plural_category(number, :cardinal, locale) do
+    wrap_plural(PluralRule.Cardinal.plural_rule(number, locale))
+  end
 
-  defp plural_category(number, :ordinal, locale),
-    do: wrap_plural(PluralRule.Ordinal.plural_rule(number, locale))
+  defp plural_category(number, :ordinal, locale) do
+    wrap_plural(PluralRule.Ordinal.plural_rule(number, locale))
+  end
 
-  defp wrap_plural({:error, _} = error), do: error
-  defp wrap_plural(plural) when is_atom(plural), do: {:ok, plural}
+  defp wrap_plural({:error, _} = error) do
+    error
+  end
+
+  defp wrap_plural(plural) when is_atom(plural) do
+    {:ok, plural}
+  end
 
   defp fetch_phrase(pairs, plural, category, locale) do
     case Map.fetch(pairs, plural) do

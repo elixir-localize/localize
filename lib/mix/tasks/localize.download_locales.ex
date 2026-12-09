@@ -217,7 +217,9 @@ defmodule Mix.Tasks.Localize.DownloadLocales do
     end
   end
 
-  defp confirm_all_locales(all_ids, true = _force), do: all_ids
+  defp confirm_all_locales(all_ids, true = _force) do
+    all_ids
+  end
 
   defp confirm_all_locales(all_ids, _no_force) do
     count = length(all_ids)
@@ -329,7 +331,9 @@ defmodule Mix.Tasks.Localize.DownloadLocales do
     "#{kb} KB"
   end
 
-  defp format_size(bytes), do: "#{bytes} B"
+  defp format_size(bytes) do
+    "#{bytes} B"
+  end
 
   @doc false
   # Build the "Downloading N locale(s) to <dir>" banner.

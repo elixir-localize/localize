@@ -54,8 +54,13 @@ defmodule Localize.DateTime.StringSkeletonTest do
       @moduledoc false
       use Localize.Test.StandInCalendar
 
-      def cldr_calendar_type, do: unquote(cldr_type)
-      def era_calendar_type, do: :gregorian
+      def cldr_calendar_type do
+        unquote(cldr_type)
+      end
+
+      def era_calendar_type do
+        :gregorian
+      end
     end
   end
 
@@ -65,10 +70,21 @@ defmodule Localize.DateTime.StringSkeletonTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def era_calendar_type, do: :gregorian
-    def cldr_calendar_type(year, _month, _day) when year < 2000, do: :generic
-    def cldr_calendar_type(_year, _month, _day), do: :gregorian
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def era_calendar_type do
+      :gregorian
+    end
+
+    def cldr_calendar_type(year, _month, _day) when year < 2000 do
+      :generic
+    end
+
+    def cldr_calendar_type(_year, _month, _day) do
+      :gregorian
+    end
   end
 
   @date ~D[2026-10-27]
@@ -96,7 +112,9 @@ defmodule Localize.DateTime.StringSkeletonTest do
 
   # The atom form is the oracle: the atom is made here, in the test, from
   # a skeleton the test itself lists.
-  defp as_atom(skeleton), do: String.to_atom(skeleton)
+  defp as_atom(skeleton) do
+    String.to_atom(skeleton)
+  end
 
   defp assert_same(module, function, value, skeleton, options) do
     from_text = apply(module, function, [value, [format: {:skeleton, skeleton}] ++ options])

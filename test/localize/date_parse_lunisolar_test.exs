@@ -21,26 +21,61 @@ defmodule Localize.DateParseLunisolarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
+    def cldr_calendar_type do
+      :chinese
+    end
 
-    def months_in_year(4660), do: 13
-    def months_in_year(_year), do: 12
+    def cardinal_month(month) do
+      month
+    end
 
-    def days_in_month(4660, 3), do: 29
-    def days_in_month(_year, _month), do: 30
+    def months_in_year(4660) do
+      13
+    end
 
-    def valid_date?(year, month, day),
-      do: month in 1..months_in_year(year) and day in 1..days_in_month(year, month)
+    def months_in_year(_year) do
+      12
+    end
 
-    def month_of_year(4660, 3, _day), do: {2, :leap}
-    def month_of_year(4660, month, _day) when month > 3, do: month - 1
-    def month_of_year(_year, month, _day), do: month
+    def days_in_month(4660, 3) do
+      29
+    end
 
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day), do: {year, 0}
-    def related_gregorian_year(year, _month, _day), do: year - 2637
-    def cyclic_year(year, _month, _day), do: Localize.Utils.Math.amod(year, 60)
+    def days_in_month(_year, _month) do
+      30
+    end
+
+    def valid_date?(year, month, day) do
+      month in 1..months_in_year(year) and day in 1..days_in_month(year, month)
+    end
+
+    def month_of_year(4660, 3, _day) do
+      {2, :leap}
+    end
+
+    def month_of_year(4660, month, _day) when month > 3 do
+      month - 1
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def related_gregorian_year(year, _month, _day) do
+      year - 2637
+    end
+
+    def cyclic_year(year, _month, _day) do
+      Localize.Utils.Math.amod(year, 60)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
 
@@ -63,8 +98,13 @@ defmodule Localize.DateParseLunisolarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
 
     defdelegate months_in_year(year), to: Lunisolar
     defdelegate days_in_month(year, month), to: Lunisolar
@@ -78,8 +118,13 @@ defmodule Localize.DateParseLunisolarTest do
     defdelegate naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond),
       to: Lunisolar
 
-    def calendar_year(year, month, day), do: cyclic_year(year, month, day)
-    def extended_year(year, _month, _day), do: year
+    def calendar_year(year, month, day) do
+      cyclic_year(year, month, day)
+    end
+
+    def extended_year(year, _month, _day) do
+      year
+    end
   end
 
   # The same years, displayed as years of an imperial era, as Calendrical's
@@ -89,9 +134,17 @@ defmodule Localize.DateParseLunisolarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def era_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def era_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
 
     defdelegate months_in_year(year), to: Lunisolar
     defdelegate days_in_month(year, month), to: Lunisolar
@@ -104,8 +157,13 @@ defmodule Localize.DateParseLunisolarTest do
     defdelegate naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond),
       to: Lunisolar
 
-    def year_of_era(year, _month, _day), do: {year - 4655, 236}
-    def calendar_year(year, _month, _day), do: year - 4655
+    def year_of_era(year, _month, _day) do
+      {year - 4655, 236}
+    end
+
+    def calendar_year(year, _month, _day) do
+      year - 4655
+    end
   end
 
   # The Chinese calendar's years and cycle under three of the Japanese
@@ -121,25 +179,50 @@ defmodule Localize.DateParseLunisolarTest do
     @offset 2637
     @eras [{4656, 236}, {4626, 235}, {4563, 234}]
 
-    def cldr_calendar_type, do: :chinese
-    def era_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def related_gregorian_year(year, _month, _day), do: year - @offset
-    def cyclic_year(year, _month, _day), do: Localize.Utils.Math.amod(year, 60)
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def era_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def related_gregorian_year(year, _month, _day) do
+      year - @offset
+    end
+
+    def cyclic_year(year, _month, _day) do
+      Localize.Utils.Math.amod(year, 60)
+    end
 
     def year_of_era(year, _month, _day) do
       {first, era} = Enum.find(@eras, List.last(@eras), fn {first, _era} -> year >= first end)
       {year - first + 1, era}
     end
 
-    def calendar_year(year, month, day), do: elem(year_of_era(year, month, day), 0)
+    def calendar_year(year, month, day) do
+      elem(year_of_era(year, month, day), 0)
+    end
 
-    def valid_date?(year, month, day),
-      do: year >= 4563 and Calendar.ISO.valid_date?(year - @offset, month, day)
+    def valid_date?(year, month, day) do
+      year >= 4563 and Calendar.ISO.valid_date?(year - @offset, month, day)
+    end
 
-    def days_in_month(year, month), do: Calendar.ISO.days_in_month(year - @offset, month)
-    def months_in_year(year), do: Calendar.ISO.months_in_year(year - @offset)
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(year - @offset, month)
+    end
+
+    def months_in_year(year) do
+      Calendar.ISO.months_in_year(year - @offset)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
     defdelegate day_rollover_relative_to_midnight_utc, to: Calendar.ISO
@@ -177,18 +260,41 @@ defmodule Localize.DateParseLunisolarTest do
     # The ISO day of 1 Muharram of year 1, Gregorian 0622-07-19.
     @epoch 227_380
 
-    def cldr_calendar_type, do: :islamic_civil
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day), do: {year, 0}
-    def months_in_year(_year), do: 12
+    def cldr_calendar_type do
+      :islamic_civil
+    end
 
-    def days_in_month(year, 12), do: if(Integer.mod(14 + 11 * year, 30) < 11, do: 30, else: 29)
-    def days_in_month(_year, month), do: if(rem(month, 2) == 1, do: 30, else: 29)
+    def cardinal_month(month) do
+      month
+    end
 
-    def valid_date?(year, month, day),
-      do: month in 1..12 and day in 1..days_in_month(year, month)
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def months_in_year(_year) do
+      12
+    end
+
+    def days_in_month(year, 12) do
+      if(Integer.mod(14 + 11 * year, 30) < 11, do: 30, else: 29)
+    end
+
+    def days_in_month(_year, month) do
+      if(rem(month, 2) == 1, do: 30, else: 29)
+    end
+
+    def valid_date?(year, month, day) do
+      month in 1..12 and day in 1..days_in_month(year, month)
+    end
 
     def related_gregorian_year(year, _month, _day) do
       {gregorian_year, _month, _day} = Calendar.ISO.date_from_iso_days(first_day(year))
@@ -210,7 +316,9 @@ defmodule Localize.DateParseLunisolarTest do
       {year, month, day, hour, minute, second, microsecond}
     end
 
-    defp first_day(year), do: @epoch + (year - 1) * 354 + Integer.floor_div(3 + 11 * year, 30)
+    defp first_day(year) do
+      @epoch + (year - 1) * 354 + Integer.floor_div(3 + 11 * year, 30)
+    end
 
     defp month_and_day(year, day, month) do
       days = days_in_month(year, month)
@@ -225,15 +333,37 @@ defmodule Localize.DateParseLunisolarTest do
     use Localize.Test.StandInCalendar
     @offset 543
 
-    def cldr_calendar_type, do: :buddhist
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day), do: {year, 0}
+    def cldr_calendar_type do
+      :buddhist
+    end
 
-    def valid_date?(year, month, day), do: Calendar.ISO.valid_date?(year - @offset, month, day)
-    def days_in_month(year, month), do: Calendar.ISO.days_in_month(year - @offset, month)
-    def months_in_year(year), do: Calendar.ISO.months_in_year(year - @offset)
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def valid_date?(year, month, day) do
+      Calendar.ISO.valid_date?(year - @offset, month, day)
+    end
+
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(year - @offset, month)
+    end
+
+    def months_in_year(year) do
+      Calendar.ISO.months_in_year(year - @offset)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
     defdelegate day_rollover_relative_to_midnight_utc, to: Calendar.ISO
@@ -267,25 +397,52 @@ defmodule Localize.DateParseLunisolarTest do
     # The ISO day of 1 Meskerem of year 1, Gregorian 0008-08-27.
     @epoch 3161
 
-    def cldr_calendar_type, do: :ethiopic
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day) when year >= 1, do: {year, 1}
-    def year_of_era(year, _month, _day), do: {year + 5500, 0}
+    def cldr_calendar_type do
+      :ethiopic
+    end
 
-    def months_in_year(_year), do: 13
-    def days_in_month(year, 13), do: if(Integer.mod(year, 4) == 3, do: 6, else: 5)
-    def days_in_month(_year, _month), do: 30
+    def cardinal_month(month) do
+      month
+    end
 
-    def valid_date?(year, month, day),
-      do: month in 1..13 and day in 1..days_in_month(year, month)
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) when year >= 1 do
+      {year, 1}
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year + 5500, 0}
+    end
+
+    def months_in_year(_year) do
+      13
+    end
+
+    def days_in_month(year, 13) do
+      if(Integer.mod(year, 4) == 3, do: 6, else: 5)
+    end
+
+    def days_in_month(_year, _month) do
+      30
+    end
+
+    def valid_date?(year, month, day) do
+      month in 1..13 and day in 1..days_in_month(year, month)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
     defdelegate day_rollover_relative_to_midnight_utc, to: Calendar.ISO
 
-    def naive_datetime_to_iso_days(year, month, day, _hour, _minute, _second, _microsecond),
-      do: {iso_days(year, month, day), {0, 86_400_000_000}}
+    def naive_datetime_to_iso_days(year, month, day, _hour, _minute, _second, _microsecond) do
+      {iso_days(year, month, day), {0, 86_400_000_000}}
+    end
 
     def naive_datetime_from_iso_days({days, _fraction}) do
       year = Integer.floor_div(4 * (days - @epoch) + 1463, 1461)
@@ -307,16 +464,31 @@ defmodule Localize.DateParseLunisolarTest do
     use Localize.Test.StandInCalendar
     @offset -644
 
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
-    def era_calendar_type, do: :japanese
-    def month_of_year(_year, month, _day), do: month
-    def related_gregorian_year(year, _month, _day), do: year - @offset
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def era_calendar_type do
+      :japanese
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def related_gregorian_year(year, _month, _day) do
+      year - @offset
+    end
 
     # The era depends on the day, so a date without its month or day is not
     # this calendar's to answer, as Calendrical's Japanese calendar says of one.
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     # Reiwa began on 2019-05-01 and Heisei on 1989-01-08.
     def year_of_era(year, month, day) do
@@ -331,9 +503,17 @@ defmodule Localize.DateParseLunisolarTest do
       with {year_of_era, _era} <- year_of_era(year, month, day), do: year_of_era
     end
 
-    def valid_date?(year, month, day), do: Calendar.ISO.valid_date?(year - @offset, month, day)
-    def days_in_month(year, month), do: Calendar.ISO.days_in_month(year - @offset, month)
-    def months_in_year(year), do: Calendar.ISO.months_in_year(year - @offset)
+    def valid_date?(year, month, day) do
+      Calendar.ISO.valid_date?(year - @offset, month, day)
+    end
+
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(year - @offset, month)
+    end
+
+    def months_in_year(year) do
+      Calendar.ISO.months_in_year(year - @offset)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
     defdelegate day_rollover_relative_to_midnight_utc, to: Calendar.ISO
@@ -365,15 +545,27 @@ defmodule Localize.DateParseLunisolarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def era_calendar_type, do: :japanese
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def era_calendar_type do
+      :japanese
+    end
 
     # The era depends on the day, so a date without its month or day is not
     # this calendar's to answer, as Calendrical's Japanese calendar says of one.
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     # Reiwa began on 2019-05-01 and Heisei on 1989-01-08.
     def year_of_era(year, month, day) do
@@ -404,18 +596,41 @@ defmodule Localize.DateParseLunisolarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :persian
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :persian
+    end
 
-    def valid_date?(year, month, day),
-      do: year >= 1000 and month in 1..12 and day in 1..days_in_month(year, month)
+    def cardinal_month(month) do
+      month
+    end
 
-    def calendar_year(year, _month, _day) when year >= 1000, do: year
-    def year_of_era(year, _month, _day) when year >= 1000, do: {year, 0}
-    def months_in_year(year) when year >= 1000, do: 12
-    def days_in_month(year, month) when year >= 1000 and month <= 6, do: 31
-    def days_in_month(year, _month) when year >= 1000, do: 30
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def valid_date?(year, month, day) do
+      year >= 1000 and month in 1..12 and day in 1..days_in_month(year, month)
+    end
+
+    def calendar_year(year, _month, _day) when year >= 1000 do
+      year
+    end
+
+    def year_of_era(year, _month, _day) when year >= 1000 do
+      {year, 0}
+    end
+
+    def months_in_year(year) when year >= 1000 do
+      12
+    end
+
+    def days_in_month(year, month) when year >= 1000 and month <= 6 do
+      31
+    end
+
+    def days_in_month(year, _month) when year >= 1000 do
+      30
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
@@ -430,7 +645,9 @@ defmodule Localize.DateParseLunisolarTest do
     Localize.Date.parse(text, options)
   end
 
-  defp date(year, month, day), do: Date.new!(year, month, day, Lunisolar)
+  defp date(year, month, day) do
+    Date.new!(year, month, day, Lunisolar)
+  end
 
   describe "ICU4C's lunisolar dates" do
     test "a leap month in its numeric and named forms" do
@@ -520,7 +737,9 @@ defmodule Localize.DateParseLunisolarTest do
   # "y. M. d." "40. 윤2. 29."), and their number with `u`. The calendar
   # answers the place, its `cyclic_year/3`, as it does for `U`.
   describe "the year of a calendar of cyclic years" do
-    defp cyclic(year, month, day), do: Date.new!(year, month, day, CyclicLunisolar)
+    defp cyclic(year, month, day) do
+      Date.new!(year, month, day, CyclicLunisolar)
+    end
 
     defp parse_cyclic(text, locale, options \\ []) do
       reference = %{calendar: CyclicLunisolar, year: 4662, month: 6, day: 1}
@@ -1409,7 +1628,9 @@ defmodule Localize.DateParseLunisolarTest do
   # reference date's, which is the year 1121 for 1699 read in 2026, a year
   # that began in 1709, and no date.
   describe "a related year in a calendar out of step with the Gregorian" do
-    defp islamic(year, month, day), do: Date.new!(year, month, day, TabularIslamic)
+    defp islamic(year, month, day) do
+      Date.new!(year, month, day, TabularIslamic)
+    end
 
     test "the stand-in is the tabular Islamic calendar" do
       assert Date.convert(~D[1700-06-16], TabularIslamic) == {:ok, islamic(1111, 12, 28)}

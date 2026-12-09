@@ -46,8 +46,13 @@ defmodule Localize.TimeParseIso8601Test do
     |> Map.drop(unwritten)
   end
 
-  defp fraction(%Time{microsecond: {_microseconds, 0}}), do: %{}
-  defp fraction(%Time{microsecond: microsecond}), do: %{microsecond: microsecond}
+  defp fraction(%Time{microsecond: {_microseconds, 0}}) do
+    %{}
+  end
+
+  defp fraction(%Time{microsecond: microsecond}) do
+    %{microsecond: microsecond}
+  end
 
   describe "a time after the designator T" do
     test "is read in every form ISO 8601 writes one" do

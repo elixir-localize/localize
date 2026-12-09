@@ -70,13 +70,17 @@ defmodule Localize.Message.Formatter.ANSI do
     end
   end
 
-  def render(_tokens, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def render(_tokens, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def render(tokens, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(tokens, "a list of highlighter tokens")}
+  def render(tokens, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(tokens, "a list of highlighter tokens")}
+  end
 
-  defp colorize(text, []), do: text
+  defp colorize(text, []) do
+    text
+  end
 
   # `IO.ANSI.format/2` with `emit? = true` forces the escape
   # sequences to be rendered even when STDOUT isn't a TTY.
@@ -98,16 +102,25 @@ defmodule Localize.Message.Formatter.ANSI do
     end
   end
 
-  defp palette(palette), do: {:error, invalid_palette(palette)}
+  defp palette(palette) do
+    {:error, invalid_palette(palette)}
+  end
 
-  defp ansi_codes?({_class, codes}) when is_list(codes), do: Enum.all?(codes, &ansi_code?/1)
-  defp ansi_codes?(_entry), do: false
+  defp ansi_codes?({_class, codes}) when is_list(codes) do
+    Enum.all?(codes, &ansi_code?/1)
+  end
+
+  defp ansi_codes?(_entry) do
+    false
+  end
 
   defp ansi_code?(code) when is_atom(code) do
     Code.ensure_loaded?(IO.ANSI) and function_exported?(IO.ANSI, code, 0)
   end
 
-  defp ansi_code?(_code), do: false
+  defp ansi_code?(_code) do
+    false
+  end
 
   defp invalid_palette(value) do
     Localize.Utils.Helpers.invalid_value(

@@ -148,18 +148,24 @@ defmodule Localize.Message do
     end
   end
 
-  def format(message, bindings, options), do: invalid_arguments(message, bindings, options)
+  def format(message, bindings, options) do
+    invalid_arguments(message, bindings, options)
+  end
 
   # Arguments of the wrong type, reporting options first as `Localize.Number`
   # does.
-  defp invalid_arguments(_message, _bindings, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp invalid_arguments(_message, _bindings, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp invalid_arguments(message, _bindings, _options)
-       when not is_binary(message) and not is_struct(message, Parsed),
-       do: {:error, Localize.Utils.Helpers.invalid_value(message, "an MF2 message string")}
+       when not is_binary(message) and not is_struct(message, Parsed) do
+    {:error, Localize.Utils.Helpers.invalid_value(message, "an MF2 message string")}
+  end
 
-  defp invalid_arguments(_message, bindings, _options), do: invalid_bindings(bindings)
+  defp invalid_arguments(_message, bindings, _options) do
+    invalid_bindings(bindings)
+  end
 
   # `is_bindings/1` reads only a list's head, so an improper list such as
   # `[{:a, 1} | :b]` passes it but cannot be walked.
@@ -167,7 +173,9 @@ defmodule Localize.Message do
     if List.improper?(bindings), do: invalid_bindings(bindings), else: :ok
   end
 
-  defp validate_bindings(_bindings), do: :ok
+  defp validate_bindings(_bindings) do
+    :ok
+  end
 
   defp validate_output(options) do
     case Keyword.get(options, :output, :plain) do
@@ -405,17 +413,29 @@ defmodule Localize.Message do
     collect_function_variables(function, variables, locals)
   end
 
-  defp collect_variables({:text, _}, variables, locals), do: {variables, locals}
-  defp collect_variables({:markup, _, _, _}, variables, locals), do: {variables, locals}
-  defp collect_variables(_, variables, locals), do: {variables, locals}
+  defp collect_variables({:text, _}, variables, locals) do
+    {variables, locals}
+  end
+
+  defp collect_variables({:markup, _, _, _}, variables, locals) do
+    {variables, locals}
+  end
+
+  defp collect_variables(_, variables, locals) do
+    {variables, locals}
+  end
 
   defp collect_operand_variables({:variable, name}, variables) do
     MapSet.put(variables, name)
   end
 
-  defp collect_operand_variables(_, variables), do: variables
+  defp collect_operand_variables(_, variables) do
+    variables
+  end
 
-  defp collect_function_variables(nil, variables, locals), do: {variables, locals}
+  defp collect_function_variables(nil, variables, locals) do
+    {variables, locals}
+  end
 
   defp collect_function_variables({:function, _name, func_options}, variables, locals) do
     Enum.reduce(func_options, {variables, locals}, fn
@@ -451,8 +471,13 @@ defmodule Localize.Message do
     for {name, value} <- bindings, into: %{}, do: {binding_name(name), value}
   end
 
-  defp binding_name(name) when is_atom(name), do: Atom.to_string(name)
-  defp binding_name(name), do: name
+  defp binding_name(name) when is_atom(name) do
+    Atom.to_string(name)
+  end
+
+  defp binding_name(name) do
+    name
+  end
 
   @doc """
   Parses and validates an MF2 message once, so it can be formatted many times.
@@ -496,7 +521,9 @@ defmodule Localize.Message do
     end
   end
 
-  def parse(message, options), do: invalid_arguments(message, %{}, options)
+  def parse(message, options) do
+    invalid_arguments(message, %{}, options)
+  end
 
   @doc """
   Formats a message and returns the result or raises on error.
@@ -610,8 +637,9 @@ defmodule Localize.Message do
     end
   end
 
-  def format_to_iolist(message, bindings, options),
-    do: invalid_arguments(message, bindings, options)
+  def format_to_iolist(message, bindings, options) do
+    invalid_arguments(message, bindings, options)
+  end
 
   @doc """
   Formats a message into a list of text and markup nodes preserving
@@ -695,8 +723,9 @@ defmodule Localize.Message do
     end
   end
 
-  def format_to_safe_list(message, bindings, options),
-    do: invalid_arguments(message, bindings, options)
+  def format_to_safe_list(message, bindings, options) do
+    invalid_arguments(message, bindings, options)
+  end
 
   defp format_structured(message, parsed, bindings, options) do
     case Interpreter.format_structured(parsed, bindings, options) do
@@ -879,7 +908,9 @@ defmodule Localize.Message do
     end
   end
 
-  def canonical_message(message, options), do: invalid_arguments(message, %{}, options)
+  def canonical_message(message, options) do
+    invalid_arguments(message, %{}, options)
+  end
 
   @doc """
   Formats a message into a canonical form or raises if the message
@@ -956,7 +987,9 @@ defmodule Localize.Message do
     end
   end
 
-  def to_tokens(message, options), do: invalid_arguments(message, %{}, options)
+  def to_tokens(message, options) do
+    invalid_arguments(message, %{}, options)
+  end
 
   @doc """
   Parses an MF2 message and returns it formatted as HTML with
@@ -1088,11 +1121,13 @@ defmodule Localize.Message do
   end
 
   def jaro_distance(message1, _message2, options)
-      when not is_binary(message1) or not is_keyword_list(options),
-      do: invalid_arguments(message1, %{}, options)
+      when not is_binary(message1) or not is_keyword_list(options) do
+    invalid_arguments(message1, %{}, options)
+  end
 
-  def jaro_distance(_message1, message2, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(message2, "an MF2 message string")}
+  def jaro_distance(_message1, message2, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(message2, "an MF2 message string")}
+  end
 
   @doc """
   Returns the Jaro distance between two messages or raises.

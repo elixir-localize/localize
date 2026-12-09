@@ -64,9 +64,13 @@ defmodule Localize.Validity.U do
               end)
 
   @doc false
-  def fields, do: Fields.fields()
+  def fields do
+    Fields.fields()
+  end
 
-  def field_mapping, do: Fields.field_mapping()
+  def field_mapping do
+    Fields.field_mapping()
+  end
 
   @doc """
   Decodes and validates that a given value is valid

@@ -49,8 +49,9 @@ defmodule Localize.DateRangeParseError do
         }
 
   @impl Localize.Exception
-  def reason_atoms,
-    do: [:no_separator, :inverted, :from_parse_failed, :to_parse_failed]
+  def reason_atoms do
+    [:no_separator, :inverted, :from_parse_failed, :to_parse_failed]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do

@@ -24,11 +24,17 @@ defmodule Localize.Validity.T.Fields do
   @inverse_field_mapping Map.new(@field_mapping, fn {k, v} -> {v, k} end)
 
   @doc false
-  def fields, do: @fields
+  def fields do
+    @fields
+  end
 
   @doc false
-  def field_mapping, do: @field_mapping
+  def field_mapping do
+    @field_mapping
+  end
 
   @doc false
-  def inverse_field_mapping, do: @inverse_field_mapping
+  def inverse_field_mapping do
+    @inverse_field_mapping
+  end
 end

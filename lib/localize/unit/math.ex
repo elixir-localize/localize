@@ -55,7 +55,9 @@ defmodule Localize.Unit.Math do
     {:error, Localize.UnitNoValueError.exception(operation: :negate)}
   end
 
-  def negate(unit), do: {:error, Localize.Utils.Helpers.invalid_value(unit, "a Localize.Unit")}
+  def negate(unit) do
+    {:error, Localize.Utils.Helpers.invalid_value(unit, "a Localize.Unit")}
+  end
 
   @doc """
   Adds two convertible units together.
@@ -103,10 +105,17 @@ defmodule Localize.Unit.Math do
     {:error, Localize.UnitNoValueError.exception(operation: :add)}
   end
 
-  def add(%Unit{}, unit_2), do: {:error, invalid_unit(unit_2)}
-  def add(unit_1, _unit_2), do: {:error, invalid_unit(unit_1)}
+  def add(%Unit{}, unit_2) do
+    {:error, invalid_unit(unit_2)}
+  end
 
-  defp invalid_unit(value), do: Localize.Utils.Helpers.invalid_value(value, "a Localize.Unit")
+  def add(unit_1, _unit_2) do
+    {:error, invalid_unit(unit_1)}
+  end
+
+  defp invalid_unit(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a Localize.Unit")
+  end
 
   @doc """
   Subtracts `unit_2` from `unit_1`.
@@ -154,8 +163,13 @@ defmodule Localize.Unit.Math do
     {:error, Localize.UnitNoValueError.exception(operation: :subtract)}
   end
 
-  def sub(%Unit{}, unit_2), do: {:error, invalid_unit(unit_2)}
-  def sub(unit_1, _unit_2), do: {:error, invalid_unit(unit_1)}
+  def sub(%Unit{}, unit_2) do
+    {:error, invalid_unit(unit_2)}
+  end
+
+  def sub(unit_1, _unit_2) do
+    {:error, invalid_unit(unit_1)}
+  end
 
   @doc """
   Inverts a unit.
@@ -205,10 +219,13 @@ defmodule Localize.Unit.Math do
     {:error, Localize.UnitNoValueError.exception(operation: :invert)}
   end
 
-  def invert(%Unit{} = unit),
-    do: {:error, Localize.Utils.Helpers.invalid_value(unit, "a unit that is not a mixed unit")}
+  def invert(%Unit{} = unit) do
+    {:error, Localize.Utils.Helpers.invalid_value(unit, "a unit that is not a mixed unit")}
+  end
 
-  def invert(unit), do: {:error, invalid_unit(unit)}
+  def invert(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Multiplies a unit by a scalar number or another unit.
@@ -283,30 +300,48 @@ defmodule Localize.Unit.Math do
     end
   end
 
-  def mult(%Unit{value: nil}, _multiplier),
-    do: {:error, Localize.UnitNoValueError.exception(operation: :multiply)}
+  def mult(%Unit{value: nil}, _multiplier) do
+    {:error, Localize.UnitNoValueError.exception(operation: :multiply)}
+  end
 
-  def mult(%Unit{}, %Unit{value: nil}),
-    do: {:error, Localize.UnitNoValueError.exception(operation: :multiply)}
+  def mult(%Unit{}, %Unit{value: nil}) do
+    {:error, Localize.UnitNoValueError.exception(operation: :multiply)}
+  end
 
-  def mult(%Unit{} = unit, %Unit{}), do: {:error, mixed_unit_error(unit)}
+  def mult(%Unit{} = unit, %Unit{}) do
+    {:error, mixed_unit_error(unit)}
+  end
 
-  def mult(%Unit{}, multiplier), do: {:error, invalid_operand(multiplier)}
+  def mult(%Unit{}, multiplier) do
+    {:error, invalid_operand(multiplier)}
+  end
 
-  def mult(unit, _multiplier), do: {:error, invalid_unit(unit)}
+  def mult(unit, _multiplier) do
+    {:error, invalid_unit(unit)}
+  end
 
   # A unit aligned to another for multiplication or division must have
   # numerator and denominator lists; a mixed unit that did not convert has
   # neither.
-  defp single_dimension_list({:ok, %Unit{parsed: {:unit, _keyword}}} = aligned), do: aligned
-  defp single_dimension_list({:ok, %Unit{} = unit}), do: {:error, mixed_unit_error(unit)}
-  defp single_dimension_list(error), do: error
+  defp single_dimension_list({:ok, %Unit{parsed: {:unit, _keyword}}} = aligned) do
+    aligned
+  end
 
-  defp mixed_unit_error(unit),
-    do: Localize.Utils.Helpers.invalid_value(unit, "a unit that is not a mixed unit")
+  defp single_dimension_list({:ok, %Unit{} = unit}) do
+    {:error, mixed_unit_error(unit)}
+  end
 
-  defp invalid_operand(value),
-    do: Localize.Utils.Helpers.invalid_value(value, "a number, a Decimal or a Localize.Unit")
+  defp single_dimension_list(error) do
+    error
+  end
+
+  defp mixed_unit_error(unit) do
+    Localize.Utils.Helpers.invalid_value(unit, "a unit that is not a mixed unit")
+  end
+
+  defp invalid_operand(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a number, a Decimal or a Localize.Unit")
+  end
 
   @doc """
   Divides a unit by a scalar number or another unit.
@@ -381,17 +416,25 @@ defmodule Localize.Unit.Math do
     end
   end
 
-  def div(%Unit{value: nil}, _divisor),
-    do: {:error, Localize.UnitNoValueError.exception(operation: :divide)}
+  def div(%Unit{value: nil}, _divisor) do
+    {:error, Localize.UnitNoValueError.exception(operation: :divide)}
+  end
 
-  def div(%Unit{}, %Unit{value: nil}),
-    do: {:error, Localize.UnitNoValueError.exception(operation: :divide)}
+  def div(%Unit{}, %Unit{value: nil}) do
+    {:error, Localize.UnitNoValueError.exception(operation: :divide)}
+  end
 
-  def div(%Unit{} = unit, %Unit{}), do: {:error, mixed_unit_error(unit)}
+  def div(%Unit{} = unit, %Unit{}) do
+    {:error, mixed_unit_error(unit)}
+  end
 
-  def div(%Unit{}, divisor), do: {:error, invalid_operand(divisor)}
+  def div(%Unit{}, divisor) do
+    {:error, invalid_operand(divisor)}
+  end
 
-  def div(unit, _divisor), do: {:error, invalid_unit(unit)}
+  def div(unit, _divisor) do
+    {:error, invalid_unit(unit)}
+  end
 
   # Build the result of a compound unit operation. When all dimensions
   # cancel (dimensionless), returns the bare scalar value. Otherwise
@@ -453,7 +496,9 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("abs")}
   end
 
-  def abs(unit), do: {:error, invalid_unit(unit)}
+  def abs(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Rounds the value of a unit to the nearest integer or to the
@@ -503,8 +548,9 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("round")}
   end
 
-  def round(%Unit{}, places, _mode) when not is_integer(places),
-    do: {:error, Localize.Utils.Helpers.invalid_value(places, "an integer number of places")}
+  def round(%Unit{}, places, _mode) when not is_integer(places) do
+    {:error, Localize.Utils.Helpers.invalid_value(places, "an integer number of places")}
+  end
 
   def round(%Unit{}, _places, mode) do
     {:error,
@@ -515,7 +561,9 @@ defmodule Localize.Unit.Math do
      )}
   end
 
-  def round(unit, _places, _mode), do: {:error, invalid_unit(unit)}
+  def round(unit, _places, _mode) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Rounds the value of a unit up to the nearest integer.
@@ -546,7 +594,9 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("ceil")}
   end
 
-  def ceil(unit), do: {:error, invalid_unit(unit)}
+  def ceil(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Rounds the value of a unit down to the nearest integer.
@@ -577,7 +627,9 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("floor")}
   end
 
-  def floor(unit), do: {:error, invalid_unit(unit)}
+  def floor(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Truncates the value of a unit toward zero.
@@ -613,7 +665,9 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("trunc")}
   end
 
-  def trunc(unit), do: {:error, invalid_unit(unit)}
+  def trunc(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   # ── Root functions ─────────────────────────────────────────────────
   #
@@ -660,9 +714,13 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("sqrt")}
   end
 
-  def sqrt(%Unit{} = unit), do: {:error, mixed_unit_error(unit)}
+  def sqrt(%Unit{} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
 
-  def sqrt(unit), do: {:error, invalid_unit(unit)}
+  def sqrt(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Computes the cube root of a unit.
@@ -701,9 +759,13 @@ defmodule Localize.Unit.Math do
     {:error, no_value_error("cbrt")}
   end
 
-  def cbrt(%Unit{} = unit), do: {:error, mixed_unit_error(unit)}
+  def cbrt(%Unit{} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
 
-  def cbrt(unit), do: {:error, invalid_unit(unit)}
+  def cbrt(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   # ── Dimensionless functions ────────────────────────────────────────
   #
@@ -739,7 +801,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec sin(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def sin(unit), do: apply_dimensionless(:sin, unit)
+  def sin(unit) do
+    apply_dimensionless(:sin, unit)
+  end
 
   @doc """
   Computes the cosine of a dimensionless unit value.
@@ -766,7 +830,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec cos(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def cos(unit), do: apply_dimensionless(:cos, unit)
+  def cos(unit) do
+    apply_dimensionless(:cos, unit)
+  end
 
   @doc """
   Computes the tangent of a dimensionless unit value.
@@ -789,7 +855,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec tan(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def tan(unit), do: apply_dimensionless(:tan, unit)
+  def tan(unit) do
+    apply_dimensionless(:tan, unit)
+  end
 
   @doc """
   Computes the arc sine of a dimensionless unit value.
@@ -812,7 +880,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec asin(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def asin(unit), do: apply_dimensionless(:asin, unit)
+  def asin(unit) do
+    apply_dimensionless(:asin, unit)
+  end
 
   @doc """
   Computes the arc cosine of a dimensionless unit value.
@@ -835,7 +905,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec acos(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def acos(unit), do: apply_dimensionless(:acos, unit)
+  def acos(unit) do
+    apply_dimensionless(:acos, unit)
+  end
 
   @doc """
   Computes the arc tangent of a dimensionless unit value.
@@ -858,7 +930,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec atan(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def atan(unit), do: apply_dimensionless(:atan, unit)
+  def atan(unit) do
+    apply_dimensionless(:atan, unit)
+  end
 
   @doc """
   Computes the hyperbolic sine of a dimensionless unit value.
@@ -881,7 +955,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec sinh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def sinh(unit), do: apply_dimensionless(:sinh, unit)
+  def sinh(unit) do
+    apply_dimensionless(:sinh, unit)
+  end
 
   @doc """
   Computes the hyperbolic cosine of a dimensionless unit value.
@@ -904,7 +980,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec cosh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def cosh(unit), do: apply_dimensionless(:cosh, unit)
+  def cosh(unit) do
+    apply_dimensionless(:cosh, unit)
+  end
 
   @doc """
   Computes the hyperbolic tangent of a dimensionless unit value.
@@ -927,7 +1005,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec tanh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def tanh(unit), do: apply_dimensionless(:tanh, unit)
+  def tanh(unit) do
+    apply_dimensionless(:tanh, unit)
+  end
 
   @doc """
   Computes the inverse hyperbolic sine of a dimensionless unit value.
@@ -950,7 +1030,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec asinh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def asinh(unit), do: apply_dimensionless(:asinh, unit)
+  def asinh(unit) do
+    apply_dimensionless(:asinh, unit)
+  end
 
   @doc """
   Computes the inverse hyperbolic cosine of a dimensionless unit value.
@@ -973,7 +1055,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec acosh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def acosh(unit), do: apply_dimensionless(:acosh, unit)
+  def acosh(unit) do
+    apply_dimensionless(:acosh, unit)
+  end
 
   @doc """
   Computes the inverse hyperbolic tangent of a dimensionless unit value.
@@ -996,7 +1080,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec atanh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def atanh(unit), do: apply_dimensionless(:atanh, unit)
+  def atanh(unit) do
+    apply_dimensionless(:atanh, unit)
+  end
 
   @doc """
   Computes e^x for a dimensionless unit value.
@@ -1019,7 +1105,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec exp(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def exp(unit), do: apply_dimensionless(:exp, unit)
+  def exp(unit) do
+    apply_dimensionless(:exp, unit)
+  end
 
   @doc """
   Computes the natural logarithm of a dimensionless unit value.
@@ -1046,7 +1134,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec ln(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def ln(unit), do: apply_dimensionless(:ln, unit)
+  def ln(unit) do
+    apply_dimensionless(:ln, unit)
+  end
 
   @doc """
   Computes the base-10 logarithm of a dimensionless unit value.
@@ -1069,7 +1159,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec log(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def log(unit), do: apply_dimensionless(:log, unit)
+  def log(unit) do
+    apply_dimensionless(:log, unit)
+  end
 
   @doc """
   Computes the base-2 logarithm of a dimensionless unit value.
@@ -1092,7 +1184,9 @@ defmodule Localize.Unit.Math do
 
   """
   @spec log2(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def log2(unit), do: apply_dimensionless(:log2, unit)
+  def log2(unit) do
+    apply_dimensionless(:log2, unit)
+  end
 
   # ── apply_dimensionless/2 ──
 
@@ -1170,22 +1264,69 @@ defmodule Localize.Unit.Math do
     end
   end
 
-  defp math_fn(:sin, x), do: :math.sin(x)
-  defp math_fn(:cos, x), do: :math.cos(x)
-  defp math_fn(:tan, x), do: :math.tan(x)
-  defp math_fn(:asin, x), do: :math.asin(x)
-  defp math_fn(:acos, x), do: :math.acos(x)
-  defp math_fn(:atan, x), do: :math.atan(x)
-  defp math_fn(:exp, x), do: :math.exp(x)
-  defp math_fn(:sinh, x), do: :math.sinh(x)
-  defp math_fn(:cosh, x), do: :math.cosh(x)
-  defp math_fn(:tanh, x), do: :math.tanh(x)
-  defp math_fn(:asinh, x), do: :math.asinh(x)
-  defp math_fn(:acosh, x), do: :math.acosh(x)
-  defp math_fn(:atanh, x), do: :math.atanh(x)
-  defp math_fn(:ln, x), do: :math.log(x)
-  defp math_fn(:log, x), do: :math.log10(x)
-  defp math_fn(:log2, x), do: :math.log2(x)
+  defp math_fn(:sin, x) do
+    :math.sin(x)
+  end
+
+  defp math_fn(:cos, x) do
+    :math.cos(x)
+  end
+
+  defp math_fn(:tan, x) do
+    :math.tan(x)
+  end
+
+  defp math_fn(:asin, x) do
+    :math.asin(x)
+  end
+
+  defp math_fn(:acos, x) do
+    :math.acos(x)
+  end
+
+  defp math_fn(:atan, x) do
+    :math.atan(x)
+  end
+
+  defp math_fn(:exp, x) do
+    :math.exp(x)
+  end
+
+  defp math_fn(:sinh, x) do
+    :math.sinh(x)
+  end
+
+  defp math_fn(:cosh, x) do
+    :math.cosh(x)
+  end
+
+  defp math_fn(:tanh, x) do
+    :math.tanh(x)
+  end
+
+  defp math_fn(:asinh, x) do
+    :math.asinh(x)
+  end
+
+  defp math_fn(:acosh, x) do
+    :math.acosh(x)
+  end
+
+  defp math_fn(:atanh, x) do
+    :math.atanh(x)
+  end
+
+  defp math_fn(:ln, x) do
+    :math.log(x)
+  end
+
+  defp math_fn(:log, x) do
+    :math.log10(x)
+  end
+
+  defp math_fn(:log2, x) do
+    :math.log2(x)
+  end
 
   # The number a function is applied to: an angle's measure in radians and
   # a ratio's plain value, whatever unit either is written in. A unit whose
@@ -1210,20 +1351,33 @@ defmodule Localize.Unit.Math do
   # All arithmetic helpers handle Decimal transparently: if either operand
   # is a Decimal the result is a Decimal, otherwise plain number arithmetic.
 
-  defp negate_value(%Decimal{} = value), do: Decimal.negate(value)
-  defp negate_value(value), do: -value
+  defp negate_value(%Decimal{} = value) do
+    Decimal.negate(value)
+  end
 
-  defp abs_value(%Decimal{} = value), do: Decimal.abs(value)
-  defp abs_value(value), do: Kernel.abs(value)
+  defp negate_value(value) do
+    -value
+  end
+
+  defp abs_value(%Decimal{} = value) do
+    Decimal.abs(value)
+  end
+
+  defp abs_value(value) do
+    Kernel.abs(value)
+  end
 
   # Decimal supports every rounding mode natively. Floats are routed
   # through Decimal so we get consistent semantics for `:half_even`,
   # `:ceiling`, `:floor`, and `:down` — Erlang/Elixir's built-in float
   # round only handles `:half_up`.
-  defp round_value(%Decimal{} = value, places, mode),
-    do: Localize.Utils.Decimal.round(value, places, mode)
+  defp round_value(%Decimal{} = value, places, mode) do
+    Localize.Utils.Decimal.round(value, places, mode)
+  end
 
-  defp round_value(value, _places, _mode) when is_integer(value), do: value
+  defp round_value(value, _places, _mode) when is_integer(value) do
+    value
+  end
 
   defp round_value(value, places, mode) when is_float(value) do
     value
@@ -1237,37 +1391,63 @@ defmodule Localize.Unit.Math do
     value
   end
 
-  defp ceil_value(%Decimal{} = value),
-    do: Localize.Utils.Decimal.round(value, 0, :ceiling) |> Decimal.to_integer()
+  defp ceil_value(%Decimal{} = value) do
+    Localize.Utils.Decimal.round(value, 0, :ceiling) |> Decimal.to_integer()
+  end
 
-  defp ceil_value(value) when is_float(value), do: Kernel.ceil(value)
-  defp ceil_value(value) when is_integer(value), do: value
+  defp ceil_value(value) when is_float(value) do
+    Kernel.ceil(value)
+  end
+
+  defp ceil_value(value) when is_integer(value) do
+    value
+  end
 
   # NaN and ±Infinity have no integer part; the value is kept as it is.
   defp floor_value(%Decimal{coef: coef} = value) when coef in [:NaN, :inf] do
     value
   end
 
-  defp floor_value(%Decimal{} = value),
-    do: Localize.Utils.Decimal.round(value, 0, :floor) |> Decimal.to_integer()
+  defp floor_value(%Decimal{} = value) do
+    Localize.Utils.Decimal.round(value, 0, :floor) |> Decimal.to_integer()
+  end
 
-  defp floor_value(value) when is_float(value), do: Kernel.floor(value)
-  defp floor_value(value) when is_integer(value), do: value
+  defp floor_value(value) when is_float(value) do
+    Kernel.floor(value)
+  end
+
+  defp floor_value(value) when is_integer(value) do
+    value
+  end
 
   # NaN and ±Infinity have no integer part; the value is kept as it is.
   defp trunc_value(%Decimal{coef: coef} = value) when coef in [:NaN, :inf] do
     value
   end
 
-  defp trunc_value(%Decimal{} = value),
-    do: Localize.Utils.Decimal.round(value, 0, :down) |> Decimal.to_integer()
+  defp trunc_value(%Decimal{} = value) do
+    Localize.Utils.Decimal.round(value, 0, :down) |> Decimal.to_integer()
+  end
 
-  defp trunc_value(value) when is_float(value), do: Kernel.trunc(value)
-  defp trunc_value(value) when is_integer(value), do: value
+  defp trunc_value(value) when is_float(value) do
+    Kernel.trunc(value)
+  end
 
-  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
-  defp to_float(value) when is_integer(value), do: value / 1
-  defp to_float(value) when is_float(value), do: value
+  defp trunc_value(value) when is_integer(value) do
+    value
+  end
+
+  defp to_float(%Decimal{} = d) do
+    Localize.Utils.Decimal.to_float(d)
+  end
+
+  defp to_float(value) when is_integer(value) do
+    value / 1
+  end
+
+  defp to_float(value) when is_float(value) do
+    value
+  end
 
   # ── Root helpers ───────────────────────────────────────────────────
 
@@ -1300,15 +1480,37 @@ defmodule Localize.Unit.Math do
     end)
   end
 
-  defp power_to_integer(nil), do: 1
-  defp power_to_integer(:square), do: 2
-  defp power_to_integer(:cubic), do: 3
-  defp power_to_integer({:pow, n}), do: n
+  defp power_to_integer(nil) do
+    1
+  end
 
-  defp integer_to_power(1), do: nil
-  defp integer_to_power(2), do: :square
-  defp integer_to_power(3), do: :cubic
-  defp integer_to_power(n), do: {:pow, n}
+  defp power_to_integer(:square) do
+    2
+  end
+
+  defp power_to_integer(:cubic) do
+    3
+  end
+
+  defp power_to_integer({:pow, n}) do
+    n
+  end
+
+  defp integer_to_power(1) do
+    nil
+  end
+
+  defp integer_to_power(2) do
+    :square
+  end
+
+  defp integer_to_power(3) do
+    :cubic
+  end
+
+  defp integer_to_power(n) do
+    {:pow, n}
+  end
 
   defp no_value_error(operation) do
     Localize.UnitNoValueError.exception(operation: operation)

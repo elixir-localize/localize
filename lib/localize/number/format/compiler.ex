@@ -69,13 +69,33 @@ defmodule Localize.Number.Format.Compiler do
   # ── Placeholder symbols ──────────────────────────────────────
 
   @doc false
-  def placeholder(:decimal), do: "."
-  def placeholder(:group), do: ","
-  def placeholder(:exponent), do: "E"
-  def placeholder(:plus), do: "+"
-  def placeholder(:minus), do: "-"
-  def placeholder(:currency), do: "¤"
-  def placeholder(:exponent_sign), do: "+"
+  def placeholder(:decimal) do
+    "."
+  end
+
+  def placeholder(:group) do
+    ","
+  end
+
+  def placeholder(:exponent) do
+    "E"
+  end
+
+  def placeholder(:plus) do
+    "+"
+  end
+
+  def placeholder(:minus) do
+    "-"
+  end
+
+  def placeholder(:currency) do
+    "¤"
+  end
+
+  def placeholder(:exponent_sign) do
+    "+"
+  end
 
   # ── Tokenize and parse ──────────────────────────────────────
 
@@ -108,8 +128,9 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  def tokenize(definition),
-    do: {:error, Localize.Utils.Helpers.invalid_value(definition, "a number format string"), 1}
+  def tokenize(definition) do
+    {:error, Localize.Utils.Helpers.invalid_value(definition, "a number format string"), 1}
+  end
 
   @doc """
   Parses a number format definition into a keyword list of
@@ -200,8 +221,9 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  def compile(definition),
-    do: {:error, invalid_value(definition, "a format string")}
+  def compile(definition) do
+    {:error, invalid_value(definition, "a format string")}
+  end
 
   # The parser reports a position and a token list, which reads as a message
   # naming the compiler.
@@ -265,8 +287,9 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  def format_to_metadata(format),
-    do: {:error, invalid_value(format, "a format string or parsed format")}
+  def format_to_metadata(format) do
+    {:error, invalid_value(format, "a format string or parsed format")}
+  end
 
   # A literal-only format such as "mille" has no `:format` placeholder, so
   # only the `:positive` list itself is required.
@@ -364,7 +387,9 @@ defmodule Localize.Number.Format.Compiler do
 
   # ── Format splitting ─────────────────────────────────────────
 
-  defp split_format(nil), do: %{}
+  defp split_format(nil) do
+    %{}
+  end
 
   defp split_format(format) do
     parts = Regex.named_captures(format_re(), format)
@@ -384,7 +409,9 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  defp required_integer_digits(_), do: @min_integer_digits
+  defp required_integer_digits(_) do
+    @min_integer_digits
+  end
 
   # For non-scientific patterns we leave `max_integer_digits` at 0 — the
   # sentinel meaning "no upper limit", consumed by the formatter's
@@ -413,14 +440,18 @@ defmodule Localize.Number.Format.Compiler do
     String.contains?(integer_format, @significant_digit)
   end
 
-  defp has_significant_placeholder?(_), do: false
+  defp has_significant_placeholder?(_) do
+    false
+  end
 
   defp pattern_integer_placeholder_count(%{"compact_integer" => integer_format})
        when is_binary(integer_format) do
     String.length(integer_format)
   end
 
-  defp pattern_integer_placeholder_count(_), do: 0
+  defp pattern_integer_placeholder_count(_) do
+    0
+  end
 
   # TR35 engineering rule (one sentence): when `maxIntegerDigits >
   # minIntegerDigits`, the exponent is forced to a multiple of
@@ -437,7 +468,9 @@ defmodule Localize.Number.Format.Compiler do
 
   # ── Fraction digit extraction ───────────────────────────────
 
-  defp required_fraction_digits(%{"compact_fraction" => nil}), do: 0
+  defp required_fraction_digits(%{"compact_fraction" => nil}) do
+    0
+  end
 
   defp required_fraction_digits(%{"compact_fraction" => fraction_format}) do
     if captures = Regex.named_captures(digits_re(), fraction_format) do
@@ -447,9 +480,13 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  defp required_fraction_digits(_), do: @min_fraction_digits
+  defp required_fraction_digits(_) do
+    @min_fraction_digits
+  end
 
-  defp optional_fraction_digits(%{"compact_fraction" => ""}), do: 0
+  defp optional_fraction_digits(%{"compact_fraction" => ""}) do
+    0
+  end
 
   defp optional_fraction_digits(%{"compact_fraction" => fraction_format}) do
     if captures = Regex.named_captures(hashes_re(), fraction_format) do
@@ -459,22 +496,42 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  defp optional_fraction_digits(_), do: 0
+  defp optional_fraction_digits(_) do
+    0
+  end
 
   # ── Exponent extraction ────────────────────────────────────
 
-  defp exponent_digits(%{"exponent_digits" => ""}), do: 0
-  defp exponent_digits(%{"exponent_digits" => exp}), do: String.length(exp)
-  defp exponent_digits(_), do: 0
+  defp exponent_digits(%{"exponent_digits" => ""}) do
+    0
+  end
+
+  defp exponent_digits(%{"exponent_digits" => exp}) do
+    String.length(exp)
+  end
+
+  defp exponent_digits(_) do
+    0
+  end
 
   @doc false
-  def exponent_sign(%{"exponent_sign" => ""}), do: false
-  def exponent_sign(%{"exponent_sign" => _}), do: true
-  def exponent_sign(_), do: false
+  def exponent_sign(%{"exponent_sign" => ""}) do
+    false
+  end
+
+  def exponent_sign(%{"exponent_sign" => _}) do
+    true
+  end
+
+  def exponent_sign(_) do
+    false
+  end
 
   # ── Scientific rounding ────────────────────────────────────
 
-  defp scientific_rounding(%{"exponent_digits" => ""}), do: 0
+  defp scientific_rounding(%{"exponent_digits" => ""}) do
+    0
+  end
 
   # TR35 §Scientific Notation: the most significant digits a mantissa shows.
   # With a decimal point, the zeros before it plus the digits after it, or
@@ -497,7 +554,9 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  defp scientific_rounding(_), do: 0
+  defp scientific_rounding(_) do
+    0
+  end
 
   defp count_zeros(format) do
     for <<byte <- format>>, byte == ?0, reduce: 0 do
@@ -558,7 +617,9 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  defp significant_digits(_), do: %{min: 0, max: 0}
+  defp significant_digits(_) do
+    %{min: 0, max: 0}
+  end
 
   # ── Rounding ───────────────────────────────────────────────
 
@@ -574,11 +635,15 @@ defmodule Localize.Number.Format.Compiler do
     end
   end
 
-  defp round_nearest(_), do: @default_round_nearest
+  defp round_nearest(_) do
+    @default_round_nearest
+  end
 
   # ── Padding ────────────────────────────────────────────────
 
-  defp padding_length(nil, _format), do: 0
+  defp padding_length(nil, _format) do
+    0
+  end
 
   defp padding_length(_pad, format) do
     pattern_length(format[:positive][:format])
@@ -633,7 +698,9 @@ defmodule Localize.Number.Format.Compiler do
     %{location | location: :last}
   end
 
-  defp adjust_location(location, _count), do: location
+  defp adjust_location(location, _count) do
+    location
+  end
 
   # ── Scientific-pattern validation ──────────────────────────
 
@@ -648,7 +715,9 @@ defmodule Localize.Number.Format.Compiler do
   # **Breaking change in 0.41.0.** Patterns like `#,##0.###E0` that
   # previously silently round-tripped to the no-grouping form will now
   # return `{:error, …}` from `Localize.Number.to_string/2`.
-  defp validate_scientific_constraints(%Meta{exponent_digits: 0}), do: :ok
+  defp validate_scientific_constraints(%Meta{exponent_digits: 0}) do
+    :ok
+  end
 
   defp validate_scientific_constraints(%Meta{
          exponent_digits: e,
@@ -667,7 +736,9 @@ defmodule Localize.Number.Format.Compiler do
      )}
   end
 
-  defp validate_scientific_constraints(_meta), do: :ok
+  defp validate_scientific_constraints(_meta) do
+    :ok
+  end
 
   # ── Reconciliation ──────────────────────────────────────────
 
@@ -727,11 +798,25 @@ defmodule Localize.Number.Format.Compiler do
     end)
   end
 
-  defp format_re, do: regex(:format)
-  defp digits_re, do: regex(:digits)
-  defp hashes_re, do: regex(:hashes)
-  defp significant_re, do: regex(:significant)
-  defp rounding_re, do: regex(:rounding)
+  defp format_re do
+    regex(:format)
+  end
+
+  defp digits_re do
+    regex(:digits)
+  end
+
+  defp hashes_re do
+    regex(:hashes)
+  end
+
+  defp significant_re do
+    regex(:significant)
+  end
+
+  defp rounding_re do
+    regex(:rounding)
+  end
 
   defp regex(key) do
     case :persistent_term.get({__MODULE__, :regex, key}, nil) do

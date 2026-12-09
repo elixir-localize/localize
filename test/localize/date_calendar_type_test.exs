@@ -18,17 +18,30 @@ defmodule Localize.DateCalendarTypeTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def era_calendar_type, do: :gregorian
-    def cldr_calendar_type(year, _month, _day) when year < 2000, do: :generic
-    def cldr_calendar_type(_year, _month, _day), do: :gregorian
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def era_calendar_type do
+      :gregorian
+    end
+
+    def cldr_calendar_type(year, _month, _day) when year < 2000 do
+      :generic
+    end
+
+    def cldr_calendar_type(_year, _month, _day) do
+      :gregorian
+    end
   end
 
   defmodule Whole do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :generic
+    def cldr_calendar_type do
+      :generic
+    end
   end
 
   # A calendar of the generic calendar's formats and months, with the
@@ -38,8 +51,13 @@ defmodule Localize.DateCalendarTypeTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :generic
-    def era_calendar_type, do: :gregorian
+    def cldr_calendar_type do
+      :generic
+    end
+
+    def era_calendar_type do
+      :gregorian
+    end
   end
 
   # A composite of two calendars with different CLDR types, as
@@ -50,25 +68,43 @@ defmodule Localize.DateCalendarTypeTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def era_calendar_type, do: :gregorian
-    def cldr_calendar_type(year, _month, _day) when year < 2000, do: :generic
-    def cldr_calendar_type(_year, _month, _day), do: :gregorian
-    def parsing_calendars, do: [Earlier]
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def era_calendar_type do
+      :gregorian
+    end
+
+    def cldr_calendar_type(year, _month, _day) when year < 2000 do
+      :generic
+    end
+
+    def cldr_calendar_type(_year, _month, _day) do
+      :gregorian
+    end
+
+    def parsing_calendars do
+      [Earlier]
+    end
   end
 
   defmodule NamesNoCalendar do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def parsing_calendars, do: [String, "hebrew", :hebrew]
+    def parsing_calendars do
+      [String, "hebrew", :hebrew]
+    end
   end
 
   defmodule NamesNoList do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def parsing_calendars, do: :generic
+    def parsing_calendars do
+      :generic
+    end
   end
 
   defp date(year, calendar) do

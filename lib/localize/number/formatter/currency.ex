@@ -152,8 +152,13 @@ defmodule Localize.Number.Formatter.Currency do
     end
   end
 
-  defp currency_part(""), do: []
-  defp currency_part(name), do: [%{type: :currency, value: name}]
+  defp currency_part("") do
+    []
+  end
+
+  defp currency_part(name) do
+    [%{type: :currency, value: name}]
+  end
 
   defp substitute_as_parts(parts_lists, format) when is_list(format) do
     Localize.Substitution.substitute_parts(parts_lists, format)
@@ -222,12 +227,17 @@ defmodule Localize.Number.Formatter.Currency do
       Kernel.to_string(currency.code)
   end
 
-  defp currency_display_name(_category, _options), do: ""
+  defp currency_display_name(_category, _options) do
+    ""
+  end
 
-  defp count_display_name(category, count) when is_map(count) and map_size(count) > 0,
-    do: select_plural(category, count)
+  defp count_display_name(category, count) when is_map(count) and map_size(count) > 0 do
+    select_plural(category, count)
+  end
 
-  defp count_display_name(_category, _count), do: nil
+  defp count_display_name(_category, _count) do
+    nil
+  end
 
   defp select_plural(category, substitutions) do
     Map.get(substitutions, category) || Map.get(substitutions, :other)
@@ -256,17 +266,29 @@ defmodule Localize.Number.Formatter.Currency do
     number |> to_decimal() |> Localize.Utils.Decimal.round(digits)
   end
 
-  defp display_value_for_plural(number, _options), do: number
+  defp display_value_for_plural(number, _options) do
+    number
+  end
 
-  defp to_decimal(%Decimal{} = decimal), do: decimal
-  defp to_decimal(number) when is_integer(number), do: Decimal.new(number)
-  defp to_decimal(number) when is_float(number), do: Decimal.from_float(number)
+  defp to_decimal(%Decimal{} = decimal) do
+    decimal
+  end
+
+  defp to_decimal(number) when is_integer(number) do
+    Decimal.new(number)
+  end
+
+  defp to_decimal(number) when is_float(number) do
+    Decimal.from_float(number)
+  end
 
   defp maybe_set_fractional_digits(options, %Localize.Currency{}, nil) do
     Map.put(options, :fractional_digits, 0)
   end
 
-  defp maybe_set_fractional_digits(options, _currency, _digits), do: options
+  defp maybe_set_fractional_digits(options, _currency, _digits) do
+    options
+  end
 
   # Substitution of [number_string, currency_string] into a format
   # like [0, " ", 1] where 0 = number and 1 = currency name
@@ -274,5 +296,7 @@ defmodule Localize.Number.Formatter.Currency do
     Localize.Substitution.substitute(values, format)
   end
 
-  defp substitute(_values, format) when is_binary(format), do: [format]
+  defp substitute(_values, format) when is_binary(format) do
+    [format]
+  end
 end

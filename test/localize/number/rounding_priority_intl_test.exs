@@ -75,14 +75,33 @@ defmodule Localize.Number.RoundingPriorityIntlTest do
     end
   end
 
-  defp format_options("standard", "decimal"), do: [format: :standard]
-  defp format_options("standard", "percent"), do: [format: :percent]
-  defp format_options("standard", "currency"), do: [format: :currency, currency: :USD]
-  defp format_options("compact", "decimal"), do: [format: :short]
-  defp format_options("compact", "currency"), do: [format: :short, currency: :USD]
+  defp format_options("standard", "decimal") do
+    [format: :standard]
+  end
 
-  defp digit_option(_option, ""), do: []
-  defp digit_option(option, digits), do: [{option, String.to_integer(digits)}]
+  defp format_options("standard", "percent") do
+    [format: :percent]
+  end
+
+  defp format_options("standard", "currency") do
+    [format: :currency, currency: :USD]
+  end
+
+  defp format_options("compact", "decimal") do
+    [format: :short]
+  end
+
+  defp format_options("compact", "currency") do
+    [format: :short, currency: :USD]
+  end
+
+  defp digit_option(_option, "") do
+    []
+  end
+
+  defp digit_option(option, digits) do
+    [{option, String.to_integer(digits)}]
+  end
 
   defp negative_zero?(string) do
     String.starts_with?(string, "-") and String.trim_leading(string, "-") in ["0", "$0"]

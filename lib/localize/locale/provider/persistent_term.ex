@@ -95,7 +95,9 @@ defmodule Localize.Locale.Provider.PersistentTerm do
     # cache error *is* the outcome. A stale cached locale reports
     # staleness (the file exists but predates this release's data);
     # anything else reports the file as absent.
-    defp cache_miss_reason(_locale_id, %Localize.LocaleIsStaleError{} = stale), do: stale
+    defp cache_miss_reason(_locale_id, %Localize.LocaleIsStaleError{} = stale) do
+      stale
+    end
 
     defp cache_miss_reason(locale_id, _cache_error) do
       Localize.LocaleNotFoundInCacheError.exception(
@@ -273,10 +275,13 @@ defmodule Localize.Locale.Provider.PersistentTerm do
     end
   end
 
-  defp get_item(nil, locale_id, keys),
-    do: {:error, Localize.ItemNotFoundError.exception(locale: locale_id, keys: keys)}
+  defp get_item(nil, locale_id, keys) do
+    {:error, Localize.ItemNotFoundError.exception(locale: locale_id, keys: keys)}
+  end
 
-  defp get_item(item, _locale_id, _keys), do: {:ok, item}
+  defp get_item(item, _locale_id, _keys) do
+    {:ok, item}
+  end
 
   # The value a key path leads to, or nil where it leads nowhere. No keys is
   # the data itself. A key below a value that is not a map or a keyword list

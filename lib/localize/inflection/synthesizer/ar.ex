@@ -118,7 +118,9 @@ defmodule Localize.Inflection.Synthesizer.Ar do
     possessive_pronoun(display_value, constraints)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp preposition(display_value, attached, detached) do
     display_string = String.trim(display_value.display_string)
@@ -328,10 +330,21 @@ defmodule Localize.Inflection.Synthesizer.Ar do
     end)
   end
 
-  defp irregular_case_suffix("nominative"), do: "و"
-  defp irregular_case_suffix("genitive"), do: "ي"
-  defp irregular_case_suffix("accusative"), do: "ا"
-  defp irregular_case_suffix(_case), do: ""
+  defp irregular_case_suffix("nominative") do
+    "و"
+  end
+
+  defp irregular_case_suffix("genitive") do
+    "ي"
+  end
+
+  defp irregular_case_suffix("accusative") do
+    "ا"
+  end
+
+  defp irregular_case_suffix(_case) do
+    ""
+  end
 
   defp inflect_string(word, context) do
     case Dictionary.combined_grammemes(@locale, word) do
@@ -457,6 +470,11 @@ defmodule Localize.Inflection.Synthesizer.Ar do
     end
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

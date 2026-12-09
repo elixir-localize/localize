@@ -6,7 +6,9 @@ defmodule Localize.Unit.MathTest do
   alias Localize.Unit
   alias Localize.Unit.Math
 
-  defp unit!(value, name), do: Unit.new!(value, name)
+  defp unit!(value, name) do
+    Unit.new!(value, name)
+  end
 
   # ── negate/1 ────────────────────────────────────────────────────────
 

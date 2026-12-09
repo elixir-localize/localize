@@ -89,8 +89,13 @@ defmodule Localize.Data.Normalize.LocaleDisplayNames do
     Map.put(content, "locale_display_names", locale_display_names)
   end
 
-  defp atomize_if_present(map) when is_map(map), do: LMap.atomize_keys(map)
-  defp atomize_if_present(other), do: other
+  defp atomize_if_present(map) when is_map(map) do
+    LMap.atomize_keys(map)
+  end
+
+  defp atomize_if_present(other) do
+    other
+  end
 
   # CLDR gives many type values a second, short name marked `scope="core"`
   # — "Buddhist" beside "Buddhist Calendar" — which TR35 uses beside the

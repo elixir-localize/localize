@@ -137,21 +137,24 @@ defmodule Localize.Inflection.Quantify do
   end
 
   def quantify_formatted(_locale, _formatted_number, _concept, options)
-      when not is_keyword_list(options),
-      do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+      when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def quantify_formatted(locale, _formatted_number, _concept, _options)
       when not is_atom(locale) and not is_binary(locale) and
-             not is_struct(locale, Localize.LanguageTag),
-      do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+             not is_struct(locale, Localize.LanguageTag) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   def quantify_formatted(_locale, formatted_number, %Concept{}, _options) do
     {:error,
      Localize.Utils.Helpers.invalid_value(formatted_number, "a formatted number as a string")}
   end
 
-  def quantify_formatted(_locale, _formatted_number, concept, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  def quantify_formatted(_locale, _formatted_number, concept, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  end
 
   @doc """
   Quantifies a concept with a number, writing the number as the
@@ -204,14 +207,17 @@ defmodule Localize.Inflection.Quantify do
     end
   end
 
-  def quantify(_locale, number, %Concept{}, options) when is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number")}
+  def quantify(_locale, number, %Concept{}, options) when is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number")}
+  end
 
-  def quantify(_locale, _number, %Concept{}, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def quantify(_locale, _number, %Concept{}, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def quantify(_locale, _number, concept, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  def quantify(_locale, _number, concept, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  end
 
   @doc false
   # The number as the language writes the number of a quantity of the

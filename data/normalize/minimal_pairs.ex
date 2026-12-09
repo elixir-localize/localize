@@ -32,7 +32,9 @@ defmodule Localize.Data.Normalize.MinimalPairs do
     Map.put(content, "minimal_pairs", pairs)
   end
 
-  defp classify(nil), do: %{}
+  defp classify(nil) do
+    %{}
+  end
 
   defp classify(pairs) when is_map(pairs) do
     Enum.reduce(pairs, %{}, fn {key, phrase}, acc ->

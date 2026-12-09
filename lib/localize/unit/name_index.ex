@@ -296,7 +296,9 @@ defmodule Localize.Unit.NameIndex do
     display_name ++ pattern_names
   end
 
-  defp unit_names(_other), do: []
+  defp unit_names(_other) do
+    []
+  end
 
   # Where a pattern puts the number: before the name ([0, " kg"]),
   # after it (["B ", 0]), inside it, or nowhere.

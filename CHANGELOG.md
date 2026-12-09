@@ -46,7 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.parse/2` reads a unit whose name holds a number or surrounds the value, such as "2 liters per 100 kilometers", Korean "갤런당 2마일" and Mongolian "100 километр тутамд 2 литр".
 
-* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches, then the one with that name in more forms, the locale's measurement system and CLDR's systems, so "5 m" is meters, Japanese "5 秒" seconds and "5 Gb" gigabits.
+* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches and whose pattern puts the number where the text does, then the locale's own name, more forms and the locale's measurement system, so "5 m" is meters, Akan "B 5" Beaufort and Japanese "5 秒" seconds.
 
 * `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.
 

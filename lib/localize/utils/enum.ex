@@ -34,20 +34,25 @@ defmodule Localize.Utils.Enum do
       [{3, 0}, {2, 1}, {1, 2}]
 
   """
-  def reduce_peeking(_list, {:halt, accumulator}, _function),
-    do: {:halted, accumulator}
+  def reduce_peeking(_list, {:halt, accumulator}, _function) do
+    {:halted, accumulator}
+  end
 
-  def reduce_peeking(list, {:suspend, accumulator}, function),
-    do: {:suspended, accumulator, &reduce_peeking(list, &1, function)}
+  def reduce_peeking(list, {:suspend, accumulator}, function) do
+    {:suspended, accumulator, &reduce_peeking(list, &1, function)}
+  end
 
-  def reduce_peeking([], {:cont, accumulator}, _function),
-    do: {:done, accumulator}
+  def reduce_peeking([], {:cont, accumulator}, _function) do
+    {:done, accumulator}
+  end
 
-  def reduce_peeking([head | tail], {:cont, accumulator}, function),
-    do: reduce_peeking(tail, function.(head, tail, accumulator), function)
+  def reduce_peeking([head | tail], {:cont, accumulator}, function) do
+    reduce_peeking(tail, function.(head, tail, accumulator), function)
+  end
 
-  def reduce_peeking(list, accumulator, function),
-    do: reduce_peeking(list, {:cont, accumulator}, function) |> elem(1)
+  def reduce_peeking(list, accumulator, function) do
+    reduce_peeking(list, {:cont, accumulator}, function) |> elem(1)
+  end
 
   @doc """
   Combines list elements into progressively concatenated prefix strings.
@@ -72,12 +77,15 @@ defmodule Localize.Utils.Enum do
       []
 
   """
-  def combine_list([]),
-    do: []
+  def combine_list([]) do
+    []
+  end
 
-  def combine_list([head]),
-    do: [to_string(head)]
+  def combine_list([head]) do
+    [to_string(head)]
+  end
 
-  def combine_list([head | [next | tail]]),
-    do: [to_string(head) | combine_list(["#{head}_#{next}" | tail])]
+  def combine_list([head | [next | tail]]) do
+    [to_string(head) | combine_list(["#{head}_#{next}" | tail])]
+  end
 end

@@ -26,12 +26,29 @@ defmodule Localize.DateParseEraTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day) when year > 0, do: {year, 1}
-    def year_of_era(year, _month, _day), do: {-year, 0}
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) when year > 0 do
+      {year, 1}
+    end
+
+    def year_of_era(year, _month, _day) do
+      {-year, 0}
+    end
 
     defdelegate valid_date?(year, month, day), to: Calendar.ISO
     defdelegate days_in_month(year, month), to: Calendar.ISO
@@ -45,11 +62,25 @@ defmodule Localize.DateParseEraTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :buddhist
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day), do: {year, 0}
+    def cldr_calendar_type do
+      :buddhist
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
 
     defdelegate valid_date?(year, month, day), to: Calendar.ISO
     defdelegate days_in_month(year, month), to: Calendar.ISO
@@ -68,16 +99,37 @@ defmodule Localize.DateParseEraTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :hebrew
-    def cardinal_month(month), do: month
+    def cldr_calendar_type do
+      :hebrew
+    end
 
-    def leap_year?(year), do: Integer.mod(7 * year + 1, 19) < 7
-    def months_in_year(year), do: if(leap_year?(year), do: 13, else: 12)
-    def days_in_month(_year, _month), do: 29
-    def valid_date?(year, month, day), do: month in 1..months_in_year(year) and day in 1..29
+    def cardinal_month(month) do
+      month
+    end
 
-    def calendar_year(year, month, day), do: if_valid(year, month, day, year)
-    def year_of_era(year, month, day), do: if_valid(year, month, day, {year, 0})
+    def leap_year?(year) do
+      Integer.mod(7 * year + 1, 19) < 7
+    end
+
+    def months_in_year(year) do
+      if(leap_year?(year), do: 13, else: 12)
+    end
+
+    def days_in_month(_year, _month) do
+      29
+    end
+
+    def valid_date?(year, month, day) do
+      month in 1..months_in_year(year) and day in 1..29
+    end
+
+    def calendar_year(year, month, day) do
+      if_valid(year, month, day, year)
+    end
+
+    def year_of_era(year, month, day) do
+      if_valid(year, month, day, {year, 0})
+    end
 
     def month_of_year(year, month, day) do
       cond do
@@ -88,8 +140,9 @@ defmodule Localize.DateParseEraTest do
       end
     end
 
-    defp if_valid(year, month, day, answer),
-      do: if(valid_date?(year, month, day), do: answer, else: {:error, :invalid_date})
+    defp if_valid(year, month, day, answer) do
+      if(valid_date?(year, month, day), do: answer, else: {:error, :invalid_date})
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
 
@@ -110,12 +163,21 @@ defmodule Localize.DateParseEraTest do
 
     @eras [{~D[2019-05-01], 236}, {~D[1989-01-08], 235}, {~D[1926-12-25], 234}]
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :japanese
+    end
 
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     def year_of_era(year, month, day) do
       case Date.new(year, month, day) do
@@ -148,11 +210,25 @@ defmodule Localize.DateParseEraTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def year_of_era(year, _month, _day), do: {year - 645 + 1, 0}
-    def calendar_year(year, _month, _day), do: year - 645 + 1
+    def cldr_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year - 645 + 1, 0}
+    end
+
+    def calendar_year(year, _month, _day) do
+      year - 645 + 1
+    end
 
     defdelegate valid_date?(year, month, day), to: Calendar.ISO
     defdelegate days_in_month(year, month), to: Calendar.ISO
@@ -182,12 +258,21 @@ defmodule Localize.DateParseEraTest do
       {{1868, 10, 23}, 232}
     ]
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :japanese
+    end
 
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     def year_of_era(year, month, day) do
       if valid_date?(year, month, day) do
@@ -213,8 +298,13 @@ defmodule Localize.DateParseEraTest do
         Calendar.ISO.valid_date?(gregorian_year(year), month, day)
     end
 
-    def days_in_month(year, month), do: Calendar.ISO.days_in_month(gregorian_year(year), month)
-    def months_in_year(_year), do: 12
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(gregorian_year(year), month)
+    end
+
+    def months_in_year(_year) do
+      12
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
     defdelegate day_rollover_relative_to_midnight_utc, to: Calendar.ISO
@@ -239,8 +329,13 @@ defmodule Localize.DateParseEraTest do
       {own_year, month, day, hour, minute, second, microsecond}
     end
 
-    defp gregorian_year(year) when year >= @reform, do: year
-    defp gregorian_year(year), do: year + @offset
+    defp gregorian_year(year) when year >= @reform do
+      year
+    end
+
+    defp gregorian_year(year) do
+      year + @offset
+    end
   end
 
   @locales ~w(am ar bal be bn cy da de en en-AU es fa fi fr he hi hu it ja ko ky mr my pt ru th uk zh zh-Hant)a
@@ -772,14 +867,27 @@ defmodule Localize.DateParseEraTest do
     end
   end
 
-  defp parse(text, :date, locale), do: Localize.Date.parse(text, locale: locale)
-  defp parse(text, _shape, locale), do: Localize.Date.parse(text, locale: locale, as: :map)
+  defp parse(text, :date, locale) do
+    Localize.Date.parse(text, locale: locale)
+  end
 
-  defp parsed_to?(parsed, date, :date), do: parsed == {:ok, date}
+  defp parse(text, _shape, locale) do
+    Localize.Date.parse(text, locale: locale, as: :map)
+  end
 
-  defp parsed_to?({:ok, %{year: year, month: month}}, date, :year_and_month),
-    do: {year, month} == {date.year, date.month}
+  defp parsed_to?(parsed, date, :date) do
+    parsed == {:ok, date}
+  end
 
-  defp parsed_to?({:ok, %{year: year}}, date, :year), do: year == date.year
-  defp parsed_to?(_parsed, _date, _shape), do: false
+  defp parsed_to?({:ok, %{year: year, month: month}}, date, :year_and_month) do
+    {year, month} == {date.year, date.month}
+  end
+
+  defp parsed_to?({:ok, %{year: year}}, date, :year) do
+    year == date.year
+  end
+
+  defp parsed_to?(_parsed, _date, _shape) do
+    false
+  end
 end

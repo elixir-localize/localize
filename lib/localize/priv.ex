@@ -36,7 +36,9 @@ defmodule Localize.Priv do
 
   """
   @spec path(Path.t()) :: String.t()
-  def path(relative), do: Path.join(dir(), relative)
+  def path(relative) do
+    Path.join(dir(), relative)
+  end
 
   @doc """
   Returns Localize's `priv` directory: the application's own, or the copy
@@ -286,9 +288,13 @@ defmodule Localize.Priv do
     |> Base.encode16(case: :lower)
   end
 
-  defp digest(escript), do: escript |> :erlang.md5() |> Base.encode16(case: :lower)
+  defp digest(escript) do
+    escript |> :erlang.md5() |> Base.encode16(case: :lower)
+  end
 
-  defp data_dir(cache_root, key), do: Path.join(cache_root, "data-" <> key)
+  defp data_dir(cache_root, key) do
+    Path.join(cache_root, "data-" <> key)
+  end
 
   # The copy is written into a temporary directory that is renamed into
   # place, so a concurrent start never reads a partial copy.

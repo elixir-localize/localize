@@ -115,14 +115,37 @@ defmodule Localize.SupplementalData do
 
   @doc false
   @spec validity(atom()) :: map()
-  def validity(:u), do: load_validity("validity_u.etf")
-  def validity(:t), do: load_validity("validity_t.etf")
-  def validity(:languages), do: load_validity("validity_languages.etf")
-  def validity(:scripts), do: load_validity("validity_scripts.etf")
-  def validity(:territories), do: load_validity("validity_territories.etf")
-  def validity(:variants), do: load_validity("validity_variants.etf")
-  def validity(:subdivisions), do: load_validity("validity_subdivisions.etf")
-  def validity(:units), do: load_validity("validity_units.etf")
+  def validity(:u) do
+    load_validity("validity_u.etf")
+  end
+
+  def validity(:t) do
+    load_validity("validity_t.etf")
+  end
+
+  def validity(:languages) do
+    load_validity("validity_languages.etf")
+  end
+
+  def validity(:scripts) do
+    load_validity("validity_scripts.etf")
+  end
+
+  def validity(:territories) do
+    load_validity("validity_territories.etf")
+  end
+
+  def validity(:variants) do
+    load_validity("validity_variants.etf")
+  end
+
+  def validity(:subdivisions) do
+    load_validity("validity_subdivisions.etf")
+  end
+
+  def validity(:units) do
+    load_validity("validity_units.etf")
+  end
 
   # The parents CLDR's `parentLocales` names for a component, as a map of
   # locale strings to parent locale strings: `:main` (the default),
@@ -266,8 +289,13 @@ defmodule Localize.SupplementalData do
 
   @doc false
   @spec plural_rules(:cardinal | :ordinal) :: map()
-  def plural_rules(:cardinal), do: load_supplemental("plural_rules_cardinal.etf")
-  def plural_rules(:ordinal), do: load_supplemental("plural_rules_ordinal.etf")
+  def plural_rules(:cardinal) do
+    load_supplemental("plural_rules_cardinal.etf")
+  end
+
+  def plural_rules(:ordinal) do
+    load_supplemental("plural_rules_ordinal.etf")
+  end
 
   @doc false
   @spec plural_ranges() :: [map()]

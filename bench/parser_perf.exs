@@ -61,8 +61,13 @@ defmodule ParserPerf do
     Enum.at(sorted, div(length(sorted), 2))
   end
 
-  def row(label, us), do: :io.format("~-44s ~10.3f us/op~n", [label, us])
-  def section(title), do: IO.puts("\n== #{title} ==")
+  def row(label, us) do
+    :io.format("~-44s ~10.3f us/op~n", [label, us])
+  end
+
+  def section(title) do
+    IO.puts("\n== #{title} ==")
+  end
 
   # Erase Localize's persistent_term locale caches so the next pass
   # over a distinct pool is genuinely cold.

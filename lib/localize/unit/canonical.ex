@@ -70,7 +70,9 @@ defmodule Localize.Unit.Canonical do
     {canonical_name, {:mixed_unit, units}}
   end
 
-  def canonicalize(ast), do: {:error, Localize.Utils.Helpers.invalid_value(ast, "a parsed unit")}
+  def canonicalize(ast) do
+    {:error, Localize.Utils.Helpers.invalid_value(ast, "a parsed unit")}
+  end
 
   @doc """
   Builds a canonical name and normalised AST from raw numerator and
@@ -123,11 +125,13 @@ defmodule Localize.Unit.Canonical do
     end
   end
 
-  def from_components(numerator, denominator) when is_list(numerator),
-    do: {:error, Localize.Utils.Helpers.invalid_value(denominator, "a list of unit components")}
+  def from_components(numerator, denominator) when is_list(numerator) do
+    {:error, Localize.Utils.Helpers.invalid_value(denominator, "a list of unit components")}
+  end
 
-  def from_components(numerator, _denominator),
-    do: {:error, Localize.Utils.Helpers.invalid_value(numerator, "a list of unit components")}
+  def from_components(numerator, _denominator) do
+    {:error, Localize.Utils.Helpers.invalid_value(numerator, "a list of unit components")}
+  end
 
   # ── Formatting ─────────────────────────────────────────────────────
 
@@ -144,7 +148,9 @@ defmodule Localize.Unit.Canonical do
     end
   end
 
-  defp format_unit_list([]), do: ""
+  defp format_unit_list([]) do
+    ""
+  end
 
   defp format_unit_list(units) do
     units
@@ -173,7 +179,9 @@ defmodule Localize.Unit.Canonical do
     "#{power_str}#{prefix_str}#{base}"
   end
 
-  defp format_single_unit({:constant, value}), do: value
+  defp format_single_unit({:constant, value}) do
+    value
+  end
 
   # ── Canonical sorting ──────────────────────────────────────────────
 
@@ -342,15 +350,37 @@ defmodule Localize.Unit.Canonical do
 
   # ── Power helpers ──────────────────────────────────────────────────
 
-  defp power_to_integer(nil), do: 1
-  defp power_to_integer(:square), do: 2
-  defp power_to_integer(:cubic), do: 3
-  defp power_to_integer({:pow, n}), do: n
+  defp power_to_integer(nil) do
+    1
+  end
 
-  defp integer_to_power(1), do: nil
-  defp integer_to_power(2), do: :square
-  defp integer_to_power(3), do: :cubic
-  defp integer_to_power(n), do: {:pow, n}
+  defp power_to_integer(:square) do
+    2
+  end
+
+  defp power_to_integer(:cubic) do
+    3
+  end
+
+  defp power_to_integer({:pow, n}) do
+    n
+  end
+
+  defp integer_to_power(1) do
+    nil
+  end
+
+  defp integer_to_power(2) do
+    :square
+  end
+
+  defp integer_to_power(3) do
+    :cubic
+  end
+
+  defp integer_to_power(n) do
+    {:pow, n}
+  end
 
   @doc false
   # Builds the tables this module keeps, at start (`Localize.Supervisor`),

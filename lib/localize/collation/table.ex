@@ -166,7 +166,9 @@ defmodule Localize.Collation.Table do
     end
   end
 
-  def longest_match([]), do: :done
+  def longest_match([]) do
+    :done
+  end
 
   defp match_single_codepoint(cp, rest) do
     case lookup(cp) do
@@ -265,7 +267,9 @@ defmodule Localize.Collation.Table do
           | :done
   def longest_match_with_overlay(codepoints, overlay, contractions \\ nil)
 
-  def longest_match_with_overlay(codepoints, nil, _contractions), do: longest_match(codepoints)
+  def longest_match_with_overlay(codepoints, nil, _contractions) do
+    longest_match(codepoints)
+  end
 
   # Without an index, one is built for this call. `Localize.Collation`
   # passes the one built with the tailoring, so a lookup reads one entry.
@@ -298,7 +302,9 @@ defmodule Localize.Collation.Table do
     end
   end
 
-  def longest_match_with_overlay([], _overlay, _contractions), do: :done
+  def longest_match_with_overlay([], _overlay, _contractions) do
+    :done
+  end
 
   defp match_overlay_contraction(len, available, cp, rest, overlay) do
     if len <= length(available) do

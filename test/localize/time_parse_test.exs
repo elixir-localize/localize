@@ -63,7 +63,9 @@ defmodule Localize.TimeParseTest do
   # beyond a field's range for no value of it ("a number larger than the
   # largest month cannot be a month"). An hour is read where its field has
   # it, and nowhere else.
-  defp read(text, pattern), do: Localize.Time.parse(text, locale: :en, format: pattern)
+  defp read(text, pattern) do
+    Localize.Time.parse(text, locale: :en, format: pattern)
+  end
 
   describe "an hour" do
     test "of a 12-hour field with a day period is one that field has" do

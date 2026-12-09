@@ -65,7 +65,9 @@ defmodule Localize.Utils.Map do
       :anything
 
   """
-  def identity(x), do: x
+  def identity(x) do
+    x
+  end
 
   @doc """
   Recursively traverse a map and invoke a function
@@ -1194,15 +1196,33 @@ defmodule Localize.Utils.Map do
     other
   end
 
-  defp stringify_key({k, v}) when is_atom(k), do: {Atom.to_string(k), v}
-  defp stringify_key(other), do: other
+  defp stringify_key({k, v}) when is_atom(k) do
+    {Atom.to_string(k), v}
+  end
 
-  defp stringify_value({k, v}) when is_atom(v), do: {k, Atom.to_string(v)}
-  defp stringify_value(other) when is_atom(other), do: Atom.to_string(other)
-  defp stringify_value(other), do: other
+  defp stringify_key(other) do
+    other
+  end
 
-  defp underscore_key({k, v}) when is_binary(k), do: {underscore(k), v}
-  defp underscore_key(other), do: other
+  defp stringify_value({k, v}) when is_atom(v) do
+    {k, Atom.to_string(v)}
+  end
+
+  defp stringify_value(other) when is_atom(other) do
+    Atom.to_string(other)
+  end
+
+  defp stringify_value(other) do
+    other
+  end
+
+  defp underscore_key({k, v}) when is_binary(k) do
+    {underscore(k), v}
+  end
+
+  defp underscore_key(other) do
+    other
+  end
 
   # process_type/2 determines whether the calling function
   # should apply to a given value
@@ -1370,7 +1390,15 @@ defmodule Localize.Utils.Map do
     <<>>
   end
 
-  defp to_lower_char(char) when char == ?-, do: ?_
-  defp to_lower_char(char) when char >= ?A and char <= ?Z, do: char + 32
-  defp to_lower_char(char), do: char
+  defp to_lower_char(char) when char == ?- do
+    ?_
+  end
+
+  defp to_lower_char(char) when char >= ?A and char <= ?Z do
+    char + 32
+  end
+
+  defp to_lower_char(char) do
+    char
+  end
 end

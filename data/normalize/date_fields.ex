@@ -43,7 +43,9 @@ defmodule Localize.Data.Normalize.DateFields do
     {key, day_period}
   end
 
-  defp group_day_period(other), do: other
+  defp group_day_period(other) do
+    other
+  end
 
   defp fold_default_content(content) do
     Enum.reduce(base_keys(content), content, fn key, acc ->
@@ -112,7 +114,9 @@ defmodule Localize.Data.Normalize.DateFields do
     |> Map.new()
   end
 
-  defp normalize_time_patterns(nil), do: %{}
+  defp normalize_time_patterns(nil) do
+    %{}
+  end
 
   defp normalize_time_patterns(content) do
     content

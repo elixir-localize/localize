@@ -199,8 +199,9 @@ defmodule Localize.Time.Parser do
   # A time is read in the time formats of the calendar it is written for,
   # which the formatter writes it with (`de`'s Chinese `Bh` "10 vorm."), and
   # then in the Gregorian calendar's ("10 Uhr vorm.").
-  defp cldr_calendars(calendar),
-    do: Enum.uniq([Localize.Calendar.cldr_calendar_type(calendar), :gregorian])
+  defp cldr_calendars(calendar) do
+    Enum.uniq([Localize.Calendar.cldr_calendar_type(calendar), :gregorian])
+  end
 
   # A time is built from an hour, so every pattern that reads one writes an
   # hour field and the text has to carry a digit for it. Splitting a date from
@@ -217,9 +218,17 @@ defmodule Localize.Time.Parser do
   # The locale's own digits are transliterated to ASCII before this, and an
   # ASCII digit is never a UTF-8 continuation byte, so the bytes can be read
   # without decoding them.
-  defp digit?(<<byte, _rest::binary>>) when byte >= ?0 and byte <= ?9, do: true
-  defp digit?(<<_byte, rest::binary>>), do: digit?(rest)
-  defp digit?(<<>>), do: false
+  defp digit?(<<byte, _rest::binary>>) when byte >= ?0 and byte <= ?9 do
+    true
+  end
+
+  defp digit?(<<_byte, rest::binary>>) do
+    digit?(rest)
+  end
+
+  defp digit?(<<>>) do
+    false
+  end
 
   # A zone captured in the map form carries the fields it resolves to
   # without a date — a fixed offset's `DateTime` zone fields, or else the
@@ -230,13 +239,17 @@ defmodule Localize.Time.Parser do
     {:ok, Map.merge(map, zone_fields), zone}
   end
 
-  defp put_map_zone_fields(result, _options), do: result
+  defp put_map_zone_fields(result, _options) do
+    result
+  end
 
   # An ISO 8601 time as a map has its hour, minute and second, less the
   # ones the text left out (`without_unwritten/3`). Microsecond is
   # included only when the input actually supplied fractional
   # precision — `{n, 0}` means "no fraction specified" and is omitted.
-  defp finalise_time(%Time{} = time, :struct), do: time
+  defp finalise_time(%Time{} = time, :struct) do
+    time
+  end
 
   defp finalise_time(%Time{hour: h, minute: m, second: s, microsecond: us}, :map) do
     base = %{hour: h, minute: m, second: s}
@@ -249,8 +262,13 @@ defmodule Localize.Time.Parser do
 
   # A map holds the fields the text gave, so not the seconds or the minutes
   # an ISO 8601 time left out ("T10:30"), as the locale's "10:30" has none.
-  defp without_unwritten(map, unwritten, :map), do: Map.drop(map, unwritten)
-  defp without_unwritten(time, _unwritten, :struct), do: time
+  defp without_unwritten(map, unwritten, :map) do
+    Map.drop(map, unwritten)
+  end
+
+  defp without_unwritten(time, _unwritten, :struct) do
+    time
+  end
 
   # ── ISO 8601 ─────────────────────────────────────────────────
 
@@ -299,10 +317,13 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp without_designator(<<designator, text::binary>>) when designator in ~c"Tt",
-    do: {true, text}
+  defp without_designator(<<designator, text::binary>>) when designator in ~c"Tt" do
+    {true, text}
+  end
 
-  defp without_designator(text), do: {false, text}
+  defp without_designator(text) do
+    {false, text}
+  end
 
   # The offset, or `Z`, that ISO 8601 writes hard against a time.
   # `Time.from_iso8601/1` reads a time that carries one and discards it, so
@@ -344,16 +365,37 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp written_or_zero(""), do: "00"
-  defp written_or_zero(digits), do: digits
+  defp written_or_zero("") do
+    "00"
+  end
 
-  defp unwritten("", _second), do: [:minute, :second]
-  defp unwritten(_minute, ""), do: [:second]
-  defp unwritten(_minute, _second), do: []
+  defp written_or_zero(digits) do
+    digits
+  end
 
-  defp extended_offset("z"), do: "Z"
-  defp extended_offset("−" <> digits), do: "-" <> digits
-  defp extended_offset(offset), do: offset
+  defp unwritten("", _second) do
+    [:minute, :second]
+  end
+
+  defp unwritten(_minute, "") do
+    [:second]
+  end
+
+  defp unwritten(_minute, _second) do
+    []
+  end
+
+  defp extended_offset("z") do
+    "Z"
+  end
+
+  defp extended_offset("−" <> digits) do
+    "-" <> digits
+  end
+
+  defp extended_offset(offset) do
+    offset
+  end
 
   # ── Locale patterns (stubbed; filled out by subsequent edits)─
 
@@ -439,8 +481,13 @@ defmodule Localize.Time.Parser do
      -String.length(pattern), pattern}
   end
 
-  defp rank(true), do: 1
-  defp rank(false), do: 0
+  defp rank(true) do
+    1
+  end
+
+  defp rank(false) do
+    0
+  end
 
   # The dayPeriodRules a flexible day period's 12-hour hour is resolved
   # against, as the formatter finds them.
@@ -538,17 +585,26 @@ defmodule Localize.Time.Parser do
         do: {skeleton, pattern}
   end
 
-  defp resolve_pattern_variants(nil), do: []
-  defp resolve_pattern_variants(pattern) when is_binary(pattern), do: [pattern]
+  defp resolve_pattern_variants(nil) do
+    []
+  end
+
+  defp resolve_pattern_variants(pattern) when is_binary(pattern) do
+    [pattern]
+  end
 
   defp resolve_pattern_variants(%{variant: variant, standard: standard})
-       when is_binary(variant) and is_binary(standard),
-       do: [variant, standard]
+       when is_binary(variant) and is_binary(standard) do
+    [variant, standard]
+  end
 
-  defp resolve_pattern_variants(%{unicode: u, ascii: a}) when is_binary(u) and is_binary(a),
-    do: [u, a]
+  defp resolve_pattern_variants(%{unicode: u, ascii: a}) when is_binary(u) and is_binary(a) do
+    [u, a]
+  end
 
-  defp resolve_pattern_variants(%{format: pattern}) when is_binary(pattern), do: [pattern]
+  defp resolve_pattern_variants(%{format: pattern}) when is_binary(pattern) do
+    [pattern]
+  end
 
   # Plural-variant maps (`%{one: ..., other: ...}`) — accept
   # every binary variant.
@@ -559,7 +615,9 @@ defmodule Localize.Time.Parser do
     |> Enum.uniq()
   end
 
-  defp resolve_pattern_variants(_), do: []
+  defp resolve_pattern_variants(_) do
+    []
+  end
 
   defp load_lenient_date(locale) do
     case Localize.Locale.get(locale, [:lenient_parse, :date]) do
@@ -591,7 +649,9 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp parse_cldr_set(_), do: []
+  defp parse_cldr_set(_) do
+    []
+  end
 
   defp no_match_error(input, locale) do
     TimeParseError.exception(input: input, locale: locale)
@@ -616,7 +676,9 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp named_captures(_no_regex, _input), do: :error
+  defp named_captures(_no_regex, _input) do
+    :error
+  end
 
   # A zone field reads any text, so the pattern matches only where that
   # text is a zone the locale writes, in any of TR35's forms. A number
@@ -707,8 +769,13 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp maybe_put_zone(map, nil), do: map
-  defp maybe_put_zone(map, zone), do: Map.put(map, :time_zone, zone)
+  defp maybe_put_zone(map, nil) do
+    map
+  end
+
+  defp maybe_put_zone(map, zone) do
+    Map.put(map, :time_zone, zone)
+  end
 
   # Walk a CLDR pattern string and emit alternating literal /
   # field tokens. Fields are runs of identical CLDR letters
@@ -722,8 +789,13 @@ defmodule Localize.Time.Parser do
     |> Enum.reverse()
   end
 
-  defp tokenize([], acc, nil), do: acc
-  defp tokenize([], acc, current), do: [field_token(current) | acc]
+  defp tokenize([], acc, nil) do
+    acc
+  end
+
+  defp tokenize([], acc, current) do
+    [field_token(current) | acc]
+  end
 
   # TR35: "Two adjacent single vertical quotes (''), which represent a
   # literal single quote, either inside or outside quoted text". mt.xml's
@@ -753,18 +825,41 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp take_quoted(["'", "'" | rest], acc), do: take_quoted(rest, ["'" | acc])
-  defp take_quoted(["'" | rest], acc), do: {acc |> Enum.reverse() |> Enum.join(), rest}
-  defp take_quoted([char | rest], acc), do: take_quoted(rest, [char | acc])
-  defp take_quoted([], acc), do: {acc |> Enum.reverse() |> Enum.join(), []}
+  defp take_quoted(["'", "'" | rest], acc) do
+    take_quoted(rest, ["'" | acc])
+  end
 
-  defp prepend_literal([{:lit, prev} | rest], char), do: [{:lit, prev <> char} | rest]
-  defp prepend_literal(acc, char), do: [{:lit, char} | acc]
+  defp take_quoted(["'" | rest], acc) do
+    {acc |> Enum.reverse() |> Enum.join(), rest}
+  end
 
-  defp field_token({char, count}), do: {String.to_atom(char), count}
+  defp take_quoted([char | rest], acc) do
+    take_quoted(rest, [char | acc])
+  end
 
-  defp cldr_letter?(char) when char in ~w(h H K k m s S a b B z Z v V x X O), do: true
-  defp cldr_letter?(_), do: false
+  defp take_quoted([], acc) do
+    {acc |> Enum.reverse() |> Enum.join(), []}
+  end
+
+  defp prepend_literal([{:lit, prev} | rest], char) do
+    [{:lit, prev <> char} | rest]
+  end
+
+  defp prepend_literal(acc, char) do
+    [{:lit, char} | acc]
+  end
+
+  defp field_token({char, count}) do
+    {String.to_atom(char), count}
+  end
+
+  defp cldr_letter?(char) when char in ~w(h H K k m s S a b B z Z v V x X O) do
+    true
+  end
+
+  defp cldr_letter?(_) do
+    false
+  end
 
   # White space is optional where the pattern writes two tokens with
   # nothing between them, two fields or a field and a word of its literal
@@ -814,8 +909,13 @@ defmodule Localize.Time.Parser do
     "(?P<hour_#{letter}>\\d{1,2})"
   end
 
-  defp field_regex({:m, _count}, _dp, _lenient), do: "(?P<minute>\\d{1,2})"
-  defp field_regex({:s, _count}, _dp, _lenient), do: "(?P<second>\\d{1,2})"
+  defp field_regex({:m, _count}, _dp, _lenient) do
+    "(?P<minute>\\d{1,2})"
+  end
+
+  defp field_regex({:s, _count}, _dp, _lenient) do
+    "(?P<second>\\d{1,2})"
+  end
 
   # Fractional second — variable precision 1-9 digits.
   defp field_regex({:S, count}, _dp, _lenient) do
@@ -836,8 +936,9 @@ defmodule Localize.Time.Parser do
   # Capture the matched period so `resolve_hour` can use
   # it to disambiguate AM/PM for 12-hour cycles when no
   # explicit `a` marker was supplied.
-  defp field_regex({:B, _count}, day_periods, _lenient),
-    do: flex_period_regex(day_periods)
+  defp field_regex({:B, _count}, day_periods, _lenient) do
+    flex_period_regex(day_periods)
+  end
 
   # Time zones (TR35 §Time Zone Parsing). A zone is written in
   # a locale's own words and spelling — "heure d’été de l’Est
@@ -868,12 +969,29 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp space_char?(" "), do: true
-  defp space_char?(" "), do: true
-  defp space_char?(" "), do: true
-  defp space_char?(" "), do: true
-  defp space_char?("　"), do: true
-  defp space_char?(_), do: false
+  defp space_char?(" ") do
+    true
+  end
+
+  defp space_char?(" ") do
+    true
+  end
+
+  defp space_char?(" ") do
+    true
+  end
+
+  defp space_char?(" ") do
+    true
+  end
+
+  defp space_char?("　") do
+    true
+  end
+
+  defp space_char?(_) do
+    false
+  end
 
   # ── Day-period regex (a / b) ────────────────────────────────
 
@@ -940,12 +1058,17 @@ defmodule Localize.Time.Parser do
   # Day-period entries are either bare strings (`"noon"`)
   # or `%{default: ..., variant: ...}` maps (`am`/`pm`).
   # Expand both into a flat list of binaries.
-  defp entry_to_names(name) when is_binary(name), do: [name]
+  defp entry_to_names(name) when is_binary(name) do
+    [name]
+  end
 
-  defp entry_to_names(%{} = map),
-    do: Enum.filter(Map.values(map), &is_binary/1)
+  defp entry_to_names(%{} = map) do
+    Enum.filter(Map.values(map), &is_binary/1)
+  end
 
-  defp entry_to_names(_), do: []
+  defp entry_to_names(_) do
+    []
+  end
 
   # ── Flex day period regex (B) ────────────────────────────────
 
@@ -1031,14 +1154,17 @@ defmodule Localize.Time.Parser do
   # 12:30" is no time of its "aK:mm". Those two were read, 0 as `h`'s 12
   # and 12 as twelve hours on from `K`'s 0, which is ICU's reading when it
   # is lenient and not TR35's.
-  defp resolve_hour(n, :H, caps, _tokens, day_periods) when n in 0..23,
-    do: consistent_hour(n, caps, day_periods)
+  defp resolve_hour(n, :H, caps, _tokens, day_periods) when n in 0..23 do
+    consistent_hour(n, caps, day_periods)
+  end
 
-  defp resolve_hour(24, :k, caps, _tokens, day_periods),
-    do: consistent_hour(0, caps, day_periods)
+  defp resolve_hour(24, :k, caps, _tokens, day_periods) do
+    consistent_hour(0, caps, day_periods)
+  end
 
-  defp resolve_hour(n, :k, caps, _tokens, day_periods) when n in 1..23,
-    do: consistent_hour(n, caps, day_periods)
+  defp resolve_hour(n, :k, caps, _tokens, day_periods) when n in 1..23 do
+    consistent_hour(n, caps, day_periods)
+  end
 
   defp resolve_hour(n, letter, caps, _tokens, day_periods)
        when (letter == :h and n in 1..12) or (letter == :K and n in 0..11) do
@@ -1054,7 +1180,9 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp resolve_hour(_, _, _, _, _), do: :error
+  defp resolve_hour(_, _, _, _, _) do
+    :error
+  end
 
   # A 24-hour hour beside a day period. TR35 says a 24-hour pattern "should
   # not include fields with day period characters", but CLDR 49's `Hmsv` for
@@ -1080,8 +1208,13 @@ defmodule Localize.Time.Parser do
     end
   end
 
-  defp hour_in_half?(hour, :am, _flexes, _day_periods), do: hour < 12
-  defp hour_in_half?(hour, :pm, _flexes, _day_periods), do: hour >= 12
+  defp hour_in_half?(hour, :am, _flexes, _day_periods) do
+    hour < 12
+  end
+
+  defp hour_in_half?(hour, :pm, _flexes, _day_periods) do
+    hour >= 12
+  end
 
   # A flexible day period holds the hour where one of its rules does, and
   # any hour where the locale has no rule for it.
@@ -1149,9 +1282,13 @@ defmodule Localize.Time.Parser do
 
   # Noon and midnight name an instant, so the hour is theirs: `gl`'s
   # "12 da noite" names midnight as well as night1, and is 00:00.
-  defp hour_in_period?(hour, %{at: at}), do: hour * 60 == at
+  defp hour_in_period?(hour, %{at: at}) do
+    hour * 60 == at
+  end
 
-  defp hour_in_period?(_hour, _rule), do: false
+  defp hour_in_period?(_hour, _rule) do
+    false
+  end
 
   defp named_period_hour(base, flex) do
     cond do
@@ -1176,7 +1313,9 @@ defmodule Localize.Time.Parser do
 
   # Classifies a captured day-period string against the locale's
   # am/pm names (all contexts and widths, case-insensitive).
-  defp locale_period_kind("", _day_periods), do: nil
+  defp locale_period_kind("", _day_periods) do
+    nil
+  end
 
   defp locale_period_kind(period, day_periods) do
     period = normalize_period_spaces(period)

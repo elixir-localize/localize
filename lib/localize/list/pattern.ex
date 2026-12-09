@@ -91,10 +91,10 @@ defmodule Localize.List.Pattern do
     end
   end
 
-  def new(options),
-    do:
-      {:error,
-       Localize.Utils.Helpers.invalid_value(options, "a keyword list or map of list patterns")}
+  def new(options) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(options, "a keyword list or map of list patterns")}
+  end
 
   @doc """
   Creates a pattern from locale data.
@@ -139,8 +139,9 @@ defmodule Localize.List.Pattern do
     )
   end
 
-  def from_locale_data(data),
-    do: {:error, Localize.Utils.Helpers.invalid_value(data, "a map of list pattern data")}
+  def from_locale_data(data) do
+    {:error, Localize.Utils.Helpers.invalid_value(data, "a map of list pattern data")}
+  end
 
   # ── Private ─────────────────────────────────────────────────
 
@@ -172,6 +173,11 @@ defmodule Localize.List.Pattern do
     end
   end
 
-  defp access(options, key) when is_map(options), do: Map.get(options, key)
-  defp access(options, key) when is_list(options), do: Keyword.get(options, key)
+  defp access(options, key) when is_map(options) do
+    Map.get(options, key)
+  end
+
+  defp access(options, key) when is_list(options) do
+    Keyword.get(options, key)
+  end
 end

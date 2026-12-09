@@ -85,8 +85,9 @@ defmodule Localize.Calendar.ISO do
 
     @doc false
     @impl Calendar
-    def unquote(name)(unquote_splicing(arguments)),
-      do: Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+    def unquote(name)(unquote_splicing(arguments)) do
+      Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+    end
   end
 
   @typedoc false
@@ -126,24 +127,32 @@ defmodule Localize.Calendar.ISO do
   # and eras, a year 0, twelve months of the Gregorian lengths, ISO 8601's
   # weeks, a 400-year cycle, and itself for parsing.
   @spec info() :: info()
-  def info, do: @info
+  def info do
+    @info
+  end
 
   @doc false
   # The CLDR month of a month of a year: the month itself, in the one
   # calendar whose months are their own numbering.
   @spec cldr_month(Calendar.year(), Calendar.month()) :: Calendar.month()
-  def cldr_month(_year, month), do: month
+  def cldr_month(_year, month) do
+    month
+  end
 
   @doc false
   # The month a CLDR month is written with: the month itself.
   @spec written_month_from_cldr_month(Calendar.year(), Calendar.month()) :: Calendar.month()
-  def written_month_from_cldr_month(_year, cldr_month), do: cldr_month
+  def written_month_from_cldr_month(_year, cldr_month) do
+    cldr_month
+  end
 
   @doc false
   # A date is written as its own fields.
   @spec written_date(Calendar.year(), Calendar.month(), Calendar.day()) ::
           {Calendar.year(), Calendar.month(), Calendar.day()}
-  def written_date(year, month, day), do: {year, month, day}
+  def written_date(year, month, day) do
+    {year, month, day}
+  end
 
   @doc false
   # The date written figures name: the fields themselves, where they are a
@@ -158,123 +167,182 @@ defmodule Localize.Calendar.ISO do
 
   @doc false
   @spec cldr_calendar_type() :: :gregorian
-  def cldr_calendar_type, do: :gregorian
+  def cldr_calendar_type do
+    :gregorian
+  end
 
   @doc false
   @spec cldr_calendar_type(Calendar.year(), Calendar.month(), Calendar.day()) :: :gregorian
-  def cldr_calendar_type(_year, _month, _day), do: :gregorian
+  def cldr_calendar_type(_year, _month, _day) do
+    :gregorian
+  end
 
   @doc false
   @spec era_calendar_type() :: :gregorian
-  def era_calendar_type, do: :gregorian
+  def era_calendar_type do
+    :gregorian
+  end
 
   # A date written for this calendar is read as a date of it.
   @doc false
   @spec parsing_calendar() :: __MODULE__
-  def parsing_calendar, do: __MODULE__
+  def parsing_calendar do
+    __MODULE__
+  end
 
   # The calendars a date of `Calendar.ISO` may be written in: that
   # calendar alone, which `Localize.Calendar.parsing_calendars/1` already
   # names first.
   @doc false
   @spec parsing_calendars() :: [Calendar.ISO, ...]
-  def parsing_calendars, do: [Calendar.ISO]
+  def parsing_calendars do
+    [Calendar.ISO]
+  end
 
   # Localize resolves no CLDR calendar type to a module itself: that is
   # the calendar provider's to answer, which is asked when this is not.
   @doc false
   @spec calendar_from_cldr_calendar_type(atom() | String.t()) ::
           {:error, Localize.UnknownCalendarError.t()}
-  def calendar_from_cldr_calendar_type(calendar_type),
-    do: {:error, Localize.UnknownCalendarError.exception(calendar: calendar_type)}
+  def calendar_from_cldr_calendar_type(calendar_type) do
+    {:error, Localize.UnknownCalendarError.exception(calendar: calendar_type)}
+  end
 
   @doc false
   @spec month_of_year(Calendar.year(), Calendar.month(), Calendar.day()) :: Calendar.month()
-  def month_of_year(_year, month, _day), do: month
+  def month_of_year(_year, month, _day) do
+    month
+  end
 
   @doc false
   @spec cardinal_month(Calendar.month()) :: Calendar.month()
-  def cardinal_month(month), do: month
+  def cardinal_month(month) do
+    month
+  end
 
   # The day that names a date and the number its month is written with in
   # figures are its own day and month.
   @doc false
   @spec cardinal_day(Calendar.year(), Calendar.month(), Calendar.day()) :: Calendar.day()
-  def cardinal_day(_year, _month, day), do: day
+  def cardinal_day(_year, _month, day) do
+    day
+  end
 
   @doc false
   @spec numeric_month(Calendar.year(), Calendar.month(), Calendar.day()) :: Calendar.month()
-  def numeric_month(_year, month, _day), do: month
+  def numeric_month(_year, month, _day) do
+    month
+  end
 
   # The twelve months are their own numbering, and no year has a leap month.
   @doc false
   @spec lunar_month_of_year(Calendar.year(), Calendar.month()) ::
           Calendar.month() | {:error, :invalid_month}
-  def lunar_month_of_year(year, month) when is_integer(year) and month in 1..12, do: month
-  def lunar_month_of_year(_year, _month), do: {:error, :invalid_month}
+  def lunar_month_of_year(year, month) when is_integer(year) and month in 1..12 do
+    month
+  end
+
+  def lunar_month_of_year(_year, _month) do
+    {:error, :invalid_month}
+  end
 
   @doc false
   @spec ordinal_month_from_traditional(Calendar.year(), term()) ::
           {:ok, Calendar.month()} | {:error, :invalid_month | :invalid_leap_month}
-  def ordinal_month_from_traditional(year, month) when is_integer(year) and month in 1..12,
-    do: {:ok, month}
+  def ordinal_month_from_traditional(year, month) when is_integer(year) and month in 1..12 do
+    {:ok, month}
+  end
 
-  def ordinal_month_from_traditional(year, {_month, :leap}) when is_integer(year),
-    do: {:error, :invalid_leap_month}
+  def ordinal_month_from_traditional(year, {_month, :leap}) when is_integer(year) do
+    {:error, :invalid_leap_month}
+  end
 
-  def ordinal_month_from_traditional(_year, _month), do: {:error, :invalid_month}
+  def ordinal_month_from_traditional(_year, _month) do
+    {:error, :invalid_month}
+  end
 
   # The Gregorian calendar names its months as it numbers them, so a month
   # is its own traditional month and has no leap month.
   @doc false
   @spec traditional_month(Calendar.year(), Calendar.month()) ::
           Calendar.month() | {:error, Localize.InvalidValueError.t()}
-  def traditional_month(year, month) when is_integer(year) and month in 1..12, do: month
-  def traditional_month(year, month), do: {:error, invalid_month(year, month)}
+  def traditional_month(year, month) when is_integer(year) and month in 1..12 do
+    month
+  end
+
+  def traditional_month(year, month) do
+    {:error, invalid_month(year, month)}
+  end
 
   @doc false
   @spec month_from_traditional(Calendar.year(), Calendar.month() | {Calendar.month(), :leap}) ::
           Calendar.month() | {:error, Localize.InvalidValueError.t()}
-  def month_from_traditional(year, month) when is_integer(year) and month in 1..12, do: month
-  def month_from_traditional(year, month), do: {:error, invalid_month(year, month)}
+  def month_from_traditional(year, month) when is_integer(year) and month in 1..12 do
+    month
+  end
+
+  def month_from_traditional(year, month) do
+    {:error, invalid_month(year, month)}
+  end
 
   @doc false
   @spec leap_month(Calendar.year()) :: nil
-  def leap_month(_year), do: nil
+  def leap_month(_year) do
+    nil
+  end
 
   @doc false
   @spec traditional_leap_month(Calendar.year()) :: nil
-  def traditional_leap_month(_year), do: nil
+  def traditional_leap_month(_year) do
+    nil
+  end
 
   @doc false
   @spec traditional_months(Calendar.year()) :: [Calendar.month()]
-  def traditional_months(year) when is_integer(year), do: Enum.to_list(1..12)
-  def traditional_months(_year), do: []
+  def traditional_months(year) when is_integer(year) do
+    Enum.to_list(1..12)
+  end
+
+  def traditional_months(_year) do
+    []
+  end
 
   # The Gregorian calendar's years repeat, their days and their weekdays
   # alike, after 400: 146,097 days, which are 20,871 weeks.
   @doc false
   @spec years_in_cycle() :: 400
-  def years_in_cycle, do: 400
+  def years_in_cycle do
+    400
+  end
 
   # A solar term is the sun's place in the sky on a day, which is astronomy:
   # Localize has none, and no question it puts to a calendar asks for one.
   @doc false
   @spec solar_term(term(), term()) :: {:error, :undefined}
-  def solar_term(_index, _gregorian_year), do: {:error, :undefined}
+  def solar_term(_index, _gregorian_year) do
+    {:error, :undefined}
+  end
 
   # Every year has the months 1 to 12, and every month its days from 1.
   @doc false
   @spec month_numbers(Calendar.year()) :: [Range.t()]
-  def month_numbers(year) when is_integer(year), do: [1..12//1]
-  def month_numbers(_year), do: []
+  def month_numbers(year) when is_integer(year) do
+    [1..12//1]
+  end
+
+  def month_numbers(_year) do
+    []
+  end
 
   @doc false
   @spec day_numbers(Calendar.year(), Calendar.month()) :: [Range.t()]
-  def day_numbers(year, month) when is_integer(year) and month in 1..12,
-    do: [1..Calendar.ISO.days_in_month(year, month)//1]
+  def day_numbers(year, month) when is_integer(year) and month in 1..12 do
+    [1..Calendar.ISO.days_in_month(year, month)//1]
+  end
 
-  def day_numbers(_year, _month), do: []
+  def day_numbers(_year, _month) do
+    []
+  end
 
   # A month is named by its own number, so the days of a named month are
   # the month's.
@@ -302,11 +370,15 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def date_from_day_of_year(_year, _day_of_year), do: {:error, :invalid_date}
+  def date_from_day_of_year(_year, _day_of_year) do
+    {:error, :invalid_date}
+  end
 
   @doc false
   @spec days_in_week() :: 7
-  def days_in_week, do: 7
+  def days_in_week do
+    7
+  end
 
   @doc false
   @spec date_to_iso_days(Calendar.year(), Calendar.month(), Calendar.day()) :: integer()
@@ -330,50 +402,71 @@ defmodule Localize.Calendar.ISO do
   # date is written as itself.
   @doc false
   @spec cardinal_year(Calendar.year(), Calendar.month(), Calendar.day()) :: Calendar.year()
-  def cardinal_year(year, _month, _day), do: year
+  def cardinal_year(year, _month, _day) do
+    year
+  end
 
   @doc false
   @spec related_gregorian_year(Calendar.year(), Calendar.month(), Calendar.day()) ::
           Calendar.year()
-  def related_gregorian_year(year, _month, _day), do: year
+  def related_gregorian_year(year, _month, _day) do
+    year
+  end
 
   # The Gregorian calendar has no cycle of years, so the year is its own
   # count of years, which CLDR names no cycle for.
   @doc false
   @spec cyclic_year(Calendar.year(), Calendar.month(), Calendar.day()) :: Calendar.year()
-  def cyclic_year(year, _month, _day), do: year
+  def cyclic_year(year, _month, _day) do
+    year
+  end
 
   @doc false
   @spec extended_year(Calendar.year(), Calendar.month(), Calendar.day()) :: Calendar.year()
-  def extended_year(year, _month, _day), do: year
+  def extended_year(year, _month, _day) do
+    year
+  end
 
   # A calendar of months, its dates a year, a month and a day of the month.
   @doc false
   @spec calendar_base() :: :month
-  def calendar_base, do: :month
+  def calendar_base do
+    :month
+  end
 
   # ── The year's parts ───────────────────────────────────────
 
   # A year's periods are its months, twelve in every year.
   @doc false
   @spec periods_in_year(Calendar.year()) :: 12 | {:error, :invalid_date}
-  def periods_in_year(year) when is_integer(year), do: 12
-  def periods_in_year(_year), do: {:error, :invalid_date}
+  def periods_in_year(year) when is_integer(year) do
+    12
+  end
+
+  def periods_in_year(_year) do
+    {:error, :invalid_date}
+  end
 
   # The months of a year, with no year to count them in.
   @doc false
   @spec months_in_year() :: 12
-  def months_in_year, do: 12
+  def months_in_year do
+    12
+  end
 
   # Every Gregorian year has twelve months.
   @doc false
   @spec months_in_year_bounds() :: {12, 12}
-  def months_in_year_bounds, do: {12, 12}
+  def months_in_year_bounds do
+    {12, 12}
+  end
 
   # A leap year has the twelve months every year has.
   @doc false
   @spec months_in_leap_year() :: 12
-  def months_in_leap_year, do: 12
+  def months_in_leap_year do
+    12
+  end
 
   # A Gregorian date is written as its own fields, so a written date is
   # the date itself, where it is one.
@@ -387,32 +480,59 @@ defmodule Localize.Calendar.ISO do
       else: {:error, :invalid_date}
   end
 
-  def date_from_cardinal_date(_year, _month, _day), do: {:error, :invalid_date}
+  def date_from_cardinal_date(_year, _month, _day) do
+    {:error, :invalid_date}
+  end
 
   @doc false
   @spec days_in_year(Calendar.year()) :: 365 | 366 | {:error, :invalid_date}
-  def days_in_year(year) when is_integer(year),
-    do: if(Calendar.ISO.leap_year?(year), do: 366, else: 365)
+  def days_in_year(year) when is_integer(year) do
+    if(Calendar.ISO.leap_year?(year), do: 366, else: 365)
+  end
 
-  def days_in_year(_year), do: {:error, :invalid_date}
+  def days_in_year(_year) do
+    {:error, :invalid_date}
+  end
 
   # A month's days with no year to count them in: February's depend on it.
   @doc false
   @spec days_in_month(Calendar.month()) ::
           Calendar.day() | {:ambiguous, Range.t()} | {:error, :undefined}
-  def days_in_month(2), do: {:ambiguous, 28..29}
-  def days_in_month(month) when month in [4, 6, 9, 11], do: 30
-  def days_in_month(month) when month in 1..12, do: 31
-  def days_in_month(_month), do: {:error, :undefined}
+  def days_in_month(2) do
+    {:ambiguous, 28..29}
+  end
+
+  def days_in_month(month) when month in [4, 6, 9, 11] do
+    30
+  end
+
+  def days_in_month(month) when month in 1..12 do
+    31
+  end
+
+  def days_in_month(_month) do
+    {:error, :undefined}
+  end
 
   # The fewest and the most days a month has in any year: February's two.
   @doc false
   @spec days_in_month_bounds(Calendar.month()) ::
           {Calendar.day(), Calendar.day()} | {:error, Localize.InvalidValueError.t()}
-  def days_in_month_bounds(2), do: {28, 29}
-  def days_in_month_bounds(month) when month in [4, 6, 9, 11], do: {30, 30}
-  def days_in_month_bounds(month) when month in 1..12, do: {31, 31}
-  def days_in_month_bounds(month), do: {:error, invalid_month(nil, month)}
+  def days_in_month_bounds(2) do
+    {28, 29}
+  end
+
+  def days_in_month_bounds(month) when month in [4, 6, 9, 11] do
+    {30, 30}
+  end
+
+  def days_in_month_bounds(month) when month in 1..12 do
+    {31, 31}
+  end
+
+  def days_in_month_bounds(month) do
+    {:error, invalid_month(nil, month)}
+  end
 
   # ISO 8601's weeks of a year: 52, or 53 in a year that begins on a
   # Thursday, or on a Wednesday in a leap year.
@@ -430,7 +550,9 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def weeks_in_year(_year), do: {:error, :invalid_date}
+  def weeks_in_year(_year) do
+    {:error, :invalid_date}
+  end
 
   # The dates of a month and day that fall in a Gregorian year: the one day,
   # where the year has it.
@@ -444,7 +566,9 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def dates_in_gregorian_year(_year, _month, _day), do: []
+  def dates_in_gregorian_year(_year, _month, _day) do
+    []
+  end
 
   # ── Periods of a year ──────────────────────────────────────
 
@@ -453,34 +577,50 @@ defmodule Localize.Calendar.ISO do
   # from January.
   @doc false
   @spec year(Calendar.year()) :: Date.Range.t() | {:error, :invalid_date}
-  def year(year), do: months(year, 1, 12)
+  def year(year) do
+    months(year, 1, 12)
+  end
 
   @doc false
   @spec semester(Calendar.year(), pos_integer()) :: Date.Range.t() | {:error, :invalid_date}
-  def semester(year, semester) when semester in 1..2,
-    do: months(year, semester * 6 - 5, semester * 6)
+  def semester(year, semester) when semester in 1..2 do
+    months(year, semester * 6 - 5, semester * 6)
+  end
 
-  def semester(_year, _semester), do: {:error, :invalid_date}
+  def semester(_year, _semester) do
+    {:error, :invalid_date}
+  end
 
   @doc false
   @spec quadrimester(Calendar.year(), pos_integer()) ::
           Date.Range.t() | {:error, :invalid_date}
-  def quadrimester(year, quadrimester) when quadrimester in 1..3,
-    do: months(year, quadrimester * 4 - 3, quadrimester * 4)
+  def quadrimester(year, quadrimester) when quadrimester in 1..3 do
+    months(year, quadrimester * 4 - 3, quadrimester * 4)
+  end
 
-  def quadrimester(_year, _quadrimester), do: {:error, :invalid_date}
+  def quadrimester(_year, _quadrimester) do
+    {:error, :invalid_date}
+  end
 
   @doc false
   @spec quarter(Calendar.year(), pos_integer()) :: Date.Range.t() | {:error, :invalid_date}
-  def quarter(year, quarter) when quarter in 1..4,
-    do: months(year, quarter * 3 - 2, quarter * 3)
+  def quarter(year, quarter) when quarter in 1..4 do
+    months(year, quarter * 3 - 2, quarter * 3)
+  end
 
-  def quarter(_year, _quarter), do: {:error, :invalid_date}
+  def quarter(_year, _quarter) do
+    {:error, :invalid_date}
+  end
 
   @doc false
   @spec month(Calendar.year(), Calendar.month()) :: Date.Range.t() | {:error, :invalid_date}
-  def month(year, month) when month in 1..12, do: months(year, month, month)
-  def month(_year, _month), do: {:error, :invalid_date}
+  def month(year, month) when month in 1..12 do
+    months(year, month, month)
+  end
+
+  def month(_year, _month) do
+    {:error, :invalid_date}
+  end
 
   # ── Arithmetic ─────────────────────────────────────────────
 
@@ -504,16 +644,33 @@ defmodule Localize.Calendar.ISO do
     part_on(date_part, {year, month, day}, increment, options)
   end
 
-  def shift(_year, _month, _day, _date_part, _increment, _options), do: {:error, :invalid_date}
+  def shift(_year, _month, _day, _date_part, _increment, _options) do
+    {:error, :invalid_date}
+  end
 
-  defp part_on(:years, {year, month, day}, years, options),
-    do: in_month(year + years, month, day, options)
+  defp part_on(:years, {year, month, day}, years, options) do
+    in_month(year + years, month, day, options)
+  end
 
-  defp part_on(:quarters, date, quarters, options), do: months_on(date, quarters * 3, options)
-  defp part_on(:months, date, months, options), do: months_on(date, months, options)
-  defp part_on(:weeks, date, weeks, _options), do: days_on(date, weeks * 7)
-  defp part_on(:days, date, days, _options), do: days_on(date, days)
-  defp part_on(_date_part, _date, _increment, _options), do: {:error, :invalid_date}
+  defp part_on(:quarters, date, quarters, options) do
+    months_on(date, quarters * 3, options)
+  end
+
+  defp part_on(:months, date, months, options) do
+    months_on(date, months, options)
+  end
+
+  defp part_on(:weeks, date, weeks, _options) do
+    days_on(date, weeks * 7)
+  end
+
+  defp part_on(:days, date, days, _options) do
+    days_on(date, days)
+  end
+
+  defp part_on(_date_part, _date, _increment, _options) do
+    {:error, :invalid_date}
+  end
 
   defp months_on({year, month, day}, months, options) do
     months_from_year_0 = year * 12 + month - 1 + months
@@ -564,15 +721,25 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def diff(_from, _to, _date_part), do: {:error, :invalid_date}
+  def diff(_from, _to, _date_part) do
+    {:error, :invalid_date}
+  end
 
   # The count from an earlier date to a later one, `days` apart. The months
   # and years the fields count are one too many where the day they reach,
   # brought into the later month, is past the later date. The fields are the
   # integers `diff/3` has checked.
-  defp count(_earlier, _later, days, :days) when is_integer(days), do: days
-  defp count(_earlier, _later, days, :weeks), do: div(days, 7)
-  defp count(earlier, later, days, :quarters), do: div(count(earlier, later, days, :months), 3)
+  defp count(_earlier, _later, days, :days) when is_integer(days) do
+    days
+  end
+
+  defp count(_earlier, _later, days, :weeks) do
+    div(days, 7)
+  end
+
+  defp count(earlier, later, days, :quarters) do
+    div(count(earlier, later, days, :months), 3)
+  end
 
   defp count({year, month, day}, {later_year, later_month, later_day}, _days, :months)
        when is_integer(year) and is_integer(month) and is_integer(later_year) and
@@ -604,7 +771,9 @@ defmodule Localize.Calendar.ISO do
   @doc false
   @spec week_of_year(Calendar.year(), Calendar.month(), Calendar.day()) ::
           {Calendar.year(), pos_integer()} | {:error, :invalid_date}
-  def week_of_year(year, month, day), do: week_of_year(year, month, day, @iso_8601_weeks)
+  def week_of_year(year, month, day) do
+    week_of_year(year, month, day, @iso_8601_weeks)
+  end
 
   # The week-based year a date's week belongs to and its week of that year.
   # Week 1 of a year is its first week holding at least the fewest days of
@@ -640,12 +809,16 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def week_of_year(_year, _month, _day, _week_data), do: {:error, :invalid_date}
+  def week_of_year(_year, _month, _day, _week_data) do
+    {:error, :invalid_date}
+  end
 
   @doc false
   @spec week_of_month(Calendar.year(), Calendar.month(), Calendar.day()) ::
           {Calendar.month(), pos_integer()} | {:error, :invalid_date}
-  def week_of_month(year, month, day), do: week_of_month(year, month, day, @iso_8601_weeks)
+  def week_of_month(year, month, day) do
+    week_of_month(year, month, day, @iso_8601_weeks)
+  end
 
   # The month a date's week belongs to and its week of that month, numbered
   # as a year's weeks are, as TR35 says they are: week 1 of a month is its
@@ -677,7 +850,9 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def week_of_month(_year, _month, _day, _week_data), do: {:error, :invalid_date}
+  def week_of_month(_year, _month, _day, _week_data) do
+    {:error, :invalid_date}
+  end
 
   # The weeks of a month are those `week_of_month/3` names for it, with ISO
   # 8601's weeks: from the first week holding four days of the month to the
@@ -718,12 +893,18 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def month_week(_year, _month, _week), do: {:error, :invalid_date}
+  def month_week(_year, _month, _week) do
+    {:error, :invalid_date}
+  end
 
   # A week belongs to the period when it starts before the next period does.
-  defp week_of_month(first, next_first) when first < next_first, do: week_from_day(first)
+  defp week_of_month(first, next_first) when first < next_first do
+    week_from_day(first)
+  end
 
-  defp week_of_month(_first, _next_first), do: {:error, :invalid_date}
+  defp week_of_month(_first, _next_first) do
+    {:error, :invalid_date}
+  end
 
   # The first day of a month's week 1 and of the next month's.
   defp month_week_bounds(year, month) when is_integer(year) and is_integer(month) do
@@ -738,7 +919,9 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  defp month_week_bounds(_year, _month), do: {:error, :invalid_date}
+  defp month_week_bounds(_year, _month) do
+    {:error, :invalid_date}
+  end
 
   defp week_of_month_before(first, year, month, days, week_data) do
     {year_before, month_before} = if month == 1, do: {year - 1, 12}, else: {year, month - 1}
@@ -748,7 +931,9 @@ defmodule Localize.Calendar.ISO do
 
   @doc false
   @spec week(Calendar.year(), pos_integer()) :: Date.Range.t() | {:error, :invalid_date}
-  def week(year, week), do: week(year, week, @iso_8601_weeks)
+  def week(year, week) do
+    week(year, week, @iso_8601_weeks)
+  end
 
   # The days of week `week` of week-based year `year`, from the first day of
   # the week: a year's weeks end where the next year's week 1 begins, so it
@@ -765,7 +950,9 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  def week(_year, _week, _week_data), do: {:error, :invalid_date}
+  def week(_year, _week, _week_data) do
+    {:error, :invalid_date}
+  end
 
   # ISO 8601's week dates: a year, a week of it and a day of the week counted
   # from Monday. Every calendar answers a week date by ISO 8601's rule over
@@ -814,7 +1001,9 @@ defmodule Localize.Calendar.ISO do
   @doc false
   @spec iso_week_of_year(Calendar.year(), Calendar.month(), Calendar.day()) ::
           {Calendar.year(), pos_integer()} | {:error, :invalid_date}
-  def iso_week_of_year(year, month, day), do: week_of_year(year, month, day, @iso_8601_weeks)
+  def iso_week_of_year(year, month, day) do
+    week_of_year(year, month, day, @iso_8601_weeks)
+  end
 
   # The day week 1 of a period (a year or a month) begins on, the period
   # beginning on day `first`: the week holding `first` when at least the
@@ -825,7 +1014,9 @@ defmodule Localize.Calendar.ISO do
     if 7 - before >= min_days, do: first - before, else: first - before + 7
   end
 
-  defp week_from(week_one, days), do: div(days - week_one, 7) + 1
+  defp week_from(week_one, days) do
+    div(days - week_one, 7) + 1
+  end
 
   # A month no year of this calendar has, as the exception the Calendrical
   # behaviour's callbacks answer with.
@@ -848,7 +1039,9 @@ defmodule Localize.Calendar.ISO do
     )
   end
 
-  defp weekday(days), do: Integer.mod(days + 5, 7) + 1
+  defp weekday(days) do
+    Integer.mod(days + 5, 7) + 1
+  end
 
   # The days from the first of one month of a year to the last of another,
   # as dates of this calendar.
@@ -859,5 +1052,7 @@ defmodule Localize.Calendar.ISO do
     end
   end
 
-  defp months(_year, _first_month, _last_month), do: {:error, :invalid_date}
+  defp months(_year, _first_month, _last_month) do
+    {:error, :invalid_date}
+  end
 end

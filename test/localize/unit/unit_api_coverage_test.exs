@@ -3,7 +3,9 @@ defmodule Localize.UnitApiCoverageTest do
 
   alias Localize.Unit
 
-  defp unit!(value, name), do: Unit.new!(value, name)
+  defp unit!(value, name) do
+    Unit.new!(value, name)
+  end
 
   describe "convert/2 error and mixed-unit paths" do
     test "a unit without a value cannot be converted" do

@@ -50,8 +50,9 @@ defmodule Localize.Message.Parser do
     end
   end
 
-  def parse(input),
-    do: {:error, Localize.Utils.Helpers.invalid_value(input, "an MF2 message string")}
+  def parse(input) do
+    {:error, Localize.Utils.Helpers.invalid_value(input, "an MF2 message string")}
+  end
 
   @doc false
   def max_message_bytes do

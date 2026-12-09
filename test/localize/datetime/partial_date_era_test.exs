@@ -27,14 +27,23 @@ defmodule Localize.DateTime.PartialDateEraTest do
 
     @eras [{~D[2019-05-01], 236}, {~D[1989-01-08], 235}, {~D[1926-12-25], 234}]
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
 
     # The era depends on the day, so a date without its month or day is not
     # this calendar's to answer, as Calendrical's Japanese calendar says of one.
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     def year_of_era(year, month, day) do
       date = Date.new!(year, month, day)
@@ -56,10 +65,21 @@ defmodule Localize.DateTime.PartialDateEraTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :buddhist
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def year_of_era(year, _month, _day), do: {year, 0}
+    def cldr_calendar_type do
+      :buddhist
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
 
     defdelegate valid_date?(year, month, day), to: Calendar.ISO
     defdelegate days_in_month(year, month), to: Calendar.ISO
@@ -168,10 +188,13 @@ defmodule Localize.DateTime.PartialDateEraTest do
     end
   end
 
-  defp partial_and_whole(:year, year), do: {%{year: year}, Date.new!(year, 6, 15)}
+  defp partial_and_whole(:year, year) do
+    {%{year: year}, Date.new!(year, 6, 15)}
+  end
 
-  defp partial_and_whole(:year_and_month, year),
-    do: {%{year: year, month: 3}, Date.new!(year, 3, 15)}
+  defp partial_and_whole(:year_and_month, year) do
+    {%{year: year, month: 3}, Date.new!(year, 3, 15)}
+  end
 
   defp format(date, format) do
     Localize.Date.to_string(Map.put(date, :calendar, Japanese), format: format, locale: :en)

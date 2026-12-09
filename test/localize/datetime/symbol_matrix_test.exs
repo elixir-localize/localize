@@ -368,7 +368,9 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   # ── Date fields ────────────────────────────────────────────
 
   # Era (G): the name for the current era, AD being era 1.
-  defp date_value("G", width, _date, locale), do: era_name(locale, era_width(width), 1)
+  defp date_value("G", width, _date, locale) do
+    era_name(locale, era_width(width), 1)
+  end
 
   # Calendar year (y): minimum digits, except that `yy` is the two low-order
   # digits. Cyclic year (U) has no Gregorian names, so TR35 formats it as `y`.
@@ -384,32 +386,40 @@ defmodule Localize.DateTime.SymbolMatrixTest do
 
   # Extended year (u): minimum digits, with no special meaning for two
   # letters; for Gregorian it is the year.
-  defp date_value("u", width, date, locale), do: date.year |> pad(width) |> native_digits(locale)
+  defp date_value("u", width, date, locale) do
+    date.year |> pad(width) |> native_digits(locale)
+  end
 
   # Related Gregorian year (r): the year itself for Gregorian, minimum digits,
   # and "usually displayed using the latn numbering system" (TR35).
-  defp date_value("r", width, date, _locale), do: pad(date.year, width)
+  defp date_value("r", width, date, _locale) do
+    pad(date.year, width)
+  end
 
   defp date_value(symbol, width, date, locale) when symbol in ["Q", "q"] and width in 1..2 do
     date |> quarter() |> pad(width) |> native_digits(locale)
   end
 
-  defp date_value("Q", width, date, locale),
-    do: calendar_name(locale, :quarters, :format, quarter_width(width), quarter(date))
+  defp date_value("Q", width, date, locale) do
+    calendar_name(locale, :quarters, :format, quarter_width(width), quarter(date))
+  end
 
-  defp date_value("q", width, date, locale),
-    do: calendar_name(locale, :quarters, :stand_alone, quarter_width(width), quarter(date))
+  defp date_value("q", width, date, locale) do
+    calendar_name(locale, :quarters, :stand_alone, quarter_width(width), quarter(date))
+  end
 
   # Month (M, L): numeric at one or two letters, a name at three to five.
   defp date_value(symbol, width, date, locale) when symbol in ["M", "L"] and width in 1..2 do
     date.month |> pad(width) |> native_digits(locale)
   end
 
-  defp date_value("M", width, date, locale),
-    do: calendar_name(locale, :months, :format, name_width(width), date.month)
+  defp date_value("M", width, date, locale) do
+    calendar_name(locale, :months, :format, name_width(width), date.month)
+  end
 
-  defp date_value("L", width, date, locale),
-    do: calendar_name(locale, :months, :stand_alone, name_width(width), date.month)
+  defp date_value("L", width, date, locale) do
+    calendar_name(locale, :months, :stand_alone, name_width(width), date.month)
+  end
 
   defp date_value("w", width, date, locale) do
     {_week_year, week} = week_of_year(date, locale)
@@ -420,7 +430,9 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     date |> week_of_month(locale) |> pad(width) |> native_digits(locale)
   end
 
-  defp date_value("d", width, date, locale), do: date.day |> pad(width) |> native_digits(locale)
+  defp date_value("d", width, date, locale) do
+    date.day |> pad(width) |> native_digits(locale)
+  end
 
   defp date_value("D", width, date, locale) do
     date |> Date.day_of_year() |> pad(width) |> native_digits(locale)
@@ -437,8 +449,9 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     (2_451_545 + Date.diff(date, ~D[2000-01-01])) |> pad(width) |> native_digits(locale)
   end
 
-  defp date_value("E", width, date, locale),
-    do: calendar_name(locale, :days, :format, name_width(width), Date.day_of_week(date))
+  defp date_value("E", width, date, locale) do
+    calendar_name(locale, :days, :format, name_width(width), Date.day_of_week(date))
+  end
 
   # Local day of week (e, c): numbered from the locale's first day of the
   # week. `ee` is zero-padded; `c` and `cc` are both one digit.
@@ -450,15 +463,19 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     date |> local_day_of_week(locale) |> pad(1) |> native_digits(locale)
   end
 
-  defp date_value("e", width, date, locale),
-    do: calendar_name(locale, :days, :format, name_width(width), Date.day_of_week(date))
+  defp date_value("e", width, date, locale) do
+    calendar_name(locale, :days, :format, name_width(width), Date.day_of_week(date))
+  end
 
-  defp date_value("c", width, date, locale),
-    do: calendar_name(locale, :days, :stand_alone, name_width(width), Date.day_of_week(date))
+  defp date_value("c", width, date, locale) do
+    calendar_name(locale, :days, :stand_alone, name_width(width), Date.day_of_week(date))
+  end
 
   # ── Time fields ────────────────────────────────────────────
 
-  defp time_value("a", width, time, locale), do: am_pm(time, locale, am_pm_width(width))
+  defp time_value("a", width, time, locale) do
+    am_pm(time, locale, am_pm_width(width))
+  end
 
   # b: noon or midnight at exactly those times where the locale names them,
   # otherwise AM or PM.
@@ -485,20 +502,25 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     |> native_digits(locale)
   end
 
-  defp time_value("H", width, time, locale), do: time.hour |> pad(width) |> native_digits(locale)
+  defp time_value("H", width, time, locale) do
+    time.hour |> pad(width) |> native_digits(locale)
+  end
 
-  defp time_value("K", width, time, locale),
-    do: time.hour |> rem(12) |> pad(width) |> native_digits(locale)
+  defp time_value("K", width, time, locale) do
+    time.hour |> rem(12) |> pad(width) |> native_digits(locale)
+  end
 
   defp time_value("k", width, time, locale) do
     if(time.hour == 0, do: 24, else: time.hour) |> pad(width) |> native_digits(locale)
   end
 
-  defp time_value("m", width, time, locale),
-    do: time.minute |> pad(width) |> native_digits(locale)
+  defp time_value("m", width, time, locale) do
+    time.minute |> pad(width) |> native_digits(locale)
+  end
 
-  defp time_value("s", width, time, locale),
-    do: time.second |> pad(width) |> native_digits(locale)
+  defp time_value("s", width, time, locale) do
+    time.second |> pad(width) |> native_digits(locale)
+  end
 
   # Fractional second (S): truncated to exactly as many digits as the field
   # has letters.
@@ -525,33 +547,85 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   # ── Oracles ────────────────────────────────────────────────
 
   # TR35's name widths.
-  defp name_width(width) when width in 1..3, do: :abbreviated
-  defp name_width(4), do: :wide
-  defp name_width(5), do: :narrow
-  defp name_width(6), do: :short
+  defp name_width(width) when width in 1..3 do
+    :abbreviated
+  end
 
-  defp era_width(width) when width in 1..3, do: :abbreviated
-  defp era_width(4), do: :wide
-  defp era_width(5), do: :narrow
+  defp name_width(4) do
+    :wide
+  end
 
-  defp quarter_width(3), do: :abbreviated
-  defp quarter_width(4), do: :wide
-  defp quarter_width(5), do: :narrow
+  defp name_width(5) do
+    :narrow
+  end
 
-  defp am_pm_width(width) when width in 1..3, do: :abbreviated
-  defp am_pm_width(4), do: :wide
-  defp am_pm_width(5), do: :narrow
+  defp name_width(6) do
+    :short
+  end
 
-  defp day_period_width(width) when width in 1..3, do: :abbreviated
-  defp day_period_width(4), do: :wide
-  defp day_period_width(5), do: :narrow
+  defp era_width(width) when width in 1..3 do
+    :abbreviated
+  end
 
-  defp pad(number, width), do: number |> Integer.to_string() |> String.pad_leading(width, "0")
+  defp era_width(4) do
+    :wide
+  end
 
-  defp year_digits(year, 2), do: year |> rem(100) |> pad(2)
-  defp year_digits(year, width), do: pad(year, width)
+  defp era_width(5) do
+    :narrow
+  end
 
-  defp quarter(date), do: div(date.month - 1, 3) + 1
+  defp quarter_width(3) do
+    :abbreviated
+  end
+
+  defp quarter_width(4) do
+    :wide
+  end
+
+  defp quarter_width(5) do
+    :narrow
+  end
+
+  defp am_pm_width(width) when width in 1..3 do
+    :abbreviated
+  end
+
+  defp am_pm_width(4) do
+    :wide
+  end
+
+  defp am_pm_width(5) do
+    :narrow
+  end
+
+  defp day_period_width(width) when width in 1..3 do
+    :abbreviated
+  end
+
+  defp day_period_width(4) do
+    :wide
+  end
+
+  defp day_period_width(5) do
+    :narrow
+  end
+
+  defp pad(number, width) do
+    number |> Integer.to_string() |> String.pad_leading(width, "0")
+  end
+
+  defp year_digits(year, 2) do
+    year |> rem(100) |> pad(2)
+  end
+
+  defp year_digits(year, width) do
+    pad(year, width)
+  end
+
+  defp quarter(date) do
+    div(date.month - 1, 3) + 1
+  end
 
   defp native_digits(string, locale) do
     {:ok, %{default: system}} = Localize.Number.System.number_systems_for(locale)
@@ -627,7 +701,9 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     Integer.mod(Date.day_of_week(date) - first_day, 7) + 1
   end
 
-  defp minutes_of_day(time), do: time.hour * 60 + time.minute
+  defp minutes_of_day(time) do
+    time.hour * 60 + time.minute
+  end
 
   defp day_period_rules(locale) do
     language = locale |> Atom.to_string() |> String.split("-") |> hd()
@@ -671,6 +747,11 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     end
   end
 
-  defp default_form(%{default: name}), do: name
-  defp default_form(name) when is_binary(name), do: name
+  defp default_form(%{default: name}) do
+    name
+  end
+
+  defp default_form(name) when is_binary(name) do
+    name
+  end
 end

@@ -50,6 +50,11 @@ defmodule Localize.Utils.Math.CoefExponentTest do
     end
   end)
 
-  def value(value) when is_float(value), do: Decimal.new(to_string(value))
-  def value(value), do: Decimal.new(value)
+  def value(value) when is_float(value) do
+    Decimal.new(to_string(value))
+  end
+
+  def value(value) do
+    Decimal.new(value)
+  end
 end

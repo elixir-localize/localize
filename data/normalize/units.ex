@@ -122,8 +122,13 @@ defmodule Localize.Data.Normalize.Units do
     end
   end
 
-  def compound_unit("_" <> rest, template), do: compound_unit(rest, template)
-  def compound_unit("", template), do: {:nominative, template}
+  def compound_unit("_" <> rest, template) do
+    compound_unit(rest, template)
+  end
+
+  def compound_unit("", template) do
+    {:nominative, template}
+  end
 
   def compound_unit("count_" <> rest, template) do
     case String.split(rest, "_", parts: 2) do
@@ -142,7 +147,10 @@ defmodule Localize.Data.Normalize.Units do
   end
 
   def map_nested_compounds(list, acc \\ Map.new())
-  def map_nested_compounds([], acc), do: acc
+
+  def map_nested_compounds([], acc) do
+    acc
+  end
 
   def map_nested_compounds(value, %{} = _acc) when is_binary(value) do
     Localize.Substitution.parse(value)
@@ -179,7 +187,9 @@ defmodule Localize.Data.Normalize.Units do
     Map.put_new(incoming, :nominative, current)
   end
 
-  defp merge_compound_values(_current, incoming), do: incoming
+  defp merge_compound_values(_current, incoming) do
+    incoming
+  end
 
   defp units_for_locale(locale) do
     path = units_locale_path(locale)
@@ -227,9 +237,17 @@ defmodule Localize.Data.Normalize.Units do
     |> Map.new()
   end
 
-  defp atomize_gender({"gender" = key, [gender]}), do: {key, gender}
-  defp atomize_gender({"gender" = key, gender}), do: {key, gender}
-  defp atomize_gender(other), do: other
+  defp atomize_gender({"gender" = key, [gender]}) do
+    {key, gender}
+  end
+
+  defp atomize_gender({"gender" = key, gender}) do
+    {key, gender}
+  end
+
+  defp atomize_gender(other) do
+    other
+  end
 
   defp deep_atomize_unit_keys(map) when is_map(map) do
     Enum.map(map, fn {k, v} ->
@@ -239,6 +257,11 @@ defmodule Localize.Data.Normalize.Units do
     |> Map.new()
   end
 
-  defp deep_atomize_unit_keys(list) when is_list(list), do: list
-  defp deep_atomize_unit_keys(other), do: other
+  defp deep_atomize_unit_keys(list) when is_list(list) do
+    list
+  end
+
+  defp deep_atomize_unit_keys(other) do
+    other
+  end
 end

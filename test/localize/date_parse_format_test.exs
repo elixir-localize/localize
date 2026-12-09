@@ -33,12 +33,21 @@ defmodule Localize.DateParseFormatTest do
 
     @eras [{~D[1744-04-03], 214}, {~D[1741-04-12], 213}]
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :japanese
+    end
 
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     def year_of_era(year, month, day) do
       date = Date.new!(year, month, day)
@@ -65,8 +74,9 @@ defmodule Localize.DateParseFormatTest do
   @kanpo Date.new!(1741, 6, 2, Japanese)
   @reference Date.new!(1742, 1, 1, Japanese)
 
-  defp japanese(options),
-    do: Keyword.merge([calendar: Japanese, reference_date: @reference], options)
+  defp japanese(options) do
+    Keyword.merge([calendar: Japanese, reference_date: @reference], options)
+  end
 
   describe "a skeleton whose fields stand in another order than the standard format's" do
     # `mt` writes 3 April 2024 "4/3/2024" with `yMd`, month first, and its

@@ -303,7 +303,9 @@ defmodule Mix.Tasks.Localize.UpdateMf2Conformance do
 
   # Best-effort count for diagnostic output. Non-fatal if JSON parsing
   # fails — just returns "?".
-  defp test_count(""), do: 0
+  defp test_count("") do
+    0
+  end
 
   defp test_count(body) do
     case Localize.Utils.Helpers.run_isolated(fn -> :json.decode(body) end) do

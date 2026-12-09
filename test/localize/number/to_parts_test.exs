@@ -5,7 +5,9 @@ defmodule Localize.Number.ToPartsTest do
   # ECMA-402 `formatToParts`. Part shapes verified against
   # `Intl.NumberFormat.prototype.formatToParts`.
 
-  defp concat(parts), do: Enum.map_join(parts, & &1.value)
+  defp concat(parts) do
+    Enum.map_join(parts, & &1.value)
+  end
 
   describe "to_parts/2 shapes" do
     test "decimal with grouping and sign" do

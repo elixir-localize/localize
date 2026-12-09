@@ -133,10 +133,17 @@ defmodule Localize.Data.LocaleTransformer do
     end
   end
 
-  defp to_atom(value) when is_atom(value), do: value
-  defp to_atom(value) when is_binary(value), do: String.to_atom(value)
+  defp to_atom(value) when is_atom(value) do
+    value
+  end
 
-  defp atomize_count(nil), do: nil
+  defp to_atom(value) when is_binary(value) do
+    String.to_atom(value)
+  end
+
+  defp atomize_count(nil) do
+    nil
+  end
 
   defp atomize_count(count) when is_map(count) do
     Map.new(count, fn

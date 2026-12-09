@@ -135,8 +135,9 @@ defmodule Localize.Language do
     end
   end
 
-  def display_name(_language, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def display_name(_language, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # When `:fallback` is enabled, retry the lookup against the default
   # locale; otherwise propagate the original error unchanged.
@@ -144,7 +145,9 @@ defmodule Localize.Language do
     lookup_language(language_tag, Localize.default_locale(), style)
   end
 
-  defp maybe_fallback_lookup(error, false, _language_tag, _style), do: error
+  defp maybe_fallback_lookup(error, false, _language_tag, _style) do
+    error
+  end
 
   @doc """
   Same as `display_name/2` but raises on error.
@@ -230,7 +233,9 @@ defmodule Localize.Language do
     end
   end
 
-  def languages_for(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def languages_for(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Returns a map of language codes to their localized names in a
@@ -275,7 +280,9 @@ defmodule Localize.Language do
     end
   end
 
-  def language_names_for(options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def language_names_for(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc false
   # A locale's language display names keyed by the subtags of each CLDR code
@@ -392,7 +399,9 @@ defmodule Localize.Language do
   # the locale data, honoring the requested style and falling back to
   # the standard style for that same code before moving to the next,
   # less specific, candidate.
-  defp first_matching_name([], _languages, _style), do: :error
+  defp first_matching_name([], _languages, _style) do
+    :error
+  end
 
   defp first_matching_name([key | rest], names, style) do
     case styled_name(names, key, style) do
@@ -446,7 +455,9 @@ defmodule Localize.Language do
   # error, so the same failure class always exits through the same
   # channel; the `!` variants raise for all of them uniformly.
 
-  defp validate_fallback(fallback) when is_boolean(fallback), do: {:ok, fallback}
+  defp validate_fallback(fallback) when is_boolean(fallback) do
+    {:ok, fallback}
+  end
 
   defp validate_fallback(fallback) do
     {:error,

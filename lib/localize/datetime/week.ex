@@ -55,7 +55,9 @@ defmodule Localize.DateTime.Week do
     {first_day, min_days}
   end
 
-  defp week_config(_first_day, _min_days), do: {1, 1}
+  defp week_config(_first_day, _min_days) do
+    {1, 1}
+  end
 
   @doc """
   Converts a locale-relative day-of-week number to the ISO day number.

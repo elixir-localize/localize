@@ -117,7 +117,9 @@ defmodule Localize.Script do
     end
   end
 
-  def display_name(_script, options), do: {:error, Helpers.invalid_options(options)}
+  def display_name(_script, options) do
+    {:error, Helpers.invalid_options(options)}
+  end
 
   defp display_name_fallback(true, script_atom, style, _error) do
     lookup_script(script_atom, Localize.default_locale(), style)
@@ -207,7 +209,9 @@ defmodule Localize.Script do
     end
   end
 
-  def scripts_for(options), do: {:error, Helpers.invalid_options(options)}
+  def scripts_for(options) do
+    {:error, Helpers.invalid_options(options)}
+  end
 
   @doc """
   Returns a map of script codes to their localized names in a
@@ -248,7 +252,9 @@ defmodule Localize.Script do
     end
   end
 
-  def script_names_for(options), do: {:error, Helpers.invalid_options(options)}
+  def script_names_for(options) do
+    {:error, Helpers.invalid_options(options)}
+  end
 
   # ── Unicode scripts ─────────────────────────────────────────
 
@@ -294,7 +300,9 @@ defmodule Localize.Script do
 
   # ── Private helpers ─────────────────────────────────────────
 
-  defp normalize_script_code(code) when is_atom(code), do: {:ok, code}
+  defp normalize_script_code(code) when is_atom(code) do
+    {:ok, code}
+  end
 
   defp normalize_script_code(code) when is_binary(code) do
     # Gate atomisation on membership in the validity set so an unknown
@@ -306,8 +314,9 @@ defmodule Localize.Script do
     end
   end
 
-  defp normalize_script_code(code),
-    do: {:error, Helpers.invalid_value(code, "a script code atom or string")}
+  defp normalize_script_code(code) do
+    {:error, Helpers.invalid_value(code, "a script code atom or string")}
+  end
 
   defp load_scripts(locale_id) do
     with {:ok, locale_display_names} <- Localize.Locale.get(locale_id, [:locale_display_names]) do
@@ -350,7 +359,9 @@ defmodule Localize.Script do
   # Invalid option values return error tuples like every other input
   # error, so the same failure class always exits through the same
   # channel; the `!` variants raise for all of them uniformly.
-  defp validate_fallback(fallback) when is_boolean(fallback), do: {:ok, fallback}
+  defp validate_fallback(fallback) when is_boolean(fallback) do
+    {:ok, fallback}
+  end
 
   defp validate_fallback(fallback) do
     {:error,

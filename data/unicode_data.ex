@@ -182,7 +182,9 @@ defmodule Localize.Data.UnicodeData do
     end)
   end
 
-  defp parse_combining_class_line(""), do: nil
+  defp parse_combining_class_line("") do
+    nil
+  end
 
   defp parse_combining_class_line(line) do
     case String.split(line, ";") do
@@ -221,7 +223,9 @@ defmodule Localize.Data.UnicodeData do
     |> Enum.sort()
   end
 
-  defp parse_category_line(""), do: nil
+  defp parse_category_line("") do
+    nil
+  end
 
   defp parse_category_line(line) do
     case String.split(line, ";") do

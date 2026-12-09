@@ -34,7 +34,9 @@ defmodule Localize.DateTime.ExtendedYearSymbolTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def extended_year(year, _month, _day), do: year + 2018
+    def extended_year(year, _month, _day) do
+      year + 2018
+    end
   end
 
   # A calendar that answers for a whole date only, as Calendrical's calendars
@@ -44,10 +46,13 @@ defmodule Localize.DateTime.ExtendedYearSymbolTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def extended_year(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def extended_year(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
-    def extended_year(year, _month, _day), do: year + 2018
+    def extended_year(year, _month, _day) do
+      year + 2018
+    end
   end
 
   # A calendar whose count turns on 1 July, within the year its dates carry:
@@ -56,11 +61,17 @@ defmodule Localize.DateTime.ExtendedYearSymbolTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def extended_year(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def extended_year(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
-    def extended_year(year, month, _day) when month >= 7, do: year + 1
-    def extended_year(year, _month, _day), do: year
+    def extended_year(year, month, _day) when month >= 7 do
+      year + 1
+    end
+
+    def extended_year(year, _month, _day) do
+      year
+    end
   end
 
   # A calendar whose count turns on the 16th of July, within a month.
@@ -68,18 +79,26 @@ defmodule Localize.DateTime.ExtendedYearSymbolTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def extended_year(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def extended_year(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
-    def extended_year(year, month, day) when {month, day} >= {7, 16}, do: year + 1
-    def extended_year(year, _month, _day), do: year
+    def extended_year(year, month, day) when {month, day} >= {7, 16} do
+      year + 1
+    end
+
+    def extended_year(year, _month, _day) do
+      year
+    end
   end
 
-  defp date(year, month, day, calendar),
-    do: struct!(Date, year: year, month: month, day: day, calendar: calendar)
+  defp date(year, month, day, calendar) do
+    struct!(Date, year: year, month: month, day: day, calendar: calendar)
+  end
 
-  defp format(value, pattern, locale \\ :en),
-    do: Localize.Date.to_string(value, format: pattern, locale: locale)
+  defp format(value, pattern, locale \\ :en) do
+    Localize.Date.to_string(value, format: pattern, locale: locale)
+  end
 
   describe "in Calendar.ISO" do
     # ISO 8601 numbers 1 BC as year 0, as TR35's extended year does.

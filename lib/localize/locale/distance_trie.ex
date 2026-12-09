@@ -551,10 +551,21 @@ defmodule Localize.Locale.DistanceTrie do
   # {:in, var} expands to individual territory atoms.
   # {:not_in, var} stays as-is (checked at lookup time).
   # :* stays as :*.
-  defp expand_territory_keys(:*, _variables), do: [:*]
-  defp expand_territory_keys({:in, variable}, variables), do: Map.fetch!(variables, variable)
-  defp expand_territory_keys({:not_in, _variable} = not_in, _variables), do: [not_in]
-  defp expand_territory_keys(territory, _variables) when is_atom(territory), do: [territory]
+  defp expand_territory_keys(:*, _variables) do
+    [:*]
+  end
+
+  defp expand_territory_keys({:in, variable}, variables) do
+    Map.fetch!(variables, variable)
+  end
+
+  defp expand_territory_keys({:not_in, _variable} = not_in, _variables) do
+    [not_in]
+  end
+
+  defp expand_territory_keys(territory, _variables) when is_atom(territory) do
+    [territory]
+  end
 
   defp put_territory_entry(
          trie,

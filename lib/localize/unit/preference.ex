@@ -198,11 +198,13 @@ defmodule Localize.Unit.Preference do
       base_units(unit)
   end
 
-  def preferred_units(_unit, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def preferred_units(_unit, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def preferred_units(unit, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(unit, "a Localize.Unit")}
+  def preferred_units(unit, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(unit, "a Localize.Unit")}
+  end
 
   defp locale_preference(%Unit{} = unit, options) do
     with category when not is_nil(category) <- unit_category(unit),
@@ -270,7 +272,9 @@ defmodule Localize.Unit.Preference do
 
   """
   @spec known_usages() :: [atom(), ...]
-  def known_usages, do: @known_usages
+  def known_usages do
+    @known_usages
+  end
 
   # Usage may be supplied via the options keyword list (atom or string) or
   # carried on the struct's `:usage` field (set at `Localize.Unit.new/3` time
@@ -283,8 +287,13 @@ defmodule Localize.Unit.Preference do
     end
   end
 
-  defp normalize_usage(nil), do: nil
-  defp normalize_usage(usage) when is_atom(usage), do: usage
+  defp normalize_usage(nil) do
+    nil
+  end
+
+  defp normalize_usage(usage) when is_atom(usage) do
+    usage
+  end
 
   # `@known_usages` interns every valid CLDR usage, so an unknown string
   # must not create a new atom — `:usage` may carry user input and
@@ -297,7 +306,9 @@ defmodule Localize.Unit.Preference do
     |> Localize.Utils.Helpers.existing_atom()
   end
 
-  defp normalize_usage(_usage), do: nil
+  defp normalize_usage(_usage) do
+    nil
+  end
 
   @doc """
   Same as `preferred_units/2` but raises on error.
@@ -362,9 +373,17 @@ defmodule Localize.Unit.Preference do
     end
   end
 
-  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
-  defp to_float(n) when is_number(n), do: n * 1.0
-  defp to_float(nil), do: 0.0
+  defp to_float(%Decimal{} = d) do
+    Localize.Utils.Decimal.to_float(d)
+  end
+
+  defp to_float(n) when is_number(n) do
+    n * 1.0
+  end
+
+  defp to_float(nil) do
+    0.0
+  end
 
   # ── Territory resolution ────────────────────────────────────
 
@@ -425,7 +444,9 @@ defmodule Localize.Unit.Preference do
   # `:none` where no locale was given, the locale does not validate, or it
   # carries no `-u-mu`. A locale with no `-u-` extension at all carries no
   # `:mu` key, which the last clause answers for.
-  defp locale_measurement_unit(nil), do: :none
+  defp locale_measurement_unit(nil) do
+    :none
+  end
 
   defp locale_measurement_unit(locale) do
     case Localize.validate_locale(locale) do
@@ -457,7 +478,9 @@ defmodule Localize.Unit.Preference do
   # For example, :person_height → [:person_height, :person, :default].
   # A prefix that is not already an atom names no usage in the data, so it
   # is skipped rather than created from the caller's usage.
-  defp build_usage_chain(:default), do: [:default]
+  defp build_usage_chain(:default) do
+    [:default]
+  end
 
   defp build_usage_chain(usage) when is_atom(usage) do
     parts = usage |> Atom.to_string() |> String.split("_")
@@ -500,7 +523,9 @@ defmodule Localize.Unit.Preference do
     end)
   end
 
-  defp find_by_geq([], _value), do: nil
+  defp find_by_geq([], _value) do
+    nil
+  end
 
   defp find_by_geq(preferences, base_value) do
     # Process preferences in order. For each:
@@ -572,5 +597,7 @@ defmodule Localize.Unit.Preference do
     end)
   end
 
-  defp parse_skeleton(_), do: []
+  defp parse_skeleton(_) do
+    []
+  end
 end

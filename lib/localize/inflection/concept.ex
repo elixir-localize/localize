@@ -116,11 +116,13 @@ defmodule Localize.Inflection.Concept do
     end
   end
 
-  def new(_locale, _value, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def new(_locale, _value, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def new(_locale, value, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(value, "a word or phrase string")}
+  def new(_locale, value, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(value, "a word or phrase string")}
+  end
 
   # A binary that is not UTF-8 is no word, and the tokenizer's Unicode regular
   # expressions raise on it.
@@ -218,8 +220,9 @@ defmodule Localize.Inflection.Concept do
     end
   end
 
-  def put_constraint(concept, _name, _value),
-    do: {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  def put_constraint(concept, _name, _value) do
+    {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  end
 
   defp validate_constraint(locale, name, value) do
     case FeatureModel.feature(locale, name) do
@@ -281,7 +284,9 @@ defmodule Localize.Inflection.Concept do
     Feature.to_public(concept.locale, name, value)
   end
 
-  def feature_value(_concept, _name), do: nil
+  def feature_value(_concept, _name) do
+    nil
+  end
 
   # A form from display data carries some of its own features, which
   # upstream's SemanticConcept reads first; the rest, and every
@@ -333,7 +338,9 @@ defmodule Localize.Inflection.Concept do
     display_value(concept, false) != nil
   end
 
-  def exists?(_concept), do: false
+  def exists?(_concept) do
+    false
+  end
 
   @doc """
   Renders the concept with all constraints applied.
@@ -373,8 +380,9 @@ defmodule Localize.Inflection.Concept do
     end
   end
 
-  def to_speakable_string(concept),
-    do: {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  def to_speakable_string(concept) do
+    {:error, Localize.Utils.Helpers.invalid_value(concept, "a Localize.Inflection.Concept")}
+  end
 
   defp display_value(%__MODULE__{display_data: []} = concept, guess?) do
     synthesizer = Synthesizer.for_locale(concept.locale)
@@ -441,7 +449,9 @@ defmodule Localize.Inflection.Concept do
     end
   end
 
-  defp without_speak(constraints), do: Map.delete(constraints, @speak)
+  defp without_speak(constraints) do
+    Map.delete(constraints, @speak)
+  end
 
   # An explicit speak constraint overrides any derived spoken form.
   defp apply_speak(display_value, constraints) do

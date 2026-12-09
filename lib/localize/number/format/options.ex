@@ -273,8 +273,9 @@ defmodule Localize.Number.Format.Options do
     end
   end
 
-  def validate_options(_number, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def validate_options(_number, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # Every grammatical field, as its validated atom or `nil`, so a value
   # given as a string is held as its atom.
@@ -287,11 +288,25 @@ defmodule Localize.Number.Format.Options do
   # `:short` and `:long` are accepted for compatibility with ex_cldr,
   # resolving to the compact decimal formats or, when a currency is
   # specified, to the compact currency formats.
-  defp resolve_format_alias(:short, nil), do: :decimal_short
-  defp resolve_format_alias(:short, _currency), do: :currency_short
-  defp resolve_format_alias(:long, nil), do: :decimal_long
-  defp resolve_format_alias(:long, _currency), do: :currency_long
-  defp resolve_format_alias(format, _currency), do: format
+  defp resolve_format_alias(:short, nil) do
+    :decimal_short
+  end
+
+  defp resolve_format_alias(:short, _currency) do
+    :currency_short
+  end
+
+  defp resolve_format_alias(:long, nil) do
+    :decimal_long
+  end
+
+  defp resolve_format_alias(:long, _currency) do
+    :currency_long
+  end
+
+  defp resolve_format_alias(format, _currency) do
+    format
+  end
 
   # ── Number system resolution ────────────────────────────────
 
@@ -357,14 +372,17 @@ defmodule Localize.Number.Format.Options do
   # CLDR `currency_no_symbol` (or `accounting_no_symbol`) pattern
   # so spacing, grouping and decimal separators stay locale-
   # correct — only the symbol character is omitted.
-  defp maybe_switch_currency_format(:standard, %Localize.Currency{}, _language_tag, :none),
-    do: :currency_no_symbol
+  defp maybe_switch_currency_format(:standard, %Localize.Currency{}, _language_tag, :none) do
+    :currency_no_symbol
+  end
 
-  defp maybe_switch_currency_format(:currency, %Localize.Currency{}, _language_tag, :none),
-    do: :currency_no_symbol
+  defp maybe_switch_currency_format(:currency, %Localize.Currency{}, _language_tag, :none) do
+    :currency_no_symbol
+  end
 
-  defp maybe_switch_currency_format(:accounting, %Localize.Currency{}, _language_tag, :none),
-    do: :accounting_no_symbol
+  defp maybe_switch_currency_format(:accounting, %Localize.Currency{}, _language_tag, :none) do
+    :accounting_no_symbol
+  end
 
   defp maybe_switch_currency_format(:standard, %Localize.Currency{}, language_tag, _symbol) do
     case Localize.Currency.currency_format_from_locale(language_tag) do
@@ -373,12 +391,19 @@ defmodule Localize.Number.Format.Options do
     end
   end
 
-  defp maybe_switch_currency_format(format, _currency, _language_tag, _symbol), do: format
+  defp maybe_switch_currency_format(format, _currency, _language_tag, _symbol) do
+    format
+  end
 
   # ── Rounding mode validation ────────────────────────────────
 
-  defp validate_rounding_mode(nil), do: :ok
-  defp validate_rounding_mode(mode) when mode in @rounding_modes, do: :ok
+  defp validate_rounding_mode(nil) do
+    :ok
+  end
+
+  defp validate_rounding_mode(mode) when mode in @rounding_modes do
+    :ok
+  end
 
   defp validate_rounding_mode(mode) do
     {:error,
@@ -442,9 +467,17 @@ defmodule Localize.Number.Format.Options do
     end
   end
 
-  defp significant_digit_value?(nil), do: true
-  defp significant_digit_value?(value) when is_integer(value) and value in 1..21, do: true
-  defp significant_digit_value?(_), do: false
+  defp significant_digit_value?(nil) do
+    true
+  end
+
+  defp significant_digit_value?(value) when is_integer(value) and value in 1..21 do
+    true
+  end
+
+  defp significant_digit_value?(_) do
+    false
+  end
 
   defp invalid_significant_digits(option, value) do
     {:error,
@@ -464,8 +497,13 @@ defmodule Localize.Number.Format.Options do
   # — the `1.23 × 10⁴` form. Anything else is rejected so unfamiliar
   # values surface as clear errors rather than silently emitting the
   # default.
-  defp validate_exponent_style(nil), do: :ok
-  defp validate_exponent_style(style) when style in @exponent_styles, do: :ok
+  defp validate_exponent_style(nil) do
+    :ok
+  end
+
+  defp validate_exponent_style(style) when style in @exponent_styles do
+    :ok
+  end
 
   defp validate_exponent_style(style) do
     {:error,
@@ -481,7 +519,9 @@ defmodule Localize.Number.Format.Options do
   # ECMA-402 `minimumIntegerDigits`: a positive integer in 1..21.
   # `nil` means "not set" — the format pattern's own minimum
   # integer width (its leading `0` placeholders) applies unchanged.
-  defp validate_minimum_integer_digits(nil), do: :ok
+  defp validate_minimum_integer_digits(nil) do
+    :ok
+  end
 
   defp validate_minimum_integer_digits(digits) when is_integer(digits) and digits in 1..21 do
     :ok
@@ -500,7 +540,9 @@ defmodule Localize.Number.Format.Options do
   # `:fractional_digits`, `:min_fractional_digits`,
   # `:max_fractional_digits` and `:maximum_integer_digits` are digit
   # counts. `nil` means "not set".
-  defp validate_digit_counts(_options, []), do: :ok
+  defp validate_digit_counts(_options, []) do
+    :ok
+  end
 
   defp validate_digit_counts(options, [key | keys]) do
     case Keyword.get(options, key) do
@@ -519,8 +561,13 @@ defmodule Localize.Number.Format.Options do
   # ── Wrapper validation ─────────────────────────────────────
 
   # `:wrapper` is called with each formatted string and its tag.
-  defp validate_wrapper(nil), do: :ok
-  defp validate_wrapper(wrapper) when is_function(wrapper, 2), do: :ok
+  defp validate_wrapper(nil) do
+    :ok
+  end
+
+  defp validate_wrapper(wrapper) when is_function(wrapper, 2) do
+    :ok
+  end
 
   defp validate_wrapper(wrapper) do
     {:error,
@@ -575,8 +622,13 @@ defmodule Localize.Number.Format.Options do
   # negative | never) as snake_case atoms. `nil` means "not set"
   # and behaves as `:auto` — the format pattern's own sign
   # handling applies unchanged.
-  defp validate_sign_display(nil), do: :ok
-  defp validate_sign_display(sign_display) when sign_display in @sign_displays, do: :ok
+  defp validate_sign_display(nil) do
+    :ok
+  end
+
+  defp validate_sign_display(sign_display) when sign_display in @sign_displays do
+    :ok
+  end
 
   defp validate_sign_display(sign_display) do
     {:error,
@@ -755,7 +807,9 @@ defmodule Localize.Number.Format.Options do
     if currency_pattern?(format), do: currency_fraction_digits(currency, digits)
   end
 
-  defp default_currency_fractional_digits(_format, _currency, _currency_digits), do: nil
+  defp default_currency_fractional_digits(_format, _currency, _currency_digits) do
+    nil
+  end
 
   # The fraction bounds once the currency's default fills the ones the
   # caller did not give. With none given the default sets both, as
@@ -786,10 +840,21 @@ defmodule Localize.Number.Format.Options do
     end
   end
 
-  defp currency_fraction_digits(currency, :accounting), do: currency.digits
-  defp currency_fraction_digits(currency, :cash), do: currency.cash_digits
-  defp currency_fraction_digits(currency, :iso), do: currency.iso_digits
-  defp currency_fraction_digits(_currency, _currency_digits), do: nil
+  defp currency_fraction_digits(currency, :accounting) do
+    currency.digits
+  end
+
+  defp currency_fraction_digits(currency, :cash) do
+    currency.cash_digits
+  end
+
+  defp currency_fraction_digits(currency, :iso) do
+    currency.iso_digits
+  end
+
+  defp currency_fraction_digits(_currency, _currency_digits) do
+    nil
+  end
 
   # A pattern with a currency sign and no significant digits. An invalid
   # pattern is reported when the number is formatted.
@@ -806,7 +871,9 @@ defmodule Localize.Number.Format.Options do
   # fall back to the ISO 4217 currency code (e.g., "CHF").
   # Delegates to `Localize.Currency.symbol/2` which is the public
   # entry point for symbol-kind resolution.
-  defp resolve_currency_symbol(nil, _option), do: ""
+  defp resolve_currency_symbol(nil, _option) do
+    ""
+  end
 
   defp resolve_currency_symbol(%Localize.Currency{} = currency, option) do
     {:ok, symbol} = Localize.Currency.symbol(currency, option)
@@ -815,24 +882,37 @@ defmodule Localize.Number.Format.Options do
 
   # ── Currency spacing resolution ─────────────────────────────
 
-  defp resolve_currency_spacing(nil, _formats), do: nil
+  defp resolve_currency_spacing(nil, _formats) do
+    nil
+  end
 
-  defp resolve_currency_spacing(%Localize.Currency{}, %{currency_spacing: spacing}),
-    do: spacing
+  defp resolve_currency_spacing(%Localize.Currency{}, %{currency_spacing: spacing}) do
+    spacing
+  end
 
-  defp resolve_currency_spacing(%Localize.Currency{}, _formats), do: nil
+  defp resolve_currency_spacing(%Localize.Currency{}, _formats) do
+    nil
+  end
 
   # ── Sign detection ──────────────────────────────────────────
 
-  defp negative?(%Decimal{sign: sign}) when sign < 0, do: true
+  defp negative?(%Decimal{sign: sign}) when sign < 0 do
+    true
+  end
 
   # IEEE-754 negative zero compares equal to zero, so `< 0` misses it, but it
   # is negative and CLDR's decimal conformance data has it rendered with its
   # sign — `-0.0` is "-0", not "0". Read the sign bit rather
   # than the value; for every other float it agrees with `< 0`.
-  defp negative?(number) when is_float(number),
-    do: match?(<<1::1, _::bitstring>>, <<number::float>>)
+  defp negative?(number) when is_float(number) do
+    match?(<<1::1, _::bitstring>>, <<number::float>>)
+  end
 
-  defp negative?(number) when is_number(number) and number < 0, do: true
-  defp negative?(_), do: false
+  defp negative?(number) when is_number(number) and number < 0 do
+    true
+  end
+
+  defp negative?(_) do
+    false
+  end
 end

@@ -95,8 +95,13 @@ defmodule Localize.TimeZoneDatabase do
 
   """
   @spec fixed_offset_zone(integer()) :: String.t()
-  def fixed_offset_zone(0), do: "Etc/UTC"
-  def fixed_offset_zone(offset) when is_integer(offset), do: Timezone.offset_zone(offset)
+  def fixed_offset_zone(0) do
+    "Etc/UTC"
+  end
+
+  def fixed_offset_zone(offset) when is_integer(offset) do
+    Timezone.offset_zone(offset)
+  end
 
   @doc """
   Returns the period of a time zone at a moment, given as ISO days in UTC.
@@ -156,6 +161,7 @@ defmodule Localize.TimeZoneDatabase do
     end
   end
 
-  defp period(offset, time_zone),
-    do: %{utc_offset: offset, std_offset: 0, zone_abbr: time_zone}
+  defp period(offset, time_zone) do
+    %{utc_offset: offset, std_offset: 0, zone_abbr: time_zone}
+  end
 end

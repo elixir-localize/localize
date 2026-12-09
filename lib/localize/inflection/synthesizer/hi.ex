@@ -63,7 +63,9 @@ defmodule Localize.Inflection.Synthesizer.Hi do
     end
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # The masculine list is scanned first, so a े-final word is
   # always reported masculine even though े is in both lists.
@@ -131,7 +133,9 @@ defmodule Localize.Inflection.Synthesizer.Hi do
     end
   end
 
-  defp inflect_significant_words([], _constraints, _guess?), do: {:ok, []}
+  defp inflect_significant_words([], _constraints, _guess?) do
+    {:ok, []}
+  end
 
   defp inflect_significant_words(words, constraints, guess?) do
     adposition_mask = Dictionary.binary_properties(@locale, ["adposition"])

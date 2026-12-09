@@ -20,7 +20,9 @@ defmodule Localize.LocaleIntegrityError do
         }
 
   @impl Localize.Exception
-  def reason_atoms, do: [:hash_mismatch, :no_manifest_entry]
+  def reason_atoms do
+    [:hash_mismatch, :no_manifest_entry]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do

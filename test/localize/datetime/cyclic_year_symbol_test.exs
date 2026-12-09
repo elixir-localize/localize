@@ -17,14 +17,26 @@ defmodule Localize.DateTime.CyclicYearSymbolTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
 
     # Elapsed years since the Chinese epoch; amod(4663, 60) == 43.
-    def cyclic_year(year, _month, _day), do: year
+    def cyclic_year(year, _month, _day) do
+      year
+    end
 
-    def related_gregorian_year(year, _month, _day), do: year - 2637
+    def related_gregorian_year(year, _month, _day) do
+      year - 2637
+    end
   end
 
   @chinese_date %{calendar: FakeChineseCalendar, year: 4663, month: 5, day: 21}

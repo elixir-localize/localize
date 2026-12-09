@@ -44,11 +44,18 @@ defmodule Localize.Locale.FallbackResilienceTest do
     end
 
     @impl true
-    def load(:en), do: {:ok, @en_data}
-    def load(_), do: {:error, :missing}
+    def load(:en) do
+      {:ok, @en_data}
+    end
+
+    def load(_) do
+      {:error, :missing}
+    end
 
     @impl true
-    def allow_download?, do: false
+    def allow_download? do
+      false
+    end
 
     @impl true
     def get(locale_id, keys, _options) do

@@ -238,8 +238,13 @@ defmodule Mix.Tasks.Localize.PublishLocales do
     """)
   end
 
-  defp credentials_status({:ok, _config}), do: "set"
-  defp credentials_status({:error, message}), do: message
+  defp credentials_status({:ok, _config}) do
+    "set"
+  end
+
+  defp credentials_status({:error, message}) do
+    message
+  end
 
   defp publish(plan, options) do
     case uploaded(plan, options) do
@@ -324,8 +329,9 @@ defmodule Mix.Tasks.Localize.PublishLocales do
     end
   end
 
-  defp tally(:current, failures, progress),
-    do: {failures, %{progress | done: progress.done + 1, current: progress.current + 1}}
+  defp tally(:current, failures, progress) do
+    {failures, %{progress | done: progress.done + 1, current: progress.current + 1}}
+  end
 
   defp tally({:uploaded, bytes}, failures, progress) do
     {failures,
@@ -337,8 +343,9 @@ defmodule Mix.Tasks.Localize.PublishLocales do
      }}
   end
 
-  defp tally({:error, message}, failures, progress),
-    do: {[message | failures], %{progress | done: progress.done + 1}}
+  defp tally({:error, message}, failures, progress) do
+    {[message | failures], %{progress | done: progress.done + 1}}
+  end
 
   # A line every `@progress_every` files and one for the last, since an
   # upload of the whole set takes minutes.
@@ -350,9 +357,13 @@ defmodule Mix.Tasks.Localize.PublishLocales do
     )
   end
 
-  defp report_progress(_progress, _total), do: :ok
+  defp report_progress(_progress, _total) do
+    :ok
+  end
 
-  defp prefix(plan), do: "#{@prefix}/#{plan.version}"
+  defp prefix(plan) do
+    "#{@prefix}/#{plan.version}"
+  end
 
   # ── The Cloudflare cache ───────────────────────────────────────
 
@@ -383,7 +394,9 @@ defmodule Mix.Tasks.Localize.PublishLocales do
     end
   end
 
-  defp purge(nil, _plan), do: :ok
+  defp purge(nil, _plan) do
+    :ok
+  end
 
   defp purge(%{token: token, zone: zone}, plan) do
     base_url = Localize.Locale.Provider.base_url()

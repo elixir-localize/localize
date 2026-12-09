@@ -3,7 +3,9 @@ defmodule Localize.Unit.FormatterBranchTest do
 
   alias Localize.Unit
 
-  defp unit!(value, name), do: Unit.new!(value, name)
+  defp unit!(value, name) do
+    Unit.new!(value, name)
+  end
 
   describe "token-list unit patterns" do
     test "Japanese fahrenheit uses a prefix-and-suffix token pattern" do

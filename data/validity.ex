@@ -157,7 +157,9 @@ defmodule Localize.Data.Validity do
     |> Map.new()
   end
 
-  defp maybe_transform_units(data, _name), do: data
+  defp maybe_transform_units(data, _name) do
+    data
+  end
 
   defp strip_unit_category(value) do
     case String.split(value, "-", parts: 2) do

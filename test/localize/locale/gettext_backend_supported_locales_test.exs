@@ -18,13 +18,23 @@ defmodule Localize.Locale.GettextBackendSupportedLocalesTest do
     # * `pt_BR` is the likely-subtag *default* for Portuguese, so
     #   `best_match` collapses it to the minimal CLDR form `:pt` —
     #   matching the existing behaviour for raw string entries.
-    def __gettext__(:known_locales), do: ["en", "de_AT", "fr_CA", "pt_BR"]
-    def __gettext__(_), do: nil
+    def __gettext__(:known_locales) do
+      ["en", "de_AT", "fr_CA", "pt_BR"]
+    end
+
+    def __gettext__(_) do
+      nil
+    end
   end
 
   defmodule EmptyBackend do
-    def __gettext__(:known_locales), do: []
-    def __gettext__(_), do: nil
+    def __gettext__(:known_locales) do
+      []
+    end
+
+    def __gettext__(_) do
+      nil
+    end
   end
 
   describe "expand_locale_list/2 with a Gettext backend module" do

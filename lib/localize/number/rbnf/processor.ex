@@ -109,7 +109,9 @@ defmodule Localize.Number.Rbnf.Processor do
     base != "-x" and base in ["0.x", "x.x", "x,x", "Inf", "NaN"]
   end
 
-  defp special_base_other_than_minus_x?(_), do: false
+  defp special_base_other_than_minus_x?(_) do
+    false
+  end
 
   # Stash the source-order preceding rule on the matched rule
   # struct so `:modulo_preceding` (TR35 `>>>`) can apply it for
@@ -243,7 +245,9 @@ defmodule Localize.Number.Rbnf.Processor do
   # remainder and no quotient whose base value is no multiple of their
   # divisor, two hold a multiple of it, the last rules of root's
   # `%%cyrillic-lower-final` and `%%hebrew-0-99`, which are never given 100.
-  defp roll_back_rule(nil, _number, _rules), do: nil
+  defp roll_back_rule(nil, _number, _rules) do
+    nil
+  end
 
   defp roll_back_rule(rule, number, rules) do
     base = get_base_value(rule)
@@ -285,7 +289,9 @@ defmodule Localize.Number.Rbnf.Processor do
     end)
   end
 
-  defp quotient_operation?(_parsed), do: false
+  defp quotient_operation?(_parsed) do
+    false
+  end
 
   defp remainder_operation?(parsed) when is_list(parsed) do
     Enum.any?(parsed, fn
@@ -296,13 +302,25 @@ defmodule Localize.Number.Rbnf.Processor do
     end)
   end
 
-  defp remainder_operation?(_parsed), do: false
+  defp remainder_operation?(_parsed) do
+    false
+  end
 
-  defp get_definition(%Rule{definition: definition}), do: definition
-  defp get_definition(rule) when is_map(rule), do: rule[:definition]
+  defp get_definition(%Rule{definition: definition}) do
+    definition
+  end
 
-  defp get_divisor(%Rule{divisor: divisor}), do: divisor
-  defp get_divisor(rule) when is_map(rule), do: rule[:divisor]
+  defp get_definition(rule) when is_map(rule) do
+    rule[:definition]
+  end
+
+  defp get_divisor(%Rule{divisor: divisor}) do
+    divisor
+  end
+
+  defp get_divisor(rule) when is_map(rule) do
+    rule[:divisor]
+  end
 
   # ── Rule execution ─────────────────────────────────────────
 
@@ -654,7 +672,9 @@ defmodule Localize.Number.Rbnf.Processor do
     base > 0 and rem(base, divisor) == 0
   end
 
-  defp splits_on_optional_text?(_rule), do: false
+  defp splits_on_optional_text?(_rule) do
+    false
+  end
 
   # The value on which `$(cardinal,…)$` / `$(ordinal,…)$` selects
   # its plural category: the number divided by the rule's divisor
@@ -679,7 +699,9 @@ defmodule Localize.Number.Rbnf.Processor do
     end
   end
 
-  defp plural_operand(number, _rule), do: number
+  defp plural_operand(number, _rule) do
+    number
+  end
 
   defp apply_rule_set(number, rule_set_name, all_rule_sets, context) do
     # Normalize rule set name (CLDR uses hyphens, we may use underscores)
@@ -733,7 +755,9 @@ defmodule Localize.Number.Rbnf.Processor do
     end
   end
 
-  defp strip_r_prefix(name), do: name
+  defp strip_r_prefix(name) do
+    name
+  end
 
   # Decimal-format substitutions (`=#,##0=`, `<#,##0<`, `>#,##0>`)
   # format with the RBNF rule's locale, not the process locale — the
@@ -932,14 +956,29 @@ defmodule Localize.Number.Rbnf.Processor do
 
   # ── Data extraction helpers ────────────────────────────────
 
-  defp get_base_value(%{base_value: base}) when is_integer(base), do: base
-  defp get_base_value(%{base_value: base}) when is_binary(base), do: base
-  defp get_base_value(_), do: 0
+  defp get_base_value(%{base_value: base}) when is_integer(base) do
+    base
+  end
 
-  defp get_range(%{range: range}), do: range
-  defp get_range(_), do: "undefined"
+  defp get_base_value(%{base_value: base}) when is_binary(base) do
+    base
+  end
 
-  defp to_rule_struct(%Rule{} = rule), do: rule
+  defp get_base_value(_) do
+    0
+  end
+
+  defp get_range(%{range: range}) do
+    range
+  end
+
+  defp get_range(_) do
+    "undefined"
+  end
+
+  defp to_rule_struct(%Rule{} = rule) do
+    rule
+  end
 
   defp to_rule_struct(rule) when is_map(rule) do
     struct!(Rule,

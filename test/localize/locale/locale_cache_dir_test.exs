@@ -21,8 +21,13 @@ defmodule Localize.Locale.LocaleCacheDirTest do
     :ok
   end
 
-  defp restore(key, :__unset__), do: Application.delete_env(:localize, key)
-  defp restore(key, value), do: Application.put_env(:localize, key, value)
+  defp restore(key, :__unset__) do
+    Application.delete_env(:localize, key)
+  end
+
+  defp restore(key, value) do
+    Application.put_env(:localize, key, value)
+  end
 
   describe "no overrides" do
     test "falls back to the bundled :localize priv" do

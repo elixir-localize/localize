@@ -87,7 +87,9 @@ defmodule Localize.Inflection.Data do
     end
   end
 
-  def metadata(locale), do: {:error, {:invalid_locale, locale}}
+  def metadata(locale) do
+    {:error, {:invalid_locale, locale}}
+  end
 
   @doc """
   Looks up a surface form in the lexicon for `locale`, returning
@@ -101,7 +103,9 @@ defmodule Localize.Inflection.Data do
     end
   end
 
-  def lookup(_locale, _word), do: nil
+  def lookup(_locale, _word) do
+    nil
+  end
 
   # Upstream falls back to the lowercased form for words not found
   # with their original case.
@@ -163,7 +167,9 @@ defmodule Localize.Inflection.Data do
     put_artifact(locale, lexicon, raw)
   end
 
-  defp stored_artifact(_locale, _unpacked), do: {:error, :incompatible_inflection_artifact}
+  defp stored_artifact(_locale, _unpacked) do
+    {:error, :incompatible_inflection_artifact}
+  end
 
   defp put_artifact(locale, lexicon, raw) do
     artifact = %{

@@ -57,15 +57,21 @@ defmodule Localize.Inflection.TurkishNumbers do
     end
   end
 
-  def cardinal(0), do: "sıfır"
+  def cardinal(0) do
+    "sıfır"
+  end
 
   def cardinal(number) when is_integer(number) and number > 0 do
     number |> parts() |> Enum.join(" ") |> String.trim()
   end
 
-  def cardinal(_number), do: ""
+  def cardinal(_number) do
+    ""
+  end
 
-  defp parts(0), do: []
+  defp parts(0) do
+    []
+  end
 
   defp parts(number) when number >= 1_000_000_000 do
     scale(number, 1_000_000_000, "milyar")
@@ -91,7 +97,9 @@ defmodule Localize.Inflection.TurkishNumbers do
     [elem(@tens, div(number, 10))] ++ parts(rem(number, 10))
   end
 
-  defp parts(number), do: [elem(@units, number)]
+  defp parts(number) do
+    [elem(@units, number)]
+  end
 
   defp scale(number, unit, word) do
     parts(div(number, unit)) ++ [word] ++ parts(rem(number, unit))

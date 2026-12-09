@@ -222,7 +222,15 @@ defmodule Mix.Tasks.Localize.DownloadInflection do
     end
   end
 
-  defp format_size(bytes) when bytes >= 1_048_576, do: "#{Float.round(bytes / 1_048_576, 1)} MB"
-  defp format_size(bytes) when bytes >= 1024, do: "#{Float.round(bytes / 1024, 1)} KB"
-  defp format_size(bytes), do: "#{bytes} B"
+  defp format_size(bytes) when bytes >= 1_048_576 do
+    "#{Float.round(bytes / 1_048_576, 1)} MB"
+  end
+
+  defp format_size(bytes) when bytes >= 1024 do
+    "#{Float.round(bytes / 1024, 1)} KB"
+  end
+
+  defp format_size(bytes) do
+    "#{bytes} B"
+  end
 end

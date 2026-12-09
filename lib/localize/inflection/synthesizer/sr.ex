@@ -47,7 +47,9 @@ defmodule Localize.Inflection.Synthesizer.Sr do
     end
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   @impl true
   def display_value(display_data, constraints, guess?) do
@@ -150,7 +152,9 @@ defmodule Localize.Inflection.Synthesizer.Sr do
     end
   end
 
-  defp vocative_special(inflected, _lemma, _count, _case), do: inflected
+  defp vocative_special(inflected, _lemma, _count, _case) do
+    inflected
+  end
 
   defp genitive_plural_special(inflected, lemma, "plural", "genitive") do
     inflected =
@@ -173,7 +177,9 @@ defmodule Localize.Inflection.Synthesizer.Sr do
     )
   end
 
-  defp genitive_plural_special(inflected, _lemma, _count, _case), do: inflected
+  defp genitive_plural_special(inflected, _lemma, _count, _case) do
+    inflected
+  end
 
   defp count_syllables(lemma) do
     graphemes = String.graphemes(lemma)
@@ -198,7 +204,9 @@ defmodule Localize.Inflection.Synthesizer.Sr do
     String.match?(char, ~r/\p{Cyrillic}/u) and char not in @cyrillic_vowels
   end
 
-  defp consonant?(_char), do: false
+  defp consonant?(_char) do
+    false
+  end
 
   # Cyrillic capitals Ђ..Ш signal a proper noun.
   defp proper_noun?(lemma) do

@@ -54,10 +54,27 @@ defmodule Localize.Data.PluralRules do
     {String.to_atom(locale), sorted_rules}
   end
 
-  defp plural_sorter({:zero, _}, _), do: true
-  defp plural_sorter({:one, _}, {other, _}) when other in [:two, :few, :many, :other], do: true
-  defp plural_sorter({:two, _}, {other, _}) when other in [:few, :many, :other], do: true
-  defp plural_sorter({:few, _}, {other, _}) when other in [:many, :other], do: true
-  defp plural_sorter({:many, _}, {other, _}) when other in [:other], do: true
-  defp plural_sorter(_, _), do: false
+  defp plural_sorter({:zero, _}, _) do
+    true
+  end
+
+  defp plural_sorter({:one, _}, {other, _}) when other in [:two, :few, :many, :other] do
+    true
+  end
+
+  defp plural_sorter({:two, _}, {other, _}) when other in [:few, :many, :other] do
+    true
+  end
+
+  defp plural_sorter({:few, _}, {other, _}) when other in [:many, :other] do
+    true
+  end
+
+  defp plural_sorter({:many, _}, {other, _}) when other in [:other] do
+    true
+  end
+
+  defp plural_sorter(_, _) do
+    false
+  end
 end

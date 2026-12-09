@@ -210,7 +210,9 @@ defmodule Localize.Message.Highlighter do
     ]
   end
 
-  defp walk(_node), do: []
+  defp walk(_node) do
+    []
+  end
 
   # ── Expressions ────────────────────────────────────────────────
 
@@ -222,12 +224,25 @@ defmodule Localize.Message.Highlighter do
     [tok(:punctuation_bracket, "{"), inner, tok(:punctuation_bracket, "}")]
   end
 
-  defp operand_tokens(nil), do: []
-  defp operand_tokens({:variable, name}), do: variable_tokens(name)
-  defp operand_tokens({:literal, value}), do: literal_tokens(value, :quoted)
-  defp operand_tokens({:number_literal, value}), do: [number_token(value)]
+  defp operand_tokens(nil) do
+    []
+  end
 
-  defp func_tokens(nil), do: []
+  defp operand_tokens({:variable, name}) do
+    variable_tokens(name)
+  end
+
+  defp operand_tokens({:literal, value}) do
+    literal_tokens(value, :quoted)
+  end
+
+  defp operand_tokens({:number_literal, value}) do
+    [number_token(value)]
+  end
+
+  defp func_tokens(nil) do
+    []
+  end
 
   defp func_tokens({:function, name, options}) do
     [
@@ -237,7 +252,9 @@ defmodule Localize.Message.Highlighter do
     ]
   end
 
-  defp options_tokens([]), do: []
+  defp options_tokens([]) do
+    []
+  end
 
   defp options_tokens(options) do
     Enum.map(options, fn {:option, name, value} ->
@@ -250,7 +267,9 @@ defmodule Localize.Message.Highlighter do
     end)
   end
 
-  defp attrs_tokens([]), do: []
+  defp attrs_tokens([]) do
+    []
+  end
 
   defp attrs_tokens(attrs) do
     Enum.map(attrs, fn
@@ -267,22 +286,43 @@ defmodule Localize.Message.Highlighter do
     end)
   end
 
-  defp value_tokens({:variable, name}), do: variable_tokens(name)
-  defp value_tokens({:literal, value}), do: literal_tokens(value, :optional)
-  defp value_tokens({:number_literal, value}), do: [number_token(value)]
+  defp value_tokens({:variable, name}) do
+    variable_tokens(name)
+  end
+
+  defp value_tokens({:literal, value}) do
+    literal_tokens(value, :optional)
+  end
+
+  defp value_tokens({:number_literal, value}) do
+    [number_token(value)]
+  end
 
   # Variant keys
-  defp key_tokens(:catchall), do: [tok(:constant_builtin, "*")]
-  defp key_tokens({:literal, value}), do: literal_tokens(value, :optional)
-  defp key_tokens({:number_literal, value}), do: [number_token(value)]
+  defp key_tokens(:catchall) do
+    [tok(:constant_builtin, "*")]
+  end
+
+  defp key_tokens({:literal, value}) do
+    literal_tokens(value, :optional)
+  end
+
+  defp key_tokens({:number_literal, value}) do
+    [number_token(value)]
+  end
 
   # ── Literal emission ───────────────────────────────────────────
 
   # Variant, option value, and attribute value literals may be
   # emitted unquoted if they're a valid name. Operand literals are
   # always quoted.
-  defp literal_tokens("", :optional), do: [tok(:string, "||")]
-  defp literal_tokens("", :quoted), do: [tok(:string, "||")]
+  defp literal_tokens("", :optional) do
+    [tok(:string, "||")]
+  end
+
+  defp literal_tokens("", :quoted) do
+    [tok(:string, "||")]
+  end
 
   defp literal_tokens(value, :optional) do
     if unquoted_literal?(value) do
@@ -359,8 +399,13 @@ defmodule Localize.Message.Highlighter do
     |> split_text_chars([], [])
   end
 
-  defp split_text_chars([], [], acc), do: Enum.reverse(acc)
-  defp split_text_chars([], buf, acc), do: Enum.reverse([flush(:text, buf) | acc])
+  defp split_text_chars([], [], acc) do
+    Enum.reverse(acc)
+  end
+
+  defp split_text_chars([], buf, acc) do
+    Enum.reverse([flush(:text, buf) | acc])
+  end
 
   defp split_text_chars([c | rest], buf, acc) when c in [?\\, ?{, ?}] do
     acc = if buf == [], do: acc, else: [flush(:text, buf) | acc]
@@ -384,8 +429,13 @@ defmodule Localize.Message.Highlighter do
     |> split_quoted_chars([], [])
   end
 
-  defp split_quoted_chars([], [], acc), do: Enum.reverse(acc)
-  defp split_quoted_chars([], buf, acc), do: Enum.reverse([flush(:string, buf) | acc])
+  defp split_quoted_chars([], [], acc) do
+    Enum.reverse(acc)
+  end
+
+  defp split_quoted_chars([], buf, acc) do
+    Enum.reverse([flush(:string, buf) | acc])
+  end
 
   defp split_quoted_chars([c | rest], buf, acc) when c in [?\\, ?|] do
     acc = if buf == [], do: acc, else: [flush(:string, buf) | acc]
@@ -399,11 +449,15 @@ defmodule Localize.Message.Highlighter do
 
   # ── Helpers ────────────────────────────────────────────────────
 
-  defp tok(class, text), do: {class, text}
+  defp tok(class, text) do
+    {class, text}
+  end
 
   # Collapse adjacent tokens of the same class into one. Simplifies
   # downstream rendering and keeps the token list compact.
-  defp merge_adjacent([]), do: []
+  defp merge_adjacent([]) do
+    []
+  end
 
   defp merge_adjacent([head | rest]) do
     Enum.reduce(rest, [head], fn
@@ -423,21 +477,55 @@ defmodule Localize.Message.Highlighter do
     end
   end
 
-  defp name_char?(c) when c in ?0..?9, do: true
-  defp name_char?(c) when c == ?- or c == ?., do: true
-  defp name_char?(c), do: name_start?(c)
+  defp name_char?(c) when c in ?0..?9 do
+    true
+  end
+
+  defp name_char?(c) when c == ?- or c == ?. do
+    true
+  end
+
+  defp name_char?(c) do
+    name_start?(c)
+  end
 
   # MF2's `name-start` ranges from TR35 Part 9, as the parser's
   # `name_start/0` combinator has them. They omit whitespace (U+1680,
   # U+2000–200A, U+2028–2029, U+202F, U+205F, U+3000), bidi controls,
   # surrogates and noncharacters.
-  defp name_start?(c) when c in ?a..?z or c in ?A..?Z, do: true
-  defp name_start?(c) when c == ?_ or c == ?+, do: true
-  defp name_start?(c) when c in 0xA1..0x61B or c in 0x61D..0x167F or c in 0x1681..0x1FFF, do: true
-  defp name_start?(c) when c in 0x200B..0x200D or c in 0x2010..0x2027, do: true
-  defp name_start?(c) when c in 0x2030..0x205E or c in 0x2060..0x2065, do: true
-  defp name_start?(c) when c in 0x206A..0x2FFF or c in 0x3001..0xD7FF, do: true
-  defp name_start?(c) when c in 0xE000..0xFDCF or c in 0xFDF0..0xFFFD, do: true
-  defp name_start?(c) when c in 0x10000..0x10FFFD and rem(c, 0x10000) <= 0xFFFD, do: true
-  defp name_start?(_), do: false
+  defp name_start?(c) when c in ?a..?z or c in ?A..?Z do
+    true
+  end
+
+  defp name_start?(c) when c == ?_ or c == ?+ do
+    true
+  end
+
+  defp name_start?(c) when c in 0xA1..0x61B or c in 0x61D..0x167F or c in 0x1681..0x1FFF do
+    true
+  end
+
+  defp name_start?(c) when c in 0x200B..0x200D or c in 0x2010..0x2027 do
+    true
+  end
+
+  defp name_start?(c) when c in 0x2030..0x205E or c in 0x2060..0x2065 do
+    true
+  end
+
+  defp name_start?(c) when c in 0x206A..0x2FFF or c in 0x3001..0xD7FF do
+    true
+  end
+
+  defp name_start?(c) when c in 0xE000..0xFDCF or c in 0xFDF0..0xFFFD do
+    true
+  end
+
+  defp name_start?(c) when c in 0x10000..0x10FFFD and rem(c, 0x10000) <= 0xFFFD do
+    true
+  end
+
+  defp name_start?(_) do
+    false
+  end
 end

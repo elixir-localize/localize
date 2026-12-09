@@ -42,9 +42,11 @@ defmodule Localize.Number.Transliterate do
     end)
   end
 
-  def transliterate_digits(string, transliteration_map) when is_binary(string),
-    do: {:error, Localize.Utils.Helpers.invalid_value(transliteration_map, "a map of digits")}
+  def transliterate_digits(string, transliteration_map) when is_binary(string) do
+    {:error, Localize.Utils.Helpers.invalid_value(transliteration_map, "a map of digits")}
+  end
 
-  def transliterate_digits(string, _transliteration_map),
-    do: {:error, Localize.Utils.Helpers.invalid_value(string, "a string")}
+  def transliterate_digits(string, _transliteration_map) do
+    {:error, Localize.Utils.Helpers.invalid_value(string, "a string")}
+  end
 end

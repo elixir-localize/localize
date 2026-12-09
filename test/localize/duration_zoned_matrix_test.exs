@@ -73,8 +73,13 @@ defmodule Localize.DurationZonedMatrixTest do
     unix |> String.to_integer() |> DateTime.from_unix!() |> DateTime.shift_zone!(time_zone)
   end
 
-  defp integer_or_nil(nil), do: nil
-  defp integer_or_nil(text), do: String.to_integer(text)
+  defp integer_or_nil(nil) do
+    nil
+  end
+
+  defp integer_or_nil(text) do
+    String.to_integer(text)
+  end
 
   # A duration as the days its years, months and days span from the
   # earlier's date, and the seconds of its hours, minutes and seconds.

@@ -9,7 +9,9 @@ defmodule Localize.Exception.SafeMessageTest do
   # serialised to JSON). The NIF formatter path encodes bindings as
   # JSON before crossing the NIF boundary, so this is the simplest
   # realistic way to force a raise from inside the formatter pipeline.
-  defp hostile_binding, do: fn -> nil end
+  defp hostile_binding do
+    fn -> nil end
+  end
 
   # `Localize.Exception.safe_message/3` is the wrapper every exception's
   # `message/1` callback uses in place of `Gettext.dpgettext/5`. The

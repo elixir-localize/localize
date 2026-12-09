@@ -32,10 +32,13 @@ defmodule Localize.CountedMonthCalendarTest do
     {{1750, 13, 24}, "March 24, 1750"}
   ]
 
-  defp date({year, month, day}),
-    do: struct!(Date, year: year, month: month, day: day, calendar: Counted)
+  defp date({year, month, day}) do
+    struct!(Date, year: year, month: month, day: day, calendar: Counted)
+  end
 
-  defp fields(%Date{} = date), do: {date.year, date.month, date.day}
+  defp fields(%Date{} = date) do
+    {date.year, date.month, date.day}
+  end
 
   describe "writing" do
     test "the month and day a date's calendar names it by" do

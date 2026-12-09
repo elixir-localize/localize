@@ -49,7 +49,9 @@ defmodule Localize.Number.SystemMatrixTest do
     String.replace(icu, "%", "٪")
   end
 
-  defp expected_value(_tag, _style, icu), do: icu
+  defp expected_value(_tag, _style, icu) do
+    icu
+  end
 
   defp check_case(tag, style, value, expected) do
     [base, system] = String.split(tag, "-u-nu-")

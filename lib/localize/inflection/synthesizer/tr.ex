@@ -84,7 +84,9 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     display_string <> suffix
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # ── Display function ─────────────────────────────────────────
 
@@ -177,7 +179,9 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     if value in allowed, do: value
   end
 
-  defp parse(_value, _allowed), do: nil
+  defp parse(_value, _allowed) do
+    nil
+  end
 
   # ── Pipeline steps ───────────────────────────────────────────
 
@@ -263,7 +267,9 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     end
   end
 
-  defp case_suffixes(0, _possessive?, group, _last_part), do: {"", group}
+  defp case_suffixes(0, _possessive?, group, _last_part) do
+    {"", group}
+  end
 
   defp case_suffixes(case_value, possessive?, group, last_part) do
     buffer =
@@ -286,7 +292,9 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     {buffer <> vowel <> ending, group}
   end
 
-  defp copula_suffixes(nil, nil, _group, _base), do: ""
+  defp copula_suffixes(nil, nil, _group, _base) do
+    ""
+  end
 
   defp copula_suffixes(copula, tense, group, base) do
     copula = copula || "third"
@@ -312,8 +320,13 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     before_consonant <> before_vowel <> elem(@affix, group) <> after_vowel
   end
 
-  defp tail_ends_with_vowel?(""), do: false
-  defp tail_ends_with_vowel?(tail), do: PhraseProperties.ends_with_vowel?(@locale, tail)
+  defp tail_ends_with_vowel?("") do
+    false
+  end
+
+  defp tail_ends_with_vowel?(tail) do
+    PhraseProperties.ends_with_vowel?(@locale, tail)
+  end
 
   # ── Final assembly ───────────────────────────────────────────
 
@@ -410,7 +423,9 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   end
 
   # Digit-final words harmonize over their Turkish spellout.
-  defp normalize_string(""), do: ""
+  defp normalize_string("") do
+    ""
+  end
 
   defp normalize_string(original) do
     ends_with_period? = String.ends_with?(original, ".")
@@ -489,11 +504,15 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     vowels <= 1
   end
 
-  defp starts_with_vowel?(word), do: PhraseProperties.starts_with_vowel?(@locale, word)
+  defp starts_with_vowel?(word) do
+    PhraseProperties.starts_with_vowel?(@locale, word)
+  end
 
   # ── Possessive compound detection ────────────────────────────
 
-  defp possessive_compound_suffix(false, _word), do: ""
+  defp possessive_compound_suffix(false, _word) do
+    ""
+  end
 
   defp possessive_compound_suffix(true, word) do
     Enum.find_value(@possessive_compound_suffixes, "", fn suffix ->
@@ -655,7 +674,15 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     mask != 0 and Dictionary.has_all_properties?(@locale, word, mask)
   end
 
-  defp foreign_word?(word), do: has_property?(word, "foreign")
-  defp exception_word?(word), do: has_property?(word, "exception")
-  defp compound_word?(word), do: has_property?(word, "compound")
+  defp foreign_word?(word) do
+    has_property?(word, "foreign")
+  end
+
+  defp exception_word?(word) do
+    has_property?(word, "exception")
+  end
+
+  defp compound_word?(word) do
+    has_property?(word, "compound")
+  end
 end

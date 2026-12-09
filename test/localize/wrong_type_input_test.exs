@@ -32,15 +32,25 @@ defmodule Localize.WrongTypeInputTest do
       is_binary(Exception.message(exception))
   end
 
-  defp localize_exception?(_other), do: false
+  defp localize_exception?(_other) do
+    false
+  end
 
-  defp invalid_value_error?({:error, %Localize.InvalidValueError{} = exception}),
-    do: localize_exception?(exception)
+  defp invalid_value_error?({:error, %Localize.InvalidValueError{} = exception}) do
+    localize_exception?(exception)
+  end
 
-  defp invalid_value_error?(_result), do: false
+  defp invalid_value_error?(_result) do
+    false
+  end
 
-  defp localize_error?({:error, exception}), do: localize_exception?(exception)
-  defp localize_error?(_result), do: false
+  defp localize_error?({:error, exception}) do
+    localize_exception?(exception)
+  end
+
+  defp localize_error?(_result) do
+    false
+  end
 
   test "options that are not a keyword list are an InvalidValueError" do
     unit = Localize.Unit.new!(1, "meter")

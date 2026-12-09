@@ -328,22 +328,29 @@ defmodule Localize.Collation do
     end
   end
 
-  def sort_key(input, %Options{}),
-    do: {:error, Localize.Utils.Helpers.invalid_value(input, "a string or a list of code points")}
+  def sort_key(input, %Options{}) do
+    {:error, Localize.Utils.Helpers.invalid_value(input, "a string or a list of code points")}
+  end
 
-  def sort_key(_input, options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def sort_key(_input, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # Code points must be Unicode scalar values for `List.to_string/1` and the
   # weight tables to accept them.
   defp validate_codepoints([codepoint | rest])
        when is_integer(codepoint) and codepoint in 0..0x10FFFF and
-              codepoint not in 0xD800..0xDFFF,
-       do: validate_codepoints(rest)
+              codepoint not in 0xD800..0xDFFF do
+    validate_codepoints(rest)
+  end
 
-  defp validate_codepoints([]), do: :ok
+  defp validate_codepoints([]) do
+    :ok
+  end
 
-  defp validate_codepoints(codepoints),
-    do: {:error, Localize.Utils.Helpers.invalid_value(codepoints, "a list of code points")}
+  defp validate_codepoints(codepoints) do
+    {:error, Localize.Utils.Helpers.invalid_value(codepoints, "a list of code points")}
+  end
 
   defp build_sort_key(codepoints, options, original_string) do
     elements = produce_collation_elements(codepoints, options)
@@ -534,10 +541,13 @@ defmodule Localize.Collation do
     with :ok <- validate_utf8(string), do: validate_strings(rest)
   end
 
-  defp validate_strings([]), do: :ok
+  defp validate_strings([]) do
+    :ok
+  end
 
-  defp validate_strings(strings),
-    do: {:error, Localize.Utils.Helpers.invalid_value(strings, "a list of strings")}
+  defp validate_strings(strings) do
+    {:error, Localize.Utils.Helpers.invalid_value(strings, "a list of strings")}
+  end
 
   # A binary that is not UTF-8 has no code points to weigh, and normalizing
   # it raises.
@@ -809,7 +819,9 @@ defmodule Localize.Collation do
     end
   end
 
-  defp collect_combining([], acc), do: {Enum.reverse(acc), []}
+  defp collect_combining([], acc) do
+    {Enum.reverse(acc), []}
+  end
 
   defp extend_with_combiners(base_cps, base_elements, combiners) do
     {final_elements, consumed_set, _last_ccc, final_base} =
@@ -961,5 +973,7 @@ defmodule Localize.Collation do
     Nif.available?() and Options.nif_compatible?(options)
   end
 
-  defp use_nif?(_options), do: false
+  defp use_nif?(_options) do
+    false
+  end
 end

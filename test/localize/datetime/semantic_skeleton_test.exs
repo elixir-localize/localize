@@ -26,45 +26,95 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
   defmodule Japanese do
     @moduledoc false
     use Localize.Test.StandInCalendar
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+
+    def cldr_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
 
   defmodule Buddhist do
     @moduledoc false
     use Localize.Test.StandInCalendar
-    def cldr_calendar_type, do: :buddhist
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+
+    def cldr_calendar_type do
+      :buddhist
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
 
   defmodule IslamicCivil do
     @moduledoc false
     use Localize.Test.StandInCalendar
-    def cldr_calendar_type, do: :islamic_civil
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+
+    def cldr_calendar_type do
+      :islamic_civil
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
 
   defmodule Hebrew do
     @moduledoc false
     use Localize.Test.StandInCalendar
-    def cldr_calendar_type, do: :hebrew
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+
+    def cldr_calendar_type do
+      :hebrew
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
 
   defmodule Chinese do
     @moduledoc false
     use Localize.Test.StandInCalendar
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
 
@@ -118,10 +168,17 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
     Enum.any?(conformance_cases(), &(&1["hourCycle"] in ["Clock12", "Clock24"]))
   end
 
-  defp put_option(options, _key, nil, _cast), do: options
-  defp put_option(options, key, value, cast), do: Keyword.put(options, key, cast.(value))
+  defp put_option(options, _key, nil, _cast) do
+    options
+  end
 
-  defp calendar(name), do: Map.fetch!(@calendars, name)
+  defp put_option(options, key, value, cast) do
+    Keyword.put(options, key, cast.(value))
+  end
+
+  defp calendar(name) do
+    Map.fetch!(@calendars, name)
+  end
 
   describe "CLDR conformance" do
     test "every semantic skeleton resolves to the classical skeleton CLDR names" do
@@ -538,7 +595,9 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
      end)}
   end
 
-  defp pad_one_digit_fields({:error, _exception} = error), do: error
+  defp pad_one_digit_fields({:error, _exception} = error) do
+    error
+  end
 
   describe "new/2" do
     test "parses a field code" do
@@ -719,7 +778,9 @@ defmodule Localize.DateTime.SemanticSkeletonTest do
   end
 
   # Every subset of `list`, each in the list's own order.
-  defp subsets([]), do: [[]]
+  defp subsets([]) do
+    [[]]
+  end
 
   defp subsets([head | tail]) do
     rest = subsets(tail)

@@ -126,7 +126,9 @@ defmodule Mix.Tasks.Localize.FetchSources do
     git!(directory, ["checkout", "--quiet", ref])
   end
 
-  defp commit?(ref), do: Regex.match?(~r/^[0-9a-f]{40}$/, ref)
+  defp commit?(ref) do
+    Regex.match?(~r/^[0-9a-f]{40}$/, ref)
+  end
 
   defp git!(directory, arguments) do
     case System.cmd("git", arguments, cd: directory, stderr_to_stdout: true) do

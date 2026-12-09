@@ -54,7 +54,9 @@ defmodule Localize.Inflection.Synthesizer.Ko do
   @cyrillic_vowels ~c"аеиоуыэюя"
 
   @impl true
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   @impl true
   def display_value(display_data, constraints, guess?) do
@@ -127,7 +129,9 @@ defmodule Localize.Inflection.Synthesizer.Ko do
     end
   end
 
-  defp particle_value("", _particle, _guess?), do: ""
+  defp particle_value("", _particle, _guess?) do
+    ""
+  end
 
   defp particle_value(_string, {:empty, _vowel_particle, consonant_particle}, _guess?) do
     consonant_particle
@@ -161,7 +165,9 @@ defmodule Localize.Inflection.Synthesizer.Ko do
     end
   end
 
-  defp vowel_final?(nil, _set), do: false
+  defp vowel_final?(nil, _set) do
+    false
+  end
 
   defp vowel_final?(codepoint, set)
        when codepoint >= @hangul_base and codepoint <= @hangul_last do
@@ -191,7 +197,9 @@ defmodule Localize.Inflection.Synthesizer.Ko do
 
   # A word tagged "rieul-end" in the dictionary, or ending with an
   # l/ㄹ character, is treated like a vowel for 로/으로.
-  defp ends_with_rieul?(""), do: false
+  defp ends_with_rieul?("") do
+    false
+  end
 
   defp ends_with_rieul?(string) do
     without_punctuation = String.replace(string, ~r/[\p{P}\p{S}]/u, "")
@@ -232,13 +240,17 @@ defmodule Localize.Inflection.Synthesizer.Ko do
       codepoint in 0xA960..0xA97F or codepoint in 0xD7B0..0xD7FF
   end
 
-  defp latin?(nil), do: false
+  defp latin?(nil) do
+    false
+  end
 
   defp latin?(codepoint) do
     <<codepoint::utf8>> =~ ~r/\p{Latin}/u
   end
 
-  defp alphabetic?(nil), do: false
+  defp alphabetic?(nil) do
+    false
+  end
 
   defp alphabetic?(codepoint) do
     <<codepoint::utf8>> =~ ~r/[[:alpha:]]/u
@@ -260,6 +272,11 @@ defmodule Localize.Inflection.Synthesizer.Ko do
     end
   end
 
-  defp first_matchable(<<_byte, rest::binary>>), do: first_matchable(rest)
-  defp first_matchable(<<>>), do: nil
+  defp first_matchable(<<_byte, rest::binary>>) do
+    first_matchable(rest)
+  end
+
+  defp first_matchable(<<>>) do
+    nil
+  end
 end

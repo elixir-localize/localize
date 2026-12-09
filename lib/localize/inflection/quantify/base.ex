@@ -47,9 +47,17 @@ defmodule Localize.Inflection.Quantify.Base do
   end
 
   @doc false
-  def number_type(:one), do: "singular"
-  def number_type(:two), do: "dual"
-  def number_type(_category), do: "plural"
+  def number_type(:one) do
+    "singular"
+  end
+
+  def number_type(:two) do
+    "dual"
+  end
+
+  def number_type(_category) do
+    "plural"
+  end
 
   @doc false
   def bounded_number?(locale, type) do

@@ -130,7 +130,9 @@ defmodule Localize.List do
     end
   end
 
-  def to_string(list, options), do: invalid_arguments(list, options)
+  def to_string(list, options) do
+    invalid_arguments(list, options)
+  end
 
   # The options each element is formatted with: all but the list's own.
   # Unlike `Keyword.drop/2`, an entry that is not a keyword pair is kept
@@ -140,11 +142,13 @@ defmodule Localize.List do
   end
 
   # A value that is not a list, or options that are not a keyword list.
-  defp invalid_arguments(_list, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp invalid_arguments(_list, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  defp invalid_arguments(list, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(list, "a list")}
+  defp invalid_arguments(list, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(list, "a list")}
+  end
 
   # An improper list such as `[1 | 2]` passes `is_list/1` but cannot be
   # walked element by element.
@@ -167,8 +171,13 @@ defmodule Localize.List do
   # inserted by `intersperse/2`) pass through unchanged. Anything
   # else is dispatched through the `Localize.Chars` protocol so
   # that numbers, dates, units, etc. pick up the outer locale.
-  defp format_element(elem, _options) when is_binary(elem), do: {:ok, elem}
-  defp format_element(elem, options), do: Localize.to_string(elem, options)
+  defp format_element(elem, _options) when is_binary(elem) do
+    {:ok, elem}
+  end
+
+  defp format_element(elem, options) do
+    Localize.to_string(elem, options)
+  end
 
   @doc """
   Same as `to_string/2` but raises on error.
@@ -252,7 +261,9 @@ defmodule Localize.List do
     end
   end
 
-  def to_parts(list, options), do: invalid_arguments(list, options)
+  def to_parts(list, options) do
+    invalid_arguments(list, options)
+  end
 
   @doc """
   Same as `to_parts/2` but raises on error.
@@ -306,9 +317,13 @@ defmodule Localize.List do
 
   # The parts sibling of `do_intersperse/3`: identical recursion over
   # the CLDR list pattern tree with parts lists in place of iodata.
-  defp do_intersperse_parts([], _pattern, _middle_as_end?), do: []
+  defp do_intersperse_parts([], _pattern, _middle_as_end?) do
+    []
+  end
 
-  defp do_intersperse_parts([single], _pattern, _middle_as_end?), do: single
+  defp do_intersperse_parts([single], _pattern, _middle_as_end?) do
+    single
+  end
 
   defp do_intersperse_parts([first, last], pattern, false = _middle_as_end?) do
     Substitution.substitute_parts([first, last], pattern.two)
@@ -402,7 +417,9 @@ defmodule Localize.List do
     end
   end
 
-  def intersperse(list, options), do: invalid_arguments(list, options)
+  def intersperse(list, options) do
+    invalid_arguments(list, options)
+  end
 
   @doc """
   Same as `intersperse/2` but raises on error.

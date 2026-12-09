@@ -31,7 +31,9 @@ defmodule Localize.PrivTest do
     path
   end
 
-  defp escript(tmp_dir, entries), do: build(Path.join(tmp_dir, "probe"), entries)
+  defp escript(tmp_dir, entries) do
+    build(Path.join(tmp_dir, "probe"), entries)
+  end
 
   defp download(priv) do
     downloaded = Path.join(priv, "localize/locales/fr.etf")

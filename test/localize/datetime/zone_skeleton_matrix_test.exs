@@ -74,13 +74,21 @@ defmodule Localize.DateTime.ZoneSkeletonMatrixTest do
     assert format("Hmz", "fr") == {:ok, "13:05 TU"}
   end
 
-  defp follows_cldr_instead?(_locale, skeleton) when skeleton in ["jmv", "Hmv", "hmv"], do: true
+  defp follows_cldr_instead?(_locale, skeleton) when skeleton in ["jmv", "Hmv", "hmv"] do
+    true
+  end
 
-  defp follows_cldr_instead?(_locale, skeleton) when skeleton in ["jmvvvv", "Hmvvvv", "hmvvvv"],
-    do: true
+  defp follows_cldr_instead?(_locale, skeleton) when skeleton in ["jmvvvv", "Hmvvvv", "hmvvvv"] do
+    true
+  end
 
-  defp follows_cldr_instead?("fr", skeleton) when skeleton in ["jmz", "Hmz", "hmz"], do: true
-  defp follows_cldr_instead?(_locale, _skeleton), do: false
+  defp follows_cldr_instead?("fr", skeleton) when skeleton in ["jmz", "Hmz", "hmz"] do
+    true
+  end
+
+  defp follows_cldr_instead?(_locale, _skeleton) do
+    false
+  end
 
   defp format(skeleton, locale) do
     Localize.DateTime.to_string(@datetime,

@@ -48,11 +48,15 @@ defmodule Localize.Number.HebrewNumerals do
   @doc false
   # The source of a regex that matches the numerals `parse/1` reads.
   @spec regex_source() :: String.t()
-  def regex_source, do: "[א-ת׳״'\"]+(?: #{@thousands})?"
+  def regex_source do
+    "[א-ת׳״'\"]+(?: #{@thousands})?"
+  end
 
   @doc false
   @spec parse(term()) :: {:ok, pos_integer()} | :error
-  def parse(@thousand), do: {:ok, 1000}
+  def parse(@thousand) do
+    {:ok, 1000}
+  end
 
   def parse(string) when is_binary(string) do
     case String.split(string, " ") do
@@ -67,7 +71,9 @@ defmodule Localize.Number.HebrewNumerals do
     end
   end
 
-  def parse(_other), do: :error
+  def parse(_other) do
+    :error
+  end
 
   defp numeral(string) do
     case Regex.run(~r/\A([^׳']+)[׳']([א-ת].*)\z/u, string, capture: :all_but_first) do
@@ -94,9 +100,15 @@ defmodule Localize.Number.HebrewNumerals do
   end
 
   defp descending?([first, second | rest])
-       when first > second or (first == 400 and second == 400),
-       do: descending?([second | rest])
+       when first > second or (first == 400 and second == 400) do
+    descending?([second | rest])
+  end
 
-  defp descending?([_last]), do: true
-  defp descending?(_rising), do: false
+  defp descending?([_last]) do
+    true
+  end
+
+  defp descending?(_rising) do
+    false
+  end
 end

@@ -88,7 +88,9 @@ defmodule Localize.Inflection.Synthesizer.En do
     indefinite_article(display_value, false)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # The a/an lookup, shared by the feature function (article only)
   # and the display function (article prepended).
@@ -144,11 +146,21 @@ defmodule Localize.Inflection.Synthesizer.En do
     end
   end
 
-  defp starts_with_vowel_digits?(_display_string), do: false
+  defp starts_with_vowel_digits?(_display_string) do
+    false
+  end
 
-  defp reduce_number(number) when number >= 1000, do: reduce_number(div(number, 1000))
-  defp reduce_number(number) when number >= 100, do: div(number, 100)
-  defp reduce_number(number), do: number
+  defp reduce_number(number) when number >= 1000 do
+    reduce_number(div(number, 1000))
+  end
+
+  defp reduce_number(number) when number >= 100 do
+    div(number, 100)
+  end
+
+  defp reduce_number(number) do
+    number
+  end
 
   # Port of EnGrammarSynthesizer_CountLookupFunction.determine/1.
   defp determine_count(phrase) do
@@ -442,7 +454,9 @@ defmodule Localize.Inflection.Synthesizer.En do
     plural_noun?(Tokenizer.last_word(@locale, display_string), bits)
   end
 
-  defp plural_noun?(nil, _bits), do: false
+  defp plural_noun?(nil, _bits) do
+    false
+  end
 
   defp plural_noun?(last_word, [noun, plural, singular, proper])
        when is_integer(noun) and is_integer(plural) and is_integer(singular) and
@@ -453,7 +467,9 @@ defmodule Localize.Inflection.Synthesizer.En do
   end
 
   # The dictionary names none of these properties, so no reading is plural.
-  defp plural_noun?(_last_word, _bits), do: false
+  defp plural_noun?(_last_word, _bits) do
+    false
+  end
 
   defp plural_reading?(last_word, noun, plural, singular) do
     @locale
@@ -471,9 +487,16 @@ defmodule Localize.Inflection.Synthesizer.En do
     |> MapSet.new()
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 
   @doc false
-  def speakable(value), do: SpeakableString.print(value)
+  def speakable(value) do
+    SpeakableString.print(value)
+  end
 end

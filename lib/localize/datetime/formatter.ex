@@ -389,7 +389,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp placeholder_parts(_placeholder, _datetime, _count, _locale_id, _options), do: ""
+  defp placeholder_parts(_placeholder, _datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # The `{1}` and `{0}` wrapper placeholders resolve their formats exactly
   # as `Localize.Date` and `Localize.Time` would on their own: a skeleton
@@ -412,7 +414,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp with_date_numbers(options, numbers) when map_size(numbers) == 0, do: options
+  defp with_date_numbers(options, numbers) when map_size(numbers) == 0 do
+    options
+  end
 
   defp with_date_numbers(options, numbers) do
     case options[:number_system_overrides] do
@@ -427,8 +431,13 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp put_option(options, key, value) when is_list(options), do: Keyword.put(options, key, value)
-  defp put_option(options, key, value) when is_map(options), do: Map.put(options, key, value)
+  defp put_option(options, key, value) when is_list(options) do
+    Keyword.put(options, key, value)
+  end
+
+  defp put_option(options, key, value) when is_map(options) do
+    Map.put(options, key, value)
+  end
 
   defp placeholder_pattern(:time, datetime, locale_id, options) do
     Localize.Time.resolve_pattern(
@@ -439,8 +448,13 @@ defmodule Localize.DateTime.Formatter do
     )
   end
 
-  defp pair_to_parts({_name, [%{} | _] = parts}), do: parts
-  defp pair_to_parts({_name, []}), do: []
+  defp pair_to_parts({_name, [%{} | _] = parts}) do
+    parts
+  end
+
+  defp pair_to_parts({_name, []}) do
+    []
+  end
 
   defp pair_to_parts({name, value}) do
     case ensure_string(value) do
@@ -449,7 +463,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp part_type(name), do: Map.get(@part_types, name, name)
+  defp part_type(name) do
+    Map.get(@part_types, name, name)
+  end
 
   # Drops empty zone-handler results from the parallel `tokens` and
   # `results` lists, also stripping any trailing whitespace from the
@@ -459,7 +475,9 @@ defmodule Localize.DateTime.Formatter do
   # `:full` pattern that ends in `" z"` / `" zzzz"`). Without this
   # pass the literal space remains and the output ends with a stray
   # trailing space (e.g. `"21:00:00 "`, `"21時00分00秒 "`).
-  defp strip_empty_zone_padding([], [], acc), do: Enum.reverse(acc)
+  defp strip_empty_zone_padding([], [], acc) do
+    Enum.reverse(acc)
+  end
 
   defp strip_empty_zone_padding(
          [{handler, _line, _count} | rest_t],
@@ -484,7 +502,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp trim_trailing_whitespace_in_acc(acc), do: acc
+  defp trim_trailing_whitespace_in_acc(acc) do
+    acc
+  end
 
   defp trim_leading_whitespace_in_next(
          [{:literal, line, _} | rest_t],
@@ -498,7 +518,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp trim_leading_whitespace_in_next(rest_t, rest_r), do: {rest_t, rest_r}
+  defp trim_leading_whitespace_in_next(rest_t, rest_r) do
+    {rest_t, rest_r}
+  end
 
   # TR35 §Boundary Spacing (CLDR-19227): where substituting fields would
   # run digits together, the locale's `placeholderBoundarySpacing` separates
@@ -528,10 +550,17 @@ defmodule Localize.DateTime.Formatter do
     insert_boundary_spacing([second | rest], spacing, acc)
   end
 
-  defp insert_boundary_spacing(rest, _spacing, acc), do: Enum.reverse(acc, rest)
+  defp insert_boundary_spacing(rest, _spacing, acc) do
+    Enum.reverse(acc, rest)
+  end
 
-  defp digit_boundary?({{:literal, _, _}, _}, _second), do: false
-  defp digit_boundary?(_first, {{:literal, _, _}, _}), do: false
+  defp digit_boundary?({{:literal, _, _}, _}, _second) do
+    false
+  end
+
+  defp digit_boundary?(_first, {{:literal, _, _}, _}) do
+    false
+  end
 
   defp digit_boundary?({{handler_a, _, count_a}, value_a}, {{handler_b, _, count_b}, value_b}) do
     (text_field?(handler_a, count_a) or text_field?(handler_b, count_b)) and
@@ -539,13 +568,29 @@ defmodule Localize.DateTime.Formatter do
       String.match?(rendered(value_b), ~r/\A\p{Nd}/u)
   end
 
-  defp text_field?(handler, _count) when handler in @text_handlers, do: true
-  defp text_field?(handler, count) when handler in @name_or_number_handlers, do: count > 2
-  defp text_field?(_handler, _count), do: false
+  defp text_field?(handler, _count) when handler in @text_handlers do
+    true
+  end
 
-  defp rendered(value) when is_binary(value), do: value
-  defp rendered([%{value: _} | _] = parts), do: Enum.map_join(parts, & &1.value)
-  defp rendered(value), do: ensure_string(value)
+  defp text_field?(handler, count) when handler in @name_or_number_handlers do
+    count > 2
+  end
+
+  defp text_field?(_handler, _count) do
+    false
+  end
+
+  defp rendered(value) when is_binary(value) do
+    value
+  end
+
+  defp rendered([%{value: _} | _] = parts) do
+    Enum.map_join(parts, & &1.value)
+  end
+
+  defp rendered(value) do
+    ensure_string(value)
+  end
 
   # A locale already resolved to a tag is read straight: the canonical form of
   # a validated locale is the tag, and every layer below reads its
@@ -590,7 +635,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp with_number_system(options, _locale_id), do: {:ok, options}
+  defp with_number_system(options, _locale_id) do
+    {:ok, options}
+  end
 
   # The locale's number system is resolved from the original locale
   # (options `:locale`) rather than the resolved locale id so that a
@@ -623,7 +670,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp locale_default_system(_overrides, _locale), do: {:error, :no_overrides}
+  defp locale_default_system(_overrides, _locale) do
+    {:error, :no_overrides}
+  end
 
   defp non_latn_system(locale) do
     case Localize.Number.System.number_system_from_locale(locale) do
@@ -636,13 +685,21 @@ defmodule Localize.DateTime.Formatter do
   # An options `:locale` of any other shape (nil, an integer, a
   # malformed term) falls back to the resolved locale id rather
   # than raising downstream.
-  defp formatting_locale(%Localize.LanguageTag{} = language_tag, _locale_id), do: language_tag
-  defp formatting_locale(locale, _locale_id) when is_binary(locale), do: locale
+  defp formatting_locale(%Localize.LanguageTag{} = language_tag, _locale_id) do
+    language_tag
+  end
 
-  defp formatting_locale(locale, _locale_id) when is_atom(locale) and not is_nil(locale),
-    do: locale
+  defp formatting_locale(locale, _locale_id) when is_binary(locale) do
+    locale
+  end
 
-  defp formatting_locale(_other, locale_id), do: locale_id
+  defp formatting_locale(locale, _locale_id) when is_atom(locale) and not is_nil(locale) do
+    locale
+  end
+
+  defp formatting_locale(_other, locale_id) do
+    locale_id
+  end
 
   # An invalid field is never handed to its handler, so it neither needs the
   # value to hold its field nor counts towards the precision on display.
@@ -659,10 +716,13 @@ defmodule Localize.DateTime.Formatter do
   end
 
   defp field_value({handler, _line, _count}, _datetime, week_month_day)
-       when handler in @week_month_handlers,
-       do: week_month_day
+       when handler in @week_month_handlers do
+    week_month_day
+  end
 
-  defp field_value(_token, datetime, _week_month_day), do: datetime
+  defp field_value(_token, datetime, _week_month_day) do
+    datetime
+  end
 
   defp valid_length?({handler, _line, count}) do
     case Map.fetch(@valid_lengths, handler) do
@@ -750,21 +810,45 @@ defmodule Localize.DateTime.Formatter do
     end)
   end
 
-  defp neighbouring_kind(kind, kind), do: kind
-  defp neighbouring_kind(nil, next), do: next
-  defp neighbouring_kind(previous, nil), do: previous
-  defp neighbouring_kind(_previous, _next), do: nil
+  defp neighbouring_kind(kind, kind) do
+    kind
+  end
 
-  defp token_kind({handler, _line, _count}) when handler in @date_handlers, do: :date
-  defp token_kind({handler, _line, _count}) when handler in @time_handlers, do: :time
-  defp token_kind(_token), do: nil
+  defp neighbouring_kind(nil, next) do
+    next
+  end
 
-  defp replace_separator(string, _locale_separator, nil), do: string
+  defp neighbouring_kind(previous, nil) do
+    previous
+  end
 
-  defp replace_separator(string, locale_separator, replacement) when string == locale_separator,
-    do: replacement
+  defp neighbouring_kind(_previous, _next) do
+    nil
+  end
 
-  defp replace_separator(string, _locale_separator, _replacement), do: string
+  defp token_kind({handler, _line, _count}) when handler in @date_handlers do
+    :date
+  end
+
+  defp token_kind({handler, _line, _count}) when handler in @time_handlers do
+    :time
+  end
+
+  defp token_kind(_token) do
+    nil
+  end
+
+  defp replace_separator(string, _locale_separator, nil) do
+    string
+  end
+
+  defp replace_separator(string, locale_separator, replacement) when string == locale_separator do
+    replacement
+  end
+
+  defp replace_separator(string, _locale_separator, _replacement) do
+    string
+  end
 
   defp locale_numeric_separators(datetime, locale_id) do
     path = [
@@ -800,7 +884,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def explain_unresolved(result, _value, _skeleton), do: result
+  def explain_unresolved(result, _value, _skeleton) do
+    result
+  end
 
   # The field a value lacks for a pattern, if it lacks one. A pattern that does
   # not tokenize, and a value with every field the pattern asks for, both mean
@@ -869,25 +955,42 @@ defmodule Localize.DateTime.Formatter do
       else: []
   end
 
-  defp era_answer_fields(:era, value), do: settled_fields(Localize.Calendar.year_of_era(value))
+  defp era_answer_fields(:era, value) do
+    settled_fields(Localize.Calendar.year_of_era(value))
+  end
 
-  defp era_answer_fields(:year, value),
-    do: settled_fields(Localize.Calendar.displayed_year(value))
+  defp era_answer_fields(:year, value) do
+    settled_fields(Localize.Calendar.displayed_year(value))
+  end
 
-  defp era_answer_fields(:extended_year, value),
-    do: settled_fields(Localize.Calendar.extended_year(value))
+  defp era_answer_fields(:extended_year, value) do
+    settled_fields(Localize.Calendar.extended_year(value))
+  end
 
-  defp settled_fields({:ok, _answer}), do: []
-  defp settled_fields({:error, fields}) when is_list(fields), do: fields
+  defp settled_fields({:ok, _answer}) do
+    []
+  end
+
+  defp settled_fields({:error, fields}) when is_list(fields) do
+    fields
+  end
 
   # A calendar's malformed answer is reported where its field is formatted.
-  defp settled_fields({:error, _exception}), do: []
+  defp settled_fields({:error, _exception}) do
+    []
+  end
 
-  defp valid_field?(:microsecond, {microsecond, precision}),
-    do: is_integer(microsecond) and is_integer(precision)
+  defp valid_field?(:microsecond, {microsecond, precision}) do
+    is_integer(microsecond) and is_integer(precision)
+  end
 
-  defp valid_field?(:microsecond, _value), do: false
-  defp valid_field?(_field, value), do: is_integer(value)
+  defp valid_field?(:microsecond, _value) do
+    false
+  end
+
+  defp valid_field?(_field, value) do
+    is_integer(value)
+  end
 
   defp tokenize_cached(format_string) do
     key = {:localize, :datetime_format_tokens, format_string}
@@ -908,11 +1011,25 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp ensure_string(value) when is_binary(value), do: value
-  defp ensure_string(value) when is_integer(value), do: Integer.to_string(value)
-  defp ensure_string(value) when is_float(value), do: Float.to_string(value)
-  defp ensure_string(nil), do: ""
-  defp ensure_string(value), do: Kernel.to_string(value)
+  defp ensure_string(value) when is_binary(value) do
+    value
+  end
+
+  defp ensure_string(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  defp ensure_string(value) when is_float(value) do
+    Float.to_string(value)
+  end
+
+  defp ensure_string(nil) do
+    ""
+  end
+
+  defp ensure_string(value) do
+    Kernel.to_string(value)
+  end
 
   # `Localize.Calendar.localize/3` returns `{:ok, name}`. Field
   # formatters yield the bare name and let `{:error, _}` through
@@ -942,7 +1059,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def era(_date, _count, _locale_id, _options), do: ""
+  def era(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Year (y) ───────────────────────────────────────────────
   #
@@ -960,7 +1079,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def year(_date, _count, _locale_id, _options), do: ""
+  def year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # The year `y` writes: the year the calendar displays, and in a calendar
   # of cyclic years the year's place in the sixty-year cycle, the number
@@ -973,9 +1094,17 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp year_digits(year, 1), do: year
-  defp year_digits(year, 2), do: year |> rem(100) |> abs() |> pad(2)
-  defp year_digits(year, count), do: pad(year, count)
+  defp year_digits(year, 1) do
+    year
+  end
+
+  defp year_digits(year, 2) do
+    year |> rem(100) |> abs() |> pad(2)
+  end
+
+  defp year_digits(year, count) do
+    pad(year, count)
+  end
 
   # Apply a CLDR `number_system` override for one field. The
   # overrides map (from `Localize.DateTime.Format.number_system_overrides/4`)
@@ -1082,7 +1211,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp transliterate_via_digits(_, _), do: nil
+  defp transliterate_via_digits(_, _) do
+    nil
+  end
 
   # For era-aware calendars implementing the Calendrical
   # behaviour, `calendar_year/3` returns the displayed
@@ -1127,7 +1258,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def week_aligned_year(_date, _count, _locale_id, _options), do: ""
+  def week_aligned_year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Extended year (u) ──────────────────────────────────────
 
@@ -1151,7 +1284,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def extended_year(_date, _count, _locale_id, _options), do: ""
+  def extended_year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Cyclic year (U) ────────────────────────────────────────
 
@@ -1176,7 +1311,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def cyclic_year(_date, _count, _locale_id, _options), do: ""
+  def cyclic_year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # A date may name no cyclic year, a locale may carry none for the calendar,
   # and a calendar may name none at the width asked for; the caller writes the
@@ -1197,9 +1334,17 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp cyclic_year_width(count) when count in 1..3, do: :abbreviated
-  defp cyclic_year_width(4), do: :wide
-  defp cyclic_year_width(5), do: :narrow
+  defp cyclic_year_width(count) when count in 1..3 do
+    :abbreviated
+  end
+
+  defp cyclic_year_width(4) do
+    :wide
+  end
+
+  defp cyclic_year_width(5) do
+    :narrow
+  end
 
   # The cyclic year is constant through a calendar year, so a partial date
   # is asked on the first day it could be.
@@ -1226,7 +1371,9 @@ defmodule Localize.DateTime.Formatter do
     with {:ok, related_year} <- related_year_number(date), do: pad(related_year, count)
   end
 
-  def related_year(_date, _count, _locale_id, _options), do: ""
+  def related_year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # The related year is constant through a calendar year, so a partial
   # date is asked on the first day it could be.
@@ -1270,7 +1417,9 @@ defmodule Localize.DateTime.Formatter do
     localize_part(date, :quarter, locale: locale_id, style: :narrow)
   end
 
-  def quarter(_date, _count, _locale_id, _options), do: ""
+  def quarter(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Standalone Quarter (q) ─────────────────────────────────
 
@@ -1296,28 +1445,34 @@ defmodule Localize.DateTime.Formatter do
     )
   end
 
-  def standalone_quarter(_date, _count, _locale_id, _options), do: ""
+  def standalone_quarter(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Month (M) ──────────────────────────────────────────────
 
   @doc false
   def month(%{month: month} = date, count, locale_id, options)
-      when is_integer(month) and count in 1..2,
-      do: numeric_month(date, count, locale_id, options, "M")
+      when is_integer(month) and count in 1..2 do
+    numeric_month(date, count, locale_id, options, "M")
+  end
 
   def month(date, count, locale_id, _options) when has_month(date) and count in 3..5 do
     format = format_for_count(count)
     localize_part(date, :month, locale: locale_id, style: format)
   end
 
-  def month(_date, _count, _locale_id, _options), do: ""
+  def month(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Standalone Month (L) ───────────────────────────────────
 
   @doc false
   def standalone_month(%{month: month} = date, count, locale_id, options)
-      when is_integer(month) and count in 1..2,
-      do: numeric_month(date, count, locale_id, options, "L")
+      when is_integer(month) and count in 1..2 do
+    numeric_month(date, count, locale_id, options, "L")
+  end
 
   def standalone_month(date, count, locale_id, _options) when has_month(date) and count in 3..5 do
     format = format_for_count(count)
@@ -1329,7 +1484,9 @@ defmodule Localize.DateTime.Formatter do
     )
   end
 
-  def standalone_month(_date, _count, _locale_id, _options), do: ""
+  def standalone_month(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # A month's number is the one its calendar writes the date with, as
   # `written_date/3` gives it: a Hebrew common year's Adar is 6, its place in
@@ -1385,8 +1542,13 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp integer_or(value, _default) when is_integer(value), do: value
-  defp integer_or(_value, default), do: default
+  defp integer_or(value, _default) when is_integer(value) do
+    value
+  end
+
+  defp integer_or(_value, default) do
+    default
+  end
 
   # ── Week of Year (w) ───────────────────────────────────────
 
@@ -1403,7 +1565,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def week_of_year(_date, _count, _locale_id, _options), do: ""
+  def week_of_year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Week of Month (W) ──────────────────────────────────────
 
@@ -1418,16 +1582,20 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def week_of_month(_date, _count, _locale_id, _options), do: ""
+  def week_of_month(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Day of Month (d) ───────────────────────────────────────
 
   @doc false
-  def day_of_month(%{day: _} = date, 1, locale_id, options),
-    do: date |> cardinal_day() |> apply_ns(locale_id, options, "d")
+  def day_of_month(%{day: _} = date, 1, locale_id, options) do
+    date |> cardinal_day() |> apply_ns(locale_id, options, "d")
+  end
 
-  def day_of_month(%{day: _} = date, 2, locale_id, options),
-    do: date |> cardinal_day() |> pad(2) |> apply_ns(locale_id, options, "d")
+  def day_of_month(%{day: _} = date, 2, locale_id, options) do
+    date |> cardinal_day() |> pad(2) |> apply_ns(locale_id, options, "d")
+  end
 
   # CLDR 49 ordinal dates: `ddd` is the day as a date ordinal ("3rd"), from
   # the `dayOfMonths` pattern the locale's ordinal plural category selects.
@@ -1443,7 +1611,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def day_of_month(_date, _count, _locale_id, _options), do: ""
+  def day_of_month(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # The day a date is written with, as its calendar's `written_date/3`
   # writes it: a calendar whose months are counted from the year's first
@@ -1507,7 +1677,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def day_of_year(_date, _count, _locale_id, _options), do: ""
+  def day_of_year(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Day of Week in Month (F) ───────────────────────────────
 
@@ -1516,7 +1688,9 @@ defmodule Localize.DateTime.Formatter do
     (div(day - 1, 7) + 1) |> apply_ns(locale_id, options, "F")
   end
 
-  def day_of_week_in_month(_date, _count, _locale_id, _options), do: ""
+  def day_of_week_in_month(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Modified Julian day (g) ────────────────────────────────
   #
@@ -1532,7 +1706,9 @@ defmodule Localize.DateTime.Formatter do
     |> apply_ns(locale_id, options, "g")
   end
 
-  def modified_julian_day(_date, _count, _locale_id, _options), do: ""
+  def modified_julian_day(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Day Name (E) ───────────────────────────────────────────
 
@@ -1541,7 +1717,9 @@ defmodule Localize.DateTime.Formatter do
     localize_part(date, :day_of_week, locale: locale_id, style: format_for_count(count))
   end
 
-  def day_name(_date, _count, _locale_id, _options), do: ""
+  def day_name(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Day of Week number (e) ─────────────────────────────────
 
@@ -1561,7 +1739,9 @@ defmodule Localize.DateTime.Formatter do
     day_name(date, count, locale_id, options)
   end
 
-  def day_of_week(_date, _count, _locale_id, _options), do: ""
+  def day_of_week(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Standalone Day of Week (c) ─────────────────────────────
 
@@ -1585,7 +1765,9 @@ defmodule Localize.DateTime.Formatter do
     )
   end
 
-  def standalone_day_of_week(_date, _count, _locale_id, _options), do: ""
+  def standalone_day_of_week(_date, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Period AM/PM (a) ───────────────────────────────────────
 
@@ -1602,7 +1784,9 @@ defmodule Localize.DateTime.Formatter do
     )
   end
 
-  def period_am_pm(_time, _count, _locale_id, _options), do: ""
+  def period_am_pm(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Period noon/midnight (b) ───────────────────────────────
 
@@ -1623,7 +1807,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def period_noon_midnight(_time, _count, _locale_id, _options), do: ""
+  def period_noon_midnight(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # The localized name of the day period `choose` picks out of the locale's
   # rules. A locale may carry no day-period rules, its rules may name no
@@ -1677,7 +1863,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def period_flex(_time, _count, _locale_id, _options), do: ""
+  def period_flex(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   defp minutes_of_day(%{hour: hour} = time) do
     hour * 60 + Map.get(time, :minute, 0)
@@ -1737,13 +1925,29 @@ defmodule Localize.DateTime.Formatter do
   end
 
   # TR35's day period widths.
-  defp am_pm_width(count) when count in 1..3, do: :abbreviated
-  defp am_pm_width(4), do: :wide
-  defp am_pm_width(5), do: :narrow
+  defp am_pm_width(count) when count in 1..3 do
+    :abbreviated
+  end
 
-  defp day_period_width(count) when count in 1..3, do: :abbreviated
-  defp day_period_width(4), do: :wide
-  defp day_period_width(5), do: :narrow
+  defp am_pm_width(4) do
+    :wide
+  end
+
+  defp am_pm_width(5) do
+    :narrow
+  end
+
+  defp day_period_width(count) when count in 1..3 do
+    :abbreviated
+  end
+
+  defp day_period_width(4) do
+    :wide
+  end
+
+  defp day_period_width(5) do
+    :narrow
+  end
 
   # The localized name for a day period at the requested width,
   # falling back through abbreviated and wide before giving up (the
@@ -1777,29 +1981,39 @@ defmodule Localize.DateTime.Formatter do
     h |> pad(count) |> apply_ns(locale_id, options, "h")
   end
 
-  def h12(_time, _count, _locale_id, _options), do: ""
+  def h12(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Hour 0-11 (K) ─────────────────────────────────────────
 
   @doc false
-  def h11(%{hour: hour}, 1, locale_id, options),
-    do: rem(hour, 12) |> apply_ns(locale_id, options, "K")
+  def h11(%{hour: hour}, 1, locale_id, options) do
+    rem(hour, 12) |> apply_ns(locale_id, options, "K")
+  end
 
   def h11(%{hour: hour}, count, locale_id, options) do
     rem(hour, 12) |> pad(count) |> apply_ns(locale_id, options, "K")
   end
 
-  def h11(_time, _count, _locale_id, _options), do: ""
+  def h11(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Hour 0-23 (H) ─────────────────────────────────────────
 
   @doc false
-  def h23(%{hour: hour}, 1, locale_id, options), do: apply_ns(hour, locale_id, options, "H")
+  def h23(%{hour: hour}, 1, locale_id, options) do
+    apply_ns(hour, locale_id, options, "H")
+  end
 
-  def h23(%{hour: hour}, count, locale_id, options),
-    do: hour |> pad(count) |> apply_ns(locale_id, options, "H")
+  def h23(%{hour: hour}, count, locale_id, options) do
+    hour |> pad(count) |> apply_ns(locale_id, options, "H")
+  end
 
-  def h23(_time, _count, _locale_id, _options), do: ""
+  def h23(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Hour 1-24 (k) ─────────────────────────────────────────
 
@@ -1814,29 +2028,39 @@ defmodule Localize.DateTime.Formatter do
     h |> pad(count) |> apply_ns(locale_id, options, "k")
   end
 
-  def h24(_time, _count, _locale_id, _options), do: ""
+  def h24(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Minute (m) ─────────────────────────────────────────────
 
   @doc false
-  def minute(%{minute: minute}, 1, locale_id, options),
-    do: apply_ns(minute, locale_id, options, "m")
+  def minute(%{minute: minute}, 1, locale_id, options) do
+    apply_ns(minute, locale_id, options, "m")
+  end
 
-  def minute(%{minute: minute}, count, locale_id, options),
-    do: minute |> pad(count) |> apply_ns(locale_id, options, "m")
+  def minute(%{minute: minute}, count, locale_id, options) do
+    minute |> pad(count) |> apply_ns(locale_id, options, "m")
+  end
 
-  def minute(_time, _count, _locale_id, _options), do: ""
+  def minute(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Second (s) ─────────────────────────────────────────────
 
   @doc false
-  def second(%{second: second}, 1, locale_id, options),
-    do: apply_ns(second, locale_id, options, "s")
+  def second(%{second: second}, 1, locale_id, options) do
+    apply_ns(second, locale_id, options, "s")
+  end
 
-  def second(%{second: second}, count, locale_id, options),
-    do: second |> pad(count) |> apply_ns(locale_id, options, "s")
+  def second(%{second: second}, count, locale_id, options) do
+    second |> pad(count) |> apply_ns(locale_id, options, "s")
+  end
 
-  def second(_time, _count, _locale_id, _options), do: ""
+  def second(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Fractional Second (S) ──────────────────────────────────
 
@@ -1851,7 +2075,9 @@ defmodule Localize.DateTime.Formatter do
     |> apply_ns(locale_id, options, "S")
   end
 
-  def fractional_second(_time, _count, _locale_id, _options), do: ""
+  def fractional_second(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Decimal separator between seconds and fractional ───────
 
@@ -1883,9 +2109,17 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp standard_separator(%{standard: separator}), do: separator
-  defp standard_separator(separator) when is_binary(separator), do: separator
-  defp standard_separator(_other), do: nil
+  defp standard_separator(%{standard: separator}) do
+    separator
+  end
+
+  defp standard_separator(separator) when is_binary(separator) do
+    separator
+  end
+
+  defp standard_separator(_other) do
+    nil
+  end
 
   # ── Millisecond (A) ────────────────────────────────────────
 
@@ -1902,7 +2136,9 @@ defmodule Localize.DateTime.Formatter do
     ms |> pad(count) |> apply_ns(locale_id, options, "A")
   end
 
-  def millisecond(_time, _count, _locale_id, _options), do: ""
+  def millisecond(_time, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Date placeholder {1} ───────────────────────────────────
 
@@ -1914,7 +2150,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def date(_datetime, _count, _locale_id, _options), do: ""
+  def date(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # ── Time placeholder {0} ───────────────────────────────────
 
@@ -1926,13 +2164,18 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def time(_datetime, _count, _locale_id, _options), do: ""
+  def time(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # The CLDR calendar a datetime's calendar names its fields from.
-  defp cldr_calendar_for_datetime(datetime) when is_map(datetime),
-    do: Localize.Calendar.date_calendar_type(datetime)
+  defp cldr_calendar_for_datetime(datetime) when is_map(datetime) do
+    Localize.Calendar.date_calendar_type(datetime)
+  end
 
-  defp cldr_calendar_for_datetime(_datetime), do: :gregorian
+  defp cldr_calendar_for_datetime(_datetime) do
+    :gregorian
+  end
 
   # Pulls the `:prefer` option (consumed by
   # `Localize.DateTime.Format.resolve_variant/2`) out of the
@@ -1944,8 +2187,13 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp fetch_option(options, key) when is_list(options), do: Keyword.fetch(options, key)
-  defp fetch_option(options, key) when is_map(options), do: Map.fetch(options, key)
+  defp fetch_option(options, key) when is_list(options) do
+    Keyword.fetch(options, key)
+  end
+
+  defp fetch_option(options, key) when is_map(options) do
+    Map.fetch(options, key)
+  end
 
   # ── Timezone symbols ─────────────────────────────────────
 
@@ -1988,13 +2236,17 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def zone_short(_datetime, _count, _locale_id, _options), do: ""
+  def zone_short(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # The numbering system whose digits write a localized GMT offset: that of
   # every other numeric field, the locale's own unless `-u-nu-` or the
   # `:number_system` option names another. No system recorded is 0 to 9,
   # as the other fields write.
-  defp zone_number_system(options), do: fetch_override(options, "all") || :latn
+  defp zone_number_system(options) do
+    fetch_override(options, "all") || :latn
+  end
 
   # Z (1-3): ISO 8601 basic format (+0500), with the seconds of an offset
   #          that has them (-075258): TR35 makes it "equivalent to the
@@ -2029,7 +2281,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def zone_basic(_datetime, _count, _locale_id, _options), do: ""
+  def zone_basic(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # O (1): Short localized GMT (GMT+1)
   # O (4): Long localized GMT (GMT+01:00)
@@ -2054,7 +2308,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def zone_gmt(_datetime, _count, _locale_id, _options), do: ""
+  def zone_gmt(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # v (1): Short generic non-location (e.g., "ET")
   # v (4): Long generic non-location (e.g., "Eastern Time")
@@ -2079,7 +2335,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def generic_non_location(_datetime, _count, _locale_id, _options), do: ""
+  def generic_non_location(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # V (1-4): Zone ID and location formats
   @doc false
@@ -2151,7 +2409,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def specific_non_location(_datetime, _count, _locale_id, _options), do: ""
+  def specific_non_location(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # X (1-5): ISO 8601 with Z for zero offset
   @doc false
@@ -2164,7 +2424,9 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def zone_iso_z(_datetime, _count, _locale_id, _options), do: ""
+  def zone_iso_z(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
   # x (1-5): ISO 8601 without Z for zero offset
   @doc false
@@ -2177,13 +2439,29 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  def zone_iso(_datetime, _count, _locale_id, _options), do: ""
+  def zone_iso(_datetime, _count, _locale_id, _options) do
+    ""
+  end
 
-  defp iso_format_for_count(1), do: {:short, :basic}
-  defp iso_format_for_count(2), do: {:long, :basic}
-  defp iso_format_for_count(3), do: {:long, :extended}
-  defp iso_format_for_count(4), do: {:full, :basic}
-  defp iso_format_for_count(5), do: {:full, :extended}
+  defp iso_format_for_count(1) do
+    {:short, :basic}
+  end
+
+  defp iso_format_for_count(2) do
+    {:long, :basic}
+  end
+
+  defp iso_format_for_count(3) do
+    {:long, :extended}
+  end
+
+  defp iso_format_for_count(4) do
+    {:full, :basic}
+  end
+
+  defp iso_format_for_count(5) do
+    {:full, :extended}
+  end
 
   # ── Calendar derivation helpers ────────────────────────────
 
@@ -2191,8 +2469,9 @@ defmodule Localize.DateTime.Formatter do
   # its own, its `week_of_year/3`: a calendar of weeks', or one that numbers
   # them from 1 January. `Calendar.ISO` has no weeks of its own, so its weeks
   # are the locale's, as TR35 numbers them (`Localize.Calendar.week_of_year/2`).
-  defp week_of_year_answer(date, locale_id, options),
-    do: Localize.Calendar.week_of_year(date, week_data(locale_id, options))
+  defp week_of_year_answer(date, locale_id, options) do
+    Localize.Calendar.week_of_year(date, week_data(locale_id, options))
+  end
 
   # The locale's week data, its first day of the week and the fewest days of
   # a year that its week 1 holds, from the locale as it was given, so that a
@@ -2216,14 +2495,18 @@ defmodule Localize.DateTime.Formatter do
   # weeks, which are the locale's for a `Calendar.ISO` date, and the day of
   # the week as a number, which is not read for its name.
   defp reads_week_data?({handler, _line, _count})
-       when handler in [:week_aligned_year, :week_of_year, :week_of_month],
-       do: true
+       when handler in [:week_aligned_year, :week_of_year, :week_of_month] do
+    true
+  end
 
   defp reads_week_data?({handler, _line, count})
-       when handler in [:day_of_week, :standalone_day_of_week],
-       do: count in 1..2
+       when handler in [:day_of_week, :standalone_day_of_week] do
+    count in 1..2
+  end
 
-  defp reads_week_data?(_token), do: false
+  defp reads_week_data?(_token) do
+    false
+  end
 
   defp compute_day_of_year(%{year: year, month: month, day: day} = date) do
     Localize.Calendar.ask(

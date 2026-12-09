@@ -124,7 +124,9 @@ defmodule Localize.Data.Calendars do
     |> Map.put(:eras, curated_japanese_eras())
   end
 
-  defp calendar_data(_calendar, data), do: base_calendar_data(data)
+  defp calendar_data(_calendar, data) do
+    base_calendar_data(data)
+  end
 
   defp base_calendar_data(data) do
     Enum.reduce(data, %{}, fn

@@ -223,9 +223,17 @@ defmodule Mix.Tasks.Localize.Unit.GenConversionsTest do
       defmodule GenTest.SigilUser do
         import #{inspect(units)}
 
-        def speed, do: ~u"30 kilometers per hour"
-        def torque, do: ~u"2.5 newton-meter"
-        def boiling, do: ~u"100 celsius"
+        def speed do
+          ~u"30 kilometers per hour"
+        end
+
+        def torque do
+          ~u"2.5 newton-meter"
+        end
+
+        def boiling do
+          ~u"100 celsius"
+        end
       end
       """
 
@@ -241,7 +249,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversionsTest do
       defmodule GenTest.SigilInterpolated do
         import #{inspect(units)}
 
-        def bad(value), do: ~u"\#{value} meter"
+        def bad(value) do
+          ~u"\#{value} meter"
+        end
       end
       """
 
@@ -255,7 +265,9 @@ defmodule Mix.Tasks.Localize.Unit.GenConversionsTest do
       defmodule GenTest.SigilUnknown do
         import #{inspect(units)}
 
-        def bad, do: ~u"1 zorkmid-per-blorb"
+        def bad do
+          ~u"1 zorkmid-per-blorb"
+        end
       end
       """
 

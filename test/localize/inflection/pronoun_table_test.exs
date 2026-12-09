@@ -34,8 +34,13 @@ defmodule Localize.Inflection.PronounTableTest do
     :ok
   end
 
-  defp restore(key, nil), do: Application.delete_env(:localize, key)
-  defp restore(key, value), do: Application.put_env(:localize, key, value)
+  defp restore(key, nil) do
+    Application.delete_env(:localize, key)
+  end
+
+  defp restore(key, value) do
+    Application.put_env(:localize, key, value)
+  end
 
   # The expected pronouns are the upstream pronoun_zh_Hant.csv rows
   # `你,second,masculine` and `妳,second,feminine`; the Simplified

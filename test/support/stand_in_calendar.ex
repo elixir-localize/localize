@@ -137,19 +137,45 @@ defmodule Localize.Test.StandInCalendar do
       else: {:error, :invalid_date}
   end
 
-  defp definition({:cldr_calendar_type, 0}),
-    do: quote(do: def(cldr_calendar_type, do: :gregorian))
+  defp definition({:cldr_calendar_type, 0}) do
+    quote do
+      def cldr_calendar_type do
+        :gregorian
+      end
+    end
+  end
 
-  defp definition({:era_calendar_type, 0}),
-    do: quote(do: def(era_calendar_type, do: cldr_calendar_type()))
+  defp definition({:era_calendar_type, 0}) do
+    quote do
+      def era_calendar_type do
+        cldr_calendar_type()
+      end
+    end
+  end
 
-  defp definition({:parsing_calendar, 0}), do: quote(do: def(parsing_calendar, do: __MODULE__))
+  defp definition({:parsing_calendar, 0}) do
+    quote do
+      def parsing_calendar do
+        __MODULE__
+      end
+    end
+  end
 
-  defp definition({:cldr_calendar_type, 3}),
-    do: quote(do: def(cldr_calendar_type(_year, _month, _day), do: cldr_calendar_type()))
+  defp definition({:cldr_calendar_type, 3}) do
+    quote do
+      def cldr_calendar_type(_year, _month, _day) do
+        cldr_calendar_type()
+      end
+    end
+  end
 
-  defp definition({:parsing_calendars, 0}),
-    do: quote(do: def(parsing_calendars, do: [__MODULE__]))
+  defp definition({:parsing_calendars, 0}) do
+    quote do
+      def parsing_calendars do
+        [__MODULE__]
+      end
+    end
+  end
 
   # The facts about the calendar, with the keys of Calendrical's
   # `Calendrical.Info`, read from the answers the stand-in gives so that a
@@ -179,7 +205,13 @@ defmodule Localize.Test.StandInCalendar do
     end
   end
 
-  defp definition({:leap_month, 1}), do: quote(do: def(leap_month(_year), do: nil))
+  defp definition({:leap_month, 1}) do
+    quote do
+      def leap_month(_year) do
+        nil
+      end
+    end
+  end
 
   # The CLDR month of a month of a year: `month_of_year/3` named through
   # `cardinal_month/1`, as Calendrical derives it.
@@ -193,8 +225,13 @@ defmodule Localize.Test.StandInCalendar do
 
   # A stand-in writes a month by its CLDR month, as Localize read every
   # calendar before the kernel, so the written month is the CLDR month.
-  defp definition({:written_month_from_cldr_month, 2}),
-    do: quote(do: def(written_month_from_cldr_month(_year, cldr_month), do: cldr_month))
+  defp definition({:written_month_from_cldr_month, 2}) do
+    quote do
+      def written_month_from_cldr_month(_year, cldr_month) do
+        cldr_month
+      end
+    end
+  end
 
   # The written date as Localize read a stand-in before the kernel: the year
   # its `cardinal_year/3` gives, or its `calendar_year/3`; the CLDR month;
@@ -214,8 +251,9 @@ defmodule Localize.Test.StandInCalendar do
   # month is.
   defp definition({:date_from_written_date, 3}) do
     quote do
-      def date_from_written_date(year, month, day),
-        do: Localize.Test.StandInCalendar.date_from_written_date(__MODULE__, year, month, day)
+      def date_from_written_date(year, month, day) do
+        Localize.Test.StandInCalendar.date_from_written_date(__MODULE__, year, month, day)
+      end
     end
   end
 
@@ -231,33 +269,67 @@ defmodule Localize.Test.StandInCalendar do
     end
   end
 
-  defp definition({:month_of_year, 3}),
-    do: quote(do: def(month_of_year(_year, month, _day), do: month))
+  defp definition({:month_of_year, 3}) do
+    quote do
+      def month_of_year(_year, month, _day) do
+        month
+      end
+    end
+  end
 
-  defp definition({:cardinal_month, 1}), do: quote(do: def(cardinal_month(month), do: month))
+  defp definition({:cardinal_month, 1}) do
+    quote do
+      def cardinal_month(month) do
+        month
+      end
+    end
+  end
 
-  defp definition({:calendar_year, 3}),
-    do: quote(do: def(calendar_year(year, _month, _day), do: year))
+  defp definition({:calendar_year, 3}) do
+    quote do
+      def calendar_year(year, _month, _day) do
+        year
+      end
+    end
+  end
 
-  defp definition({:extended_year, 3}),
-    do: quote(do: def(extended_year(year, _month, _day), do: year))
+  defp definition({:extended_year, 3}) do
+    quote do
+      def extended_year(year, _month, _day) do
+        year
+      end
+    end
+  end
 
-  defp definition({:related_gregorian_year, 3}),
-    do: quote(do: def(related_gregorian_year(year, _month, _day), do: year))
+  defp definition({:related_gregorian_year, 3}) do
+    quote do
+      def related_gregorian_year(year, _month, _day) do
+        year
+      end
+    end
+  end
 
-  defp definition({:cyclic_year, 3}),
-    do: quote(do: def(cyclic_year(year, _month, _day), do: year))
+  defp definition({:cyclic_year, 3}) do
+    quote do
+      def cyclic_year(year, _month, _day) do
+        year
+      end
+    end
+  end
 
   defp definition({:week_of_year, 3}) do
     quote do
-      def week_of_year(year, month, day), do: :calendar.iso_week_number({year, month, day})
+      def week_of_year(year, month, day) do
+        :calendar.iso_week_number({year, month, day})
+      end
     end
   end
 
   defp definition({:week_of_month, 3}) do
     quote do
-      def week_of_month(year, month, day),
-        do: Localize.Calendar.ISO.week_of_month(year, month, day)
+      def week_of_month(year, month, day) do
+        Localize.Calendar.ISO.week_of_month(year, month, day)
+      end
     end
   end
 
@@ -330,8 +402,9 @@ defmodule Localize.Test.StandInCalendar do
 
   defp definition({:diff, 3}) do
     quote do
-      def diff(from, to, date_part),
-        do: Localize.Test.StandInCalendar.diff(__MODULE__, from, to, date_part)
+      def diff(from, to, date_part) do
+        Localize.Test.StandInCalendar.diff(__MODULE__, from, to, date_part)
+      end
     end
   end
 
@@ -339,8 +412,9 @@ defmodule Localize.Test.StandInCalendar do
     arguments = Macro.generate_arguments(arity, __MODULE__)
 
     quote do
-      def unquote(name)(unquote_splicing(arguments)),
-        do: Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+      def unquote(name)(unquote_splicing(arguments)) do
+        Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+      end
     end
   end
 
@@ -354,9 +428,17 @@ defmodule Localize.Test.StandInCalendar do
       else: count(calendar, from, to, date_part)
   end
 
-  defp count(calendar, from, to, :days), do: days(calendar, to) - days(calendar, from)
-  defp count(calendar, from, to, :weeks), do: div(count(calendar, from, to, :days), 7)
-  defp count(calendar, from, to, :quarters), do: div(count(calendar, from, to, :months), 3)
+  defp count(calendar, from, to, :days) do
+    days(calendar, to) - days(calendar, from)
+  end
+
+  defp count(calendar, from, to, :weeks) do
+    div(count(calendar, from, to, :days), 7)
+  end
+
+  defp count(calendar, from, to, :quarters) do
+    div(count(calendar, from, to, :months), 3)
+  end
 
   defp count(calendar, {year, month, day}, to, date_part) do
     limit = days(calendar, to)

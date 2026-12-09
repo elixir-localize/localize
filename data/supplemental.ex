@@ -512,12 +512,17 @@ defmodule Localize.Data.Supplemental do
   # and which daylight in a period where the time zone database's flag is
   # unreliable (`Europe/Dublin`): "+01", "-08" or "+05:30", as seconds east
   # of UTC, or `nil` where the period names none.
-  defp metazone_offset(nil), do: nil
+  defp metazone_offset(nil) do
+    nil
+  end
 
-  defp metazone_offset(<<sign, hours::binary-size(2)>>), do: metazone_offset(sign, hours, "00")
+  defp metazone_offset(<<sign, hours::binary-size(2)>>) do
+    metazone_offset(sign, hours, "00")
+  end
 
-  defp metazone_offset(<<sign, hours::binary-size(2), ":", minutes::binary-size(2)>>),
-    do: metazone_offset(sign, hours, minutes)
+  defp metazone_offset(<<sign, hours::binary-size(2), ":", minutes::binary-size(2)>>) do
+    metazone_offset(sign, hours, minutes)
+  end
 
   defp metazone_offset(sign, hours, minutes) do
     seconds = String.to_integer(hours) * 3600 + String.to_integer(minutes) * 60
@@ -530,7 +535,9 @@ defmodule Localize.Data.Supplemental do
     |> String.to_atom()
   end
 
-  defp metazone_instant(nil), do: nil
+  defp metazone_instant(nil) do
+    nil
+  end
 
   # CLDR writes these as "YYYY-MM-DD HH:MM" and this appended the seconds. From
   # CLDR 49 one entry carries them already: Africa/Monrovia moves to GMT at
@@ -682,7 +689,9 @@ defmodule Localize.Data.Supplemental do
     |> Map.new()
   end
 
-  defp merge_containers([]), do: []
+  defp merge_containers([]) do
+    []
+  end
 
   defp merge_containers([{container, values_1}, {container, values_2} | rest]) do
     values = Enum.uniq(values_1 ++ values_2)
@@ -719,15 +728,21 @@ defmodule Localize.Data.Supplemental do
     leaf
   end
 
-  defp combine_lists([a]) when is_list(a), do: combine_lists(a)
+  defp combine_lists([a]) when is_list(a) do
+    combine_lists(a)
+  end
 
-  defp combine_lists([[a | _] | _rest] = list) when is_binary(a), do: list
+  defp combine_lists([[a | _] | _rest] = list) when is_binary(a) do
+    list
+  end
 
   defp combine_lists([a, b | rest]) when is_list(a) and is_list(b) do
     combine_lists([a ++ b | rest])
   end
 
-  defp combine_lists(a), do: a
+  defp combine_lists(a) do
+    a
+  end
 
   defp split_alternates({k, v}) when is_binary(v) do
     if String.contains?(v, " ") do
@@ -737,7 +752,9 @@ defmodule Localize.Data.Supplemental do
     end
   end
 
-  defp split_alternates(other), do: other
+  defp split_alternates(other) do
+    other
+  end
 
   defp simplify_replacements({k, %{} = v}) do
     if Map.get(v, @replacement) do
@@ -752,7 +769,9 @@ defmodule Localize.Data.Supplemental do
     {k, Enum.map(v, &simplify_replacements/1)}
   end
 
-  defp simplify_replacements({k, v}), do: {k, v}
+  defp simplify_replacements({k, v}) do
+    {k, v}
+  end
 
   # A language alias is keyed by the parts of CLDR's `type` identifier, the
   # `{language, extlangs, script, territory, variants}` tuple — strings, with
@@ -1083,7 +1102,9 @@ defmodule Localize.Data.Supplemental do
     end
   end
 
-  defp canonicalize_measurement_system(nil), do: nil
+  defp canonicalize_measurement_system(nil) do
+    nil
+  end
 
   # ── Language matching helpers ───────────────────────────────────
 

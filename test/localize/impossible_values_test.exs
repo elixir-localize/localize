@@ -20,10 +20,21 @@ defmodule Localize.ImpossibleValuesTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def months_in_year(_year), do: 13
-    def days_in_month(_year, 13), do: 5
-    def days_in_month(_year, _month), do: 30
-    def valid_date?(_year, month, day), do: month in 1..13 and day in 1..days_in_month(1, month)
+    def months_in_year(_year) do
+      13
+    end
+
+    def days_in_month(_year, 13) do
+      5
+    end
+
+    def days_in_month(_year, _month) do
+      30
+    end
+
+    def valid_date?(_year, month, day) do
+      month in 1..13 and day in 1..days_in_month(1, month)
+    end
   end
 
   # Maps, not structs: a `Date`, `Time`, `NaiveDateTime` or `DateTime` struct

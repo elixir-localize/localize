@@ -59,7 +59,9 @@ defmodule Localize.LocaleCacheDirError do
         }
 
   @impl Localize.Exception
-  def reason_atoms, do: [:relative_path, :invalid_form, :invalid_otp_app]
+  def reason_atoms do
+    [:relative_path, :invalid_form, :invalid_otp_app]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do

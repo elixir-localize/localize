@@ -97,8 +97,9 @@ defmodule Localize.Territory.Subdivision do
     end
   end
 
-  def display_name(_subdivision, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def display_name(_subdivision, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def display_name(subdivision, _options) do
     {:error,
@@ -192,8 +193,9 @@ defmodule Localize.Territory.Subdivision do
     end
   end
 
-  def subdivision_names_for(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def subdivision_names_for(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Returns the sorted list of subdivision codes that have translations
@@ -287,7 +289,9 @@ defmodule Localize.Territory.Subdivision do
 
   # ── Private helpers ─────────────────────────────────────────
 
-  defp normalize_subdivision_code(code) when is_atom(code), do: code
+  defp normalize_subdivision_code(code) when is_atom(code) do
+    code
+  end
 
   # Use `existing_atom/1` so attacker-supplied binary codes can't
   # grow the atom table. CLDR subdivision codes (`"usca"`, `"gbcma"`,

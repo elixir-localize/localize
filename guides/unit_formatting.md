@@ -60,7 +60,7 @@ iex> unit.value
 
 ### Parsing unit strings
 
-`Localize.Unit.parse/2` turns user input like "1kg" back into a unit. The number is parsed with the locale's number symbols and the name is matched case-insensitively against the locale's unit names (display names and the text of the long, short and narrow patterns), the canonical CLDR identifiers, and any custom units. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; `:only`/`:except` narrow the candidates by category or unit name first. `parse_unit_name/2` resolves a bare name without a value:
+`Localize.Unit.parse/2` turns user input like "1kg" back into a unit. The number is parsed with the locale's number symbols and the name is matched case-insensitively against the locale's unit names (display names and the text of the long, short and narrow patterns), the canonical CLDR identifiers, and any custom units. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. Then the unit whose pattern puts the number where the text has it comes first ("B 5" is Beaufort and "5 B" bytes in Akan), then a unit the locale itself gives the name before one known by that name only as an identifier ("1 gallon" is imperial in `en-001`). When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; `:only`/`:except` narrow the candidates by category or unit name first. `parse_unit_name/2` resolves a bare name without a value:
 
 ```elixir
 iex> Localize.Unit.parse("1kg")
@@ -588,25 +588,28 @@ The operators raise on error (matching the bang convention) so they can be chain
 
 ## Supported unit categories
 
-Units are organized into dimensional categories. Common categories and representative units:
+Units are organized into the categories CLDR defines, which `Localize.Unit.unit_category/1` returns for a unit and `Localize.Unit.known_categories/0` lists in full. Common categories and representative units:
 
 | Category | Example units |
-|----------|--------------|
-| Length | meter, kilometer, foot, mile, inch, yard, nautical-mile |
-| Mass | kilogram, gram, pound, ounce, stone, ton |
-| Duration | second, minute, hour, day, week, month, year |
-| Temperature | celsius, fahrenheit, kelvin |
-| Area | square-meter, square-kilometer, hectare, acre |
-| Volume | liter, milliliter, cubic-meter, gallon, cup, pint |
-| Speed | meter-per-second, kilometer-per-hour, mile-per-hour |
-| Energy | joule, kilowatt-hour |
-| Power | watt, kilowatt, megawatt |
-| Pressure | pascal, bar, atmosphere, inch-of-mercury |
-| Frequency | hertz, kilohertz, megahertz, gigahertz |
-| Force | newton, kilogram-force, pound-force |
-| Concentration | percent, permille, part-per-million |
-| Consumption | liter-per-100-kilometer, mile-per-gallon |
-| Acceleration | meter-per-square-second, g-force |
+|---|---|
+| `length` | meter, kilometer, foot, mile, inch, yard, nautical-mile |
+| `mass` | kilogram, gram, pound, ounce, stone, ton |
+| `duration` | second, minute, hour, day, week |
+| `year-duration` | month, year, decade, century |
+| `temperature` | celsius, fahrenheit, kelvin |
+| `area` | square-meter, square-kilometer, hectare, acre |
+| `volume` | liter, milliliter, cubic-meter, gallon, cup, pint |
+| `speed` | meter-per-second, kilometer-per-hour, mile-per-hour |
+| `energy` | joule, kilowatt-hour |
+| `power` | watt, kilowatt, megawatt |
+| `pressure` | pascal, bar, atmosphere, inch-ofhg |
+| `frequency` | hertz, kilohertz, megahertz, gigahertz |
+| `force` | newton, kilogram-force, pound-force |
+| `portion` | percent, permille, permyriad, part-per-1e6 |
+| `concentration` | milligram-ofglucose-per-deciliter |
+| `consumption` | liter-per-100-kilometer, liter-per-kilometer |
+| `consumption-inverse` | mile-per-gallon, mile-per-gallon-imperial |
+| `acceleration` | meter-per-square-second, g-force |
 
 ## Custom units
 

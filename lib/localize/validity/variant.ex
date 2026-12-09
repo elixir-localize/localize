@@ -33,7 +33,9 @@ defmodule Localize.Validity.Variant do
     end
   end
 
-  def validate(code), do: {:error, code}
+  def validate(code) do
+    {:error, code}
+  end
 
   def normalize(list) when is_list(list) do
     list

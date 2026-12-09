@@ -11,7 +11,9 @@ defmodule Localize.Locale.ProviderPureTest do
 
   defmodule DownloadingProvider do
     @moduledoc false
-    def allow_download?, do: true
+    def allow_download? do
+      true
+    end
   end
 
   defmodule SilentProvider do

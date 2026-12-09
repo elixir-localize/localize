@@ -318,7 +318,9 @@ defmodule Localize.Locale.LocaleDisplayUTest do
     end
   end
 
-  defp render(iodata), do: :erlang.iolist_to_binary(iodata)
+  defp render(iodata) do
+    :erlang.iolist_to_binary(iodata)
+  end
 
   defp display_names(locale_id \\ :en) do
     {:ok, locale_display_names} = Localize.Locale.get(locale_id, [:locale_display_names])

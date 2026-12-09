@@ -312,7 +312,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def parse(locale_id), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  def parse(locale_id) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  end
 
   # A parsed tag from the bare map of a tag the grammar has read, by the one
   # path every tag takes, and the source language of its `-t-` extension the
@@ -397,7 +399,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp atomize_language(nil), do: {:ok, nil}
+  defp atomize_language(nil) do
+    {:ok, nil}
+  end
 
   # `nil`, the code for Nila, is in CLDR's validity data, but its atom is
   # `nil`, which a tag reads as "no language": `nil-ID` became Indonesian
@@ -428,11 +432,16 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp atomize_script(nil), do: {:ok, nil}
+  defp atomize_script(nil) do
+    {:ok, nil}
+  end
+
   # Already atomised — comes from supplemental alias data, which mixes
   # string and atom forms. Atoms from that source are part of a curated
   # finite set, so no DOS risk.
-  defp atomize_script(value) when is_atom(value), do: {:ok, value}
+  defp atomize_script(value) when is_atom(value) do
+    {:ok, value}
+  end
 
   defp atomize_script(value) when is_binary(value) do
     case Localize.Validity.Script.validate(value) do
@@ -449,11 +458,16 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp atomize_territory(nil), do: {:ok, nil}
+  defp atomize_territory(nil) do
+    {:ok, nil}
+  end
+
   # Already atomised — comes from supplemental alias data, which mixes
   # string and atom forms. Atoms from that source are part of a curated
   # finite set, so no DOS risk.
-  defp atomize_territory(value) when is_atom(value), do: {:ok, value}
+  defp atomize_territory(value) when is_atom(value) do
+    {:ok, value}
+  end
 
   defp atomize_territory(value) when is_binary(value) do
     case Localize.Validity.Territory.validate(value) do
@@ -1052,7 +1066,9 @@ defmodule Localize.LanguageTag do
     ]
   end
 
-  defp check_field(:subtag, value) when is_atom(value), do: :ok
+  defp check_field(:subtag, value) when is_atom(value) do
+    :ok
+  end
 
   defp check_field(:subtag, value) when is_binary(value) do
     case Localize.Utils.Helpers.existing_atom(value) do
@@ -1061,10 +1077,21 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp check_field(:string_list, nil), do: {:ok, []}
-  defp check_field(:string_list, value) when is_list(value), do: ok_if(string_list?(value))
-  defp check_field({:extension, module}, %module{}), do: :ok
-  defp check_field({:extension, _module}, nil), do: {:ok, %{}}
+  defp check_field(:string_list, nil) do
+    {:ok, []}
+  end
+
+  defp check_field(:string_list, value) when is_list(value) do
+    ok_if(string_list?(value))
+  end
+
+  defp check_field({:extension, module}, %module{}) do
+    :ok
+  end
+
+  defp check_field({:extension, _module}, nil) do
+    {:ok, %{}}
+  end
 
   # Until a tag is canonicalized the parser holds an extension as a map of
   # its keys, such as `%{"ca" => "gregory"}`.
@@ -1072,33 +1099,55 @@ defmodule Localize.LanguageTag do
     ok_if(extension_map?(value))
   end
 
-  defp check_field(:extensions, nil), do: {:ok, %{}}
+  defp check_field(:extensions, nil) do
+    {:ok, %{}}
+  end
 
   defp check_field(:extensions, value) when is_map(value) and not is_struct(value) do
     ok_if(Enum.all?(value, &extension_entry?/1))
   end
 
-  defp check_field(_check, _value), do: :error
+  defp check_field(_check, _value) do
+    :error
+  end
 
-  defp ok_if(true), do: :ok
-  defp ok_if(false), do: :error
+  defp ok_if(true) do
+    :ok
+  end
 
-  defp string_list?([]), do: true
-  defp string_list?([string | rest]) when is_binary(string), do: string_list?(rest)
-  defp string_list?(_other), do: false
+  defp ok_if(false) do
+    :error
+  end
+
+  defp string_list?([]) do
+    true
+  end
+
+  defp string_list?([string | rest]) when is_binary(string) do
+    string_list?(rest)
+  end
+
+  defp string_list?(_other) do
+    false
+  end
 
   defp extension_entry?({singleton, extension})
-       when is_binary(singleton) and is_struct(extension),
-       do: true
+       when is_binary(singleton) and is_struct(extension) do
+    true
+  end
 
   # A generic extension, such as "-a-bbb-ccc", is a list of its subtags.
-  defp extension_entry?({singleton, subtags}) when is_binary(singleton) and is_list(subtags),
-    do: string_list?(subtags)
+  defp extension_entry?({singleton, subtags}) when is_binary(singleton) and is_list(subtags) do
+    string_list?(subtags)
+  end
 
-  defp extension_entry?({singleton, extension}) when is_binary(singleton) and is_map(extension),
-    do: extension_map?(extension)
+  defp extension_entry?({singleton, extension}) when is_binary(singleton) and is_map(extension) do
+    extension_map?(extension)
+  end
 
-  defp extension_entry?(_entry), do: false
+  defp extension_entry?(_entry) do
+    false
+  end
 
   defp extension_map?(extension) do
     Enum.all?(extension, fn
@@ -1107,10 +1156,21 @@ defmodule Localize.LanguageTag do
     end)
   end
 
-  defp extension_value?(value) when is_nil(value) or is_binary(value), do: true
-  defp extension_value?(%__MODULE__{}), do: true
-  defp extension_value?(value) when is_list(value), do: string_list?(value)
-  defp extension_value?(_value), do: false
+  defp extension_value?(value) when is_nil(value) or is_binary(value) do
+    true
+  end
+
+  defp extension_value?(%__MODULE__{}) do
+    true
+  end
+
+  defp extension_value?(value) when is_list(value) do
+    string_list?(value)
+  end
+
+  defp extension_value?(_value) do
+    false
+  end
 
   # The struct's own inspection renders its fields, so the error describes
   # them as a plain map.
@@ -1362,11 +1422,13 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def best_match(desired, supported, _distance) when is_list(supported),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: desired)}
+  def best_match(desired, supported, _distance) when is_list(supported) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: desired)}
+  end
 
-  def best_match(_desired, supported, _distance),
-    do: {:error, Localize.Utils.Helpers.invalid_value(supported, "a list of locales")}
+  def best_match(_desired, supported, _distance) do
+    {:error, Localize.Utils.Helpers.invalid_value(supported, "a list of locales")}
+  end
 
   # Build the list of {locale, tag, score, index, is_paradigm,
   # is_territory_language} tuples for every supported locale within the
@@ -1519,7 +1581,9 @@ defmodule Localize.LanguageTag do
   # the winner is whichever the caller happened to list first. Preferring
   # the territory's own language picks `lt` over `en-LT`, which is both
   # the better match and stable regardless of list order.
-  defp territory_language(%__MODULE__{territory: nil}), do: nil
+  defp territory_language(%__MODULE__{territory: nil}) do
+    nil
+  end
 
   # Read from the likely-subtags table as `und-LT` would be, without making
   # a tag for it.
@@ -1747,7 +1811,9 @@ defmodule Localize.LanguageTag do
   # Resolve a locale to a LanguageTag for matching purposes.
   # For "und*" locales used as desired, skip likely subtags to avoid
   # transforming "und" → "en-Latn-US".
-  defp resolve_for_matching(%__MODULE__{} = tag, _role), do: {:ok, ensure_maximized(tag)}
+  defp resolve_for_matching(%__MODULE__{} = tag, _role) do
+    {:ok, ensure_maximized(tag)}
+  end
 
   defp resolve_for_matching(locale, :desired) when is_binary(locale) do
     # The bare root is not maximized (it would become en-Latn-US), but
@@ -1770,8 +1836,9 @@ defmodule Localize.LanguageTag do
     resolve_for_matching(Atom.to_string(locale), role)
   end
 
-  defp resolve_for_matching(locale, _role),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  defp resolve_for_matching(locale, _role) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   defp maximized_unless_root(canonical) do
     if root?(canonical) do
@@ -1827,7 +1894,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp ensure_maximized(tag), do: tag
+  defp ensure_maximized(tag) do
+    tag
+  end
 
   # Compute match distance using the trie-based lookup.
   defp compute_match_distance(desired, supported) do
@@ -2090,8 +2159,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  def remove_likely_subtags(_language_tag, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def remove_likely_subtags(_language_tag, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def remove_likely_subtags(language_tag, _options) do
     {:error, not_a_language_tag(language_tag)}
@@ -2211,25 +2281,48 @@ defmodule Localize.LanguageTag do
   end
 
   # Strip sentinel values (Zzzz, ZZ) to nil.
-  defp strip_sentinel(nil, _sentinel), do: nil
-  defp strip_sentinel(value, sentinel) when value == sentinel, do: nil
-  defp strip_sentinel(value, _sentinel), do: value
+  defp strip_sentinel(nil, _sentinel) do
+    nil
+  end
+
+  defp strip_sentinel(value, sentinel) when value == sentinel do
+    nil
+  end
+
+  defp strip_sentinel(value, _sentinel) do
+    value
+  end
 
   # Convert to atom, handling nil, atoms, and strings.
-  defp to_atom(nil), do: nil
-  defp to_atom(value) when is_atom(value), do: value
-  defp to_atom(value) when is_binary(value), do: String.to_atom(value)
+  defp to_atom(nil) do
+    nil
+  end
+
+  defp to_atom(value) when is_atom(value) do
+    value
+  end
+
+  defp to_atom(value) when is_binary(value) do
+    String.to_atom(value)
+  end
 
   # ── Alias resolution ──────────────────────────────────────────────
 
-  defp language_aliases,
-    do: cached(:language_aliases, fn -> SupplementalData.aliases()[:language] end)
+  defp language_aliases do
+    cached(:language_aliases, fn -> SupplementalData.aliases()[:language] end)
+  end
 
-  defp region_aliases, do: cached(:region_aliases, fn -> SupplementalData.aliases()[:region] end)
-  defp script_aliases, do: cached(:script_aliases, fn -> SupplementalData.aliases()[:script] end)
+  defp region_aliases do
+    cached(:region_aliases, fn -> SupplementalData.aliases()[:region] end)
+  end
 
-  defp variant_aliases,
-    do: cached(:variant_aliases, fn -> SupplementalData.aliases()[:variant] end)
+  defp script_aliases do
+    cached(:script_aliases, fn -> SupplementalData.aliases()[:script] end)
+  end
+
+  defp variant_aliases do
+    cached(:variant_aliases, fn -> SupplementalData.aliases()[:variant] end)
+  end
 
   # Resolve aliased subtags to their canonical replacements on the
   # bare parser-output map (strings, before atomisation). This must
@@ -2287,7 +2380,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_grandfathered_tag(map), do: map
+  defp resolve_grandfathered_tag(map) do
+    map
+  end
 
   @doc false
   # The grandfathered tags, for the data pipeline, which keeps their aliases
@@ -2311,7 +2406,9 @@ defmodule Localize.LanguageTag do
   # aliases are keyed by the `{language, extlangs, script, territory,
   # variants}` tuple of their parts, so each step asks with the parts it has
   # and builds no identifier from them.
-  defp resolve_simple_language_alias(%{language: nil} = map), do: map
+  defp resolve_simple_language_alias(%{language: nil} = map) do
+    map
+  end
 
   defp resolve_simple_language_alias(%{language: language} = map) when is_binary(language) do
     case Map.get(language_aliases(), {language, [], nil, nil, []}) do
@@ -2320,7 +2417,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_simple_language_alias(map), do: map
+  defp resolve_simple_language_alias(map) do
+    map
+  end
 
   # TR35 §3.1 makes `root` a synonym for `und`, but CLDR's `languageAlias`
   # data does not carry it, so nothing downstream recognises the subtag and
@@ -2328,8 +2427,13 @@ defmodule Localize.LanguageTag do
   # keeps every entry point agreeing on what `root` means: it had become
   # possible for `matched_locale_id_from("root")` to answer `:und` while
   # `validate_locale("root")` returned an error for the same string.
-  defp resolve_root_alias(%{language: "root"} = map), do: %{map | language: "und"}
-  defp resolve_root_alias(map), do: map
+  defp resolve_root_alias(%{language: "root"} = map) do
+    %{map | language: "und"}
+  end
+
+  defp resolve_root_alias(map) do
+    map
+  end
 
   # TR35 Legacy Variants: the variant `POSIX` (`en_US_POSIX`) is converted
   # to the Unicode locale extension `-u-va-posix` before canonicalization,
@@ -2351,7 +2455,9 @@ defmodule Localize.LanguageTag do
   end
 
   # Step 3: Compound language+territory alias (e.g., "sgn-US" → "ase")
-  defp resolve_language_territory_alias(%{territory: nil} = map), do: map
+  defp resolve_language_territory_alias(%{territory: nil} = map) do
+    map
+  end
 
   defp resolve_language_territory_alias(%{language: language, territory: territory} = map)
        when is_binary(language) and is_binary(territory) do
@@ -2367,14 +2473,18 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_language_territory_alias(map), do: map
+  defp resolve_language_territory_alias(map) do
+    map
+  end
 
   # Step 4: Compound language+variant aliases, applied iteratively.
   # Tries multi-variant compound keys (e.g., "und-hepburn-heploc"),
   # then single-variant keys ("lang-variant"), then "und-variant" as fallback.
   # When matched, the consumed variants are removed from the map.
   # Repeat until stable (no more matches).
-  defp resolve_language_variant_aliases(%{language_variants: []} = map), do: map
+  defp resolve_language_variant_aliases(%{language_variants: []} = map) do
+    map
+  end
 
   defp resolve_language_variant_aliases(%{language: language} = map) when is_binary(language) do
     # First try multi-variant compound keys (pairs of variants)
@@ -2394,7 +2504,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_language_variant_aliases(map), do: map
+  defp resolve_language_variant_aliases(map) do
+    map
+  end
 
   # Try `lang-variant` then fall back to `und-variant`. On a hit, drop the
   # consumed variant from the map and apply the replacement.
@@ -2478,7 +2590,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_script_alias(%{script: nil} = map), do: map
+  defp resolve_script_alias(%{script: nil} = map) do
+    map
+  end
 
   defp resolve_script_alias(%{script: script} = map) when is_binary(script) do
     case Map.get(script_aliases(), script) do
@@ -2487,9 +2601,13 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_script_alias(map), do: map
+  defp resolve_script_alias(map) do
+    map
+  end
 
-  defp resolve_territory_alias(%{territory: nil} = map), do: map
+  defp resolve_territory_alias(%{territory: nil} = map) do
+    map
+  end
 
   defp resolve_territory_alias(%{territory: territory} = map) when is_binary(territory) do
     case Map.get(region_aliases(), territory) do
@@ -2504,7 +2622,9 @@ defmodule Localize.LanguageTag do
     end
   end
 
-  defp resolve_territory_alias(map), do: map
+  defp resolve_territory_alias(map) do
+    map
+  end
 
   # TR35 Annex C ("Territory Exception"): when a territory alias has
   # multiple replacement values, use the most likely territory for the
@@ -2555,7 +2675,9 @@ defmodule Localize.LanguageTag do
       Map.get(likely_subtags, {language, nil, nil})
   end
 
-  defp resolve_variant_aliases(%{language_variants: []} = map), do: map
+  defp resolve_variant_aliases(%{language_variants: []} = map) do
+    map
+  end
 
   defp resolve_variant_aliases(%{language_variants: variants} = map) do
     resolved =
@@ -2667,21 +2789,50 @@ defmodule Localize.LanguageTag do
     value
   end
 
-  defp maybe_append(parts, []), do: parts
-  defp maybe_append(parts, list), do: parts ++ list
+  defp maybe_append(parts, []) do
+    parts
+  end
 
-  defp maybe_append_value(parts, nil), do: parts
-  defp maybe_append_value(parts, value), do: parts ++ [Kernel.to_string(value)]
+  defp maybe_append(parts, list) do
+    parts ++ list
+  end
 
-  defp format_private_use([]), do: []
-  defp format_private_use(private_use), do: ["x-" <> Enum.join(private_use, "-")]
+  defp maybe_append_value(parts, nil) do
+    parts
+  end
+
+  defp maybe_append_value(parts, value) do
+    parts ++ [Kernel.to_string(value)]
+  end
+
+  defp format_private_use([]) do
+    []
+  end
+
+  defp format_private_use(private_use) do
+    ["x-" <> Enum.join(private_use, "-")]
+  end
 
   @doc false
-  def empty?({_k, ""}), do: true
-  def empty?(""), do: true
-  def empty?(nil), do: true
-  def empty?([]), do: true
-  def empty?(_other), do: false
+  def empty?({_k, ""}) do
+    true
+  end
+
+  def empty?("") do
+    true
+  end
+
+  def empty?(nil) do
+    true
+  end
+
+  def empty?([]) do
+    true
+  end
+
+  def empty?(_other) do
+    false
+  end
 
   # Lazily caches a derived value in `:persistent_term`. Used to
   # replace compile-time module attributes that previously pulled

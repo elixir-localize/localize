@@ -17,14 +17,24 @@ defmodule Localize.Locale.GettextLocaleIdTest do
 
   defmodule SwissBackend do
     @moduledoc false
-    def __gettext__(:known_locales), do: ["de", "en", "fr", "it"]
-    def __gettext__(_), do: nil
+    def __gettext__(:known_locales) do
+      ["de", "en", "fr", "it"]
+    end
+
+    def __gettext__(_) do
+      nil
+    end
   end
 
   defmodule SwissGermanBackend do
     @moduledoc false
-    def __gettext__(:known_locales), do: ["de", "de_CH", "en"]
-    def __gettext__(_), do: nil
+    def __gettext__(:known_locales) do
+      ["de", "de_CH", "en"]
+    end
+
+    def __gettext__(_) do
+      nil
+    end
   end
 
   describe "a cached match" do

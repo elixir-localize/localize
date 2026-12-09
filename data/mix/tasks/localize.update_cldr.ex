@@ -185,8 +185,13 @@ defmodule Mix.Tasks.Localize.UpdateCldr do
     print_next_steps()
   end
 
-  defp locale_arguments(nil), do: []
-  defp locale_arguments(csv), do: String.split(csv, ",", trim: true)
+  defp locale_arguments(nil) do
+    []
+  end
+
+  defp locale_arguments(csv) do
+    String.split(csv, ",", trim: true)
+  end
 
   defp step(label, mix_args) do
     case run_mix(label, mix_args, []) do

@@ -451,10 +451,21 @@ defmodule Localize.Collation.Tailoring do
 
   # A continuation line is appended to the current rule; any other
   # line flushes the current rule and starts a new one.
-  defp accumulate_rule_line(true, line, acc, nil), do: {acc, line}
-  defp accumulate_rule_line(true, line, acc, previous), do: {acc, previous <> line}
-  defp accumulate_rule_line(false, line, acc, nil), do: {acc, line}
-  defp accumulate_rule_line(false, line, acc, previous), do: {[previous | acc], line}
+  defp accumulate_rule_line(true, line, acc, nil) do
+    {acc, line}
+  end
+
+  defp accumulate_rule_line(true, line, acc, previous) do
+    {acc, previous <> line}
+  end
+
+  defp accumulate_rule_line(false, line, acc, nil) do
+    {acc, line}
+  end
+
+  defp accumulate_rule_line(false, line, acc, previous) do
+    {[previous | acc], line}
+  end
 
   defp continuation_line?(line) do
     String.starts_with?(line, "<<<*") or

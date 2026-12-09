@@ -37,7 +37,9 @@ defmodule Localize.Inflection.Synthesizer.Cs do
     end
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   @impl true
   def display_value(display_data, constraints, _guess?) do

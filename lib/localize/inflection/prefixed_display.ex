@@ -109,7 +109,9 @@ defmodule Localize.Inflection.PrefixedDisplay do
     end
   end
 
-  defp split_prefix(_locale, word, word_type, _options), do: {"", word, word_type}
+  defp split_prefix(_locale, word, word_type, _options) do
+    {"", word, word_type}
+  end
 
   # The word stays whole where it does not carry the prefix, or where what
   # follows the prefix is not a dictionary word of the matched part of speech.

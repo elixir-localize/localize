@@ -61,17 +61,37 @@ defmodule Localize.Message.SigilsTest do
 
       @user_id 42
 
-      def static, do: ~t"Hello, world!"
-      def with_var(name), do: ~t"Hello, #{name}!"
+      def static do
+        ~t"Hello, world!"
+      end
+
+      def with_var(name) do
+        ~t"Hello, #{name}!"
+      end
+
       # `@name` interpolation has the same AST shape whether `@name` is a
       # plain module attribute or a Phoenix assign — both reach the
       # sigil as `{:@, _, [{:name, _, _}]}`. Using a module attribute
       # keeps this test free of a Phoenix dependency.
-      def with_module_attribute, do: ~t"User #{@user_id}"
-      def with_dot_access(user), do: ~t"Hello, #{user.name}!"
-      def with_remote_call(text), do: ~t"Code is #{String.upcase(text)}"
-      def with_explicit_key(value), do: ~t"Total: #{total = value * 2}"
-      def with_repeated_var(name), do: ~t"#{name} is #{name}"
+      def with_module_attribute do
+        ~t"User #{@user_id}"
+      end
+
+      def with_dot_access(user) do
+        ~t"Hello, #{user.name}!"
+      end
+
+      def with_remote_call(text) do
+        ~t"Code is #{String.upcase(text)}"
+      end
+
+      def with_explicit_key(value) do
+        ~t"Total: #{total = value * 2}"
+      end
+
+      def with_repeated_var(name) do
+        ~t"#{name} is #{name}"
+      end
     end
 
     test "static message has no bindings and round-trips through gettext + MF2" do
@@ -108,7 +128,9 @@ defmodule Localize.Message.SigilsTest do
           Code.eval_string("""
           defmodule Bad do
             use Localize.Message.Sigils, backend: Localize.Gettext
-            def go, do: ~t"hello"x
+            def go do
+              ~t"hello"x
+            end
           end
           """)
         end
@@ -135,7 +157,9 @@ defmodule Localize.Message.SigilsTest do
           Code.eval_string("""
           defmodule NoUse do
             import Localize.Message.Sigils
-            def go, do: ~t"hello"
+            def go do
+              ~t"hello"
+            end
           end
           """)
         end
@@ -152,7 +176,9 @@ defmodule Localize.Message.SigilsTest do
           Code.eval_string("""
           defmodule Conflict do
             use Localize.Message.Sigils, backend: Localize.Gettext
-            def go(a, b), do: ~t"\#{String.upcase(a)} and \#{String.upcase(b)}"
+            def go(a, b) do
+              ~t"\#{String.upcase(a)} and \#{String.upcase(b)}"
+            end
           end
           """)
         end
@@ -168,7 +194,9 @@ defmodule Localize.Message.SigilsTest do
           Code.eval_string("""
           defmodule BadMF2 do
             use Localize.Message.Sigils, backend: Localize.Gettext
-            def go, do: ~t"Hello {unclosed"
+            def go do
+              ~t"Hello {unclosed"
+            end
           end
           """)
         end
@@ -219,10 +247,21 @@ defmodule Localize.Message.SigilsTest do
       # HEEx rewrites `@count` to `assigns.count` before the sigil
       # macro sees it; these fixtures exercise that AST shape without
       # a Phoenix dependency.
-      def single_level(assigns), do: ~t"Count: #{assigns.count}"
-      def multi_level(assigns), do: ~t"City: #{assigns.user.address.city}"
-      def attribute_dot_access, do: ~t"Hello, #{@user.name}!"
-      def atom_module_call, do: ~t"Pi is #{:math.pi()}"
+      def single_level(assigns) do
+        ~t"Count: #{assigns.count}"
+      end
+
+      def multi_level(assigns) do
+        ~t"City: #{assigns.user.address.city}"
+      end
+
+      def attribute_dot_access do
+        ~t"Hello, #{@user.name}!"
+      end
+
+      def atom_module_call do
+        ~t"Pi is #{:math.pi()}"
+      end
     end
 
     test "assigns.key derives the bare key name" do
@@ -251,7 +290,9 @@ defmodule Localize.Message.SigilsTest do
           Code.eval_string("""
           defmodule NotAssignsRooted do
             use Localize.Message.Sigils, backend: Localize.Gettext
-            def go(x), do: ~t"Value: \#{x.a.b}"
+            def go(x) do
+              ~t"Value: \#{x.a.b}"
+            end
           end
           """)
         end
@@ -265,7 +306,9 @@ defmodule Localize.Message.SigilsTest do
           Code.eval_string("""
           defmodule Underivable do
             use Localize.Message.Sigils, backend: Localize.Gettext
-            def go, do: ~t"Sum: \#{1 + 2}"
+            def go do
+              ~t"Sum: \#{1 + 2}"
+            end
           end
           """)
         end
@@ -280,7 +323,9 @@ defmodule Localize.Message.SigilsTest do
         backend: Localize.Gettext,
         sigils: [domain: "localize", context: "test"]
 
-      def greeting(name), do: ~t"Hello, #{name}!"
+      def greeting(name) do
+        ~t"Hello, #{name}!"
+      end
     end
 
     test "messages route through the configured domain and context" do

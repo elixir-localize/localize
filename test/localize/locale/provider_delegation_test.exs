@@ -12,20 +12,38 @@ defmodule Localize.Locale.ProviderDelegationTest do
     @moduledoc false
     @behaviour Localize.Locale.Provider
 
-    def load(locale), do: {:ok, %{loaded_locale: locale}}
-    def store(_locale, _data), do: raise("Localize.Locale.load/2 must not call store/2")
-    def loaded?(_locale), do: false
-    def get(_locale, _keys, _options), do: {:error, :not_used}
+    def load(locale) do
+      {:ok, %{loaded_locale: locale}}
+    end
+
+    def store(_locale, _data) do
+      raise("Localize.Locale.load/2 must not call store/2")
+    end
+
+    def loaded?(_locale) do
+      false
+    end
+
+    def get(_locale, _keys, _options) do
+      {:error, :not_used}
+    end
   end
 
   defmodule RecordingProvider do
     @moduledoc false
     @behaviour Localize.Locale.Provider
 
-    def table, do: __MODULE__
+    def table do
+      __MODULE__
+    end
 
-    def register(locale, pid), do: :ets.insert(table(), {locale, pid})
-    def unregister(locale), do: :ets.delete(table(), locale)
+    def register(locale, pid) do
+      :ets.insert(table(), {locale, pid})
+    end
+
+    def unregister(locale) do
+      :ets.delete(table(), locale)
+    end
 
     def load(locale) do
       notify(locale, {:provider_load, locale})
@@ -38,7 +56,9 @@ defmodule Localize.Locale.ProviderDelegationTest do
       :ok
     end
 
-    def loaded?(locale), do: :ets.member(table(), {:stored, locale})
+    def loaded?(locale) do
+      :ets.member(table(), {:stored, locale})
+    end
 
     def get(locale, keys, _options) do
       notify(locale, {:provider_get, locale, keys})
@@ -62,13 +82,21 @@ defmodule Localize.Locale.ProviderDelegationTest do
     @moduledoc false
     @behaviour Localize.Locale.Provider
 
-    def load(_locale), do: raise("Localize.Locale.get/3 must not load when the read succeeds")
+    def load(_locale) do
+      raise("Localize.Locale.get/3 must not load when the read succeeds")
+    end
 
-    def store(_locale, _data),
-      do: raise("Localize.Locale.get/3 must not store when the read succeeds")
+    def store(_locale, _data) do
+      raise("Localize.Locale.get/3 must not store when the read succeeds")
+    end
 
-    def loaded?(_locale), do: false
-    def get(locale, keys, _options), do: {:ok, %{get_locale: locale, keys: keys}}
+    def loaded?(_locale) do
+      false
+    end
+
+    def get(locale, keys, _options) do
+      {:ok, %{get_locale: locale, keys: keys}}
+    end
   end
 
   setup_all do

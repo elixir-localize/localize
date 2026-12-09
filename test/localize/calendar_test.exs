@@ -5,8 +5,13 @@ defmodule Localize.CalendarTest.BuddhistLikeCalendar do
   # Buddhist era index 0.
   use Localize.Test.StandInCalendar
 
-  def cldr_calendar_type, do: :buddhist
-  def year_of_era(year, _month, _day), do: {year + 543, 0}
+  def cldr_calendar_type do
+    :buddhist
+  end
+
+  def year_of_era(year, _month, _day) do
+    {year + 543, 0}
+  end
 end
 
 # A stand-in for a calendar of each CLDR calendar type the tests name its
@@ -36,9 +41,17 @@ defmodule Localize.CalendarTest.NoYearOfEraCalendar do
   # A calendar with neither `year_of_era/3` nor the rest of the `Calendar`
   # behaviour, which Localize refuses where a date in it enters.
 
-  def cldr_calendar_type, do: :gregorian
-  def cardinal_month(month), do: month
-  def month_of_year(_year, month, _day), do: month
+  def cldr_calendar_type do
+    :gregorian
+  end
+
+  def cardinal_month(month) do
+    month
+  end
+
+  def month_of_year(_year, month, _day) do
+    month
+  end
 end
 
 defmodule Localize.CalendarTest.BadYearOfEraCalendar do
@@ -47,7 +60,9 @@ defmodule Localize.CalendarTest.BadYearOfEraCalendar do
   # year of era and an era.
   use Localize.Test.StandInCalendar
 
-  def year_of_era(_year, _month, _day), do: :not_a_tuple
+  def year_of_era(_year, _month, _day) do
+    :not_a_tuple
+  end
 end
 
 defmodule Localize.CalendarTest.NextDayWeekCalendar do
@@ -68,7 +83,9 @@ defmodule Localize.CalendarTest.BadDayOfWeekCalendar do
   # day of the week.
   use Localize.Test.StandInCalendar
 
-  def day_of_week(_year, _month, _day, _starting_on), do: {:error, :no_weekdays}
+  def day_of_week(_year, _month, _day, _starting_on) do
+    {:error, :no_weekdays}
+  end
 end
 
 defmodule Localize.CalendarTest do

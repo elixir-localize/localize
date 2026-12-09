@@ -346,7 +346,9 @@ defmodule Localize.Inflection.Synthesizer.De do
     article_lookup(table_key, display_value, include?)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp article_lookup(table_key, display_value, include?) do
     key = article_key(display_value)
@@ -408,8 +410,13 @@ defmodule Localize.Inflection.Synthesizer.De do
     end
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   @impl true
   def display_value(display_data, constraints, guess?) do
@@ -553,9 +560,17 @@ defmodule Localize.Inflection.Synthesizer.De do
     nil
   end
 
-  defp declension_suffix("strong", "plural", _gender, case_), do: Map.get(@strong_plural, case_)
-  defp declension_suffix("weak", "plural", _gender, _case), do: "en"
-  defp declension_suffix("mixed", "plural", _gender, _case), do: "en"
+  defp declension_suffix("strong", "plural", _gender, case_) do
+    Map.get(@strong_plural, case_)
+  end
+
+  defp declension_suffix("weak", "plural", _gender, _case) do
+    "en"
+  end
+
+  defp declension_suffix("mixed", "plural", _gender, _case) do
+    "en"
+  end
 
   defp declension_suffix(declension, "singular", gender, case_) do
     table =
@@ -1185,7 +1200,9 @@ defmodule Localize.Inflection.Synthesizer.De do
     end
   end
 
-  defp first_property_name(0), do: nil
+  defp first_property_name(0) do
+    nil
+  end
 
   defp first_property_name(mask) do
     @locale
@@ -1286,6 +1303,11 @@ defmodule Localize.Inflection.Synthesizer.De do
     )
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

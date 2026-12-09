@@ -337,8 +337,9 @@ defmodule Localize.Calendar do
     )
   end
 
-  def display_name(_type, _value, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def display_name(_type, _value, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def display_name(type, value, _options) when type in @display_name_types do
     {:error, invalid_display_value_error(value, "a valid value for #{inspect(type)}")}
@@ -454,10 +455,21 @@ defmodule Localize.Calendar do
   end
 
   # Map :wide/:short style names to date_fields width keys
-  defp map_field_style(:wide), do: :standard
-  defp map_field_style(:short), do: :short
-  defp map_field_style(:narrow), do: :narrow
-  defp map_field_style(style), do: style
+  defp map_field_style(:wide) do
+    :standard
+  end
+
+  defp map_field_style(:short) do
+    :short
+  end
+
+  defp map_field_style(:narrow) do
+    :narrow
+  end
+
+  defp map_field_style(style) do
+    style
+  end
 
   # Shared implementation for the calendar-data lookup clauses
   # (:era, :quarter, :month, :day_of_week, :day_period). Each takes the same
@@ -470,10 +482,13 @@ defmodule Localize.Calendar do
   # A calendar with no full name is not one the locale knows. One without
   # a menu name may still be known, so that answer stays as `type_name/3`
   # gives it.
-  defp calendar_name({:error, %Localize.ItemNotFoundError{}}, calendar_type, :standard),
-    do: {:error, Localize.UnknownCalendarError.exception(calendar: calendar_type)}
+  defp calendar_name({:error, %Localize.ItemNotFoundError{}}, calendar_type, :standard) do
+    {:error, Localize.UnknownCalendarError.exception(calendar: calendar_type)}
+  end
 
-  defp calendar_name(result, _calendar_type, _prefer), do: result
+  defp calendar_name(result, _calendar_type, _prefer) do
+    result
+  end
 
   defp lookup_calendar_field(data_key, value, options, expected, defaults \\ []) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
@@ -545,7 +560,9 @@ defmodule Localize.Calendar do
 
   # `:eras` are keyed by style alone; every other calendar field is
   # keyed by context (`:format` / `:stand_alone`) first.
-  defp field_styles(data, :eras, _options), do: {:ok, data}
+  defp field_styles(data, :eras, _options) do
+    {:ok, data}
+  end
 
   defp field_styles(data, _data_key, options) do
     context = Keyword.get(options, :context, :format)
@@ -582,25 +599,44 @@ defmodule Localize.Calendar do
   # Unwrap to the binary; pass plain binaries through; return nil
   # for anything else so the caller's `wrap_or_invalid/3` produces
   # the not-found error.
-  defp unwrap_localized_name(value), do: unwrap_localized_name(value, false)
+  defp unwrap_localized_name(value) do
+    unwrap_localized_name(value, false)
+  end
 
   # `day_period: :variant` selects the CLDR `alt` name where the field has
   # one ("am" rather than "AM"), falling back to the default when it
   # does not.
-  defp unwrap_localized_name(value, true) when is_map(value),
-    do: Map.get(value, :variant) || Map.get(value, :default)
+  defp unwrap_localized_name(value, true) when is_map(value) do
+    Map.get(value, :variant) || Map.get(value, :default)
+  end
 
-  defp unwrap_localized_name(%{default: name}, _variant?), do: name
-  defp unwrap_localized_name(name, _variant?) when is_binary(name), do: name
-  defp unwrap_localized_name(_value, _variant?), do: nil
+  defp unwrap_localized_name(%{default: name}, _variant?) do
+    name
+  end
 
-  defp maybe_unwrap_name(value, true, variant?), do: unwrap_localized_name(value, variant?)
-  defp maybe_unwrap_name(value, false, _variant?), do: value
+  defp unwrap_localized_name(name, _variant?) when is_binary(name) do
+    name
+  end
 
-  defp wrap_or_invalid(nil, value, expected),
-    do: {:error, invalid_display_value_error(value, expected)}
+  defp unwrap_localized_name(_value, _variant?) do
+    nil
+  end
 
-  defp wrap_or_invalid(name, _value, _expected), do: {:ok, name}
+  defp maybe_unwrap_name(value, true, variant?) do
+    unwrap_localized_name(value, variant?)
+  end
+
+  defp maybe_unwrap_name(value, false, _variant?) do
+    value
+  end
+
+  defp wrap_or_invalid(nil, value, expected) do
+    {:error, invalid_display_value_error(value, expected)}
+  end
+
+  defp wrap_or_invalid(name, _value, _expected) do
+    {:ok, name}
+  end
 
   defp invalid_display_value_error(value, expected) do
     Localize.InvalidValueError.exception(
@@ -942,7 +978,9 @@ defmodule Localize.Calendar do
 
   """
   @spec acceptable_calendars() :: [atom(), ...]
-  def acceptable_calendars, do: @acceptable_calendars
+  def acceptable_calendars do
+    @acceptable_calendars
+  end
 
   # ── Localize date parts ─────────────────────────────────────────
 
@@ -1053,11 +1091,13 @@ defmodule Localize.Calendar do
     end
   end
 
-  def localize(datetime, _part, options) when is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(datetime, "a date, time or datetime")}
+  def localize(datetime, _part, options) when is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_value(datetime, "a date, time or datetime")}
+  end
 
-  def localize(_datetime, _part, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def localize(_datetime, _part, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp localize_part(datetime, :era, options) do
     with :ok <- holds_part(datetime, :era),
@@ -1152,10 +1192,21 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp part_fields(:era), do: {"G", [:year]}
-  defp part_fields(:quarter), do: {"Q", [:year, :month]}
-  defp part_fields(:month), do: {"M", [:month]}
-  defp part_fields(:day_of_week), do: {"E", [:year, :month, :day]}
+  defp part_fields(:era) do
+    {"G", [:year]}
+  end
+
+  defp part_fields(:quarter) do
+    {"Q", [:year, :month]}
+  end
+
+  defp part_fields(:month) do
+    {"M", [:month]}
+  end
+
+  defp part_fields(:day_of_week) do
+    {"E", [:year, :month, :day]}
+  end
 
   @doc """
   Same as `localize/3` but raises on error.
@@ -1260,7 +1311,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  def strftime_options!(options), do: raise(Localize.Utils.Helpers.invalid_options(options))
+  def strftime_options!(options) do
+    raise(Localize.Utils.Helpers.invalid_options(options))
+  end
 
   defp strftime_options(options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
@@ -1598,7 +1651,9 @@ defmodule Localize.Calendar do
 
   # The value of a `-u-` key in a tag whose fields have been validated, which
   # leaves a tag without the extension an empty map.
-  defp locale_keyword(%LanguageTag{locale: keywords}, key), do: Map.get(keywords, key)
+  defp locale_keyword(%LanguageTag{locale: keywords}, key) do
+    Map.get(keywords, key)
+  end
 
   # The region whose week data a locale takes when no `-u-rg-` override
   # names one, as TR35's first day algorithm orders them: the region subtag
@@ -1621,7 +1676,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp likely_region(%LanguageTag{territory: territory}) when not is_nil(territory), do: territory
+  defp likely_region(%LanguageTag{territory: territory}) when not is_nil(territory) do
+    territory
+  end
 
   defp likely_region(%LanguageTag{} = tag) do
     case LanguageTag.add_likely_subtags(tag) do
@@ -1630,7 +1687,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp region_of(subdivision), do: Localize.Territory.region_of(subdivision)
+  defp region_of(subdivision) do
+    Localize.Territory.region_of(subdivision)
+  end
 
   # ── Private helpers ─────────────────────────────────────────────
 
@@ -1668,14 +1727,17 @@ defmodule Localize.Calendar do
     Localize.Locale.get(locale, [:dates, :calendars, calendar_type, data_key])
   end
 
-  defp calendar_type_from(datetime), do: date_calendar_type(datetime)
+  defp calendar_type_from(datetime) do
+    date_calendar_type(datetime)
+  end
 
   # A calendar may name its eras from another CLDR calendar than its
   # months: Calendrical's lunisolar Japanese calendar takes its month
   # names from the Chinese calendar and its eras (元号) from the
   # Japanese one, through its `era_calendar_type/0`.
-  defp era_calendar_type_from(datetime),
-    do: era_calendar_type(Map.get(datetime, :calendar, Calendar.ISO))
+  defp era_calendar_type_from(datetime) do
+    era_calendar_type(Map.get(datetime, :calendar, Calendar.ISO))
+  end
 
   @doc false
   # The year of era and the era of a date, whole or partial, from its
@@ -1684,7 +1746,9 @@ defmodule Localize.Calendar do
   # shows an answer that is not a year of era and an era.
   @spec year_of_era(term()) ::
           {:ok, {Calendar.year(), Calendar.era()}} | {:error, [atom()] | Exception.t()}
-  def year_of_era(date), do: settle(date, &year_of_era_on/2)
+  def year_of_era(date) do
+    settle(date, &year_of_era_on/2)
+  end
 
   @doc false
   # The year a date shows: the year its `written_date/3` writes where that
@@ -1692,7 +1756,9 @@ defmodule Localize.Calendar do
   # year before a calendar's first era counts back as TR35 counts it: year
   # 0 is 1 BC in `Calendar.ISO` and in Calendrical's calendars alike.
   @spec displayed_year(term()) :: {:ok, Calendar.year()} | {:error, [atom()] | Exception.t()}
-  def displayed_year(date), do: settle(date, &displayed_year_on/2)
+  def displayed_year(date) do
+    settle(date, &displayed_year_on/2)
+  end
 
   @doc false
   # The place of a date's year in the sixty-year cycle, where `y` writes that
@@ -1723,7 +1789,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  def cycle_place(_date, _locale), do: :none
+  def cycle_place(_date, _locale) do
+    :none
+  end
 
   # A date whose displayed year is not its `:year` field is written by some
   # other reckoning than the cycle's.
@@ -1773,12 +1841,15 @@ defmodule Localize.Calendar do
   # year of a place in a cycle: the first year of the first cycle began in
   # 2637 BC, the year -2636.
   @spec cycle_of_related_year(integer()) :: integer()
-  def cycle_of_related_year(related), do: Integer.floor_div(related - @first_cyclic_year, 60) + 1
+  def cycle_of_related_year(related) do
+    Integer.floor_div(related - @first_cyclic_year, 60) + 1
+  end
 
   @doc false
   @spec related_year_of_cycle(integer(), pos_integer()) :: integer()
-  def related_year_of_cycle(cycle, place) when is_integer(cycle) and is_integer(place),
-    do: @first_cyclic_year + (cycle - 1) * 60 + place - 1
+  def related_year_of_cycle(cycle, place) when is_integer(cycle) and is_integer(place) do
+    @first_cyclic_year + (cycle - 1) * 60 + place - 1
+  end
 
   # The related Gregorian year is constant through a calendar year, so a
   # date without its month or its day is asked on the first it could be.
@@ -1800,8 +1871,13 @@ defmodule Localize.Calendar do
 
   # The cyclic year is constant through a calendar year, so a date without
   # its month or its day is asked on the first it could be.
-  defp integer_or_first(value) when is_integer(value), do: value
-  defp integer_or_first(_absent), do: 1
+  defp integer_or_first(value) when is_integer(value) do
+    value
+  end
+
+  defp integer_or_first(_absent) do
+    1
+  end
 
   @doc false
   # A date's extended year, TR35's `u`: one number for its year through every
@@ -1810,7 +1886,9 @@ defmodule Localize.Calendar do
   # `Calendar.ISO`'s do, year 0 being 1 BC, and it is not where they do not:
   # a Julian year -1, which is 1 BC, is 0.
   @spec extended_year(term()) :: {:ok, Calendar.year()} | {:error, [atom()] | Exception.t()}
-  def extended_year(date), do: settle(date, &extended_year_on/2)
+  def extended_year(date) do
+    settle(date, &extended_year_on/2)
+  end
 
   # The calendar is asked with the fields the date has, the others `nil`. A
   # whole date is one day and that is its answer. A partial date could be any
@@ -1831,7 +1909,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp settle(_date, _answer), do: {:error, [:year]}
+  defp settle(_date, _answer) do
+    {:error, [:year]}
+  end
 
   defp integer_field(date, field) do
     case Map.get(date, field) do
@@ -1843,8 +1923,9 @@ defmodule Localize.Calendar do
   # A whole date has no other day to ask about, so its calendar's error
   # stands.
   defp settle_over_span(%{month: month, day: day}, _calendar, _year, _answer, error)
-       when is_integer(month) and is_integer(day),
-       do: error
+       when is_integer(month) and is_integer(day) do
+    error
+  end
 
   defp settle_over_span(date, calendar, year, answer, _error) do
     with {:ok, {first, last, unsettled}} <- date_span(date, calendar, year),
@@ -1899,7 +1980,9 @@ defmodule Localize.Calendar do
       else: last_day_of(measure, year, month, day - 1)
   end
 
-  defp last_day_of(_measure, _year, _month, _day), do: 1
+  defp last_day_of(_measure, _year, _month, _day) do
+    1
+  end
 
   defp year_span(calendar, year) do
     with {:ok, %Date.Range{first: first, last: last}} <-
@@ -1933,16 +2016,22 @@ defmodule Localize.Calendar do
 
   # A date without its month or day is written on the days it could be
   # (`settle_over_span/5`), never asked of the calendar as it stands.
-  defp displayed_year_on(_calendar, _partial_date), do: {:error, [:month, :day]}
+  defp displayed_year_on(_calendar, _partial_date) do
+    {:error, [:month, :day]}
+  end
 
-  defp written_date?(answer), do: match?({_year, _month, _day}, answer)
+  defp written_date?(answer) do
+    match?({_year, _month, _day}, answer)
+  end
 
   defp shown_year(_calendar, {year, _month, _day}, written_year)
-       when is_integer(written_year) and written_year != year and written_year >= 1,
-       do: {:ok, written_year}
+       when is_integer(written_year) and written_year != year and written_year >= 1 do
+    {:ok, written_year}
+  end
 
-  defp shown_year(calendar, date, written_year) when is_integer(written_year),
-    do: year_of_era_shown(calendar, date)
+  defp shown_year(calendar, date, written_year) when is_integer(written_year) do
+    year_of_era_shown(calendar, date)
+  end
 
   defp shown_year(calendar, _date, written_year) do
     {:error,
@@ -1966,13 +2055,20 @@ defmodule Localize.Calendar do
   # `Localize.Calendar.ISO` for `Calendar.ISO`, which has none of the
   # callbacks and for which Localize answers as the Gregorian calendar.
   @spec answering(module()) :: module()
-  def answering(Calendar.ISO), do: Localize.Calendar.ISO
-  def answering(calendar), do: calendar
+  def answering(Calendar.ISO) do
+    Localize.Calendar.ISO
+  end
+
+  def answering(calendar) do
+    calendar
+  end
 
   @doc false
   # The CLDR calendar whose data names a calendar's months and days.
   @spec cldr_calendar_type(module()) :: atom()
-  def cldr_calendar_type(calendar), do: answering(calendar).info().cldr_calendar_type
+  def cldr_calendar_type(calendar) do
+    answering(calendar).info().cldr_calendar_type
+  end
 
   @doc false
   # The CLDR calendar whose data names a date's months and days: the
@@ -1996,13 +2092,20 @@ defmodule Localize.Calendar do
     end
   end
 
-  def date_calendar_type(%{calendar: calendar}), do: cldr_calendar_type(calendar)
-  def date_calendar_type(_value), do: cldr_calendar_type(Calendar.ISO)
+  def date_calendar_type(%{calendar: calendar}) do
+    cldr_calendar_type(calendar)
+  end
+
+  def date_calendar_type(_value) do
+    cldr_calendar_type(Calendar.ISO)
+  end
 
   @doc false
   # The CLDR calendar whose data names a calendar's eras.
   @spec era_calendar_type(module()) :: atom()
-  def era_calendar_type(calendar), do: answering(calendar).info().era_calendar_type
+  def era_calendar_type(calendar) do
+    answering(calendar).info().era_calendar_type
+  end
 
   @doc false
   # The names of a calendar's eras in a locale, in the shape `eras/2` gives
@@ -2225,7 +2328,9 @@ defmodule Localize.Calendar do
 
   # A tag whose keywords are not a map names no calendar: the caller resolves
   # the locale itself and reports the shape.
-  defp locale_calendar_type(%LanguageTag{}), do: nil
+  defp locale_calendar_type(%LanguageTag{}) do
+    nil
+  end
 
   defp locale_calendar_type(locale) do
     case Localize.validate_locale(locale) do
@@ -2237,7 +2342,9 @@ defmodule Localize.Calendar do
 
   # A time has no calendar to write it in, and a value that is no date keeps
   # whatever fields it was given.
-  defp convert_to_calendar_type(%Time{} = value, _calendar_type), do: {:ok, value}
+  defp convert_to_calendar_type(%Time{} = value, _calendar_type) do
+    {:ok, value}
+  end
 
   defp convert_to_calendar_type(value, calendar_type) do
     calendar = Map.get(value, :calendar, Calendar.ISO)
@@ -2279,7 +2386,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp ask_for_calendar(nil, _calendar_type), do: :error
+  defp ask_for_calendar(nil, _calendar_type) do
+    :error
+  end
 
   defp ask_for_calendar(module, calendar_type) do
     if answers_calendar_type?(module) do
@@ -2303,21 +2412,29 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp convert_value(%Date{} = value, calendar),
-    do: converted(value, Date.convert(value, calendar), calendar)
+  defp convert_value(%Date{} = value, calendar) do
+    converted(value, Date.convert(value, calendar), calendar)
+  end
 
-  defp convert_value(%NaiveDateTime{} = value, calendar),
-    do: converted(value, NaiveDateTime.convert(value, calendar), calendar)
+  defp convert_value(%NaiveDateTime{} = value, calendar) do
+    converted(value, NaiveDateTime.convert(value, calendar), calendar)
+  end
 
-  defp convert_value(%DateTime{} = value, calendar),
-    do: converted(value, DateTime.convert(value, calendar), calendar)
+  defp convert_value(%DateTime{} = value, calendar) do
+    converted(value, DateTime.convert(value, calendar), calendar)
+  end
 
-  defp convert_value(value, _calendar), do: {:ok, value}
+  defp convert_value(value, _calendar) do
+    {:ok, value}
+  end
 
-  defp converted(_value, {:ok, converted}, _calendar), do: {:ok, converted}
+  defp converted(_value, {:ok, converted}, _calendar) do
+    {:ok, converted}
+  end
 
-  defp converted(value, {:error, _reason}, calendar),
-    do: {:error, Localize.CalendarConversionError.exception(value: value, calendar: calendar)}
+  defp converted(value, {:error, _reason}, calendar) do
+    {:error, Localize.CalendarConversionError.exception(value: value, calendar: calendar)}
+  end
 
   @doc false
   # The date of a day of a week of a year, as its calendar counts a week
@@ -2341,9 +2458,17 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp week_date_answer?(%Date{}), do: true
-  defp week_date_answer?({:error, _reason}), do: true
-  defp week_date_answer?(_answer), do: false
+  defp week_date_answer?(%Date{}) do
+    true
+  end
+
+  defp week_date_answer?({:error, _reason}) do
+    true
+  end
+
+  defp week_date_answer?(_answer) do
+    false
+  end
 
   @typedoc false
   @type date_fields :: {Calendar.year(), Calendar.month(), Calendar.day()}
@@ -2415,10 +2540,13 @@ defmodule Localize.Calendar do
     )
   end
 
-  defp date_fields?({year, month, day}),
-    do: is_integer(year) and is_integer(month) and is_integer(day)
+  defp date_fields?({year, month, day}) do
+    is_integer(year) and is_integer(month) and is_integer(day)
+  end
 
-  defp date_fields?(_answer), do: false
+  defp date_fields?(_answer) do
+    false
+  end
 
   @doc false
   # Puts a question to a calendar: `callback` with `arguments`, to the
@@ -2563,7 +2691,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp validate_date(_value), do: :ok
+  defp validate_date(_value) do
+    :ok
+  end
 
   # A year and a month name no day, so what the calendar is asked is whether
   # it holds that month of that year. Nearly every month opens on its 1st, so
@@ -2599,15 +2729,25 @@ defmodule Localize.Calendar do
   # year and a month, only a month or a day below 1 is known to be no
   # calendar's.
   defp date_to_check({year, month, day})
-       when is_integer(year) and is_integer(month) and is_integer(day),
-       do: {:check, [year, month, day]}
+       when is_integer(year) and is_integer(month) and is_integer(day) do
+    {:check, [year, month, day]}
+  end
 
-  defp date_to_check({year, month, _day}) when is_integer(year) and is_integer(month),
-    do: {:check_month, year, month}
+  defp date_to_check({year, month, _day}) when is_integer(year) and is_integer(month) do
+    {:check_month, year, month}
+  end
 
-  defp date_to_check({_year, month, _day}) when is_integer(month) and month < 1, do: :impossible
-  defp date_to_check({_year, _month, day}) when is_integer(day) and day < 1, do: :impossible
-  defp date_to_check(_fields), do: :unchecked
+  defp date_to_check({_year, month, _day}) when is_integer(month) and month < 1 do
+    :impossible
+  end
+
+  defp date_to_check({_year, _month, day}) when is_integer(day) and day < 1 do
+    :impossible
+  end
+
+  defp date_to_check(_fields) do
+    :unchecked
+  end
 
   # A time without its smaller fields is checked as the start of its hour or
   # minute.
@@ -2635,7 +2775,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp validate_time(_value), do: :ok
+  defp validate_time(_value) do
+    :ok
+  end
 
   defp possible(calendar, callback, arguments, value) do
     case ask(calendar, callback, arguments, "true or false", &is_boolean/1) do
@@ -2681,7 +2823,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  def cldr_month(_date), do: nil
+  def cldr_month(_date) do
+    nil
+  end
 
   @doc false
   # The figure a date's month is written with, as its calendar's
@@ -2710,11 +2854,21 @@ defmodule Localize.Calendar do
     end
   end
 
-  def written_month(_date), do: nil
+  def written_month(_date) do
+    nil
+  end
 
-  defp a_month({month, :leap} = leap_month, _calendar) when is_integer(month), do: leap_month
-  defp a_month(month, _calendar) when is_integer(month), do: month
-  defp a_month(other, calendar), do: not_a_month(other, calendar)
+  defp a_month({month, :leap} = leap_month, _calendar) when is_integer(month) do
+    leap_month
+  end
+
+  defp a_month(month, _calendar) when is_integer(month) do
+    month
+  end
+
+  defp a_month(other, calendar) do
+    not_a_month(other, calendar)
+  end
 
   defp not_a_month(answer, calendar) do
     {:error,
@@ -2743,8 +2897,13 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp day_of_week?({day, _first, _last}), do: day in 1..7
-  defp day_of_week?(_answer), do: false
+  defp day_of_week?({day, _first, _last}) do
+    day in 1..7
+  end
+
+  defp day_of_week?(_answer) do
+    false
+  end
 
   @doc false
   # The quarter of the year a date is in, as its calendar answers it (its
@@ -2822,10 +2981,13 @@ defmodule Localize.Calendar do
     end
   end
 
-  def week_of_year(_date, _week_data), do: {:error, [:year, :month]}
+  def week_of_year(_date, _week_data) do
+    {:error, [:year, :month]}
+  end
 
-  defp on_day(date, {year, month, day}),
-    do: Map.merge(date, %{year: year, month: month, day: day})
+  defp on_day(date, {year, month, day}) do
+    Map.merge(date, %{year: year, month: month, day: day})
+  end
 
   @doc false
   # The week of the month a date is in and the month that week belongs to,
@@ -2884,7 +3046,9 @@ defmodule Localize.Calendar do
     end
   end
 
-  def week_month_day(date, _week_data), do: {:ok, date}
+  def week_month_day(date, _week_data) do
+    {:ok, date}
+  end
 
   # The calendar says which days a week holds: the week of the year the date
   # is in (`week_of_year/2`) and that week's days (`week/4`). The first of
@@ -2902,8 +3066,13 @@ defmodule Localize.Calendar do
     end
   end
 
-  defp month_name({month, :leap}, options), do: leap_month_name(month, options)
-  defp month_name(month, options), do: display_name(:month, month, options)
+  defp month_name({month, :leap}, options) do
+    leap_month_name(month, options)
+  end
+
+  defp month_name(month, options) do
+    display_name(:month, month, options)
+  end
 
   # A leap month takes CLDR's leap-year name for its month where the calendar
   # has one, and otherwise its month's name in the calendar's leap-month

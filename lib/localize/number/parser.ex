@@ -242,7 +242,9 @@ defmodule Localize.Number.Parser do
   end
 
   # `:number` names the type to parse to; `nil` detects it.
-  defp number_type(type) when type in [nil, :integer, :float, :decimal], do: {:ok, type}
+  defp number_type(type) when type in [nil, :integer, :float, :decimal] do
+    {:ok, type}
+  end
 
   defp number_type(type) do
     {:error,
@@ -1114,7 +1116,9 @@ defmodule Localize.Number.Parser do
 
   # `:error` where nothing is a good fit, and where two codes are equally
   # near: a tie names no currency.
-  defp nearest_code([]), do: :error
+  defp nearest_code([]) do
+    :error
+  end
 
   defp nearest_code(scored) do
     nearest = scored |> Enum.map(&elem(&1, 0)) |> Enum.min()
@@ -1291,11 +1295,13 @@ defmodule Localize.Number.Parser do
     |> List.flatten()
   end
 
-  def resolve(list, resolver, _options) when is_list(list),
-    do: {:error, Localize.Utils.Helpers.invalid_value(resolver, "a function of arity 2")}
+  def resolve(list, resolver, _options) when is_list(list) do
+    {:error, Localize.Utils.Helpers.invalid_value(resolver, "a function of arity 2")}
+  end
 
-  def resolve(list, _resolver, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(list, "a list")}
+  def resolve(list, _resolver, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(list, "a list")}
+  end
 
   @doc """
   Finds and replaces substrings from a map at the beginning
@@ -1333,13 +1339,13 @@ defmodule Localize.Number.Parser do
     replace_strings(string_map, string, fuzzy, MapSet.new())
   end
 
-  def find_and_replace(string_map, _string, _fuzzy) when not is_map(string_map),
-    do:
-      {:error,
-       Localize.Utils.Helpers.invalid_value(string_map, "a map of strings to replacements")}
+  def find_and_replace(string_map, _string, _fuzzy) when not is_map(string_map) do
+    {:error, Localize.Utils.Helpers.invalid_value(string_map, "a map of strings to replacements")}
+  end
 
-  def find_and_replace(_string_map, string, _fuzzy),
-    do: {:error, Localize.Utils.Helpers.invalid_value(string, "a string")}
+  def find_and_replace(_string_map, string, _fuzzy) do
+    {:error, Localize.Utils.Helpers.invalid_value(string, "a string")}
+  end
 
   # ── Private helpers ──────────────────────────────────────────
 
@@ -1633,20 +1639,29 @@ defmodule Localize.Number.Parser do
   # True when a match whose edge grapheme is `key_edge` may stop where
   # `neighbour` starts: at the end of the string, next to a non-letter, or
   # when the match itself does not stop on a letter.
-  defp word_boundary?(_key_edge, nil), do: true
+  defp word_boundary?(_key_edge, nil) do
+    true
+  end
 
-  defp word_boundary?(key_edge, neighbour),
-    do: not (letter?(key_edge) and letter?(neighbour))
+  defp word_boundary?(key_edge, neighbour) do
+    not (letter?(key_edge) and letter?(neighbour))
+  end
 
-  defp letter?(grapheme), do: String.match?(grapheme, ~r/\A\p{L}/u)
+  defp letter?(grapheme) do
+    String.match?(grapheme, ~r/\A\p{L}/u)
+  end
 
-  defp last_grapheme(string), do: String.last(string)
+  defp last_grapheme(string) do
+    String.last(string)
+  end
 
-  defp binary_part_after(string, prefix),
-    do: binary_part(string, byte_size(prefix), byte_size(string) - byte_size(prefix))
+  defp binary_part_after(string, prefix) do
+    binary_part(string, byte_size(prefix), byte_size(string) - byte_size(prefix))
+  end
 
-  defp binary_part_before(string, suffix),
-    do: binary_part(string, 0, byte_size(string) - byte_size(suffix))
+  defp binary_part_before(string, suffix) do
+    binary_part(string, 0, byte_size(string) - byte_size(suffix))
+  end
 
   defp find_offset(haystack, needle) do
     case :binary.match(haystack, needle) do

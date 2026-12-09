@@ -47,7 +47,9 @@ defmodule Localize.JapaneseErasTest do
     |> get_in([:japanese, :eras])
   end
 
-  defp indexed, do: Map.new(eras(), fn [index, era] -> {index, era} end)
+  defp indexed do
+    Map.new(eras(), fn [index, era] -> {index, era} end)
+  end
 
   defp curated do
     @curated |> File.read!() |> :json.decode() |> Map.fetch!("eras")

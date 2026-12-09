@@ -85,7 +85,9 @@ defmodule Localize.Inflection.Dictionary do
     end
   end
 
-  def binary_properties(_locale, _names), do: nil
+  def binary_properties(_locale, _names) do
+    nil
+  end
 
   defp names_mask(names, bits) do
     mask =
@@ -120,13 +122,17 @@ defmodule Localize.Inflection.Dictionary do
       "plural"
 
   """
-  def property_name(_locale, 0), do: nil
+  def property_name(_locale, 0) do
+    nil
+  end
 
   def property_name(locale, mask) when is_integer(mask) and mask > 0 do
     if single_bit?(mask), do: named_grammeme(locale, mask)
   end
 
-  def property_name(_locale, _mask), do: nil
+  def property_name(_locale, _mask) do
+    nil
+  end
 
   # `nil` where the locale has no inflection data, or where the bit is beyond
   # the names it holds.
@@ -137,8 +143,13 @@ defmodule Localize.Inflection.Dictionary do
     end
   end
 
-  defp name_at(names, index) when index < tuple_size(names), do: elem(names, index)
-  defp name_at(_names, _index), do: nil
+  defp name_at(names, index) when index < tuple_size(names) do
+    elem(names, index)
+  end
+
+  defp name_at(_names, _index) do
+    nil
+  end
 
   @doc """
   Returns the list of grammeme names present in `mask`.
@@ -171,7 +182,9 @@ defmodule Localize.Inflection.Dictionary do
     end
   end
 
-  def property_names(_locale, _mask), do: []
+  def property_names(_locale, _mask) do
+    []
+  end
 
   @doc """
   Returns true if the word has all the properties in `mask`.
@@ -205,7 +218,9 @@ defmodule Localize.Inflection.Dictionary do
     end
   end
 
-  def has_all_properties?(_locale, _word, _mask), do: false
+  def has_all_properties?(_locale, _word, _mask) do
+    false
+  end
 
   @doc """
   Returns the inflection patterns for a word.
@@ -346,11 +361,23 @@ defmodule Localize.Inflection.Dictionary do
     Enum.reverse(matches)
   end
 
-  def matching_inflections(_surface_form, _from_grammemes, _pattern), do: []
+  def matching_inflections(_surface_form, _from_grammemes, _pattern) do
+    []
+  end
 
-  defp single_bit?(mask), do: (mask &&& mask - 1) == 0
+  defp single_bit?(mask) do
+    (mask &&& mask - 1) == 0
+  end
 
-  defp bit_index(mask), do: bit_index(mask, 0)
-  defp bit_index(1, index), do: index
-  defp bit_index(mask, index), do: bit_index(mask >>> 1, index + 1)
+  defp bit_index(mask) do
+    bit_index(mask, 0)
+  end
+
+  defp bit_index(1, index) do
+    index
+  end
+
+  defp bit_index(mask, index) do
+    bit_index(mask >>> 1, index + 1)
+  end
 end

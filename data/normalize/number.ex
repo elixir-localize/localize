@@ -122,7 +122,9 @@ defmodule Localize.Data.Normalize.Number do
     Map.put(content, "number_symbols", symbols)
   end
 
-  def normalize_currency_spacing(nil), do: nil
+  def normalize_currency_spacing(nil) do
+    nil
+  end
 
   def normalize_currency_spacing(currency_spacing) do
     currency_spacing
@@ -153,7 +155,9 @@ defmodule Localize.Data.Normalize.Number do
     Enum.uniq([default] ++ others ++ Enum.sort(with_data))
   end
 
-  def normalize_short_format(nil), do: nil
+  def normalize_short_format(nil) do
+    nil
+  end
 
   def normalize_short_format(format) do
     format
@@ -163,7 +167,9 @@ defmodule Localize.Data.Normalize.Number do
     |> Enum.sort()
   end
 
-  def normalize_misc_formats(nil), do: nil
+  def normalize_misc_formats(nil) do
+    nil
+  end
 
   def normalize_misc_formats(format) do
     format
@@ -171,7 +177,9 @@ defmodule Localize.Data.Normalize.Number do
     |> Map.new()
   end
 
-  def normalize_rational_formats(nil), do: nil
+  def normalize_rational_formats(nil) do
+    nil
+  end
 
   def normalize_rational_formats(formats) do
     usage = Map.get(formats, "rational_usage")
@@ -204,9 +212,13 @@ defmodule Localize.Data.Normalize.Number do
     [range, Map.new(formats)]
   end
 
-  def flatten_short_formats(formats), do: formats
+  def flatten_short_formats(formats) do
+    formats
+  end
 
-  def currency_long_format(nil), do: nil
+  def currency_long_format(nil) do
+    nil
+  end
 
   # A currency block with no unit patterns of its own, as root's `arab` and
   # the `arab` of `ckb` and `sd` are, leaves them to be inherited from the

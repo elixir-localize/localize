@@ -18,26 +18,35 @@ defmodule Localize.LocaleCalendarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :buddhist
+    def cldr_calendar_type do
+      :buddhist
+    end
   end
 
   defmodule Family do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
+    def cldr_calendar_type do
+      :gregorian
+    end
 
-    def calendar_from_cldr_calendar_type(:buddhist),
-      do: {:ok, Localize.LocaleCalendarTest.Buddhist}
+    def calendar_from_cldr_calendar_type(:buddhist) do
+      {:ok, Localize.LocaleCalendarTest.Buddhist}
+    end
 
-    def calendar_from_cldr_calendar_type(_other), do: :error
+    def calendar_from_cldr_calendar_type(_other) do
+      :error
+    end
   end
 
   defmodule Lonely do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
+    def cldr_calendar_type do
+      :gregorian
+    end
   end
 
   @date ~D[2026-05-16]

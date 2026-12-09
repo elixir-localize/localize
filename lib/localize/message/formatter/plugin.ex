@@ -109,7 +109,9 @@ defmodule Localize.Message.Formatter.Plugin do
   end
 
   # Any other sigil we've accidentally been dispatched for — leave alone.
-  defp format_sigil(contents, _sigil, _opts), do: contents
+  defp format_sigil(contents, _sigil, _opts) do
+    contents
+  end
 
   # ── Files ───────────────────────────────────────────────────────────
 
@@ -140,7 +142,9 @@ defmodule Localize.Message.Formatter.Plugin do
     end
   end
 
-  defp multi_line?(contents), do: String.contains?(contents, "\n")
+  defp multi_line?(contents) do
+    String.contains?(contents, "\n")
+  end
 
   # Keep a single trailing newline iff the input ended with one. The
   # canonical printer may or may not emit one depending on `:pretty` and

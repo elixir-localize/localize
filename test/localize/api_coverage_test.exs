@@ -363,6 +363,11 @@ defmodule Localize.ApiCoverageTest do
     end
   end
 
-  defp restore(key, nil), do: Application.delete_env(:localize, key)
-  defp restore(key, value), do: Application.put_env(:localize, key, value)
+  defp restore(key, nil) do
+    Application.delete_env(:localize, key)
+  end
+
+  defp restore(key, value) do
+    Application.put_env(:localize, key, value)
+  end
 end

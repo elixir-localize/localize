@@ -535,7 +535,9 @@ defmodule Localize.Message.Sigils do
     end
   end
 
-  defp strip_assigns_prefix(_), do: :error
+  defp strip_assigns_prefix(_) do
+    :error
+  end
 
   defp strip_meta(ast) do
     Macro.prewalk(ast, fn

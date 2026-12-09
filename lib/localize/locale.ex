@@ -698,8 +698,9 @@ defmodule Localize.Locale do
     String.replace(locale_id, "_", "-")
   end
 
-  def locale_id_from_posix(locale_id),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  def locale_id_from_posix(locale_id) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale_id)}
+  end
 
   @doc """
   Build a locale identifier string from its component parts.
@@ -759,16 +760,25 @@ defmodule Localize.Locale do
      )}
   end
 
-  defp maybe_append(parts, nil), do: parts
-  defp maybe_append(parts, value), do: parts ++ [to_string(value)]
+  defp maybe_append(parts, nil) do
+    parts
+  end
 
-  defp variant_strings([], strings), do: {:ok, Enum.reverse(strings)}
+  defp maybe_append(parts, value) do
+    parts ++ [to_string(value)]
+  end
 
-  defp variant_strings([variant | rest], strings) when is_atom(variant) or is_binary(variant),
-    do: variant_strings(rest, [to_string(variant) | strings])
+  defp variant_strings([], strings) do
+    {:ok, Enum.reverse(strings)}
+  end
 
-  defp variant_strings(variants, _strings),
-    do: {:error, Localize.Utils.Helpers.invalid_value(variants, "a list of variant subtags")}
+  defp variant_strings([variant | rest], strings) when is_atom(variant) or is_binary(variant) do
+    variant_strings(rest, [to_string(variant) | strings])
+  end
+
+  defp variant_strings(variants, _strings) do
+    {:error, Localize.Utils.Helpers.invalid_value(variants, "a list of variant subtags")}
+  end
 
   # ── Provider API ───────────────────────────────────────────────
 
@@ -837,7 +847,9 @@ defmodule Localize.Locale do
     end
   end
 
-  def load(_locale, options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def load(_locale, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Stores locale data in the provider's backing store.
@@ -884,14 +896,17 @@ defmodule Localize.Locale do
     end
   end
 
-  def store(_locale_id, _locale_data, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def store(_locale_id, _locale_data, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def store(locale_id, locale_data, _options) when is_atom(locale_id),
-    do: {:error, Localize.Utils.Helpers.invalid_value(locale_data, "a map of locale data")}
+  def store(locale_id, locale_data, _options) when is_atom(locale_id) do
+    {:error, Localize.Utils.Helpers.invalid_value(locale_data, "a map of locale data")}
+  end
 
-  def store(locale_id, _locale_data, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  def store(locale_id, _locale_data, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(locale_id, "a locale identifier atom")}
+  end
 
   @doc """
   Loads and stores locale data if it has not already been loaded.
@@ -934,8 +949,9 @@ defmodule Localize.Locale do
     Localize.Locale.Loader.load_and_store(locale, options)
   end
 
-  def load_and_store(_locale, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def load_and_store(_locale, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Returns whether locale data has been loaded and is available.
@@ -975,7 +991,9 @@ defmodule Localize.Locale do
     validate_provider(provider) == :ok and provider.loaded?(locale)
   end
 
-  def loaded?(_locale, _options), do: false
+  def loaded?(_locale, _options) do
+    false
+  end
 
   @doc false
   # A `:provider` option must name a module implementing
@@ -991,7 +1009,9 @@ defmodule Localize.Locale do
     end
   end
 
-  def validate_provider(provider), do: {:error, invalid_provider(provider)}
+  def validate_provider(provider) do
+    {:error, invalid_provider(provider)}
+  end
 
   defp invalid_provider(provider) do
     Localize.InvalidValueError.exception(
@@ -1107,11 +1127,13 @@ defmodule Localize.Locale do
     end
   end
 
-  def get(_locale, _keys, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def get(_locale, _keys, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def get(_locale, keys, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(keys, "a list of keys")}
+  def get(_locale, keys, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(keys, "a list of keys")}
+  end
 
   @doc """
   Retrieves a value from locale data, raising on error.
@@ -1185,7 +1207,9 @@ defmodule Localize.Locale do
 
   """
   @spec data_locale_id(Provider.locale()) :: locale_id()
-  def data_locale_id(locale), do: get!(locale, [:name])
+  def data_locale_id(locale) do
+    get!(locale, [:name])
+  end
 
   # An error from the optimistic read in `get/3` is ambiguous: a provider
   # reports a locale that is not loaded and a key path that is absent as
@@ -1246,8 +1270,9 @@ defmodule Localize.Locale do
   # Either a non-`ItemNotFoundError` (load failure, etc.) or
   # `ItemNotFoundError` with no fallback options enabled — propagate
   # the error unchanged.
-  defp try_fallbacks({:error, _} = error, _locale, _keys, _provider, _options, _fb, _df_id),
-    do: error
+  defp try_fallbacks({:error, _} = error, _locale, _keys, _provider, _options, _fb, _df_id) do
+    error
+  end
 
   # Final step after a parent-chain walk: only try the default locale
   # when the walk produced a not-found AND a default-fallback id is
@@ -1264,8 +1289,9 @@ defmodule Localize.Locale do
     try_default_locale(locale, default_fallback_id, keys, provider, options)
   end
 
-  defp maybe_fallback_to_default(result, _locale, _df_id, _keys, _provider, _options),
-    do: result
+  defp maybe_fallback_to_default(result, _locale, _df_id, _keys, _provider, _options) do
+    result
+  end
 
   # Resolve the `:fallback_to_default` option to a locale id atom (or
   # nil when the option is disabled). Strings and atoms are run through
@@ -1313,13 +1339,17 @@ defmodule Localize.Locale do
     end
   end
 
-  defp default_locale_result({:ok, _} = ok, _original_id, _keys), do: ok
+  defp default_locale_result({:ok, _} = ok, _original_id, _keys) do
+    ok
+  end
 
   defp default_locale_result({:error, %Localize.ItemNotFoundError{}}, original_id, keys) do
     {:error, Localize.ItemNotFoundError.exception(locale: original_id, keys: keys)}
   end
 
-  defp default_locale_result({:error, _} = error, _original_id, _keys), do: error
+  defp default_locale_result({:error, _} = error, _original_id, _keys) do
+    error
+  end
 
   # Look `keys` up in each locale the data inherits from, nearest first.
   # Each is loaded through the same provider before being read. The
@@ -1549,7 +1579,9 @@ defmodule Localize.Locale do
     end
   end
 
-  def gettext_locale_id(_locale, gettext_backend), do: invalid_gettext_backend(gettext_backend)
+  def gettext_locale_id(_locale, gettext_backend) do
+    invalid_gettext_backend(gettext_backend)
+  end
 
   # A web application calls this on every request and matching costs about
   # 18 µs, so a match is cached. The key is the requested locale's canonical
@@ -1675,8 +1707,9 @@ defmodule Localize.Locale do
     |> Enum.uniq()
   end
 
-  def expand_locale_list(entries, _context),
-    do: {:error, Localize.Utils.Helpers.invalid_value(entries, "a list of locale ids")}
+  def expand_locale_list(entries, _context) do
+    {:error, Localize.Utils.Helpers.invalid_value(entries, "a list of locale ids")}
+  end
 
   # Coverage-level keywords expand to all locales at or above that level.
   defp expand_locale_entry(level, _all_ids, _context) when level in @coverage_levels do

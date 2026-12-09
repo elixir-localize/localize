@@ -33,7 +33,9 @@ defmodule Localize.DateTime.RelativeTest do
       {year, month, min(day, calendar.days_in_month(year, month))}
     end
 
-    defp same_month(_calendar, year, month, _day, year), do: {year, month}
+    defp same_month(_calendar, year, month, _day, year) do
+      {year, month}
+    end
 
     defp same_month(calendar, year, month, day, to_year) do
       name = calendar.month_of_year(year, month, day)
@@ -48,7 +50,9 @@ defmodule Localize.DateTime.RelativeTest do
       {to_year, to_month}
     end
 
-    defp months_on(_calendar, year, month, 0), do: {year, month}
+    defp months_on(_calendar, year, month, 0) do
+      {year, month}
+    end
 
     defp months_on(calendar, year, month, months) when months > 0 do
       left = calendar.months_in_year(year) - month
@@ -64,8 +68,13 @@ defmodule Localize.DateTime.RelativeTest do
         else: months_on(calendar, year - 1, calendar.months_in_year(year - 1), months + month)
     end
 
-    defp number({number, :leap}), do: number
-    defp number(number), do: number
+    defp number({number, :leap}) do
+      number
+    end
+
+    defp number(number) do
+      number
+    end
   end
 
   # A calendar whose years need not have twelve months, as a Hebrew leap
@@ -78,16 +87,25 @@ defmodule Localize.DateTime.RelativeTest do
 
     @epoch 700_000
 
-    def shift_date(year, month, day, duration),
-      do: Shift.date(__MODULE__, year, month, day, duration)
+    def shift_date(year, month, day, duration) do
+      Shift.date(__MODULE__, year, month, day, duration)
+    end
 
-    def months_in_year(year), do: if(rem(year, 3) == 0, do: 13, else: 12)
-    def days_in_month(_year, _month), do: 30
+    def months_in_year(year) do
+      if(rem(year, 3) == 0, do: 13, else: 12)
+    end
 
-    def valid_date?(year, month, day),
-      do: year >= 1 and month in 1..months_in_year(year) and day in 1..30
+    def days_in_month(_year, _month) do
+      30
+    end
 
-    def quarter_of_year(_year, month, _day), do: min(div(month - 1, 3) + 1, 4)
+    def valid_date?(year, month, day) do
+      year >= 1 and month in 1..months_in_year(year) and day in 1..30
+    end
+
+    def quarter_of_year(_year, month, _day) do
+      min(div(month - 1, 3) + 1, 4)
+    end
 
     def day_of_week(year, month, day, starting_on) do
       {days, _fraction} = naive_datetime_to_iso_days(year, month, day, 0, 0, 0, {0, 0})
@@ -114,8 +132,13 @@ defmodule Localize.DateTime.RelativeTest do
       if days < length, do: {year, days}, else: year_of(days - length, year + 1)
     end
 
-    def day_rollover_relative_to_midnight_utc, do: {0, 1}
-    def date_to_string(year, month, day), do: "#{year}-#{month}-#{day} Thirteen"
+    def day_rollover_relative_to_midnight_utc do
+      {0, 1}
+    end
+
+    def date_to_string(year, month, day) do
+      "#{year}-#{month}-#{day} Thirteen"
+    end
   end
 
   # `Thirteen` with its months named as Calendrical's lunisolar calendars
@@ -139,8 +162,9 @@ defmodule Localize.DateTime.RelativeTest do
     defdelegate day_rollover_relative_to_midnight_utc, to: Thirteen
     defdelegate date_to_string(year, month, day), to: Thirteen
 
-    def shift_date(year, month, day, duration),
-      do: Shift.date(__MODULE__, year, month, day, duration)
+    def shift_date(year, month, day, duration) do
+      Shift.date(__MODULE__, year, month, day, duration)
+    end
 
     def month_of_year(year, month, _day) do
       cond do
@@ -171,8 +195,9 @@ defmodule Localize.DateTime.RelativeTest do
     defdelegate day_rollover_relative_to_midnight_utc, to: Thirteen
     defdelegate date_to_string(year, month, day), to: Thirteen
 
-    def shift_date(year, month, day, duration),
-      do: Shift.date(__MODULE__, year, month, day, duration)
+    def shift_date(year, month, day, duration) do
+      Shift.date(__MODULE__, year, month, day, duration)
+    end
 
     def month_of_year(year, month, _day) do
       cond do
@@ -195,9 +220,17 @@ defmodule Localize.DateTime.RelativeTest do
 
     @epoch 700_000
 
-    def months_in_year(_year), do: 12
-    def valid_date?(year, week, day), do: year >= 1 and week in 1..52 and day in 1..7
-    def quarter_of_year(_year, week, _day), do: div(week - 1, 13) + 1
+    def months_in_year(_year) do
+      12
+    end
+
+    def valid_date?(year, week, day) do
+      year >= 1 and week in 1..52 and day in 1..7
+    end
+
+    def quarter_of_year(_year, week, _day) do
+      div(week - 1, 13) + 1
+    end
 
     def month_of_year(_year, week, _day) do
       week_of_quarter = rem(week - 1, 13)
@@ -212,8 +245,13 @@ defmodule Localize.DateTime.RelativeTest do
       {Integer.floor_div(months_on, 12), first_week(to_month) + week_of_month, day}
     end
 
-    defp first_week(month), do: div(month - 1, 3) * 13 + rem(month - 1, 3) * 4 + 1
-    defp weeks_in(month), do: if(rem(month - 1, 3) == 2, do: 5, else: 4)
+    defp first_week(month) do
+      div(month - 1, 3) * 13 + rem(month - 1, 3) * 4 + 1
+    end
+
+    defp weeks_in(month) do
+      if(rem(month - 1, 3) == 2, do: 5, else: 4)
+    end
 
     def day_of_week(year, week, day, starting_on) do
       {days, _fraction} = naive_datetime_to_iso_days(year, week, day, 0, 0, 0, {0, 0})
@@ -234,7 +272,9 @@ defmodule Localize.DateTime.RelativeTest do
        microsecond}
     end
 
-    def date_to_string(year, week, day), do: "#{year}-W#{week}-#{day}"
+    def date_to_string(year, week, day) do
+      "#{year}-W#{week}-#{day}"
+    end
   end
 
   # A calendar whose day begins at noon, which no date of another calendar
@@ -243,7 +283,9 @@ defmodule Localize.DateTime.RelativeTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def day_rollover_relative_to_midnight_utc, do: {1, 2}
+    def day_rollover_relative_to_midnight_utc do
+      {1, 2}
+    end
   end
 
   describe "to_string/2 with integer offsets" do

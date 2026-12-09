@@ -470,8 +470,9 @@ defmodule Localize do
     end
   end
 
-  def with_locale(_locale, fun),
-    do: {:error, Localize.Utils.Helpers.invalid_value(fun, "a function of arity 0")}
+  def with_locale(_locale, fun) do
+    {:error, Localize.Utils.Helpers.invalid_value(fun, "a function of arity 0")}
+  end
 
   defp resolve_and_cache_default_locale do
     # Pre-seed the cache with `:en` so a recursive lookup during resolution sees a
@@ -596,7 +597,9 @@ defmodule Localize do
 
   """
   @spec to_string(term()) :: {:ok, String.t()} | {:error, Exception.t()}
-  def to_string(value), do: Localize.Chars.to_string(value)
+  def to_string(value) do
+    Localize.Chars.to_string(value)
+  end
 
   @doc """
   Formats `value` as a localized string with the given options.
@@ -649,7 +652,9 @@ defmodule Localize do
 
   """
   @spec to_string(term(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
-  def to_string(value, options), do: Localize.Chars.to_string(value, options)
+  def to_string(value, options) do
+    Localize.Chars.to_string(value, options)
+  end
 
   @doc """
   Same as `to_string/1` but returns the formatted string directly
@@ -672,7 +677,9 @@ defmodule Localize do
 
   """
   @spec to_string!(term()) :: String.t()
-  def to_string!(value), do: unwrap_chars!(Localize.Chars.to_string(value))
+  def to_string!(value) do
+    unwrap_chars!(Localize.Chars.to_string(value))
+  end
 
   @doc """
   Same as `to_string/2` but returns the formatted string directly
@@ -704,10 +711,17 @@ defmodule Localize do
 
   """
   @spec to_string!(term(), Keyword.t()) :: String.t()
-  def to_string!(value, options), do: unwrap_chars!(Localize.Chars.to_string(value, options))
+  def to_string!(value, options) do
+    unwrap_chars!(Localize.Chars.to_string(value, options))
+  end
 
-  defp unwrap_chars!({:ok, string}), do: string
-  defp unwrap_chars!({:error, exception}), do: raise(exception)
+  defp unwrap_chars!({:ok, string}) do
+    string
+  end
+
+  defp unwrap_chars!({:error, exception}) do
+    raise(exception)
+  end
 
   @doc """
   Wraps a string in locale-specific quotation marks.
@@ -763,16 +777,20 @@ defmodule Localize do
     end
   end
 
-  def quote(_string, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def quote(_string, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def quote(string, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(string, "a string")}
+  def quote(string, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(string, "a string")}
+  end
 
   # An unknown format previously fell through to empty delimiters and
   # returned the input unchanged with `{:ok, _}` \u2014 a typo in the option
   # produced wrong output with no signal.
-  defp validate_quote_format(format) when format in [:default, :variant], do: {:ok, format}
+  defp validate_quote_format(format) when format in [:default, :variant] do
+    {:ok, format}
+  end
 
   defp validate_quote_format(format) do
     {:error,
@@ -844,12 +862,13 @@ defmodule Localize do
     ellipsis_in_locale(strings, options)
   end
 
-  def ellipsis(_string, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def ellipsis(_string, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def ellipsis(string, _options),
-    do:
-      {:error, Localize.Utils.Helpers.invalid_value(string, "a string or a list of two strings")}
+  def ellipsis(string, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(string, "a string or a list of two strings")}
+  end
 
   defp ellipsis_in_locale(string, options) do
     locale = Keyword.get(options, :locale, get_locale())
@@ -862,35 +881,49 @@ defmodule Localize do
     end
   end
 
-  defp default_ellipsis_location(list) when is_list(list), do: :between
-  defp default_ellipsis_location(_string), do: :after
+  defp default_ellipsis_location(list) when is_list(list) do
+    :between
+  end
 
-  defp apply_ellipsis(strings, chars, :between, :word) when is_list(strings),
-    do: {:ok, substitute_ellipsis(strings, chars.word_medial)}
+  defp default_ellipsis_location(_string) do
+    :after
+  end
 
-  defp apply_ellipsis(strings, chars, :between, :sentence) when is_list(strings),
-    do: {:ok, substitute_ellipsis(strings, chars.medial)}
+  defp apply_ellipsis(strings, chars, :between, :word) when is_list(strings) do
+    {:ok, substitute_ellipsis(strings, chars.word_medial)}
+  end
 
-  defp apply_ellipsis(string, chars, :after, :word) when is_binary(string),
-    do: {:ok, substitute_ellipsis(string, chars.word_final)}
+  defp apply_ellipsis(strings, chars, :between, :sentence) when is_list(strings) do
+    {:ok, substitute_ellipsis(strings, chars.medial)}
+  end
 
-  defp apply_ellipsis(string, chars, :after, :sentence) when is_binary(string),
-    do: {:ok, substitute_ellipsis(string, chars.final)}
+  defp apply_ellipsis(string, chars, :after, :word) when is_binary(string) do
+    {:ok, substitute_ellipsis(string, chars.word_final)}
+  end
 
-  defp apply_ellipsis(string, chars, :before, :word) when is_binary(string),
-    do: {:ok, substitute_ellipsis(string, chars.word_initial)}
+  defp apply_ellipsis(string, chars, :after, :sentence) when is_binary(string) do
+    {:ok, substitute_ellipsis(string, chars.final)}
+  end
 
-  defp apply_ellipsis(string, chars, :before, :sentence) when is_binary(string),
-    do: {:ok, substitute_ellipsis(string, chars.initial)}
+  defp apply_ellipsis(string, chars, :before, :word) when is_binary(string) do
+    {:ok, substitute_ellipsis(string, chars.word_initial)}
+  end
 
-  defp apply_ellipsis(_string, _chars, _location, format) when format not in [:sentence, :word],
-    do: {:error, ellipsis_option_error(format, :ellipsis_format, [:sentence, :word])}
+  defp apply_ellipsis(string, chars, :before, :sentence) when is_binary(string) do
+    {:ok, substitute_ellipsis(string, chars.initial)}
+  end
 
-  defp apply_ellipsis(strings, _chars, location, _format) when is_list(strings),
-    do: {:error, ellipsis_option_error(location, :ellipsis_location, [:between])}
+  defp apply_ellipsis(_string, _chars, _location, format) when format not in [:sentence, :word] do
+    {:error, ellipsis_option_error(format, :ellipsis_format, [:sentence, :word])}
+  end
 
-  defp apply_ellipsis(_string, _chars, location, _format),
-    do: {:error, ellipsis_option_error(location, :ellipsis_location, [:after, :before])}
+  defp apply_ellipsis(strings, _chars, location, _format) when is_list(strings) do
+    {:error, ellipsis_option_error(location, :ellipsis_location, [:between])}
+  end
+
+  defp apply_ellipsis(_string, _chars, location, _format) do
+    {:error, ellipsis_option_error(location, :ellipsis_location, [:after, :before])}
+  end
 
   defp substitute_ellipsis(value, pattern) do
     value
@@ -1070,8 +1103,9 @@ defmodule Localize do
     end
   end
 
-  def put_supported_locales(locales),
-    do: {:error, Localize.Utils.Helpers.invalid_value(locales, "a list of locale ids")}
+  def put_supported_locales(locales) do
+    {:error, Localize.Utils.Helpers.invalid_value(locales, "a list of locale ids")}
+  end
 
   # Each entry's CLDR locale, as a tag names it: `:en_GB` is `:"en-GB"`.
   # An entry that names no CLDR locale is an error, and nothing is stored.
@@ -1413,7 +1447,9 @@ defmodule Localize do
     territory |> Kernel.to_string() |> String.upcase()
   end
 
-  defp alias_key(_territory), do: nil
+  defp alias_key(_territory) do
+    nil
+  end
 
   # A territory that was split has several replacements listed in CLDR's own
   # order — "AN" became CW, SX and BQ — and the first is the conventional
@@ -1649,8 +1685,9 @@ defmodule Localize do
     end
   end
 
-  def validate_number_system(number_system),
-    do: {:error, Localize.UnknownNumberSystemError.exception(number_system: number_system)}
+  def validate_number_system(number_system) do
+    {:error, Localize.UnknownNumberSystemError.exception(number_system: number_system)}
+  end
 
   @doc """
   Validates a territory subdivision code.
@@ -1869,7 +1906,9 @@ defmodule Localize do
     end
   end
 
-  defp matches_response?(_response, _options, _reader), do: false
+  defp matches_response?(_response, _options, _reader) do
+    false
+  end
 
   @doc """
   Returns the list of canonical measurement system atoms.
@@ -1965,8 +2004,9 @@ defmodule Localize do
     end
   end
 
-  def validate_measurement_system(system),
-    do: {:error, Localize.UnknownMeasurementSystemError.exception(measurement_system: system)}
+  def validate_measurement_system(system) do
+    {:error, Localize.UnknownMeasurementSystemError.exception(measurement_system: system)}
+  end
 
   @doc """
   Validates a locale identifier or language tag.

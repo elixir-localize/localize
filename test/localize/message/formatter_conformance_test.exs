@@ -225,5 +225,7 @@ defmodule Localize.Message.FormatterConformanceTest do
     Decimal.new(string)
   end
 
-  defp convert_value(value), do: value
+  defp convert_value(value) do
+    value
+  end
 end

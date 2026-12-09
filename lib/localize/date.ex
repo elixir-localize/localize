@@ -131,7 +131,9 @@ defmodule Localize.Date do
     Localize.Calendar.convert_to_locale_calendar(date, locale)
   end
 
-  defp convert_to_locale_calendar(date, _options), do: {:ok, date}
+  defp convert_to_locale_calendar(date, _options) do
+    {:ok, date}
+  end
 
   # Resolves the format pattern, locale, and formatter options for a
   # date — the shared front half of `to_string/2` and `to_parts/2`.
@@ -170,8 +172,9 @@ defmodule Localize.Date do
     end
   end
 
-  defp formatting_plan(_date, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp formatting_plan(_date, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp formatting_plan(_date, _options) do
     {:error, Localize.DateTimeInvalidInputError.exception(type: :date)}
@@ -352,8 +355,9 @@ defmodule Localize.Date do
   # A semantic skeleton's pattern variations, its column alignment among
   # them, apply to whichever pattern it resolved to: a standard format's as
   # much as a matched skeleton's.
-  defp pattern_variations(pattern, format),
-    do: Localize.DateTime.SemanticSkeleton.apply_pattern_variations(pattern, format)
+  defp pattern_variations(pattern, format) do
+    Localize.DateTime.SemanticSkeleton.apply_pattern_variations(pattern, format)
+  end
 
   # A semantic skeleton whose date fields resolve to one of the locale's
   # standard date formats is that format from here on, number systems and
@@ -369,7 +373,9 @@ defmodule Localize.Date do
     end
   end
 
-  defp effective_format(_date, format, _locale_id), do: format
+  defp effective_format(_date, format, _locale_id) do
+    format
+  end
 
   defp find_format(_date, format, _locale_id, _options) when is_binary(format) do
     {:ok, format}
@@ -474,7 +480,9 @@ defmodule Localize.Date do
     end
   end
 
-  defp number_system_overrides_for(_date, _format, _locale_id), do: %{}
+  defp number_system_overrides_for(_date, _format, _locale_id) do
+    %{}
+  end
 
   # Combine the calendar-derived overrides with any overrides the
   # caller supplied in options. User-supplied entries win over the
@@ -491,19 +499,28 @@ defmodule Localize.Date do
 
   # The CLDR calendar whose data formats a value: its calendar's answer for
   # the value's date.
-  defp cldr_calendar_for(value) when is_map(value),
-    do: Localize.Calendar.date_calendar_type(value)
+  defp cldr_calendar_for(value) when is_map(value) do
+    Localize.Calendar.date_calendar_type(value)
+  end
 
-  defp cldr_calendar_for(_value), do: :gregorian
+  defp cldr_calendar_for(_value) do
+    :gregorian
+  end
 
   # The locale a caller's options name, which is the canonical tag form where
   # they carry one, and the resolved id otherwise. The options reach here as a
   # keyword list or a map depending on the caller.
-  defp locale_from_options(options, fallback) when is_list(options),
-    do: Keyword.get(options, :locale, fallback)
+  defp locale_from_options(options, fallback) when is_list(options) do
+    Keyword.get(options, :locale, fallback)
+  end
 
-  defp locale_from_options(%{} = options, fallback), do: Map.get(options, :locale, fallback)
-  defp locale_from_options(_options, fallback), do: fallback
+  defp locale_from_options(%{} = options, fallback) do
+    Map.get(options, :locale, fallback)
+  end
+
+  defp locale_from_options(_options, fallback) do
+    fallback
+  end
 
   defp resolve_skeleton(request) when is_list(request) do
     skeleton = Keyword.fetch!(request, :skeleton)
@@ -671,9 +688,17 @@ defmodule Localize.Date do
     |> String.to_atom()
   end
 
-  defp month_symbol(:short), do: "M"
-  defp month_symbol(:medium), do: "MMM"
-  defp month_symbol(_long_or_full), do: "MMMM"
+  defp month_symbol(:short) do
+    "M"
+  end
+
+  defp month_symbol(:medium) do
+    "MMM"
+  end
+
+  defp month_symbol(_long_or_full) do
+    "MMMM"
+  end
 
   # ── Locale resolution ──────────────────────────────────────
 

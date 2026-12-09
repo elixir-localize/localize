@@ -268,7 +268,9 @@ defmodule Localize.Unit.Inflection do
   # require every word to be dictionary-known, because a token
   # chain with a known head and an unknown modifier would inflect
   # only partially and break agreement.
-  defp confidence_gate(:always, _text, _locale), do: :ok
+  defp confidence_gate(:always, _text, _locale) do
+    :ok
+  end
 
   defp confidence_gate(:safe, text, locale) do
     if single_word?(text) or Localize.Inflection.known?(text, locale) do
@@ -278,7 +280,9 @@ defmodule Localize.Unit.Inflection do
     end
   end
 
-  defp single_word?(text), do: not String.contains?(text, [" ", "\u00A0"])
+  defp single_word?(text) do
+    not String.contains?(text, [" ", "\u00A0"])
+  end
 
   defp inflect_text(text, locale, grammatical_case, plural, mode) do
     guess? = mode == :always

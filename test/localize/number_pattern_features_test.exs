@@ -77,6 +77,11 @@ defmodule Localize.NumberPatternFeaturesTest do
     end
   end
 
-  defp joined({:ok, parts}), do: {:ok, Enum.map_join(parts, & &1.value)}
-  defp joined(other), do: other
+  defp joined({:ok, parts}) do
+    {:ok, Enum.map_join(parts, & &1.value)}
+  end
+
+  defp joined(other) do
+    other
+  end
 end

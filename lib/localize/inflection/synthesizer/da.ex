@@ -83,7 +83,9 @@ defmodule Localize.Inflection.Synthesizer.Da do
     article_lookup(forms, display_value, true)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp article_lookup({sg_common, sg_neuter, plural}, display_value, include?) do
     display_string = display_value.display_string
@@ -106,8 +108,13 @@ defmodule Localize.Inflection.Synthesizer.Da do
     end
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   @impl true
   def display_value(display_data, constraints, _guess?) do
@@ -421,6 +428,11 @@ defmodule Localize.Inflection.Synthesizer.Da do
     )
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

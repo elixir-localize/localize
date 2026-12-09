@@ -61,23 +61,36 @@ defmodule Localize.Credo.ErrorTuple do
     ctx.issues
   end
 
-  defp issues({:error, _reason}, ctx), do: ctx.issues
+  defp issues({:error, _reason}, ctx) do
+    ctx.issues
+  end
 
   # The patterns and heads are dropped, so the walk sees only what is
   # built.
-  defp walk({:->, meta, [_patterns, body]}, ctx), do: {{:->, meta, [[], body]}, ctx}
-  defp walk({:=, meta, [_pattern, value]}, ctx), do: {{:=, meta, [nil, value]}, ctx}
-  defp walk({:<-, meta, [_pattern, value]}, ctx), do: {{:<-, meta, [nil, value]}, ctx}
+  defp walk({:->, meta, [_patterns, body]}, ctx) do
+    {{:->, meta, [[], body]}, ctx}
+  end
 
-  defp walk({head, meta, [_head, body]}, ctx) when head in @public,
-    do: {{head, meta, [nil, body]}, ctx}
+  defp walk({:=, meta, [_pattern, value]}, ctx) do
+    {{:=, meta, [nil, value]}, ctx}
+  end
 
-  defp walk({head, meta, [_head, _body]}, ctx) when head in @private,
-    do: {{head, meta, [nil, nil]}, ctx}
+  defp walk({:<-, meta, [_pattern, value]}, ctx) do
+    {{:<-, meta, [nil, value]}, ctx}
+  end
+
+  defp walk({head, meta, [_head, body]}, ctx) when head in @public do
+    {{head, meta, [nil, body]}, ctx}
+  end
+
+  defp walk({head, meta, [_head, _body]}, ctx) when head in @private do
+    {{head, meta, [nil, nil]}, ctx}
+  end
 
   defp walk({:@, meta, [{declaration, _meta, _args}]}, ctx)
-       when declaration in @declarations,
-       do: {{:@, meta, [nil]}, ctx}
+       when declaration in @declarations do
+    {{:@, meta, [nil]}, ctx}
+  end
 
   defp walk(
          {:__block__, meta, [{{:__block__, _, [:error]}, {:__block__, _, [reason]}}]} = ast,
@@ -87,7 +100,9 @@ defmodule Localize.Credo.ErrorTuple do
     {ast, put_issue(ctx, issue_for(ctx, meta, reason))}
   end
 
-  defp walk(ast, ctx), do: {ast, ctx}
+  defp walk(ast, ctx) do
+    {ast, ctx}
+  end
 
   defp issue_for(ctx, meta, reason) do
     format_issue(

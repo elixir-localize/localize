@@ -191,8 +191,9 @@ defmodule Localize.Interval do
     format_closed_interval(from, to, options, :string)
   end
 
-  def to_string(_from, _to, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_string(_from, _to, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Formats a date, time, or datetime interval into typed parts, mirroring ECMA-402's `formatRangeToParts`.
@@ -243,8 +244,9 @@ defmodule Localize.Interval do
     format_closed_interval(from, to, options, :parts)
   end
 
-  def to_parts(_from, _to, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_parts(_from, _to, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   @doc """
   Same as `to_parts/3` but raises on error.
@@ -351,7 +353,9 @@ defmodule Localize.Interval do
     Localize.Calendar.convert_to_locale_calendar(value, locale)
   end
 
-  defp convert_to_locale_calendar(value, _options), do: {:ok, value}
+  defp convert_to_locale_calendar(value, _options) do
+    {:ok, value}
+  end
 
   defp format_endpoints(from, to, options, output) do
     cond do
@@ -385,41 +389,94 @@ defmodule Localize.Interval do
   # Date/Time/NaiveDateTime/DateTime are handled explicitly; generic maps
   # fall back to key-presence.
 
-  defp datetime_value?(%DateTime{}), do: true
-  defp datetime_value?(%NaiveDateTime{}), do: true
-  defp datetime_value?(%Date{}), do: false
-  defp datetime_value?(%Time{}), do: false
-  defp datetime_value?(%{hour: _} = map), do: date_fields(map) != []
-  defp datetime_value?(_), do: false
+  defp datetime_value?(%DateTime{}) do
+    true
+  end
 
-  defp date_value?(%Date{}), do: true
-  defp date_value?(%{} = map), do: date_fields(map) != [] and not Map.has_key?(map, :hour)
-  defp date_value?(_), do: false
+  defp datetime_value?(%NaiveDateTime{}) do
+    true
+  end
 
-  defp time_value?(%Time{}), do: true
-  defp time_value?(%DateTime{}), do: false
-  defp time_value?(%NaiveDateTime{}), do: false
-  defp time_value?(%Date{}), do: false
-  defp time_value?(%{hour: _} = map), do: date_fields(map) == []
-  defp time_value?(_), do: false
+  defp datetime_value?(%Date{}) do
+    false
+  end
+
+  defp datetime_value?(%Time{}) do
+    false
+  end
+
+  defp datetime_value?(%{hour: _} = map) do
+    date_fields(map) != []
+  end
+
+  defp datetime_value?(_) do
+    false
+  end
+
+  defp date_value?(%Date{}) do
+    true
+  end
+
+  defp date_value?(%{} = map) do
+    date_fields(map) != [] and not Map.has_key?(map, :hour)
+  end
+
+  defp date_value?(_) do
+    false
+  end
+
+  defp time_value?(%Time{}) do
+    true
+  end
+
+  defp time_value?(%DateTime{}) do
+    false
+  end
+
+  defp time_value?(%NaiveDateTime{}) do
+    false
+  end
+
+  defp time_value?(%Date{}) do
+    false
+  end
+
+  defp time_value?(%{hour: _} = map) do
+    date_fields(map) == []
+  end
+
+  defp time_value?(_) do
+    false
+  end
 
   # The date fields a value holds, largest first.
-  defp date_fields(value), do: Enum.filter(@date_fields, &Map.has_key?(value, &1))
+  defp date_fields(value) do
+    Enum.filter(@date_fields, &Map.has_key?(value, &1))
+  end
 
   # A value's calendar module; a map without one is taken as `Calendar.ISO`,
   # as the formatters take it.
-  defp calendar_of(value) when is_map(value), do: Map.get(value, :calendar, Calendar.ISO)
-  defp calendar_of(_value), do: Calendar.ISO
+  defp calendar_of(value) when is_map(value) do
+    Map.get(value, :calendar, Calendar.ISO)
+  end
+
+  defp calendar_of(_value) do
+    Calendar.ISO
+  end
 
   # The CLDR calendar whose data formats a value: its calendar's answer for
   # the value's date.
-  defp cldr_calendar_for(value) when is_map(value),
-    do: Localize.Calendar.date_calendar_type(value)
+  defp cldr_calendar_for(value) when is_map(value) do
+    Localize.Calendar.date_calendar_type(value)
+  end
 
-  defp cldr_calendar_for(_value), do: :gregorian
+  defp cldr_calendar_for(_value) do
+    :gregorian
+  end
 
-  defp interval_formats(locale_id, value),
-    do: Localize.DateTime.Format.interval_formats(locale_id, cldr_calendar_for(value))
+  defp interval_formats(locale_id, value) do
+    Localize.DateTime.Format.interval_formats(locale_id, cldr_calendar_for(value))
+  end
 
   # ── Date-only interval (the original path) ──────────────────
 
@@ -477,8 +534,9 @@ defmodule Localize.Interval do
     resolve_standard_format(format, language_tag, {from, to}, options)
   end
 
-  defp resolve_date_fields(fields, format, locale_id, {from, _to}, _options),
-    do: resolve_fields(fields, format, locale_id, cldr_calendar_for(from))
+  defp resolve_date_fields(fields, format, locale_id, {from, _to}, _options) do
+    resolve_fields(fields, format, locale_id, cldr_calendar_for(from))
+  end
 
   # A whole date takes the locale's standard date format. A date without one
   # of its fields takes the format of the fields it holds, as
@@ -555,13 +613,17 @@ defmodule Localize.Interval do
     named_month(Regex.run(~r/[ML]{3,}/, Atom.to_string(skeleton)), fields, pattern)
   end
 
-  defp with_named_month(fields, _pattern, _no_skeleton), do: fields
+  defp with_named_month(fields, _pattern, _no_skeleton) do
+    fields
+  end
 
   defp named_month([named], fields, pattern) do
     numbered_month(Regex.run(~r/[ML]+/, fields), named, fields, pattern)
   end
 
-  defp named_month(_no_named_month, fields, _pattern), do: fields
+  defp named_month(_no_named_month, fields, _pattern) do
+    fields
+  end
 
   # A numbered month becomes the skeleton's named one only where the pattern's
   # literal text holds a word, which a bare "16/6" has none of.
@@ -573,7 +635,9 @@ defmodule Localize.Interval do
     end
   end
 
-  defp numbered_month(_no_numbered_month, _named, fields, _pattern), do: fields
+  defp numbered_month(_no_numbered_month, _named, fields, _pattern) do
+    fields
+  end
 
   # Whether a pattern's literal text holds a word: a letter in quotes, or a
   # letter outside them that is no field, as "年" and "月" are.
@@ -589,17 +653,23 @@ defmodule Localize.Interval do
 
   # The fields of a pattern the locale data holds, as the atom a skeleton
   # is: it adds at most one atom per pattern.
-  defp skeleton_atom(fields), do: String.to_atom(fields)
+  defp skeleton_atom(fields) do
+    String.to_atom(fields)
+  end
 
   # The format of a date formatted whole — alone, when the values differ in
   # no unit the interval shows, or in full around the fallback pattern. For
   # whole dates it is the requested standard format, so a date reads exactly
   # as `Localize.Date.to_string/2` renders it, as ECMA-402's `formatRange`
   # renders it; for other fields it is their skeleton.
-  defp whole_date_format(:date, format, _skeleton) when format in [:short, :medium, :long, :full],
-    do: format
+  defp whole_date_format(:date, format, _skeleton)
+       when format in [:short, :medium, :long, :full] do
+    format
+  end
 
-  defp whole_date_format(_fields, _format, skeleton), do: skeleton
+  defp whole_date_format(_fields, _format, skeleton) do
+    skeleton
+  end
 
   defp format_date_interval_styled(from, to, skeletons, whole_format, locale, options, output) do
     {format_key, requested_skeleton} = skeletons
@@ -665,10 +735,17 @@ defmodule Localize.Interval do
     end
   end
 
-  defp with_format_numbering(options_map, _format, _dates, _lookup), do: options_map
+  defp with_format_numbering(options_map, _format, _dates, _lookup) do
+    options_map
+  end
 
-  defp over_format(given, numbers) when is_map(given), do: Map.merge(numbers, given)
-  defp over_format(given, _numbers), do: given
+  defp over_format(given, numbers) when is_map(given) do
+    Map.merge(numbers, given)
+  end
+
+  defp over_format(given, _numbers) do
+    given
+  end
 
   # TR35 §Interval Formats, steps 4 to 8. Two dates that differ in no field
   # the skeleton writes are written as one: "If there is no difference among
@@ -1003,11 +1080,13 @@ defmodule Localize.Interval do
     end
   end
 
-  defp both_whole(:none, {from, to}, {_datetime_options, time_options}),
-    do: {{Localize.Time, from, time_options}, {Localize.Time, to, time_options}}
+  defp both_whole(:none, {from, to}, {_datetime_options, time_options}) do
+    {{Localize.Time, from, time_options}, {Localize.Time, to, time_options}}
+  end
 
-  defp both_whole(_date_format, {from, to}, {datetime_options, _time_options}),
-    do: {{Localize.DateTime, from, datetime_options}, {Localize.DateTime, to, datetime_options}}
+  defp both_whole(_date_format, {from, to}, {datetime_options, _time_options}) do
+    {{Localize.DateTime, from, datetime_options}, {Localize.DateTime, to, datetime_options}}
+  end
 
   # The formats of a datetime interval's date and time halves: `:date_format`
   # and `:time_format` where given, else `:format` for both. A skeleton is
@@ -1030,21 +1109,26 @@ defmodule Localize.Interval do
   # `:date_format` and `:time_format` take the place of the halves of
   # `:format`; with either given, a skeleton of date fields alone is the
   # other half's format too.
-  defp with_given_halves({:date_only, _skeleton} = date_only, {nil, nil}, _format), do: date_only
+  defp with_given_halves({:date_only, _skeleton} = date_only, {nil, nil}, _format) do
+    date_only
+  end
 
-  defp with_given_halves({:date_only, _skeleton}, {date_format, time_format}, format),
-    do: {date_format || format, time_format || format, nil}
+  defp with_given_halves({:date_only, _skeleton}, {date_format, time_format}, format) do
+    {date_format || format, time_format || format, nil}
+  end
 
   defp with_given_halves(
          {date_half, _time_half, _time_pattern},
          {date_format, time_format},
          _format
        )
-       when not is_nil(time_format),
-       do: {date_format || date_half, time_format, nil}
+       when not is_nil(time_format) do
+    {date_format || date_half, time_format, nil}
+  end
 
-  defp with_given_halves({date_half, time_half, time_pattern}, {date_format, nil}, _format),
-    do: {date_format || date_half, time_half, time_pattern}
+  defp with_given_halves({date_half, time_half, time_pattern}, {date_format, nil}, _format) do
+    {date_format || date_half, time_half, time_pattern}
+  end
 
   # `skeleton` is the skeleton the fields of `format` are written with
   # (`datetime_fields/2`).
@@ -1163,19 +1247,23 @@ defmodule Localize.Interval do
   end
 
   defp format_skeleton(:time, format, {from, lookup}, options)
-       when format in [:short, :medium, :long, :full],
-       do: standard_time_skeleton(from, format, lookup, options)
+       when format in [:short, :medium, :long, :full] do
+    standard_time_skeleton(from, format, lookup, options)
+  end
 
   defp format_skeleton(_type, format, _value, _options)
-       when is_atom(format) or is_binary(format),
-       do: {:ok, format}
+       when is_atom(format) or is_binary(format) do
+    {:ok, format}
+  end
 
   defp format_skeleton(_type, {:skeleton, text} = format, _value, _options)
        when is_binary(text) do
     {:ok, format}
   end
 
-  defp format_skeleton(_type, _format, _value, _options), do: {:ok, nil}
+  defp format_skeleton(_type, _format, _value, _options) do
+    {:ok, nil}
+  end
 
   # The skeleton of the pattern a standard time format writes `time` with,
   # as `Localize.Time.to_string/2` resolves it: with a `-u-hc-` hour cycle
@@ -1214,8 +1302,9 @@ defmodule Localize.Interval do
     end
   end
 
-  defp pattern_skeleton_atom(pattern),
-    do: pattern |> Localize.DateTime.Format.Match.pattern_skeleton() |> skeleton_atom()
+  defp pattern_skeleton_atom(pattern) do
+    pattern |> Localize.DateTime.Format.Match.pattern_skeleton() |> skeleton_atom()
+  end
 
   # The interval CLDR ships for the time fields of a datetime format, split in
   # two. A 12-hour hour implies its day period, so `a` is dropped before
@@ -1234,8 +1323,9 @@ defmodule Localize.Interval do
     |> split_time_range(formats, difference, lookup, options)
   end
 
-  defp time_range_split(_formats, _skeleton, _difference, _locale, _locale_id, _options),
-    do: :none
+  defp time_range_split(_formats, _skeleton, _difference, _locale, _locale_id, _options) do
+    :none
+  end
 
   defp split_time_range(time_skeleton, formats, difference, lookup, options) do
     {locale_id, calendar} = lookup
@@ -1289,7 +1379,9 @@ defmodule Localize.Interval do
     end
   end
 
-  defp date_half(:string, from, options), do: Localize.Date.to_string(from, options)
+  defp date_half(:string, from, options) do
+    Localize.Date.to_string(from, options)
+  end
 
   defp date_half(:parts, from, options) do
     with {:ok, parts} <- Localize.Date.to_parts(from, options) do
@@ -1297,11 +1389,21 @@ defmodule Localize.Interval do
     end
   end
 
-  defp literal_piece(:string, text), do: text
-  defp literal_piece(:parts, text), do: [%{type: :literal, value: text, source: :shared}]
+  defp literal_piece(:string, text) do
+    text
+  end
 
-  defp join_pieces(:string, pieces), do: IO.iodata_to_binary(pieces)
-  defp join_pieces(:parts, pieces), do: Enum.concat(pieces)
+  defp literal_piece(:parts, text) do
+    [%{type: :literal, value: text, source: :shared}]
+  end
+
+  defp join_pieces(:string, pieces) do
+    IO.iodata_to_binary(pieces)
+  end
+
+  defp join_pieces(:parts, pieces) do
+    Enum.concat(pieces)
+  end
 
   # Derive the datetime-format options from the interval options,
   # applying `:date_format` and `:time_format` overrides if present. The
@@ -1356,7 +1458,9 @@ defmodule Localize.Interval do
     from_hour < 12 != to_hour < 12
   end
 
-  defp differs?(_from, _to, :am_pm), do: false
+  defp differs?(_from, _to, :am_pm) do
+    false
+  end
 
   # Values whose era cannot be settled, such as times and a Japanese year
   # holding two eras, are compared by their other units.
@@ -1367,10 +1471,13 @@ defmodule Localize.Interval do
     end
   end
 
-  defp differs?(from, to, :year),
-    do: Map.get(from, :year) != Map.get(to, :year) or written_years_differ?(from, to)
+  defp differs?(from, to, :year) do
+    Map.get(from, :year) != Map.get(to, :year) or written_years_differ?(from, to)
+  end
 
-  defp differs?(from, to, unit), do: Map.get(from, unit) != Map.get(to, unit)
+  defp differs?(from, to, unit) do
+    Map.get(from, unit) != Map.get(to, unit)
+  end
 
   # Whether two dates differ as `format` writes them. TR35's step 4 formats
   # one date where "there is no difference among any of the fields in the
@@ -1381,11 +1488,14 @@ defmodule Localize.Interval do
   # differ in: the same month and day of two years is one date to a format
   # of a month and a day. A standard format writes every unit of a date,
   # and a format whose fields cannot be compared is judged by its units.
-  defp date_difference_visible?(_format, nil, _dates, _locale_id, _options), do: false
+  defp date_difference_visible?(_format, nil, _dates, _locale_id, _options) do
+    false
+  end
 
   defp date_difference_visible?(format, difference, _dates, _locale_id, _options)
-       when is_nil(format) or format in [:short, :medium, :long, :full],
-       do: difference_visible?(format, difference)
+       when is_nil(format) or format in [:short, :medium, :long, :full] do
+    difference_visible?(format, difference)
+  end
 
   defp date_difference_visible?(format, difference, {from, to}, locale_id, options) do
     case written_difference(format, {from, to}, locale_id, options) do
@@ -1454,9 +1564,17 @@ defmodule Localize.Interval do
       (zone_written?(format) and zones_differ?(from, to))
   end
 
-  defp zone_written?({:skeleton, half}), do: zone_written?(half)
-  defp zone_written?(format) when format in [nil, :short, :medium, :long, :full], do: true
-  defp zone_written?(format), do: Enum.any?(format_letters(format), &(&1 in @zone_symbols))
+  defp zone_written?({:skeleton, half}) do
+    zone_written?(half)
+  end
+
+  defp zone_written?(format) when format in [nil, :short, :medium, :long, :full] do
+    true
+  end
+
+  defp zone_written?(format) do
+    Enum.any?(format_letters(format), &(&1 in @zone_symbols))
+  end
 
   defp zones_differ?(from, to) do
     Map.get(from, :time_zone) != Map.get(to, :time_zone) or
@@ -1466,10 +1584,13 @@ defmodule Localize.Interval do
 
   # A difference shows only when the format displays its unit or a smaller
   # one; otherwise the two values are indistinguishable (TR35 step 4).
-  defp difference_visible?(format, difference),
-    do: units_show?(displayed_units(format), difference)
+  defp difference_visible?(format, difference) do
+    units_show?(displayed_units(format), difference)
+  end
 
-  defp units_show?(_units, nil), do: false
+  defp units_show?(_units, nil) do
+    false
+  end
 
   defp units_show?(units, difference) do
     difference_rank = unit_rank(difference)
@@ -1477,12 +1598,17 @@ defmodule Localize.Interval do
   end
 
   # A format without a date half displays none of the date's units.
-  defp displayed_units(:none), do: []
+  defp displayed_units(:none) do
+    []
+  end
 
-  defp displayed_units({:skeleton, half}), do: displayed_units(half)
+  defp displayed_units({:skeleton, half}) do
+    displayed_units(half)
+  end
 
-  defp displayed_units(format) when is_nil(format) or format in [:short, :medium, :long, :full],
-    do: @unit_order
+  defp displayed_units(format) when is_nil(format) or format in [:short, :medium, :long, :full] do
+    @unit_order
+  end
 
   defp displayed_units(format) do
     letters = format_letters(format)
@@ -1497,7 +1623,9 @@ defmodule Localize.Interval do
     |> String.graphemes()
   end
 
-  defp unit_rank(unit), do: Enum.find_index(@unit_order, &(&1 == unit))
+  defp unit_rank(unit) do
+    Enum.find_index(@unit_order, &(&1 == unit))
+  end
 
   # The greatestDifference id CLDR keys each difference by. Hour entries use
   # the skeleton's own hour symbol. An AM/PM difference takes the `a` entry,
@@ -1506,13 +1634,33 @@ defmodule Localize.Interval do
   # entry for one, so of "the fields in the pattern" the hour is the
   # greatest two times across noon differ in (user, 2026-10-06,
   # `plans/tr35-audit.md`).
-  defp difference_key(:era, _skeleton, _item), do: :G
-  defp difference_key(:year, _skeleton, _item), do: :y
-  defp difference_key(:month, _skeleton, _item), do: :M
-  defp difference_key(:day, _skeleton, _item), do: :d
-  defp difference_key(:minute, _skeleton, _item), do: :m
-  defp difference_key(:second, _skeleton, _item), do: :s
-  defp difference_key(:hour, skeleton, _item), do: hour_key(skeleton)
+  defp difference_key(:era, _skeleton, _item) do
+    :G
+  end
+
+  defp difference_key(:year, _skeleton, _item) do
+    :y
+  end
+
+  defp difference_key(:month, _skeleton, _item) do
+    :M
+  end
+
+  defp difference_key(:day, _skeleton, _item) do
+    :d
+  end
+
+  defp difference_key(:minute, _skeleton, _item) do
+    :m
+  end
+
+  defp difference_key(:second, _skeleton, _item) do
+    :s
+  end
+
+  defp difference_key(:hour, skeleton, _item) do
+    hour_key(skeleton)
+  end
 
   defp difference_key(:am_pm, skeleton, item) do
     cond do
@@ -1563,9 +1711,17 @@ defmodule Localize.Interval do
     end
   end
 
-  defp item_pattern(%{} = item, key), do: Map.get(item, key)
-  defp item_pattern(pattern, _key) when is_binary(pattern), do: pattern
-  defp item_pattern(_item, _key), do: nil
+  defp item_pattern(%{} = item, key) do
+    Map.get(item, key)
+  end
+
+  defp item_pattern(pattern, _key) when is_binary(pattern) do
+    pattern
+  end
+
+  defp item_pattern(_item, _key) do
+    nil
+  end
 
   # Time-only intervals use skeleton keys that contain time fields.
   # A binary input is a literal CLDR pattern; flagged with the
@@ -1608,14 +1764,21 @@ defmodule Localize.Interval do
     end
   end
 
-  defp resolve_time_style(:medium, _time, _locale, _options),
-    do: {:ok, {:fallback_style, :medium}}
+  defp resolve_time_style(:medium, _time, _locale, _options) do
+    {:ok, {:fallback_style, :medium}}
+  end
 
-  defp resolve_time_style(:long, _time, _locale, _options), do: {:ok, {:fallback_style, :long}}
-  defp resolve_time_style(:full, _time, _locale, _options), do: {:ok, {:fallback_style, :full}}
+  defp resolve_time_style(:long, _time, _locale, _options) do
+    {:ok, {:fallback_style, :long}}
+  end
 
-  defp resolve_time_style(format, _time, _locale, _options) when is_atom(format),
-    do: {:ok, format}
+  defp resolve_time_style(:full, _time, _locale, _options) do
+    {:ok, {:fallback_style, :full}}
+  end
+
+  defp resolve_time_style(format, _time, _locale, _options) when is_atom(format) do
+    {:ok, format}
+  end
 
   # A skeleton given as text is taken as a skeleton atom is, carried as
   # `{:skeleton, text}`.
@@ -1802,7 +1965,9 @@ defmodule Localize.Interval do
 
   # The equal-endpoints fallback: a single formatted value, tagged
   # `:shared` throughout in parts mode.
-  defp format_single(:string, module, value, options), do: module.to_string(value, options)
+  defp format_single(:string, module, value, options) do
+    module.to_string(value, options)
+  end
 
   defp format_single(:parts, module, value, options) do
     with {:ok, parts} <- module.to_parts(value, options) do
@@ -1829,14 +1994,21 @@ defmodule Localize.Interval do
   # (a year, a month or a day, and no hour) go to Date; everything else
   # (including NaiveDateTime, DateTime, and generic maps with both date and
   # time fields) goes to DateTime.
-  defp format_single_value(%Time{} = value, options), do: Localize.Time.to_string(value, options)
-  defp format_single_value(%Date{} = value, options), do: Localize.Date.to_string(value, options)
+  defp format_single_value(%Time{} = value, options) do
+    Localize.Time.to_string(value, options)
+  end
 
-  defp format_single_value(%DateTime{} = value, options),
-    do: Localize.DateTime.to_string(value, Keyword.put_new(options, :style, @interval_style))
+  defp format_single_value(%Date{} = value, options) do
+    Localize.Date.to_string(value, options)
+  end
 
-  defp format_single_value(%NaiveDateTime{} = value, options),
-    do: Localize.DateTime.to_string(value, Keyword.put_new(options, :style, @interval_style))
+  defp format_single_value(%DateTime{} = value, options) do
+    Localize.DateTime.to_string(value, Keyword.put_new(options, :style, @interval_style))
+  end
+
+  defp format_single_value(%NaiveDateTime{} = value, options) do
+    Localize.DateTime.to_string(value, Keyword.put_new(options, :style, @interval_style))
+  end
 
   defp format_single_value(value, options) when is_map(value) do
     cond do
@@ -1854,8 +2026,9 @@ defmodule Localize.Interval do
     end
   end
 
-  defp format_single_value(_value, _options),
-    do: {:error, Localize.DateTimeInvalidInputError.exception(type: :datetime)}
+  defp format_single_value(_value, _options) do
+    {:error, Localize.DateTimeInvalidInputError.exception(type: :datetime)}
+  end
 
   @doc """
   Same as `to_string/3` but raises on error.
@@ -1945,11 +2118,13 @@ defmodule Localize.Interval do
     end
   end
 
-  def greatest_difference(from, _to) when not is_map(from),
-    do: {:error, Localize.Utils.Helpers.invalid_value(from, "a date, time or datetime")}
+  def greatest_difference(from, _to) when not is_map(from) do
+    {:error, Localize.Utils.Helpers.invalid_value(from, "a date, time or datetime")}
+  end
 
-  def greatest_difference(_from, to),
-    do: {:error, Localize.Utils.Helpers.invalid_value(to, "a date, time or datetime")}
+  def greatest_difference(_from, to) do
+    {:error, Localize.Utils.Helpers.invalid_value(to, "a date, time or datetime")}
+  end
 
   # Two dates of one year field can be written with two years: a fiscal
   # year begun in July holds August of one Gregorian year and February of
@@ -1963,7 +2138,9 @@ defmodule Localize.Interval do
     end
   end
 
-  defp written_years_differ?(_from, _to), do: false
+  defp written_years_differ?(_from, _to) do
+    false
+  end
 
   @doc """
   Returns the locale-independent skeletons for the `:fields` option of `to_string/3`.
@@ -1997,7 +2174,9 @@ defmodule Localize.Interval do
           month_and_day: %{short: :Md, medium: :MMMd, long: :MMMEd, full: :MMMEd},
           year_and_month: %{short: :yM, medium: :yMMM, long: :yMMMM, full: :yMMMM}
         }
-  def known_fields, do: @field_skeletons
+  def known_fields do
+    @field_skeletons
+  end
 
   # ── Interval pattern resolution ────────────────────────────
 
@@ -2040,8 +2219,9 @@ defmodule Localize.Interval do
   # A pattern names no interval item, so both dates are formatted with it
   # around the fallback pattern, or one when they differ in no field it shows,
   # as a time interval's pattern is.
-  defp resolve_fields(:date, pattern, _locale_id, _calendar) when is_binary(pattern),
-    do: {:ok, {:fallback_style, pattern}}
+  defp resolve_fields(:date, pattern, _locale_id, _calendar) when is_binary(pattern) do
+    {:ok, {:fallback_style, pattern}}
+  end
 
   defp resolve_fields(fields, format, _locale_id, _calendar)
        when is_atom(fields) and is_atom(format) do
@@ -2096,7 +2276,9 @@ defmodule Localize.Interval do
   # `yMMMMd` must still render "June", not "Jun" — subject to the same rule
   # that governs `availableFormats`: where the matched skeleton already
   # states the requested width, the locale's own choice stands.
-  defp adjust_interval_widths(pattern, nil, _format_key), do: {:ok, pattern}
+  defp adjust_interval_widths(pattern, nil, _format_key) do
+    {:ok, pattern}
+  end
 
   defp adjust_interval_widths(pattern, requested_skeleton, format_key) do
     {:ok, skeleton_tokens} =
@@ -2148,7 +2330,9 @@ defmodule Localize.Interval do
     end
   end
 
-  def split_interval(interval), do: invalid_interval_format(interval)
+  def split_interval(interval) do
+    invalid_interval_format(interval)
+  end
 
   defp invalid_interval_format(interval) do
     {:error,
@@ -2248,14 +2432,37 @@ defmodule Localize.Interval do
   end
 
   # Equivalence classes for interval splitting
-  defp already_seen?("Q", acc), do: "Q" in acc || "q" in acc
-  defp already_seen?("q", acc), do: "Q" in acc || "q" in acc
-  defp already_seen?("L", acc), do: "L" in acc || "M" in acc
-  defp already_seen?("M", acc), do: "L" in acc || "M" in acc
-  defp already_seen?("E", acc), do: "E" in acc || "e" in acc || "c" in acc
-  defp already_seen?("e", acc), do: "E" in acc || "e" in acc || "c" in acc
-  defp already_seen?("c", acc), do: "E" in acc || "e" in acc || "c" in acc
-  defp already_seen?(c, acc), do: c in acc
+  defp already_seen?("Q", acc) do
+    "Q" in acc || "q" in acc
+  end
+
+  defp already_seen?("q", acc) do
+    "Q" in acc || "q" in acc
+  end
+
+  defp already_seen?("L", acc) do
+    "L" in acc || "M" in acc
+  end
+
+  defp already_seen?("M", acc) do
+    "L" in acc || "M" in acc
+  end
+
+  defp already_seen?("E", acc) do
+    "E" in acc || "e" in acc || "c" in acc
+  end
+
+  defp already_seen?("e", acc) do
+    "E" in acc || "e" in acc || "c" in acc
+  end
+
+  defp already_seen?("c", acc) do
+    "E" in acc || "e" in acc || "c" in acc
+  end
+
+  defp already_seen?(c, acc) do
+    c in acc
+  end
 
   @doc """
   Parses a localized date interval.
@@ -2372,7 +2579,9 @@ defmodule Localize.Interval do
     end
   end
 
-  def written_patterns(_pattern, _locale, _calendar_module, _options), do: {:ok, {[], []}}
+  def written_patterns(_pattern, _locale, _calendar_module, _options) do
+    {:ok, {[], []}}
+  end
 
   defp interval_item_patterns(format, language_tag, calendar_module, options) do
     calendar = Localize.Calendar.cldr_calendar_type(calendar_module)
@@ -2391,16 +2600,21 @@ defmodule Localize.Interval do
     end
   end
 
-  defp written_item(skeleton, {locale_id, calendar}, _options),
-    do: resolve_fields(:date, skeleton, locale_id, calendar)
+  defp written_item(skeleton, {locale_id, calendar}, _options) do
+    resolve_fields(:date, skeleton, locale_id, calendar)
+  end
 
-  defp item_patterns(_formats, {:fallback_style, _format}), do: {[], []}
+  defp item_patterns(_formats, {:fallback_style, _format}) do
+    {[], []}
+  end
 
-  defp item_patterns(formats, {format_key, requested_skeleton}),
-    do: adjusted_patterns(Map.get(formats, format_key), format_key, requested_skeleton)
+  defp item_patterns(formats, {format_key, requested_skeleton}) do
+    adjusted_patterns(Map.get(formats, format_key), format_key, requested_skeleton)
+  end
 
-  defp item_patterns(formats, format_key),
-    do: adjusted_patterns(Map.get(formats, format_key), format_key, nil)
+  defp item_patterns(formats, format_key) do
+    adjusted_patterns(Map.get(formats, format_key), format_key, nil)
+  end
 
   defp adjusted_patterns(%{} = item, format_key, requested_skeleton) do
     patterns = Map.values(item)
@@ -2416,11 +2630,21 @@ defmodule Localize.Interval do
     {adjusted.(defaults), adjusted.(variants -- defaults)}
   end
 
-  defp adjusted_patterns(_no_item, _format_key, _requested_skeleton), do: {[], []}
+  defp adjusted_patterns(_no_item, _format_key, _requested_skeleton) do
+    {[], []}
+  end
 
-  defp default_text(pattern) when is_binary(pattern), do: [pattern]
-  defp default_text(%{default: pattern}) when is_binary(pattern), do: [pattern]
-  defp default_text(_other), do: []
+  defp default_text(pattern) when is_binary(pattern) do
+    [pattern]
+  end
+
+  defp default_text(%{default: pattern}) when is_binary(pattern) do
+    [pattern]
+  end
+
+  defp default_text(_other) do
+    []
+  end
 
   # ── Locale resolution ──────────────────────────────────────
 
@@ -2428,5 +2652,7 @@ defmodule Localize.Interval do
   # lookups are given: `Localize.Locale.get/3` reads the id out of a tag for
   # 299 ns where it derives one from an id for 1,582. The id is pattern matched
   # out of the tag for the callers that key on it.
-  defp resolve_locale(locale), do: Localize.validate_locale(locale)
+  defp resolve_locale(locale) do
+    Localize.validate_locale(locale)
+  end
 end

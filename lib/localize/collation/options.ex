@@ -168,11 +168,14 @@ defmodule Localize.Collation.Options do
   # An option with a closed set of values must take one of them and
   # `:reorder` must be script codes. Other entries pass through to
   # `struct/2`, which ignores keys that are not fields.
-  defp validate_values([]), do: :ok
+  defp validate_values([]) do
+    :ok
+  end
 
   for {key, values} <- @closed_values do
-    defp validate_values([{unquote(key), value} | rest]) when value in unquote(values),
-      do: validate_values(rest)
+    defp validate_values([{unquote(key), value} | rest]) when value in unquote(values) do
+      validate_values(rest)
+    end
 
     defp validate_values([{unquote(key), value} | _rest]) do
       {:error,
@@ -214,11 +217,21 @@ defmodule Localize.Collation.Options do
      )}
   end
 
-  defp validate_values([_other | rest]), do: validate_values(rest)
+  defp validate_values([_other | rest]) do
+    validate_values(rest)
+  end
 
-  defp script_codes([]), do: :ok
-  defp script_codes([code | rest]) when is_atom(code) or is_binary(code), do: script_codes(rest)
-  defp script_codes(_other), do: :error
+  defp script_codes([]) do
+    :ok
+  end
+
+  defp script_codes([code | rest]) when is_atom(code) or is_binary(code) do
+    script_codes(rest)
+  end
+
+  defp script_codes(_other) do
+    :error
+  end
 
   defp resolve_shorthands(options) do
     options
@@ -327,7 +340,9 @@ defmodule Localize.Collation.Options do
     end
   end
 
-  def from_locale(locale), do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def from_locale(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   @doc false
   # The resolved options for a validated tag and the options a caller gave:
@@ -499,5 +514,7 @@ defmodule Localize.Collation.Options do
       options.tailoring == nil
   end
 
-  def nif_compatible?(_options), do: false
+  def nif_compatible?(_options) do
+    false
+  end
 end

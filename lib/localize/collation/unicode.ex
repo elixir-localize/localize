@@ -67,7 +67,9 @@ defmodule Localize.Collation.Unicode do
     binary_search(codepoint, ranges, 0, length(ranges) - 1)
   end
 
-  defp binary_search(_cp, _ranges, low, high) when low > high, do: nil
+  defp binary_search(_cp, _ranges, low, high) when low > high do
+    nil
+  end
 
   defp binary_search(cp, ranges, low, high) do
     mid = div(low + high, 2)

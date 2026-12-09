@@ -16,21 +16,30 @@ defmodule Localize.WrongTypeFallbackTest do
         do: {name, value, result}
   end
 
-  defp expected?(predicate, _value, result) when is_function(predicate, 1),
-    do: predicate.(result)
+  defp expected?(predicate, _value, result) when is_function(predicate, 1) do
+    predicate.(result)
+  end
 
-  defp expected?(predicate, value, result) when is_function(predicate, 2),
-    do: predicate.(value, result)
+  defp expected?(predicate, value, result) when is_function(predicate, 2) do
+    predicate.(value, result)
+  end
 
   defp localize_error?({:error, %{__exception__: true} = exception}) do
     String.starts_with?(inspect(exception.__struct__), "Localize.") and
       is_binary(Exception.message(exception))
   end
 
-  defp localize_error?(_result), do: false
+  defp localize_error?(_result) do
+    false
+  end
 
-  defp message_error?({:error, message}), do: is_binary(message)
-  defp message_error?(_result), do: false
+  defp message_error?({:error, message}) do
+    is_binary(message)
+  end
+
+  defp message_error?(_result) do
+    false
+  end
 
   test "number internals" do
     cases = [

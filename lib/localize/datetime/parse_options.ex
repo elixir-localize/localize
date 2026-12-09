@@ -210,7 +210,9 @@ defmodule Localize.DateTime.ParseOptions do
     end
   end
 
-  defp validate_input(input), do: invalid(input, "a string to parse")
+  defp validate_input(input) do
+    invalid(input, "a string to parse")
+  end
 
   defp validate_options(options) do
     if is_list(options) and Keyword.keyword?(options) do
@@ -220,7 +222,9 @@ defmodule Localize.DateTime.ParseOptions do
     end
   end
 
-  defp validate_as(as) when as in @as_values, do: :ok
+  defp validate_as(as) when as in @as_values do
+    :ok
+  end
 
   defp validate_as(as) do
     {:error,
@@ -233,9 +237,17 @@ defmodule Localize.DateTime.ParseOptions do
 
   # Only the year of the reference date is read, so any date-like value
   # carrying an integer year will do.
-  defp validate_reference_date(nil), do: :ok
-  defp validate_reference_date(%{year: year}) when is_integer(year), do: :ok
-  defp validate_reference_date(other), do: invalid(other, "a date for :reference_date")
+  defp validate_reference_date(nil) do
+    :ok
+  end
+
+  defp validate_reference_date(%{year: year}) when is_integer(year) do
+    :ok
+  end
+
+  defp validate_reference_date(other) do
+    invalid(other, "a date for :reference_date")
+  end
 
   defp invalid(value, expected) do
     {:error, Localize.InvalidValueError.exception(value: value, expected: expected)}

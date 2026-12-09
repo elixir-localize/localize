@@ -13,10 +13,13 @@ defmodule Localize.Test.LadyDayCalendar do
   use Localize.Test.StandInCalendar
 
   def valid_date?(year, month, day)
-      when is_integer(year) and is_integer(month) and is_integer(day),
-      do: Calendar.ISO.valid_date?(iso_year(year, month, day), month, day)
+      when is_integer(year) and is_integer(month) and is_integer(day) do
+    Calendar.ISO.valid_date?(iso_year(year, month, day), month, day)
+  end
 
-  def valid_date?(_year, _month, _day), do: false
+  def valid_date?(_year, _month, _day) do
+    false
+  end
 
   def naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond) do
     Calendar.ISO.naive_datetime_to_iso_days(
@@ -44,14 +47,22 @@ defmodule Localize.Test.LadyDayCalendar do
     {numbered(iso_year, month, day), month, day}
   end
 
-  def day_of_week(year, month, day, starting_on),
-    do: Calendar.ISO.day_of_week(iso_year(year, month, day), month, day, starting_on)
+  def day_of_week(year, month, day, starting_on) do
+    Calendar.ISO.day_of_week(iso_year(year, month, day), month, day, starting_on)
+  end
 
   # A month's days after the year has turned: March has 31 either side of it.
-  def days_in_month(year, month), do: Calendar.ISO.days_in_month(iso_year(year, month, 25), month)
+  def days_in_month(year, month) do
+    Calendar.ISO.days_in_month(iso_year(year, month, 25), month)
+  end
 
-  def quarter_of_year(_year, 3, day) when day < 25, do: 4
-  def quarter_of_year(_year, month, _day), do: div(Integer.mod(month - 3, 12), 3) + 1
+  def quarter_of_year(_year, 3, day) when day < 25 do
+    4
+  end
+
+  def quarter_of_year(_year, month, _day) do
+    div(Integer.mod(month - 3, 12), 3) + 1
+  end
 
   def year(year) do
     Date.range(
@@ -60,11 +71,21 @@ defmodule Localize.Test.LadyDayCalendar do
     )
   end
 
-  defp iso_year(year, month, day) when {month, day} < {3, 25}, do: year + 1
-  defp iso_year(year, _month, _day), do: year
+  defp iso_year(year, month, day) when {month, day} < {3, 25} do
+    year + 1
+  end
 
-  defp numbered(iso_year, month, day) when {month, day} < {3, 25}, do: iso_year - 1
-  defp numbered(iso_year, _month, _day), do: iso_year
+  defp iso_year(year, _month, _day) do
+    year
+  end
+
+  defp numbered(iso_year, month, day) when {month, day} < {3, 25} do
+    iso_year - 1
+  end
+
+  defp numbered(iso_year, _month, _day) do
+    iso_year
+  end
 end
 
 defmodule Localize.Test.NoYearZeroCalendar do
@@ -79,15 +100,25 @@ defmodule Localize.Test.NoYearZeroCalendar do
   use Localize.Test.StandInCalendar
 
   def valid_date?(year, month, day)
-      when is_integer(year) and year != 0 and is_integer(month) and is_integer(day),
-      do: Calendar.ISO.valid_date?(iso_year(year), month, day)
+      when is_integer(year) and year != 0 and is_integer(month) and is_integer(day) do
+    Calendar.ISO.valid_date?(iso_year(year), month, day)
+  end
 
-  def valid_date?(_year, _month, _day), do: false
+  def valid_date?(_year, _month, _day) do
+    false
+  end
 
-  def year_of_era(year, _month, _day) when year > 0, do: {year, 1}
-  def year_of_era(year, _month, _day), do: {-year, 0}
+  def year_of_era(year, _month, _day) when year > 0 do
+    {year, 1}
+  end
 
-  def extended_year(year, _month, _day), do: iso_year(year)
+  def year_of_era(year, _month, _day) do
+    {-year, 0}
+  end
+
+  def extended_year(year, _month, _day) do
+    iso_year(year)
+  end
 
   def naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond) do
     Calendar.ISO.naive_datetime_to_iso_days(
@@ -113,14 +144,27 @@ defmodule Localize.Test.NoYearZeroCalendar do
     {numbered(iso_year), month, day}
   end
 
-  def day_of_week(year, month, day, starting_on),
-    do: Calendar.ISO.day_of_week(iso_year(year), month, day, starting_on)
+  def day_of_week(year, month, day, starting_on) do
+    Calendar.ISO.day_of_week(iso_year(year), month, day, starting_on)
+  end
 
-  def days_in_month(year, month), do: Calendar.ISO.days_in_month(iso_year(year), month)
+  def days_in_month(year, month) do
+    Calendar.ISO.days_in_month(iso_year(year), month)
+  end
 
-  defp iso_year(year) when year < 0, do: year + 1
-  defp iso_year(year), do: year
+  defp iso_year(year) when year < 0 do
+    year + 1
+  end
 
-  defp numbered(iso_year) when iso_year <= 0, do: iso_year - 1
-  defp numbered(iso_year), do: iso_year
+  defp iso_year(year) do
+    year
+  end
+
+  defp numbered(iso_year) when iso_year <= 0 do
+    iso_year - 1
+  end
+
+  defp numbered(iso_year) do
+    iso_year
+  end
 end

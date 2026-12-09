@@ -38,20 +38,36 @@ defmodule Localize.Inflection.Quantify.Slavic do
 
   # A number written with a fractional part: a float, or a finite
   # `Decimal` such as MessageFormat 2 passes, whose value is not whole.
-  defp fraction?(number) when is_float(number), do: number != Float.floor(number)
+  defp fraction?(number) when is_float(number) do
+    number != Float.floor(number)
+  end
 
-  defp fraction?(%Decimal{coef: coef} = number) when is_integer(coef),
-    do: not Decimal.integer?(number)
+  defp fraction?(%Decimal{coef: coef} = number) when is_integer(coef) do
+    not Decimal.integer?(number)
+  end
 
-  defp fraction?(_number), do: false
+  defp fraction?(_number) do
+    false
+  end
 
   # ONE -> singular base; FEW/MANY from config; OTHER and any
   # other category (zero/two never occur for these locales) take
   # the other mode.
-  defp agreement(:one, _config), do: :singular_base
-  defp agreement(:few, config), do: config.few
-  defp agreement(:many, config), do: config.many
-  defp agreement(_category, config), do: config.other
+  defp agreement(:one, _config) do
+    :singular_base
+  end
+
+  defp agreement(:few, config) do
+    config.few
+  end
+
+  defp agreement(:many, config) do
+    config.many
+  end
+
+  defp agreement(_category, config) do
+    config.other
+  end
 
   defp resolve_quantity(formatted_number, state, mode, category) do
     concept = state.concept
@@ -140,5 +156,7 @@ defmodule Localize.Inflection.Quantify.Slavic do
     end
   end
 
-  defp adjust_case(_category, _concept, _base_case, _config), do: nil
+  defp adjust_case(_category, _concept, _base_case, _config) do
+    nil
+  end
 end

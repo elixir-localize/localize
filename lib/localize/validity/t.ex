@@ -15,9 +15,13 @@ defmodule Localize.Validity.T do
   @valid_keys Map.keys(@validity_data) ++ @dont_process_keys
   @process_keys @valid_keys -- @dont_process_keys
 
-  def fields, do: Fields.fields()
+  def fields do
+    Fields.fields()
+  end
 
-  def field_mapping, do: Fields.field_mapping()
+  def field_mapping do
+    Fields.field_mapping()
+  end
 
   @doc """
   Decodes and validates that a given value is valid
@@ -195,8 +199,13 @@ defmodule Localize.Validity.T do
     {atom, term}
   end
 
-  def pad(number) when number < 10, do: "0"
-  def pad(_number), do: ""
+  def pad(number) when number < 10 do
+    "0"
+  end
+
+  def pad(_number) do
+    ""
+  end
 
   defp make_date_tuple(<<year::binary-4, month::binary-2, day::binary-2>>) do
     {String.to_integer(year), String.to_integer(month), String.to_integer(day)}

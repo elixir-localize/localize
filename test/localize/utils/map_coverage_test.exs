@@ -66,10 +66,17 @@ defmodule Localize.Utils.MapCoverageTest do
   end
 
   describe "deep_map/3 with a {key_function, value_function} pair" do
-    defp upcase_key(key), do: String.upcase(key)
+    defp upcase_key(key) do
+      String.upcase(key)
+    end
 
-    defp double_integer(value) when is_integer(value), do: value * 2
-    defp double_integer(value), do: value
+    defp double_integer(value) when is_integer(value) do
+      value * 2
+    end
+
+    defp double_integer(value) do
+      value
+    end
 
     test "skip: scalar keeps the branch unprocessed" do
       nested = %{"a" => %{"b" => 1}, "skipme" => %{"e" => 4}}
@@ -129,8 +136,13 @@ defmodule Localize.Utils.MapCoverageTest do
   end
 
   describe "deep_map/3 over lists" do
-    defp upcase_binary(value) when is_binary(value), do: String.upcase(value)
-    defp upcase_binary(value), do: value
+    defp upcase_binary(value) when is_binary(value) do
+      String.upcase(value)
+    end
+
+    defp upcase_binary(value) do
+      value
+    end
 
     test "skip: scalar keeps matching elements unprocessed" do
       assert UtilsMap.deep_map(["a", ["b", "c"], "d"], &upcase_binary/1, skip: "a") ==

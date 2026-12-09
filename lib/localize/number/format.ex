@@ -50,7 +50,9 @@ defmodule Localize.Number.Format do
   @type t :: %__MODULE__{permille: format() | nil}
 
   @impl Access
-  def fetch(struct, key), do: Map.fetch(struct, key)
+  def fetch(struct, key) do
+    Map.fetch(struct, key)
+  end
 
   @impl Access
   def get_and_update(struct, key, function) do
@@ -265,8 +267,13 @@ defmodule Localize.Number.Format do
     segment
   end
 
-  defp merge_formats(nil, default_formats), do: default_formats
-  defp merge_formats(requested, nil), do: requested
+  defp merge_formats(nil, default_formats) do
+    default_formats
+  end
+
+  defp merge_formats(requested, nil) do
+    requested
+  end
 
   defp merge_formats(requested, default_formats) do
     Map.merge(default_formats, requested, fn _field, default, override ->
@@ -735,6 +742,11 @@ defmodule Localize.Number.Format do
     end
   end
 
-  defp extract_fraction_grouping(nil), do: %{first: 0, rest: 0}
-  defp extract_fraction_grouping(_fraction_part), do: %{first: 0, rest: 0}
+  defp extract_fraction_grouping(nil) do
+    %{first: 0, rest: 0}
+  end
+
+  defp extract_fraction_grouping(_fraction_part) do
+    %{first: 0, rest: 0}
+  end
 end

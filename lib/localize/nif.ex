@@ -233,7 +233,9 @@ defmodule Localize.Nif do
   # and a string, an integer within 64 bits or a float. The message
   # formatter asks before choosing the NIF for a message.
   @spec mf2_arguments?(map()) :: boolean()
-  def mf2_arguments?(args) when is_map(args), do: Enum.all?(args, &mf2_argument?/1)
+  def mf2_arguments?(args) when is_map(args) do
+    Enum.all?(args, &mf2_argument?/1)
+  end
 
   # JSON text is checked as the map it decodes to and passed on as written;
   # a map is encoded.
@@ -282,14 +284,29 @@ defmodule Localize.Nif do
     end
   end
 
-  defp mf2_argument?({name, value}), do: mf2_name?(name) and mf2_value?(value)
+  defp mf2_argument?({name, value}) do
+    mf2_name?(name) and mf2_value?(value)
+  end
 
-  defp mf2_name?(name) when is_binary(name), do: String.valid?(name)
-  defp mf2_name?(name), do: is_atom(name)
+  defp mf2_name?(name) when is_binary(name) do
+    String.valid?(name)
+  end
 
-  defp mf2_value?(value) when is_binary(value), do: String.valid?(value)
-  defp mf2_value?(value) when is_integer(value), do: value >= @min_int64 and value <= @max_int64
-  defp mf2_value?(value), do: is_float(value)
+  defp mf2_name?(name) do
+    is_atom(name)
+  end
+
+  defp mf2_value?(value) when is_binary(value) do
+    String.valid?(value)
+  end
+
+  defp mf2_value?(value) when is_integer(value) do
+    value >= @min_int64 and value <= @max_int64
+  end
+
+  defp mf2_value?(value) do
+    is_float(value)
+  end
 
   @dialyzer {:nowarn_function, unbound_variables: 2}
   defp unbound_variables(message, args) do
@@ -330,7 +347,9 @@ defmodule Localize.Nif do
 
   """
   @spec collation_available?() :: boolean()
-  def collation_available?, do: available?()
+  def collation_available? do
+    available?()
+  end
 
   @doc """
   Compare two strings using ICU collation with full option support.
@@ -598,7 +617,9 @@ defmodule Localize.Nif do
     nif_number_format(number_str, "", locale, options_json)
   end
 
-  defp encode_number_options([]), do: "{}"
+  defp encode_number_options([]) do
+    "{}"
+  end
 
   defp encode_number_options(options) do
     pairs =

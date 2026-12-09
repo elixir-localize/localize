@@ -137,7 +137,9 @@ defmodule Localize.Inflection.PronounConcept do
     end
   end
 
-  def new(_locale, options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def new(_locale, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # Display data is a list of `{word, constraints}` entries; an entry of
   # another shape is ignored.
@@ -154,10 +156,13 @@ defmodule Localize.Inflection.PronounConcept do
      Localize.Utils.Helpers.invalid_value(entries, "a list of {word, constraints} entries")}
   end
 
-  defp initial_pronoun(pronoun) when is_nil(pronoun) or is_binary(pronoun), do: {:ok, pronoun}
+  defp initial_pronoun(pronoun) when is_nil(pronoun) or is_binary(pronoun) do
+    {:ok, pronoun}
+  end
 
-  defp initial_pronoun(pronoun),
-    do: {:error, Localize.Utils.Helpers.invalid_value(pronoun, "a pronoun string")}
+  defp initial_pronoun(pronoun) do
+    {:error, Localize.Utils.Helpers.invalid_value(pronoun, "a pronoun string")}
+  end
 
   # The feature model comes from the closest ancestor locale with
   # generated data (zh-TW uses the zh features).
@@ -391,7 +396,9 @@ defmodule Localize.Inflection.PronounConcept do
     end
   end
 
-  defp fold(string), do: String.downcase(string)
+  defp fold(string) do
+    String.downcase(string)
+  end
 
   @doc """
   Puts a constraint on the concept.
@@ -443,7 +450,9 @@ defmodule Localize.Inflection.PronounConcept do
     end
   end
 
-  def put_constraint(concept, _name, _value), do: {:error, invalid_concept(concept)}
+  def put_constraint(concept, _name, _value) do
+    {:error, invalid_concept(concept)}
+  end
 
   @doc """
   Removes a constraint from the concept.
@@ -472,10 +481,13 @@ defmodule Localize.Inflection.PronounConcept do
     %{concept | constraints: Map.delete(concept.constraints, Feature.to_internal(name))}
   end
 
-  def clear_constraint(concept, _name), do: {:error, invalid_concept(concept)}
+  def clear_constraint(concept, _name) do
+    {:error, invalid_concept(concept)}
+  end
 
-  defp invalid_concept(value),
-    do: Localize.Utils.Helpers.invalid_value(value, "a Localize.Inflection.PronounConcept")
+  defp invalid_concept(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a Localize.Inflection.PronounConcept")
+  end
 
   @doc """
   Removes all constraints from the concept.
@@ -502,7 +514,9 @@ defmodule Localize.Inflection.PronounConcept do
     %{concept | constraints: %{}}
   end
 
-  def reset(concept), do: {:error, invalid_concept(concept)}
+  def reset(concept) do
+    {:error, invalid_concept(concept)}
+  end
 
   @doc """
   Returns the value of a feature for the currently selected
@@ -539,7 +553,9 @@ defmodule Localize.Inflection.PronounConcept do
     end
   end
 
-  def feature_value(_concept, _name), do: nil
+  def feature_value(_concept, _name) do
+    nil
+  end
 
   @doc """
   Returns true when a pronoun matches the constraints without
@@ -566,7 +582,9 @@ defmodule Localize.Inflection.PronounConcept do
     current_value(concept, nil, false, true) != nil
   end
 
-  def exists?(_concept), do: false
+  def exists?(_concept) do
+    false
+  end
 
   @doc """
   Returns true when a custom display-data entry matches the
@@ -599,7 +617,9 @@ defmodule Localize.Inflection.PronounConcept do
     current_value(concept, nil, false, false) != nil
   end
 
-  def custom_match?(_concept), do: false
+  def custom_match?(_concept) do
+    false
+  end
 
   @doc """
   Renders the selected pronoun.
@@ -644,7 +664,9 @@ defmodule Localize.Inflection.PronounConcept do
     end
   end
 
-  def to_speakable_string(_concept, _referenced_concept), do: nil
+  def to_speakable_string(_concept, _referenced_concept) do
+    nil
+  end
 
   # ── Matching ─────────────────────────────────────────────────
 
@@ -678,7 +700,9 @@ defmodule Localize.Inflection.PronounConcept do
 
   # With no referenced concept, an initial pronoun whose entry
   # matches every constraint exactly is returned unchanged.
-  defp matching_initial_pronoun?(%{default_index: nil}), do: false
+  defp matching_initial_pronoun?(%{default_index: nil}) do
+    false
+  end
 
   defp matching_initial_pronoun?(concept) do
     {_word, entry_constraints} = Enum.at(concept.entries, concept.default_index)
@@ -734,9 +758,13 @@ defmodule Localize.Inflection.PronounConcept do
   # A candidate replaces the current best only when strictly better: fewer
   # generic matches, or equally generic and fewer unmatched defaults. An
   # entry matching every constraint fully ends the scan.
-  defp halted(candidate, best), do: halt_or_continue(better_of(candidate, best))
+  defp halted(candidate, best) do
+    halt_or_continue(better_of(candidate, best))
+  end
 
-  defp better_of(candidate, nil), do: candidate
+  defp better_of(candidate, nil) do
+    candidate
+  end
 
   defp better_of({_entry, generics, _unmatched} = candidate, {_best, best_generics, _u})
        when generics < best_generics do
@@ -749,8 +777,13 @@ defmodule Localize.Inflection.PronounConcept do
     if generics == best_generics and unmatched < best_unmatched, do: candidate, else: best
   end
 
-  defp halt_or_continue({_entry, 0, 0} = best), do: {:halt, best}
-  defp halt_or_continue(best), do: {:cont, best}
+  defp halt_or_continue({_entry, 0, 0} = best) do
+    {:halt, best}
+  end
+
+  defp halt_or_continue(best) do
+    {:cont, best}
+  end
 
   defp match_constraints(constraints, entry_constraints) do
     Enum.reduce_while(constraints, {:match, 0}, fn {name, value}, {:match, generics} ->
@@ -775,7 +808,9 @@ defmodule Localize.Inflection.PronounConcept do
 
   # `dependency=` constraints hold against the referenced concept:
   # the sound of its rendered string, or one of its feature values.
-  defp dependencies_match?(_concept, nil, _entry_constraints), do: true
+  defp dependencies_match?(_concept, nil, _entry_constraints) do
+    true
+  end
 
   defp dependencies_match?(concept, referenced_concept, entry_constraints) do
     Enum.all?(entry_constraints, fn

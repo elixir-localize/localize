@@ -114,8 +114,13 @@ defmodule Localize.Collation.Normalizer do
     end
   end
 
-  defp reorder_pass([cp], swapped), do: {[cp], swapped}
-  defp reorder_pass([], swapped), do: {[], swapped}
+  defp reorder_pass([cp], swapped) do
+    {[cp], swapped}
+  end
+
+  defp reorder_pass([], swapped) do
+    {[], swapped}
+  end
 
   defp combining_class(cp) do
     Localize.Collation.Unicode.combining_class(cp)

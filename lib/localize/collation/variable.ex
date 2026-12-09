@@ -152,8 +152,13 @@ defmodule Localize.Collation.Variable do
     bounds || {1, 0}
   end
 
-  defp accumulate_in_range(_primary, false, acc), do: acc
-  defp accumulate_in_range(primary, true, nil), do: {primary, primary}
+  defp accumulate_in_range(_primary, false, acc) do
+    acc
+  end
+
+  defp accumulate_in_range(primary, true, nil) do
+    {primary, primary}
+  end
 
   defp accumulate_in_range(primary, true, {min_primary, max_primary}) do
     {min(min_primary, primary), max(max_primary, primary)}

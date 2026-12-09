@@ -13,8 +13,13 @@ defmodule Localize.ApiDefaultsTest do
 
   use ExUnit.Case, async: true
 
-  defp joined({:ok, parts}), do: {:ok, Enum.map_join(parts, & &1.value)}
-  defp joined(other), do: other
+  defp joined({:ok, parts}) do
+    {:ok, Enum.map_join(parts, & &1.value)}
+  end
+
+  defp joined(other) do
+    other
+  end
 
   # CLDR's `en` interval formats put thin spaces around the en dash.
   describe "without options" do

@@ -421,16 +421,26 @@ defmodule Localize.DurationTest do
         @moduledoc false
         use Localize.Test.StandInCalendar
 
-        def diff(from, to, :days), do: Localize.Calendar.ISO.diff(from, to, :days)
-        def diff(from, to, part), do: Localize.Calendar.ISO.diff(from, to, part) + 1
+        def diff(from, to, :days) do
+          Localize.Calendar.ISO.diff(from, to, :days)
+        end
+
+        def diff(from, to, part) do
+          Localize.Calendar.ISO.diff(from, to, part) + 1
+        end
       end
 
       defmodule CountsUnder do
         @moduledoc false
         use Localize.Test.StandInCalendar
 
-        def diff(from, to, :days), do: Localize.Calendar.ISO.diff(from, to, :days)
-        def diff(from, to, part), do: max(Localize.Calendar.ISO.diff(from, to, part) - 1, 0)
+        def diff(from, to, :days) do
+          Localize.Calendar.ISO.diff(from, to, :days)
+        end
+
+        def diff(from, to, part) do
+          max(Localize.Calendar.ISO.diff(from, to, part) - 1, 0)
+        end
       end
 
       for {from, to} <- [
@@ -934,10 +944,11 @@ defmodule Localize.DurationTest do
     second
   end
 
-  defp parts({:ok, duration}),
-    do:
-      {duration.year, duration.month, duration.day, duration.hour, duration.minute,
-       duration.second}
+  defp parts({:ok, duration}) do
+    {duration.year, duration.month, duration.day, duration.hour, duration.minute, duration.second}
+  end
 
-  defp parts(error), do: error
+  defp parts(error) do
+    error
+  end
 end

@@ -20,8 +20,9 @@ defmodule Localize.DateTime.WallClock do
   # its offsets from UTC, in seconds, and its time zone.
   @spec validate(term()) :: :ok | {:error, Exception.t()}
   def validate(%DateTime{utc_offset: utc_offset, std_offset: std_offset, time_zone: time_zone})
-      when is_integer(utc_offset) and is_integer(std_offset) and is_binary(time_zone),
-      do: :ok
+      when is_integer(utc_offset) and is_integer(std_offset) and is_binary(time_zone) do
+    :ok
+  end
 
   def validate(datetime) do
     {:error,
@@ -61,17 +62,21 @@ defmodule Localize.DateTime.WallClock do
   # One under `Etc/UTC` with an offset, as it was carried and as a caller
   # may still give it, is a fixed offset too.
   @spec fixed_offset?(DateTime.t()) :: boolean()
-  def fixed_offset?(%DateTime{time_zone: "Etc/UTC"} = datetime), do: offset(datetime) != 0
+  def fixed_offset?(%DateTime{time_zone: "Etc/UTC"} = datetime) do
+    offset(datetime) != 0
+  end
 
-  def fixed_offset?(%DateTime{time_zone: time_zone}),
-    do: match?({:ok, _offset}, Localize.DateTime.Timezone.zone_offset(time_zone))
+  def fixed_offset?(%DateTime{time_zone: time_zone}) do
+    match?({:ok, _offset}, Localize.DateTime.Timezone.zone_offset(time_zone))
+  end
 
   @doc false
   # A date-time's offset from UTC, in seconds.
   @spec offset(DateTime.t()) :: integer()
   def offset(%DateTime{utc_offset: utc_offset, std_offset: std_offset})
-      when is_integer(utc_offset) and is_integer(std_offset),
-      do: utc_offset + std_offset
+      when is_integer(utc_offset) and is_integer(std_offset) do
+    utc_offset + std_offset
+  end
 
   @doc false
   # The time zone a wall-clock time near a date-time is resolved in, with the

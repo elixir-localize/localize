@@ -131,14 +131,21 @@ defmodule Localize.Message.Formatter.HTML do
     end
   end
 
-  def render(_tokens, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def render(_tokens, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def render(tokens, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(tokens, "a list of highlighter tokens")}
+  def render(tokens, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(tokens, "a list of highlighter tokens")}
+  end
 
-  defp validate_markup([{_option, value} | rest]) when is_binary(value), do: validate_markup(rest)
-  defp validate_markup([]), do: :ok
+  defp validate_markup([{_option, value} | rest]) when is_binary(value) do
+    validate_markup(rest)
+  end
+
+  defp validate_markup([]) do
+    :ok
+  end
 
   defp validate_markup([{option, value} | _rest]) do
     {:error,

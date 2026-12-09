@@ -261,8 +261,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     build(fields, options, fields)
   end
 
-  def new(_code, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def new(_code, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def new(code, _options) do
     {:error,
@@ -370,8 +371,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     end
   end
 
-  def to_classical_skeleton(%__MODULE__{}, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_classical_skeleton(%__MODULE__{}, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def to_classical_skeleton(skeleton, _options) do
     {:error,
@@ -417,7 +419,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     end
   end
 
-  def standard_date_format(_skeleton, _locale_id, _calendar_type), do: :error
+  def standard_date_format(_skeleton, _locale_id, _calendar_type) do
+    :error
+  end
 
   # Only a skeleton naming a whole date can be a standard date format.
   defp whole_date_format(skeleton, locale_id, calendar_type) do
@@ -458,8 +462,13 @@ defmodule Localize.DateTime.SemanticSkeleton do
     end
   end
 
-  defp time_part(_skeleton, []), do: nil
-  defp time_part(skeleton, time_fields), do: %{skeleton | fields: time_fields}
+  defp time_part(_skeleton, []) do
+    nil
+  end
+
+  defp time_part(skeleton, time_fields) do
+    %{skeleton | fields: time_fields}
+  end
 
   # Two skeletons name the same fields at the same widths, in any order.
   defp same_fields?(first, second)
@@ -467,7 +476,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     field_runs(first) == field_runs(second)
   end
 
-  defp same_fields?(_first, _second), do: false
+  defp same_fields?(_first, _second) do
+    false
+  end
 
   defp field_runs(skeleton) do
     skeleton
@@ -489,7 +500,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     |> apply_alignment(skeleton)
   end
 
-  def apply_pattern_variations(pattern, _skeleton), do: pattern
+  def apply_pattern_variations(pattern, _skeleton) do
+    pattern
+  end
 
   @doc false
   # TR35 §Hour Cycle Pattern Variations. Standard skeletons carry only the
@@ -507,7 +520,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     end
   end
 
-  def apply_hour_cycle(pattern, _skeleton), do: pattern
+  def apply_hour_cycle(pattern, _skeleton) do
+    pattern
+  end
 
   # Each hour character is replaced individually so the pattern keeps the
   # width it asked for: `hh` becomes `HH`, not `H`. Characters inside a
@@ -544,7 +559,9 @@ defmodule Localize.DateTime.SemanticSkeleton do
     |> IO.iodata_to_binary()
   end
 
-  defp apply_alignment(pattern, _skeleton), do: pattern
+  defp apply_alignment(pattern, _skeleton) do
+    pattern
+  end
 
   # Each quote opens or closes quoted text, and a doubled quote is a literal
   # quote that leaves the state as it was.
@@ -581,12 +598,25 @@ defmodule Localize.DateTime.SemanticSkeleton do
     end)
   end
 
-  defp split_date_skeleton(_skeleton), do: %{}
+  defp split_date_skeleton(_skeleton) do
+    %{}
+  end
 
-  defp date_symbol_field(symbol) when symbol in @year_symbols, do: :year
-  defp date_symbol_field(symbol) when symbol in @month_symbols, do: :month
-  defp date_symbol_field(?d), do: :day
-  defp date_symbol_field(_symbol), do: nil
+  defp date_symbol_field(symbol) when symbol in @year_symbols do
+    :year
+  end
+
+  defp date_symbol_field(symbol) when symbol in @month_symbols do
+    :month
+  end
+
+  defp date_symbol_field(?d) do
+    :day
+  end
+
+  defp date_symbol_field(_symbol) do
+    nil
+  end
 
   # ── Field patterns ──────────────────────────────────────────
 
@@ -616,22 +646,31 @@ defmodule Localize.DateTime.SemanticSkeleton do
     end)
   end
 
-  defp field_pattern(:day, _skeleton, widths, _value), do: Map.get(widths, :day, "d")
+  defp field_pattern(:day, _skeleton, widths, _value) do
+    Map.get(widths, :day, "d")
+  end
 
   # A weekday on its own is narrow at short length; beside a date it keeps
   # the abbreviation, since the date already says which day it is.
-  defp field_pattern(:weekday, %{length: :long}, _widths, _value), do: "EEEE"
+  defp field_pattern(:weekday, %{length: :long}, _widths, _value) do
+    "EEEE"
+  end
 
-  defp field_pattern(:weekday, %{fields: [:weekday], length: :short}, _widths, _value),
-    do: "EEEEE"
+  defp field_pattern(:weekday, %{fields: [:weekday], length: :short}, _widths, _value) do
+    "EEEEE"
+  end
 
-  defp field_pattern(:weekday, _skeleton, _widths, _value), do: "EEE"
+  defp field_pattern(:weekday, _skeleton, _widths, _value) do
+    "EEE"
+  end
 
   defp field_pattern(:time, skeleton, _widths, value) do
     hour_symbol(skeleton.hour_cycle) <> precision_pattern(skeleton.time_precision, value)
   end
 
-  defp field_pattern(:zone, %{zone_style: :location}, _widths, _value), do: "VVVV"
+  defp field_pattern(:zone, %{zone_style: :location}, _widths, _value) do
+    "VVVV"
+  end
 
   defp field_pattern(:zone, %{zone_style: style} = skeleton, _widths, _value) do
     zone_symbol(style, zone_form(skeleton))
@@ -640,8 +679,13 @@ defmodule Localize.DateTime.SemanticSkeleton do
   # TR35 §Year Style Skeleton Variations: `:auto` keeps the locale's year,
   # `:full` restores a truncated one and `:with_era` adds an era if the
   # locale's format has none.
-  defp year_pattern(year, :auto), do: year
-  defp year_pattern(year, :full), do: String.replace(year, "yy", "y")
+  defp year_pattern(year, :auto) do
+    year
+  end
+
+  defp year_pattern(year, :full) do
+    String.replace(year, "yy", "y")
+  end
 
   defp year_pattern(year, :with_era) do
     year = String.replace(year, "yy", "y")
@@ -651,35 +695,89 @@ defmodule Localize.DateTime.SemanticSkeleton do
   # `j` asks for the locale's own hour cycle, which is what a semantic
   # request means: the caller wants a time, not a 24-hour clock. `h` and `H`
   # force one when the caller has a reason to.
-  defp hour_symbol(cycle) when cycle in @twelve_hour_cycles, do: "h"
-  defp hour_symbol(cycle) when cycle in @twenty_four_hour_cycles, do: "H"
-  defp hour_symbol(_cycle), do: "j"
+  defp hour_symbol(cycle) when cycle in @twelve_hour_cycles do
+    "h"
+  end
+
+  defp hour_symbol(cycle) when cycle in @twenty_four_hour_cycles do
+    "H"
+  end
+
+  defp hour_symbol(_cycle) do
+    "j"
+  end
 
   # TR35 §Time Precision Skeleton Variations.
-  defp precision_pattern(:hour, _value), do: ""
-  defp precision_pattern(:minute, _value), do: "m"
-  defp precision_pattern(:minute_optional, %{minute: 0}), do: ""
-  defp precision_pattern(:minute_optional, _value), do: "m"
-  defp precision_pattern(:second, _value), do: "ms"
+  defp precision_pattern(:hour, _value) do
+    ""
+  end
 
-  defp precision_pattern({:fractional_second, digits}, _value),
-    do: "ms" <> String.duplicate("S", digits)
+  defp precision_pattern(:minute, _value) do
+    "m"
+  end
+
+  defp precision_pattern(:minute_optional, %{minute: 0}) do
+    ""
+  end
+
+  defp precision_pattern(:minute_optional, _value) do
+    "m"
+  end
+
+  defp precision_pattern(:second, _value) do
+    "ms"
+  end
+
+  defp precision_pattern({:fractional_second, digits}, _value) do
+    "ms" <> String.duplicate("S", digits)
+  end
 
   # TR35's table gives a zone on its own the long form, except at short
   # length, and a zone beside other fields the short one; an offset is
   # always short. `:zone_length` overrides the table.
-  defp zone_form(%{zone_length: form}) when form in [:short, :long], do: form
-  defp zone_form(%{zone_style: :offset}), do: :short
-  defp zone_form(%{fields: [:zone], length: :short}), do: :short
-  defp zone_form(%{fields: [:zone]}), do: :long
-  defp zone_form(_skeleton), do: :short
+  defp zone_form(%{zone_length: form}) when form in [:short, :long] do
+    form
+  end
 
-  defp zone_symbol(:specific, :short), do: "z"
-  defp zone_symbol(:specific, :long), do: "zzzz"
-  defp zone_symbol(:generic, :short), do: "v"
-  defp zone_symbol(:generic, :long), do: "vvvv"
-  defp zone_symbol(:offset, :short), do: "O"
-  defp zone_symbol(:offset, :long), do: "OOOO"
+  defp zone_form(%{zone_style: :offset}) do
+    :short
+  end
+
+  defp zone_form(%{fields: [:zone], length: :short}) do
+    :short
+  end
+
+  defp zone_form(%{fields: [:zone]}) do
+    :long
+  end
+
+  defp zone_form(_skeleton) do
+    :short
+  end
+
+  defp zone_symbol(:specific, :short) do
+    "z"
+  end
+
+  defp zone_symbol(:specific, :long) do
+    "zzzz"
+  end
+
+  defp zone_symbol(:generic, :short) do
+    "v"
+  end
+
+  defp zone_symbol(:generic, :long) do
+    "vvvv"
+  end
+
+  defp zone_symbol(:offset, :short) do
+    "O"
+  end
+
+  defp zone_symbol(:offset, :long) do
+    "OOOO"
+  end
 
   # ── Validation ──────────────────────────────────────────────
 

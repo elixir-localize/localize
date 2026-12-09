@@ -139,8 +139,13 @@ defmodule Localize.Unit.Formatter do
 
   # Only a unit the locale writes a pattern for can be written at all; a
   # composed one is the caller's to fall back on.
-  defp direct_tokens(tokens, _name, _context) when is_list(tokens), do: {:ok, tokens}
-  defp direct_tokens(_no_pattern, name, context), do: {:error, no_direct_pattern(name, context)}
+  defp direct_tokens(tokens, _name, _context) when is_list(tokens) do
+    {:ok, tokens}
+  end
+
+  defp direct_tokens(_no_pattern, name, context) do
+    {:error, no_direct_pattern(name, context)}
+  end
 
   defp no_direct_pattern(name, context) do
     Localize.InvalidValueError.exception(
@@ -213,7 +218,9 @@ defmodule Localize.Unit.Formatter do
     if String.trim(value) == "", do: drop_edge_whitespace(rest), else: parts
   end
 
-  defp drop_edge_whitespace(parts), do: parts
+  defp drop_edge_whitespace(parts) do
+    parts
+  end
 
   # # to_parts/2
   #
@@ -286,11 +293,21 @@ defmodule Localize.Unit.Formatter do
     end)
   end
 
-  defp literal_part(""), do: []
-  defp literal_part(whitespace), do: [%{type: :literal, value: whitespace}]
+  defp literal_part("") do
+    []
+  end
 
-  defp unit_part(""), do: []
-  defp unit_part(text), do: [%{type: :unit, value: text}]
+  defp literal_part(whitespace) do
+    [%{type: :literal, value: whitespace}]
+  end
+
+  defp unit_part("") do
+    []
+  end
+
+  defp unit_part(text) do
+    [%{type: :unit, value: text}]
+  end
 
   # ── Grammatical gender ─────────────────────────────────────
 
@@ -340,10 +357,21 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp to_style_key(:long), do: :long
-  defp to_style_key(:short), do: :short
-  defp to_style_key(:narrow), do: :narrow
-  defp to_style_key(style), do: style
+  defp to_style_key(:long) do
+    :long
+  end
+
+  defp to_style_key(:short) do
+    :short
+  end
+
+  defp to_style_key(:narrow) do
+    :narrow
+  end
+
+  defp to_style_key(style) do
+    style
+  end
 
   # ── Unit formatting ────────────────────────────────────────
 
@@ -393,7 +421,9 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp currency_unit_parts(_), do: :not_currency
+  defp currency_unit_parts(_) do
+    :not_currency
+  end
 
   defp format_currency_unit(value, currency_code, denominator_units, unit_data, locale, options) do
     # `currency_code` arrives upper-cased and validated by
@@ -544,7 +574,9 @@ defmodule Localize.Unit.Formatter do
     {pattern_noun(Map.get(nominative, :one)) || plural, plural}
   end
 
-  defp nominative_nouns(_nominative, _no_plural_noun), do: nil
+  defp nominative_nouns(_nominative, _no_plural_noun) do
+    nil
+  end
 
   defp pattern_noun(pattern) when is_list(pattern) do
     noun =
@@ -556,9 +588,13 @@ defmodule Localize.Unit.Formatter do
     if noun == "", do: nil, else: noun
   end
 
-  defp pattern_noun(_pattern), do: nil
+  defp pattern_noun(_pattern) do
+    nil
+  end
 
-  defp extract_denominator_parts([]), do: {nil, nil}
+  defp extract_denominator_parts([]) do
+    {nil, nil}
+  end
 
   defp extract_denominator_parts(units) do
     constant =
@@ -705,15 +741,31 @@ defmodule Localize.Unit.Formatter do
     unit_pattern_to_tokens(position, pattern_str)
   end
 
-  defp pattern_tokens(tokens) when is_list(tokens), do: tokens
-  defp pattern_tokens(pattern) when is_binary(pattern), do: [0, " " <> pattern]
-  defp pattern_tokens(_other), do: nil
+  defp pattern_tokens(tokens) when is_list(tokens) do
+    tokens
+  end
+
+  defp pattern_tokens(pattern) when is_binary(pattern) do
+    [0, " " <> pattern]
+  end
+
+  defp pattern_tokens(_other) do
+    nil
+  end
 
   # Converts the CLDR unit pattern [position, suffix] into a
   # Localize.Substitution-compatible token list.
-  defp unit_pattern_to_tokens(0, pattern_str), do: [0, pattern_str]
-  defp unit_pattern_to_tokens(1, pattern_str), do: [pattern_str, 0]
-  defp unit_pattern_to_tokens(_, pattern_str), do: [0, pattern_str]
+  defp unit_pattern_to_tokens(0, pattern_str) do
+    [0, pattern_str]
+  end
+
+  defp unit_pattern_to_tokens(1, pattern_str) do
+    [pattern_str, 0]
+  end
+
+  defp unit_pattern_to_tokens(_, pattern_str) do
+    [0, pattern_str]
+  end
 
   # ── Number formatting ──────────────────────────────────────
 
@@ -740,7 +792,9 @@ defmodule Localize.Unit.Formatter do
     |> Localize.Number.PluralRule.Cardinal.plural_rule(locale)
   end
 
-  defp plural_form(_value, _locale, _options), do: :other
+  defp plural_form(_value, _locale, _options) do
+    :other
+  end
 
   # ── Unit name resolution ───────────────────────────────────
 
@@ -796,7 +850,9 @@ defmodule Localize.Unit.Formatter do
     Map.has_key?(formats, :display_name) or Enum.any?(Map.values(formats), &is_map/1)
   end
 
-  defp formattable_unit_formats?(_other), do: false
+  defp formattable_unit_formats?(_other) do
+    false
+  end
 
   defp direct_unit_formats(unit_data, unit_name) do
     unit_atom = safe_to_atom(unit_name)
@@ -844,7 +900,9 @@ defmodule Localize.Unit.Formatter do
     |> String.downcase()
   end
 
-  defp normalize_unit_name(name) when is_atom(name), do: Atom.to_string(name)
+  defp normalize_unit_name(name) when is_atom(name) do
+    Atom.to_string(name)
+  end
 
   # ── Compound per-unit formatting ───────────────────────────
   #
@@ -946,7 +1004,9 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp prefixed_single_unit(_parsed), do: :not_prefixed
+  defp prefixed_single_unit(_parsed) do
+    :not_prefixed
+  end
 
   defp format_prefixed_unit(value, prefix, base, unit_data, locale, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
@@ -973,9 +1033,17 @@ defmodule Localize.Unit.Formatter do
   end
 
   # A component the locale names no pattern for leaves nothing to compose.
-  defp composed_or_error({:ok, _string} = ok), do: ok
-  defp composed_or_error({:error, _exception} = error), do: error
-  defp composed_or_error(_uncomposable), do: :error
+  defp composed_or_error({:ok, _string} = ok) do
+    ok
+  end
+
+  defp composed_or_error({:error, _exception} = error) do
+    error
+  end
+
+  defp composed_or_error(_uncomposable) do
+    :error
+  end
 
   defp substituted(value, final_tokens, options) do
     with {:ok, number_str} <- format_number(value, options) do
@@ -1067,7 +1135,9 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp compound_per_parts(_parsed), do: :not_compound
+  defp compound_per_parts(_parsed) do
+    :not_compound
+  end
 
   # ── Compound times-unit formatting ─────────────────────────
   #
@@ -1100,7 +1170,9 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp compound_times_parts(_parsed), do: :not_compound
+  defp compound_times_parts(_parsed) do
+    :not_compound
+  end
 
   defp format_times_compound(value, single_units, unit_data, locale, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
@@ -1220,8 +1292,13 @@ defmodule Localize.Unit.Formatter do
   # A `:compound` derivation resolves to the compound's own category (the
   # count's plural category or the requested case); any other value is a
   # fixed category used verbatim.
-  defp resolve_derived_category(:compound, compound_category), do: compound_category
-  defp resolve_derived_category(category, _compound_category), do: category
+  defp resolve_derived_category(:compound, compound_category) do
+    compound_category
+  end
+
+  defp resolve_derived_category(category, _compound_category) do
+    category
+  end
 
   defp times_language(locale) do
     locale
@@ -1327,7 +1404,9 @@ defmodule Localize.Unit.Formatter do
 
   # ── Fallback formatting ────────────────────────────────────
 
-  defp format_fallback(nil, name, _options), do: {:ok, Kernel.to_string(name)}
+  defp format_fallback(nil, name, _options) do
+    {:ok, Kernel.to_string(name)}
+  end
 
   defp format_fallback(value, name, options) do
     with {:ok, number_str} <- format_number(value, options) do
@@ -1337,7 +1416,9 @@ defmodule Localize.Unit.Formatter do
 
   # ── Helpers ────────────────────────────────────────────────
 
-  defp safe_to_atom(string) when is_binary(string), do: Helpers.existing_atom(string) || string
+  defp safe_to_atom(string) when is_binary(string) do
+    Helpers.existing_atom(string) || string
+  end
 
   # The NIF backend validates the locale through the same canonical
   # path as the Elixir backend (`Localize.validate_locale/1`) and hands

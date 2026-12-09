@@ -50,7 +50,9 @@ defmodule Localize.Message.Formatter.PluginIntegrationTest do
     defmodule Sample do
       import Localize.Message.Sigils
 
-      def greet, do: ~M"Hello {$name}"
+      def greet do
+        ~M"Hello {$name}"
+      end
     end
     """)
 

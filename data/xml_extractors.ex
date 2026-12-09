@@ -139,7 +139,9 @@ defmodule Localize.Data.XmlExtractors do
     name |> String.slice(0, 2) |> String.upcase() |> String.to_atom()
   end
 
-  defp implied_region(_name), do: nil
+  defp implied_region(_name) do
+    nil
+  end
 
   @doc """
   Generates territory subdivision data from `subdivisions.xml`.
@@ -494,8 +496,13 @@ defmodule Localize.Data.XmlExtractors do
     Map.update(acc, feature, %{structure => value}, &Map.put(&1, structure, value))
   end
 
-  defp derivation_atom(""), do: nil
-  defp derivation_atom(value), do: String.to_atom(value)
+  defp derivation_atom("") do
+    nil
+  end
+
+  defp derivation_atom(value) do
+    String.to_atom(value)
+  end
 
   # Merges a locale block over `root` at the feature level, so a locale
   # that overrides only some features (French overrides plural but not
@@ -567,7 +574,9 @@ defmodule Localize.Data.XmlExtractors do
   end
 
   # Adds any explicit aliases from the XML.
-  defp add_explicit_aliases(aliases, "", _canonical), do: aliases
+  defp add_explicit_aliases(aliases, "", _canonical) do
+    aliases
+  end
 
   defp add_explicit_aliases(aliases, alias_string, canonical) do
     alias_string
@@ -660,7 +669,9 @@ defmodule Localize.Data.XmlExtractors do
     |> Map.new()
   end
 
-  defp parents(_territory_parents, nil), do: []
+  defp parents(_territory_parents, nil) do
+    []
+  end
 
   defp parents(territory_parents, territory) do
     case :proplists.get_value(territory, territory_parents, nil) do

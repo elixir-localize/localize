@@ -49,6 +49,11 @@ defmodule Localize.LocaleIsStaleError do
     )
   end
 
-  defp version_string(%Version{} = version), do: Version.to_string(version)
-  defp version_string(other), do: inspect(other)
+  defp version_string(%Version{} = version) do
+    Version.to_string(version)
+  end
+
+  defp version_string(other) do
+    inspect(other)
+  end
 end

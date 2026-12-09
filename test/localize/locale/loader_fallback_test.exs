@@ -56,11 +56,18 @@ defmodule Localize.Locale.LoaderFallbackTest do
     end
 
     @impl true
-    def load(:en), do: {:ok, %{number_systems: %{default: :latn}, source: :en}}
-    def load(_other), do: {:error, :missing}
+    def load(:en) do
+      {:ok, %{number_systems: %{default: :latn}, source: :en}}
+    end
+
+    def load(_other) do
+      {:error, :missing}
+    end
 
     @impl true
-    def allow_download?, do: false
+    def allow_download? do
+      false
+    end
 
     @impl true
     def get(locale_id, keys, _options) do

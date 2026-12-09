@@ -34,8 +34,13 @@ defmodule Localize.Inflection.DownloadTest do
     :ok
   end
 
-  defp restore(key, nil), do: Application.delete_env(:localize, key)
-  defp restore(key, value), do: Application.put_env(:localize, key, value)
+  defp restore(key, nil) do
+    Application.delete_env(:localize, key)
+  end
+
+  defp restore(key, value) do
+    Application.put_env(:localize, key, value)
+  end
 
   test "downloads disabled: a supported locale with no local artifact is not-available" do
     Application.put_env(:localize, :allow_runtime_locale_download, false)

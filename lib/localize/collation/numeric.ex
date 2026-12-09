@@ -65,17 +65,29 @@ defmodule Localize.Collation.Numeric do
     Enum.reverse(result)
   end
 
-  defp add_digit_run({:digits, acc_cps}, cps, groups), do: {groups, {:digits, acc_cps ++ cps}}
-  defp add_digit_run(nil, cps, groups), do: {groups, {:digits, cps}}
-  defp add_digit_run(other, cps, groups), do: {[other | groups], {:digits, cps}}
+  defp add_digit_run({:digits, acc_cps}, cps, groups) do
+    {groups, {:digits, acc_cps ++ cps}}
+  end
 
-  defp add_other_run(nil, elements, groups), do: {groups, {:other, elements}}
+  defp add_digit_run(nil, cps, groups) do
+    {groups, {:digits, cps}}
+  end
 
-  defp add_other_run({:other, acc_elems}, elements, groups),
-    do: {groups, {:other, acc_elems ++ elements}}
+  defp add_digit_run(other, cps, groups) do
+    {[other | groups], {:digits, cps}}
+  end
 
-  defp add_other_run(digit_group, elements, groups),
-    do: {[digit_group | groups], {:other, elements}}
+  defp add_other_run(nil, elements, groups) do
+    {groups, {:other, elements}}
+  end
+
+  defp add_other_run({:other, acc_elems}, elements, groups) do
+    {groups, {:other, acc_elems ++ elements}}
+  end
+
+  defp add_other_run(digit_group, elements, groups) do
+    {[digit_group | groups], {:other, elements}}
+  end
 
   defp digit_codepoints?(cps) do
     Enum.all?(cps, fn cp ->
@@ -152,11 +164,21 @@ defmodule Localize.Collation.Numeric do
     Element.numeric_lead(Element.primary(element))
   end
 
-  defp strip_leading_zeros([0]), do: [0]
-  defp strip_leading_zeros([0 | rest]), do: strip_leading_zeros(rest)
-  defp strip_leading_zeros(digits), do: digits
+  defp strip_leading_zeros([0]) do
+    [0]
+  end
 
-  defp numeric_digit_value(cp) when cp >= 0x0030 and cp <= 0x0039, do: cp - 0x0030
+  defp strip_leading_zeros([0 | rest]) do
+    strip_leading_zeros(rest)
+  end
+
+  defp strip_leading_zeros(digits) do
+    digits
+  end
+
+  defp numeric_digit_value(cp) when cp >= 0x0030 and cp <= 0x0039 do
+    cp - 0x0030
+  end
 
   # Non-ASCII decimal digits take their value from the offset within
   # their Unicode decimal digit block, which always starts at the digit

@@ -12,7 +12,9 @@ defmodule Localize.NumberInvalidInputTest do
   @not_numbers [:bogus, nil, "12", [1], %{}, {1, 2}]
   @not_keyword_lists [:bogus, nil, [1], %{}, "x"]
 
-  defp invalid_value?(result), do: match?({:error, %Localize.InvalidValueError{}}, result)
+  defp invalid_value?(result) do
+    match?({:error, %Localize.InvalidValueError{}}, result)
+  end
 
   test "formatting a value that is not a number is an error" do
     failures =

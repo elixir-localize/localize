@@ -201,7 +201,9 @@ defmodule Localize.Number.Symbol do
 
   # ── Private helpers ──────────────────────────────────────────
 
-  defp to_system_atom(system) when is_atom(system), do: system
+  defp to_system_atom(system) when is_atom(system) do
+    system
+  end
 
   # Use `existing_atom/1` so attacker-supplied binary system names
   # can't grow the atom table. Known number systems are pre-atomised
@@ -211,5 +213,7 @@ defmodule Localize.Number.Symbol do
     Localize.Utils.Helpers.existing_atom(system)
   end
 
-  defp to_system_atom(_system), do: nil
+  defp to_system_atom(_system) do
+    nil
+  end
 end

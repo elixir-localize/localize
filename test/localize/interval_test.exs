@@ -5,10 +5,21 @@ defmodule Localize.IntervalTest.GenericGregorian do
   # branch of `Localize.Calendar.iso_day_of_week/1`. Only implements the
   # callbacks that path actually invokes.
 
-  def day_of_week(y, m, d, start), do: Calendar.ISO.day_of_week(y, m, d, start)
-  def cldr_calendar_type, do: :gregorian
-  def cardinal_month(month), do: month
-  def month_of_year(_year, month, _day), do: month
+  def day_of_week(y, m, d, start) do
+    Calendar.ISO.day_of_week(y, m, d, start)
+  end
+
+  def cldr_calendar_type do
+    :gregorian
+  end
+
+  def cardinal_month(month) do
+    month
+  end
+
+  def month_of_year(_year, month, _day) do
+    month
+  end
 end
 
 defmodule Localize.IntervalTest do

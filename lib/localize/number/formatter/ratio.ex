@@ -151,23 +151,29 @@ defmodule Localize.Number.Formatter.Ratio do
     end
   end
 
-  def to_ratio_string(_number, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_ratio_string(_number, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def to_ratio_string(number, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  def to_ratio_string(number, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
 
   # `:max_denominator` and `:max_iterations` bound the continued-fraction
   # search, and `:epsilon` is the tolerance below which a fraction is zero.
-  defp validate_ratio_options([]), do: :ok
+  defp validate_ratio_options([]) do
+    :ok
+  end
 
   defp validate_ratio_options([{key, value} | rest])
-       when key in [:max_denominator, :max_iterations] and is_integer(value) and value > 0,
-       do: validate_ratio_options(rest)
+       when key in [:max_denominator, :max_iterations] and is_integer(value) and value > 0 do
+    validate_ratio_options(rest)
+  end
 
   defp validate_ratio_options([{:epsilon, value} | rest])
-       when is_number(value) and value > 0 and value < 1,
-       do: validate_ratio_options(rest)
+       when is_number(value) and value > 0 and value < 1 do
+    validate_ratio_options(rest)
+  end
 
   defp validate_ratio_options([{:epsilon, value} | _rest]) do
     {:error,
@@ -363,7 +369,9 @@ defmodule Localize.Number.Formatter.Ratio do
     end
   end
 
-  defp maybe_apply_super_subscript(parts, false), do: parts
+  defp maybe_apply_super_subscript(parts, false) do
+    parts
+  end
 
   defp maybe_apply_super_subscript([numerator, denominator], true) do
     [map_superscript(numerator), map_subscript(denominator)]

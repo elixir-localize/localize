@@ -170,7 +170,9 @@ defmodule Localize.Unit.BaseUnit do
     decompose_single(single)
   end
 
-  def decompose(ast), do: {:error, Localize.Utils.Helpers.invalid_value(ast, "a parsed unit")}
+  def decompose(ast) do
+    {:error, Localize.Utils.Helpers.invalid_value(ast, "a parsed unit")}
+  end
 
   @doc """
   Reconstructs a canonical base unit string from a powers map.
@@ -192,7 +194,9 @@ defmodule Localize.Unit.BaseUnit do
   """
   @spec recompose(%{String.t() => integer()}) :: String.t() | {:error, Exception.t()}
 
-  def recompose(powers) when powers == %{}, do: ""
+  def recompose(powers) when powers == %{} do
+    ""
+  end
 
   def recompose(powers) when is_map(powers) do
     {numerator, denominator} =
@@ -218,8 +222,9 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  def recompose(powers),
-    do: {:error, Localize.Utils.Helpers.invalid_value(powers, "a map of unit names to powers")}
+  def recompose(powers) do
+    {:error, Localize.Utils.Helpers.invalid_value(powers, "a map of unit names to powers")}
+  end
 
   @doc false
   # The base unit as CLDR's category lookup reads it first: each unit's
@@ -264,8 +269,9 @@ defmodule Localize.Unit.BaseUnit do
     end)
   end
 
-  defp decompose_list(units),
-    do: {:error, Localize.Utils.Helpers.invalid_value(units, "a list of parsed unit components")}
+  defp decompose_list(units) do
+    {:error, Localize.Utils.Helpers.invalid_value(units, "a list of parsed unit components")}
+  end
 
   defp decompose_single({:single_unit, keyword} = component) when is_list(keyword) do
     case Keyword.get(keyword, :base) do
@@ -278,7 +284,9 @@ defmodule Localize.Unit.BaseUnit do
     {:ok, %{}}
   end
 
-  defp decompose_single(component), do: {:error, invalid_component(component)}
+  defp decompose_single(component) do
+    {:error, invalid_component(component)}
+  end
 
   defp decompose_base(base, keyword) do
     with {:ok, base_powers} <- resolve_base_unit(base) do
@@ -286,8 +294,9 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  defp invalid_component(component),
-    do: Localize.Utils.Helpers.invalid_value(component, "a parsed unit component")
+  defp invalid_component(component) do
+    Localize.Utils.Helpers.invalid_value(component, "a parsed unit component")
+  end
 
   defp side_powers(components, sign, sides) when is_list(components) do
     Enum.reduce_while(components, {:ok, sides}, fn component, {:ok, {above, below}} ->
@@ -298,10 +307,9 @@ defmodule Localize.Unit.BaseUnit do
     end)
   end
 
-  defp side_powers(components, _sign, _sides),
-    do:
-      {:error,
-       Localize.Utils.Helpers.invalid_value(components, "a list of parsed unit components")}
+  defp side_powers(components, _sign, _sides) do
+    {:error, Localize.Utils.Helpers.invalid_value(components, "a list of parsed unit components")}
+  end
 
   defp add_sides(above, below, {upper, lower}, 1) do
     {merge_powers(above, upper), merge_powers(below, lower)}
@@ -323,7 +331,9 @@ defmodule Localize.Unit.BaseUnit do
     {:ok, {%{}, %{}}}
   end
 
-  defp component_sides(component), do: {:error, invalid_component(component)}
+  defp component_sides(component) do
+    {:error, invalid_component(component)}
+  end
 
   defp base_unit_string("curr-" <> _code = currency_base, _component) do
     {:ok, currency_base}
@@ -336,7 +346,9 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  defp base_unit_string(_name, component), do: {:error, invalid_component(component)}
+  defp base_unit_string(_name, component) do
+    {:error, invalid_component(component)}
+  end
 
   defp split_base_unit_string("per-" <> lower) do
     {%{}, parse_product_string(lower, 1)}
@@ -391,13 +403,17 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  defp parse_product_string("", _sign), do: %{}
+  defp parse_product_string("", _sign) do
+    %{}
+  end
 
   defp parse_product_string(string, sign) do
     parse_product_tokens(string, sign, %{})
   end
 
-  defp parse_product_tokens("", _sign, acc), do: acc
+  defp parse_product_tokens("", _sign, acc) do
+    acc
+  end
 
   defp parse_product_tokens(string, sign, acc) do
     {power_mult, rest} = consume_power_prefix(string)
@@ -412,8 +428,13 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  defp consume_power_prefix("square-" <> rest), do: {2, rest}
-  defp consume_power_prefix("cubic-" <> rest), do: {3, rest}
+  defp consume_power_prefix("square-" <> rest) do
+    {2, rest}
+  end
+
+  defp consume_power_prefix("cubic-" <> rest) do
+    {3, rest}
+  end
 
   defp consume_power_prefix("pow" <> rest) do
     case Integer.parse(rest) do
@@ -422,7 +443,9 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  defp consume_power_prefix(string), do: {1, string}
+  defp consume_power_prefix(string) do
+    {1, string}
+  end
 
   defp consume_simple_unit(string) do
     match =
@@ -442,10 +465,21 @@ defmodule Localize.Unit.BaseUnit do
     end
   end
 
-  defp apply_power(powers, nil), do: powers
-  defp apply_power(powers, :square), do: Map.new(powers, fn {u, p} -> {u, p * 2} end)
-  defp apply_power(powers, :cubic), do: Map.new(powers, fn {u, p} -> {u, p * 3} end)
-  defp apply_power(powers, {:pow, n}), do: Map.new(powers, fn {u, p} -> {u, p * n} end)
+  defp apply_power(powers, nil) do
+    powers
+  end
+
+  defp apply_power(powers, :square) do
+    Map.new(powers, fn {u, p} -> {u, p * 2} end)
+  end
+
+  defp apply_power(powers, :cubic) do
+    Map.new(powers, fn {u, p} -> {u, p * 3} end)
+  end
+
+  defp apply_power(powers, {:pow, n}) do
+    Map.new(powers, fn {u, p} -> {u, p * n} end)
+  end
 
   defp merge_powers(map1, map2) do
     Map.merge(map1, map2, fn _key, v1, v2 -> v1 + v2 end)
@@ -461,17 +495,30 @@ defmodule Localize.Unit.BaseUnit do
     end)
   end
 
-  defp format_product([]), do: ""
+  defp format_product([]) do
+    ""
+  end
 
   defp format_product(units) do
     units
     |> Enum.map_join("-", fn {unit, power} -> format_powered_unit(unit, power) end)
   end
 
-  defp format_powered_unit(unit, 1), do: unit
-  defp format_powered_unit(unit, 2), do: "square-#{unit}"
-  defp format_powered_unit(unit, 3), do: "cubic-#{unit}"
-  defp format_powered_unit(unit, n), do: "pow#{n}-#{unit}"
+  defp format_powered_unit(unit, 1) do
+    unit
+  end
+
+  defp format_powered_unit(unit, 2) do
+    "square-#{unit}"
+  end
+
+  defp format_powered_unit(unit, 3) do
+    "cubic-#{unit}"
+  end
+
+  defp format_powered_unit(unit, n) do
+    "pow#{n}-#{unit}"
+  end
 
   @doc false
   # Builds the tables this module keeps, at start (`Localize.Supervisor`),

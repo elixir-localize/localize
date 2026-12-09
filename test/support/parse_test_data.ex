@@ -122,7 +122,9 @@ defmodule Localize.DateTime.TestData do
     end
   end
 
-  defp maybe_atomize_skeleton(test), do: test
+  defp maybe_atomize_skeleton(test) do
+    test
+  end
 
   defp known_atom!(string) do
     Map.get(@keys_by_name, string) ||
@@ -153,7 +155,9 @@ defmodule Localize.DateTime.TestData do
     Map.put_new(test, :style, :at)
   end
 
-  defp ensure_style_for_date_time(test), do: test
+  defp ensure_style_for_date_time(test) do
+    test
+  end
 
   defp parse_input(test) do
     case test.input do

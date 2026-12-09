@@ -16,14 +16,25 @@ defmodule Localize.Test.FiscalCalendar do
 
   @months_before_january 6
 
-  def month_of_year(_year, month, _day), do: month
+  def month_of_year(_year, month, _day) do
+    month
+  end
 
-  def cardinal_month(month), do: Integer.mod(month + @months_before_january - 1, 12) + 1
+  def cardinal_month(month) do
+    Integer.mod(month + @months_before_january - 1, 12) + 1
+  end
 
-  def calendar_year(year, _month, _day), do: year
+  def calendar_year(year, _month, _day) do
+    year
+  end
 
-  def cardinal_year(year, month, _day) when month <= @months_before_january, do: year - 1
-  def cardinal_year(year, _month, _day), do: year
+  def cardinal_year(year, month, _day) when month <= @months_before_january do
+    year - 1
+  end
+
+  def cardinal_year(year, _month, _day) do
+    year
+  end
 
   def date_from_cardinal_date(year, month, day) do
     if Calendar.ISO.valid_date?(year, month, day),
@@ -31,16 +42,22 @@ defmodule Localize.Test.FiscalCalendar do
       else: {:error, :invalid_date}
   end
 
-  def days_in_month(year, month) when month in 1..12,
-    do: Calendar.ISO.days_in_month(cardinal_year(year, month, 1), cardinal_month(month))
+  def days_in_month(year, month) when month in 1..12 do
+    Calendar.ISO.days_in_month(cardinal_year(year, month, 1), cardinal_month(month))
+  end
 
-  def days_in_month(_year, _month), do: 0
+  def days_in_month(_year, _month) do
+    0
+  end
 
   def valid_date?(year, month, day)
-      when is_integer(year) and month in 1..12 and is_integer(day) and day >= 1,
-      do: day <= days_in_month(year, month)
+      when is_integer(year) and month in 1..12 and is_integer(day) and day >= 1 do
+    day <= days_in_month(year, month)
+  end
 
-  def valid_date?(_year, _month, _day), do: false
+  def valid_date?(_year, _month, _day) do
+    false
+  end
 
   def day_of_week(year, month, day, starting_on) do
     {gregorian_year, gregorian_month, gregorian_day} = gregorian_date(year, month, day)
@@ -80,11 +97,15 @@ defmodule Localize.Test.FiscalCalendar do
     {fiscal_year, fiscal_month, fiscal_day, hour, minute, second, microsecond}
   end
 
-  defp gregorian_date(year, month, day),
-    do: {cardinal_year(year, month, day), cardinal_month(month), day}
+  defp gregorian_date(year, month, day) do
+    {cardinal_year(year, month, day), cardinal_month(month), day}
+  end
 
-  defp fiscal_date(year, month, day) when month > @months_before_january,
-    do: {year + 1, month - @months_before_january, day}
+  defp fiscal_date(year, month, day) when month > @months_before_january do
+    {year + 1, month - @months_before_january, day}
+  end
 
-  defp fiscal_date(year, month, day), do: {year, month + @months_before_january, day}
+  defp fiscal_date(year, month, day) do
+    {year, month + @months_before_january, day}
+  end
 end

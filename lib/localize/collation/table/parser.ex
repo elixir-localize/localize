@@ -202,8 +202,13 @@ defmodule Localize.Collation.Table.Parser do
       {0x006C, 0x00B7}
 
   """
-  def codepoints_to_key([cp]), do: cp
-  def codepoints_to_key(cps) when is_list(cps), do: List.to_tuple(cps)
+  def codepoints_to_key([cp]) do
+    cp
+  end
+
+  def codepoints_to_key(cps) when is_list(cps) do
+    List.to_tuple(cps)
+  end
 
   @doc """
   Parse weight elements from an allkeys weight string.
@@ -289,7 +294,9 @@ defmodule Localize.Collation.Table.Parser do
     %{acc | lead_primaries: lead_primaries}
   end
 
-  defp track_primary(acc, _frac_hex, _primary), do: acc
+  defp track_primary(acc, _frac_hex, _primary) do
+    acc
+  end
 
   # Maps the variable boundary lead bytes into an allkeys `{min, max}` primary
   # range using the per-lead-byte primaries collected during parsing. Falls

@@ -20,8 +20,13 @@ defmodule Mix.Tasks.Localize.Gettext.Mf2Test do
 
   @source ~S'''
   defmodule Page do
-    def greet(name), do: gettext("Hello %{name}", name: name)
-    def odd, do: gettext(~s"sigil %{x}")
+    def greet(name) do
+      gettext("Hello %{name}", name: name)
+    end
+
+    def odd do
+      gettext(~s"sigil %{x}")
+    end
   end
   '''
 
@@ -29,7 +34,9 @@ defmodule Mix.Tasks.Localize.Gettext.Mf2Test do
 
   @plain_source ~S'''
   defmodule Plain do
-    def blank, do: dgettext("errors", "can't be blank")
+    def blank do
+      dgettext("errors", "can't be blank")
+    end
   end
   '''
 

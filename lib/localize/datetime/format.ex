@@ -26,7 +26,9 @@ defmodule Localize.DateTime.Format do
   # * `[:short, :medium, :long, :full]`
   #
   @spec standard_formats() :: [:short | :medium | :long | :full, ...]
-  def standard_formats, do: @standard_formats
+  def standard_formats do
+    @standard_formats
+  end
 
   # # date_formats/2
   #
@@ -240,7 +242,9 @@ defmodule Localize.DateTime.Format do
       else: :earliest_first
   end
 
-  def interval_order(_formats), do: :earliest_first
+  def interval_order(_formats) do
+    :earliest_first
+  end
 
   # # resolve_standard_format/3
   #
@@ -393,7 +397,9 @@ defmodule Localize.DateTime.Format do
     end
   end
 
-  def number_system_overrides(_format_type, _format_name, _locale_id, _calendar_type), do: %{}
+  def number_system_overrides(_format_type, _format_name, _locale_id, _calendar_type) do
+    %{}
+  end
 
   defp formats_with_available(format_type, locale_id, calendar_type) do
     with {:ok, formats_map} <-
@@ -419,8 +425,13 @@ defmodule Localize.DateTime.Format do
     Map.get(available, format_name)
   end
 
-  defp number_system_of(%{number_system: %{} = overrides}), do: overrides
-  defp number_system_of(_no_number_system), do: %{}
+  defp number_system_of(%{number_system: %{} = overrides}) do
+    overrides
+  end
+
+  defp number_system_of(_no_number_system) do
+    %{}
+  end
 
   # # resolve_variant/2
   #
@@ -452,7 +463,9 @@ defmodule Localize.DateTime.Format do
   @spec resolve_variant(map() | binary() | term(), Keyword.t()) :: binary() | nil
   def resolve_variant(value, options \\ [])
 
-  def resolve_variant(pattern, _options) when is_binary(pattern), do: pattern
+  def resolve_variant(pattern, _options) when is_binary(pattern) do
+    pattern
+  end
 
   # The available-format and interval-format normalizers key this pair
   # `:default` rather than `:standard`. Left alone, the `:standard`
@@ -491,7 +504,9 @@ defmodule Localize.DateTime.Format do
     end
   end
 
-  def resolve_variant(_other, _options), do: nil
+  def resolve_variant(_other, _options) do
+    nil
+  end
 
   # Picks the first key from `prefer` that names a value in
   # `variant_map`; if none of the user's preferences apply to
@@ -516,26 +531,41 @@ defmodule Localize.DateTime.Format do
     end
   end
 
-  defp patterns_for_type(:date, locale_id, calendar_type),
-    do: date_format_patterns(locale_id, calendar_type)
+  defp patterns_for_type(:date, locale_id, calendar_type) do
+    date_format_patterns(locale_id, calendar_type)
+  end
 
-  defp patterns_for_type(:time, locale_id, calendar_type),
-    do: time_format_patterns(locale_id, calendar_type)
+  defp patterns_for_type(:time, locale_id, calendar_type) do
+    time_format_patterns(locale_id, calendar_type)
+  end
 
-  defp patterns_for_type(:date_time, _locale_id, _calendar_type), do: :error
+  defp patterns_for_type(:date_time, _locale_id, _calendar_type) do
+    :error
+  end
 
   # Both lookups answer `:none` where the locale has no formats, so the
   # `with` expressions that read them need no `else`.
-  defp formats_or_none({:ok, formats}), do: {:ok, formats}
-  defp formats_or_none({:error, _no_formats}), do: :none
-  defp formats_or_none(:error), do: :none
+  defp formats_or_none({:ok, formats}) do
+    {:ok, formats}
+  end
 
-  defp formats_for_type(:date, locale_id, calendar_type),
-    do: date_formats(locale_id, calendar_type)
+  defp formats_or_none({:error, _no_formats}) do
+    :none
+  end
 
-  defp formats_for_type(:time, locale_id, calendar_type),
-    do: time_formats(locale_id, calendar_type)
+  defp formats_or_none(:error) do
+    :none
+  end
 
-  defp formats_for_type(:date_time, locale_id, calendar_type),
-    do: date_time_formats(locale_id, calendar_type)
+  defp formats_for_type(:date, locale_id, calendar_type) do
+    date_formats(locale_id, calendar_type)
+  end
+
+  defp formats_for_type(:time, locale_id, calendar_type) do
+    time_formats(locale_id, calendar_type)
+  end
+
+  defp formats_for_type(:date_time, locale_id, calendar_type) do
+    date_time_formats(locale_id, calendar_type)
+  end
 end

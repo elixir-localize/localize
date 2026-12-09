@@ -244,10 +244,17 @@ defmodule Localize.Inflection.Quantify.Numeral do
   end
 
   # The article is one of the feature's values, which come as atoms.
-  defp article_print(article) when is_atom(article), do: Atom.to_string(article)
-  defp article_print(article), do: SpeakableString.print(article)
+  defp article_print(article) when is_atom(article) do
+    Atom.to_string(article)
+  end
 
-  defp spoken(number, locale, nil), do: NumberConcept.digits(number, locale)
+  defp article_print(article) do
+    SpeakableString.print(article)
+  end
+
+  defp spoken(number, locale, nil) do
+    NumberConcept.digits(number, locale)
+  end
 
   defp spoken(number, locale, grammar) do
     NumberConcept.spoken_cardinal(number, locale, grammar)

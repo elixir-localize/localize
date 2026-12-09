@@ -51,7 +51,9 @@ defmodule Localize.Inflection.DataGen.Lexicon do
   end
 
   # `nil` for a blank line and for one naming no properties.
-  defp parsed_line(""), do: nil
+  defp parsed_line("") do
+    nil
+  end
 
   defp parsed_line(line) do
     case String.split(line, ": ", parts: 2) do

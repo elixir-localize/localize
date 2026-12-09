@@ -191,11 +191,13 @@ defmodule Localize.Unit do
     end
   end
 
-  def new(_amount, _unit, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def new(_amount, _unit, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def new(_amount, unit, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(unit, "a unit identifier string")}
+  def new(_amount, unit, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(unit, "a unit identifier string")}
+  end
 
   @doc """
   Creates a new unit from a CLDR unit identifier string without a value.
@@ -229,8 +231,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def new(name),
-    do: {:error, Localize.Utils.Helpers.invalid_value(name, "a unit identifier string")}
+  def new(name) do
+    {:error, Localize.Utils.Helpers.invalid_value(name, "a unit identifier string")}
+  end
 
   @doc """
   Creates a new unit with a value and a CLDR unit identifier string,
@@ -304,7 +307,7 @@ defmodule Localize.Unit do
   @doc """
   Parses a string containing a number and a unit name into a unit.
 
-  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; the `:only`/`:except` options filter the candidates first. A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count.
+  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. Then the unit whose pattern puts the number where the text has it comes first ("B 5" is Beaufort and "5 B" bytes in Akan), then a unit the locale itself gives the name before one known by that name only as an identifier ("1 gallon" is imperial in `en-001`). When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; the `:only`/`:except` options filter the candidates first. A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count.
 
   ### Arguments
 
@@ -356,8 +359,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def parse(_unit_string, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def parse(_unit_string, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def parse(unit_string, _options) do
     {:error,
@@ -437,11 +441,13 @@ defmodule Localize.Unit do
     end
   end
 
-  def parse_unit_name(_unit_name_string, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def parse_unit_name(_unit_name_string, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def parse_unit_name(unit_name_string, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(unit_name_string, "a unit name string")}
+  def parse_unit_name(unit_name_string, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(unit_name_string, "a unit name string")}
+  end
 
   @doc """
   Same as `parse_unit_name/2` but raises on error.
@@ -709,12 +715,17 @@ defmodule Localize.Unit do
     end
   end
 
-  defp unit_filter_names([], names), do: {:ok, names}
+  defp unit_filter_names([], names) do
+    {:ok, names}
+  end
 
-  defp unit_filter_names([name | rest], names) when is_atom(name) or is_binary(name),
-    do: unit_filter_names(rest, [Kernel.to_string(name) | names])
+  defp unit_filter_names([name | rest], names) when is_atom(name) or is_binary(name) do
+    unit_filter_names(rest, [Kernel.to_string(name) | names])
+  end
 
-  defp unit_filter_names(_other, _names), do: :error
+  defp unit_filter_names(_other, _names) do
+    :error
+  end
 
   defp apply_unit_filter(candidates, only, except) do
     candidates
@@ -809,10 +820,13 @@ defmodule Localize.Unit do
     end
   end
 
-  def convert(%__MODULE__{}, target),
-    do: {:error, Localize.Utils.Helpers.invalid_value(target, "a unit identifier string")}
+  def convert(%__MODULE__{}, target) do
+    {:error, Localize.Utils.Helpers.invalid_value(target, "a unit identifier string")}
+  end
 
-  def convert(unit, _target), do: {:error, invalid_unit(unit)}
+  def convert(unit, _target) do
+    {:error, invalid_unit(unit)}
+  end
 
   defp convert_parsed(source, target, {:mixed_unit, _units} = target_parsed) do
     convert_to_mixed(source, target, target_parsed)
@@ -835,7 +849,9 @@ defmodule Localize.Unit do
     {mixed_to_scalar(values, first_name, {:mixed_unit, units}), first_name}
   end
 
-  defp effective_source(value, name, _parsed), do: {value, name}
+  defp effective_source(value, name, _parsed) do
+    {value, name}
+  end
 
   # The unit name conversions should be performed in: the first (primary)
   # component for a mixed unit, otherwise the unit's own name. The scalar
@@ -847,7 +863,9 @@ defmodule Localize.Unit do
     format_single_unit_name(first_opts)
   end
 
-  defp effective_source_name(name, _parsed), do: name
+  defp effective_source_name(name, _parsed) do
+    name
+  end
 
   # Convert a scalar value from a source unit to a mixed target unit.
   # For example, 180 centimeter → foot-and-inch = [5, 11.024...]
@@ -921,10 +939,13 @@ defmodule Localize.Unit do
     end)
   end
 
-  defp mixed_to_scalar(value, _name, _parsed) when is_number(value), do: value * 1.0
+  defp mixed_to_scalar(value, _name, _parsed) when is_number(value) do
+    value * 1.0
+  end
 
-  defp mixed_to_scalar(%Decimal{} = value, _name, _parsed),
-    do: Localize.Utils.Decimal.to_float(value)
+  defp mixed_to_scalar(%Decimal{} = value, _name, _parsed) do
+    Localize.Utils.Decimal.to_float(value)
+  end
 
   defp format_single_unit_name(unit_options) do
     prefix = Keyword.get(unit_options, :prefix)
@@ -1020,7 +1041,9 @@ defmodule Localize.Unit do
      )}
   end
 
-  def convert_measurement_system(unit, _system), do: {:error, invalid_unit(unit)}
+  def convert_measurement_system(unit, _system) do
+    {:error, invalid_unit(unit)}
+  end
 
   defp preferred_unit(unit_name, system, usage) do
     region = Map.fetch!(@system_regions, system)
@@ -1188,12 +1211,17 @@ defmodule Localize.Unit do
     end
   end
 
-  def humanize(_unit, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def humanize(_unit, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def humanize(unit, _options), do: {:error, invalid_unit(unit)}
+  def humanize(unit, _options) do
+    {:error, invalid_unit(unit)}
+  end
 
-  defp invalid_unit(value), do: Localize.Utils.Helpers.invalid_value(value, "a Localize.Unit")
+  defp invalid_unit(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a Localize.Unit")
+  end
 
   @doc """
   Converts a bit-, byte-, hertz- or watt-based unit to the prefixed
@@ -1232,7 +1260,9 @@ defmodule Localize.Unit do
     end
   end
 
-  defp validate_prefix_system(system) when system in [:si, :iec], do: :ok
+  defp validate_prefix_system(system) when system in [:si, :iec] do
+    :ok
+  end
 
   defp validate_prefix_system(system) do
     {:error,
@@ -1251,7 +1281,9 @@ defmodule Localize.Unit do
      )}
   end
 
-  defp validate_system_for_base(_system, _base_name), do: :ok
+  defp validate_system_for_base(_system, _base_name) do
+    :ok
+  end
 
   defp humanizable_base_unit(%__MODULE__{parsed: {:unit, parts}} = unit) do
     case {Keyword.get(parts, :numerator), Keyword.get(parts, :denominator)} do
@@ -1260,7 +1292,9 @@ defmodule Localize.Unit do
     end
   end
 
-  defp humanizable_base_unit(%__MODULE__{} = unit), do: not_humanizable_error(unit)
+  defp humanizable_base_unit(%__MODULE__{} = unit) do
+    not_humanizable_error(unit)
+  end
 
   defp humanizable_single_unit(single_unit, unit) do
     case {Keyword.get(single_unit, :base), Keyword.get(single_unit, :power)} do
@@ -1278,8 +1312,13 @@ defmodule Localize.Unit do
      )}
   end
 
-  defp convert_unless_same(%__MODULE__{name: name} = unit, name), do: {:ok, unit}
-  defp convert_unless_same(unit, target_name), do: convert(unit, target_name)
+  defp convert_unless_same(%__MODULE__{name: name} = unit, name) do
+    {:ok, unit}
+  end
+
+  defp convert_unless_same(unit, target_name) do
+    convert(unit, target_name)
+  end
 
   defp humanized_unit_name(value, system, base_name) do
     ladder = if system == :si, do: @si_humanize_ladder, else: @iec_humanize_ladder
@@ -1294,7 +1333,9 @@ defmodule Localize.Unit do
     Decimal.compare(Decimal.abs(value), Decimal.new(factor)) != :lt
   end
 
-  defp value_gte?(value, factor) when is_number(value), do: abs(value) >= factor
+  defp value_gte?(value, factor) when is_number(value) do
+    abs(value) >= factor
+  end
 
   @doc false
   @spec from_ast(number() | Decimal.t(), String.t(), tuple()) :: t()
@@ -1394,10 +1435,17 @@ defmodule Localize.Unit do
 
   # ── Private ─────────────────────────────────────────────────────────
 
-  defp validate_value(value) when is_integer(value), do: {:ok, value}
-  defp validate_value(value) when is_float(value), do: {:ok, value}
+  defp validate_value(value) when is_integer(value) do
+    {:ok, value}
+  end
 
-  defp validate_value(%Decimal{} = value), do: {:ok, value}
+  defp validate_value(value) when is_float(value) do
+    {:ok, value}
+  end
+
+  defp validate_value(%Decimal{} = value) do
+    {:ok, value}
+  end
 
   defp validate_value(value) do
     {:error,
@@ -1408,7 +1456,9 @@ defmodule Localize.Unit do
      )}
   end
 
-  defp validate_usage(nil), do: {:ok, nil}
+  defp validate_usage(nil) do
+    {:ok, nil}
+  end
 
   defp validate_usage(usage) when is_binary(usage) do
     valid = valid_usages()
@@ -1627,8 +1677,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def to_string(_unit_or_units, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_string(_unit_or_units, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def to_string(unit_or_units, _options) do
     {:error,
@@ -1675,7 +1726,9 @@ defmodule Localize.Unit do
   # stamped on by `localize/2` from CLDR's unitPreferenceData skeleton. Caller-
   # supplied options on `to_string/2` win, so the struct's options act as a
   # default that the caller can override.
-  defp merge_struct_format_options(%__MODULE__{format_options: []}, options), do: options
+  defp merge_struct_format_options(%__MODULE__{format_options: []}, options) do
+    options
+  end
 
   defp merge_struct_format_options(%__MODULE__{format_options: struct_options}, options) do
     Keyword.merge(struct_options, options)
@@ -1808,25 +1861,32 @@ defmodule Localize.Unit do
     Localize.Unit.Formatter.to_range_string(unit_start, unit_end, options)
   end
 
-  def to_range_string(unit_start, unit_end, options),
-    do: invalid_range_arguments(unit_start, unit_end, options)
+  def to_range_string(unit_start, unit_end, options) do
+    invalid_range_arguments(unit_start, unit_end, options)
+  end
 
   # Range arguments of the wrong type, reporting the options first.
   defp invalid_range_arguments(_unit_start, _unit_end, options)
-       when not is_keyword_list(options),
-       do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+       when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  defp invalid_range_arguments(%__MODULE__{}, unit_end, _options),
-    do: {:error, invalid_unit(unit_end)}
+  defp invalid_range_arguments(%__MODULE__{}, unit_end, _options) do
+    {:error, invalid_unit(unit_end)}
+  end
 
-  defp invalid_range_arguments(unit_start, _unit_end, _options),
-    do: {:error, invalid_unit(unit_start)}
+  defp invalid_range_arguments(unit_start, _unit_end, _options) do
+    {:error, invalid_unit(unit_start)}
+  end
 
   # Single-unit arguments of the wrong type, reporting the options first.
-  defp invalid_unit_arguments(_unit, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp invalid_unit_arguments(_unit, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  defp invalid_unit_arguments(unit, _options), do: {:error, invalid_unit(unit)}
+  defp invalid_unit_arguments(unit, _options) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Same as `to_range_string/3` but raises on error.
@@ -1904,8 +1964,9 @@ defmodule Localize.Unit do
     Localize.Unit.Formatter.to_range_parts(unit_start, unit_end, options)
   end
 
-  def to_range_parts(unit_start, unit_end, options),
-    do: invalid_range_arguments(unit_start, unit_end, options)
+  def to_range_parts(unit_start, unit_end, options) do
+    invalid_range_arguments(unit_start, unit_end, options)
+  end
 
   @doc """
   Same as `to_range_parts/3` but raises on error.
@@ -1986,7 +2047,9 @@ defmodule Localize.Unit do
     Localize.Unit.Formatter.to_parts(unit, options)
   end
 
-  def to_parts(unit, options), do: invalid_unit_arguments(unit, options)
+  def to_parts(unit, options) do
+    invalid_unit_arguments(unit, options)
+  end
 
   @doc """
   Same as `to_parts/2` but raises on error.
@@ -2056,7 +2119,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def to_iolist(unit, options), do: invalid_unit_arguments(unit, options)
+  def to_iolist(unit, options) do
+    invalid_unit_arguments(unit, options)
+  end
 
   @doc """
   Returns the grammatical gender of a simple unit in a locale.
@@ -2107,7 +2172,9 @@ defmodule Localize.Unit do
     Localize.Unit.Formatter.grammatical_gender(unit, options)
   end
 
-  def grammatical_gender(unit, options), do: invalid_unit_arguments(unit, options)
+  def grammatical_gender(unit, options) do
+    invalid_unit_arguments(unit, options)
+  end
 
   # ── Arithmetic ────────────────────────────────────────────────
 
@@ -2291,8 +2358,13 @@ defmodule Localize.Unit do
     end
   end
 
-  def compare(%__MODULE__{}, unit_2), do: {:error, invalid_unit(unit_2)}
-  def compare(unit_1, _unit_2), do: {:error, invalid_unit(unit_1)}
+  def compare(%__MODULE__{}, unit_2) do
+    {:error, invalid_unit(unit_2)}
+  end
+
+  def compare(unit_1, _unit_2) do
+    {:error, invalid_unit(unit_1)}
+  end
 
   # ── Localize ──────────────────────────────────────────────────
 
@@ -2368,7 +2440,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def localize(unit, options), do: invalid_unit_arguments(unit, options)
+  def localize(unit, options) do
+    invalid_unit_arguments(unit, options)
+  end
 
   # `Localize.Unit.Preference.preferred_units/2` reports units as atoms with
   # underscores (`:cubic_inch`), while every CLDR identifier — and so the
@@ -2384,7 +2458,9 @@ defmodule Localize.Unit do
   # A derived compound base unit — `"candela-per-bit"` — comes back as a
   # string rather than an atom, because the set of compounds a caller can
   # ask for is unbounded and interning them would be an atom-table vector.
-  defp unit_name_string(name) when is_binary(name), do: name
+  defp unit_name_string(name) when is_binary(name) do
+    name
+  end
 
   # Mirror cldr_units: stamp the resolved usage onto each decomposed child so
   # downstream formatting (or struct comparisons in tests) can see it. The
@@ -2514,13 +2590,17 @@ defmodule Localize.Unit do
     {:ok, []}
   end
 
-  def decompose(_unit, _target_units, format_options) when not is_keyword_list(format_options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(format_options)}
+  def decompose(_unit, _target_units, format_options) when not is_keyword_list(format_options) do
+    {:error, Localize.Utils.Helpers.invalid_options(format_options)}
+  end
 
-  def decompose(%__MODULE__{}, target_units, _format_options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(target_units, "a list of unit names")}
+  def decompose(%__MODULE__{}, target_units, _format_options) do
+    {:error, Localize.Utils.Helpers.invalid_value(target_units, "a list of unit names")}
+  end
 
-  def decompose(unit, _target_units, _format_options), do: {:error, invalid_unit(unit)}
+  def decompose(unit, _target_units, _format_options) do
+    {:error, invalid_unit(unit)}
+  end
 
   # NaN and ±Infinity have no integer part to carry into the larger unit, so
   # the whole value stays with it.
@@ -2595,8 +2675,13 @@ defmodule Localize.Unit do
 
   """
   @spec value(t()) :: value() | {:error, Exception.t()}
-  def value(%__MODULE__{value: value}), do: value
-  def value(unit), do: {:error, invalid_unit(unit)}
+  def value(%__MODULE__{value: value}) do
+    value
+  end
+
+  def value(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Returns a zero-valued unit of the same type.
@@ -2620,8 +2705,13 @@ defmodule Localize.Unit do
 
   """
   @spec zero(t()) :: t() | {:error, Exception.t()}
-  def zero(%__MODULE__{} = unit), do: %{unit | value: 0}
-  def zero(unit), do: {:error, invalid_unit(unit)}
+  def zero(%__MODULE__{} = unit) do
+    %{unit | value: 0}
+  end
+
+  def zero(unit) do
+    {:error, invalid_unit(unit)}
+  end
 
   @doc """
   Returns true if the unit has a zero value.
@@ -2643,9 +2733,17 @@ defmodule Localize.Unit do
 
   """
   @spec zero?(t()) :: boolean()
-  def zero?(%__MODULE__{value: value}) when is_number(value) and value == 0, do: true
-  def zero?(%__MODULE__{value: %Decimal{coef: 0}}), do: true
-  def zero?(_unit), do: false
+  def zero?(%__MODULE__{value: value}) when is_number(value) and value == 0 do
+    true
+  end
+
+  def zero?(%__MODULE__{value: %Decimal{coef: 0}}) do
+    true
+  end
+
+  def zero?(_unit) do
+    false
+  end
 
   # ── Introspection ─────────────────────────────────────────────
 
@@ -2673,7 +2771,9 @@ defmodule Localize.Unit do
 
   """
   @spec unit_category(t() | String.t()) :: {:ok, String.t()} | {:error, Exception.t()}
-  def unit_category(%__MODULE__{name: name}), do: unit_category(name)
+  def unit_category(%__MODULE__{name: name}) do
+    unit_category(name)
+  end
 
   def unit_category(name) when is_binary(name) do
     base_unit_to_quantity = Localize.Unit.Data.base_unit_to_quantity()
@@ -2770,8 +2870,13 @@ defmodule Localize.Unit do
 
   """
   @spec compatible?(t() | String.t(), t() | String.t()) :: boolean()
-  def compatible?(%__MODULE__{name: name_1}, unit_2), do: compatible?(name_1, unit_2)
-  def compatible?(unit_1, %__MODULE__{name: name_2}), do: compatible?(unit_1, name_2)
+  def compatible?(%__MODULE__{name: name_1}, unit_2) do
+    compatible?(name_1, unit_2)
+  end
+
+  def compatible?(unit_1, %__MODULE__{name: name_2}) do
+    compatible?(unit_1, name_2)
+  end
 
   def compatible?(name_1, name_2) when is_binary(name_1) and is_binary(name_2) do
     case {base_unit_of(name_1), base_unit_of(name_2)} do
@@ -2780,7 +2885,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def compatible?(_unit_1, _unit_2), do: false
+  def compatible?(_unit_1, _unit_2) do
+    false
+  end
 
   defp base_unit_of(name) do
     with {:ok, parsed} <- Localize.Unit.Parser.parse(name) do
@@ -2843,8 +2950,9 @@ defmodule Localize.Unit do
     end
   end
 
-  def display_name(_unit_or_name, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def display_name(_unit_or_name, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def display_name(unit_or_name, _options) do
     {:error,
@@ -3209,9 +3317,17 @@ defmodule Localize.Unit do
 
   # ── Private helpers ───────────────────────────────────────────
 
-  defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)
-  defp to_float(n) when is_number(n), do: n * 1.0
-  defp to_float(n), do: n
+  defp to_float(%Decimal{} = d) do
+    Localize.Utils.Decimal.to_float(d)
+  end
+
+  defp to_float(n) when is_number(n) do
+    n * 1.0
+  end
+
+  defp to_float(n) do
+    n
+  end
 
   @doc false
   # Builds the tables this module keeps, at start (`Localize.Supervisor`),

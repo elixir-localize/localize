@@ -133,14 +133,18 @@ defmodule Localize.Number.Rbnf do
     end
   end
 
-  def to_string(_number, _rule_name, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_string(_number, _rule_name, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def to_string(number, rule_name, _options) when is_number(number) or is_struct(number, Decimal),
-    do: {:error, Localize.Utils.Helpers.invalid_value(rule_name, "a rule name atom or string")}
+  def to_string(number, rule_name, _options)
+      when is_number(number) or is_struct(number, Decimal) do
+    {:error, Localize.Utils.Helpers.invalid_value(rule_name, "a rule name atom or string")}
+  end
 
-  def to_string(number, _rule_name, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  def to_string(number, _rule_name, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
 
   # Coerce Decimal inputs to a native numeric type so the
   # `Localize.Number.Rbnf.Processor` (whose dispatch is built on
@@ -178,7 +182,9 @@ defmodule Localize.Number.Rbnf do
     end
   end
 
-  defp coerce_number(number), do: number
+  defp coerce_number(number) do
+    number
+  end
 
   # Look the rule up in each CLDR locale of the locale's inheritance
   # chain, its own first and `und` last, and format with the first that
@@ -410,7 +416,9 @@ defmodule Localize.Number.Rbnf do
   end
 
   # `matched_locale_id_from/1` always returns an atom locale id.
-  defp und?(locale_id), do: locale_id == :und
+  defp und?(locale_id) do
+    locale_id == :und
+  end
 
   # The resolved name is always a string: `Resolver.resolve/4` returns one.
   defp spellout_family?(rule_name) when is_binary(rule_name) do
@@ -496,7 +504,9 @@ defmodule Localize.Number.Rbnf do
     {:ok, all_sets}
   end
 
-  defp extract_rule_sets(_), do: {:error, "No RBNF data available"}
+  defp extract_rule_sets(_) do
+    {:error, "No RBNF data available"}
+  end
 
   defp find_rule_set(all_rule_sets, rule_name_str, locale_id) do
     # Try various key forms: string, atom, hyphenated, underscored
@@ -572,18 +582,35 @@ defmodule Localize.Number.Rbnf do
     end
   end
 
-  defp rule_set_access(_rule_set), do: :public
+  defp rule_set_access(_rule_set) do
+    :public
+  end
 
-  defp extract_rules(%{rules: rules}) when is_list(rules), do: rules
-  defp extract_rules(%{"rules" => rules}) when is_list(rules), do: rules
-  defp extract_rules(rule_set) when is_map(rule_set), do: Map.get(rule_set, :rules, [])
+  defp extract_rules(%{rules: rules}) when is_list(rules) do
+    rules
+  end
+
+  defp extract_rules(%{"rules" => rules}) when is_list(rules) do
+    rules
+  end
+
+  defp extract_rules(rule_set) when is_map(rule_set) do
+    Map.get(rule_set, :rules, [])
+  end
 
   defp matched_locale_id_from(locale) do
     Localize.Locale.matched_locale_id_from(locale)
   end
 
-  defp to_string_key(key) when is_atom(key), do: Atom.to_string(key)
-  defp to_string_key(key) when is_binary(key), do: key
+  defp to_string_key(key) when is_atom(key) do
+    Atom.to_string(key)
+  end
 
-  defp safe_to_atom(string), do: Helpers.existing_atom(string)
+  defp to_string_key(key) when is_binary(key) do
+    key
+  end
+
+  defp safe_to_atom(string) do
+    Helpers.existing_atom(string)
+  end
 end

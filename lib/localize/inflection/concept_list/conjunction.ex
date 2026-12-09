@@ -35,20 +35,31 @@ defmodule Localize.Inflection.ConceptList.Conjunction do
     end
   end
 
-  defp match_remaining?(_codepoints, []), do: true
+  defp match_remaining?(_codepoints, []) do
+    true
+  end
 
   defp match_remaining?([codepoint | rest], [set | sets]) do
     member?(codepoint, set) and match_remaining?(rest, sets)
   end
 
-  defp match_remaining?([], _sets), do: false
+  defp match_remaining?([], _sets) do
+    false
+  end
 
   # A set is a codepoint list, or {:not, list} for its complement
   # within the important class (the Spanish non-vowel test).
-  defp member?(codepoint, {:not, set}), do: codepoint not in set
-  defp member?(codepoint, set), do: codepoint in set
+  defp member?(codepoint, {:not, set}) do
+    codepoint not in set
+  end
 
-  defp important?(codepoint) when codepoint in [?h, ?H], do: false
+  defp member?(codepoint, set) do
+    codepoint in set
+  end
+
+  defp important?(codepoint) when codepoint in [?h, ?H] do
+    false
+  end
 
   defp important?(codepoint) do
     <<codepoint::utf8>> =~ ~r/[[:alpha:][:digit:]]/u

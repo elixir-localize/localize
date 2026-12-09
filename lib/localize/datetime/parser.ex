@@ -401,10 +401,13 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp format_halves(nil, _locale), do: {:ok, {nil, nil, nil}}
+  defp format_halves(nil, _locale) do
+    {:ok, {nil, nil, nil}}
+  end
 
-  defp format_halves(format, _locale) when format in @standard_formats,
-    do: {:ok, {format, format, nil}}
+  defp format_halves(format, _locale) when format in @standard_formats do
+    {:ok, {format, format, nil}}
+  end
 
   # A skeleton is the caller's, so a half of it is a format only where a
   # format of that name is known already: no atom is made for it. A half
@@ -431,7 +434,9 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp format_halves(format, _locale) when is_binary(format), do: split_pattern(format)
+  defp format_halves(format, _locale) when is_binary(format) do
+    split_pattern(format)
+  end
 
   # A semantic skeleton's date fields and its time fields are each a
   # semantic skeleton, as `Localize.DateTime.to_string/2` writes its two
@@ -457,8 +462,9 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp format_halves(format, _locale),
-    do: {:error, Localize.DateTimeFormatError.exception(format: format, reason: :invalid_format)}
+  defp format_halves(format, _locale) do
+    {:error, Localize.DateTimeFormatError.exception(format: format, reason: :invalid_format)}
+  end
 
   defp string_skeleton_halves(skeleton, locale) do
     case Format.Match.separate_date_and_time(skeleton) do
@@ -484,8 +490,13 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp semantic_half(_semantic, []), do: nil
-  defp semantic_half(semantic, fields), do: %{semantic | fields: fields}
+  defp semantic_half(_semantic, []) do
+    nil
+  end
+
+  defp semantic_half(semantic, fields) do
+    %{semantic | fields: fields}
+  end
 
   # A pattern of a date and time writes its date fields in one run and its
   # time fields in another, with literal text between them: "d/M/y HH:mm",
@@ -576,8 +587,13 @@ defmodule Localize.DateTime.Parser do
   # A map holds the fields the text gave, so not the seconds or the minutes
   # an ISO 8601 time left out ("2026-06-16T10:30"), as the map of the same
   # time after a space has none.
-  defp without_unwritten(map, unwritten, :map), do: Map.drop(map, unwritten)
-  defp without_unwritten(value, _unwritten, :struct), do: value
+  defp without_unwritten(map, unwritten, :map) do
+    Map.drop(map, unwritten)
+  end
+
+  defp without_unwritten(value, _unwritten, :struct) do
+    value
+  end
 
   # The literals between the two runs are the glue that joins them.
   defp split_between_runs(segments, first, second) do
@@ -699,8 +715,13 @@ defmodule Localize.DateTime.Parser do
   # `without_unwritten/3` takes out of a map where the text left them out.
   # The map merges the date and time fields and surfaces the
   # `:time_zone` string when the input carried a `Z` or offset.
-  defp finalise_datetime(%NaiveDateTime{} = ndt, :struct), do: ndt
-  defp finalise_datetime(%DateTime{} = dt, :struct), do: dt
+  defp finalise_datetime(%NaiveDateTime{} = ndt, :struct) do
+    ndt
+  end
+
+  defp finalise_datetime(%DateTime{} = dt, :struct) do
+    dt
+  end
 
   defp finalise_datetime(%NaiveDateTime{} = ndt, :map) do
     naive_datetime_to_map(ndt)
@@ -989,9 +1010,13 @@ defmodule Localize.DateTime.Parser do
   # pattern puts between its date fields and its time fields and nowhere
   # else: with surrounding spaces or without them, and at every place where
   # the two run together ("yyyyMMddHHmmss").
-  defp split_separators(nil, locale, cldr_calendar), do: glue_separators(locale, cldr_calendar)
+  defp split_separators(nil, locale, cldr_calendar) do
+    glue_separators(locale, cldr_calendar)
+  end
 
-  defp split_separators({"", order}, _locale, _cldr_calendar), do: [{"", "", "", order}]
+  defp split_separators({"", order}, _locale, _cldr_calendar) do
+    [{"", "", "", order}]
+  end
 
   defp split_separators({glue, order}, _locale, _cldr_calendar) do
     [glue, String.trim(glue)]
@@ -1002,8 +1027,13 @@ defmodule Localize.DateTime.Parser do
 
   # A glue pattern with the time first, as `vi`'s "{0} {1}", has its date
   # on the right of the split.
-  defp date_and_time(:date_first, left, right), do: {left, right}
-  defp date_and_time(:time_first, left, right), do: {right, left}
+  defp date_and_time(:date_first, left, right) do
+    {left, right}
+  end
+
+  defp date_and_time(:time_first, left, right) do
+    {right, left}
+  end
 
   # The input inside the literal text a glue pattern puts before its first
   # half and after its second, as `vi`'s "'lúc' {0} {1}" puts "lúc ", or
@@ -1044,8 +1074,13 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp zoned(ndt, nil, _options), do: {:ok, ndt}
-  defp zoned(ndt, zone, options), do: {:ok, resolve_zone(zone, ndt, options)}
+  defp zoned(ndt, nil, _options) do
+    {:ok, ndt}
+  end
+
+  defp zoned(ndt, zone, options) do
+    {:ok, resolve_zone(zone, ndt, options)}
+  end
 
   # The date is in the calendar the input is read in and the time in
   # `Calendar.ISO`, while `NaiveDateTime.new/2` takes the two in one
@@ -1110,14 +1145,20 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp named_zone_fields(_zone, time_zone, nil, _options), do: %{time_zone: time_zone}
+  defp named_zone_fields(_zone, time_zone, nil, _options) do
+    %{time_zone: time_zone}
+  end
 
   # The options each half of a date and time is read with: the half's
   # format, which `half_formats/2` has put under `:date_format` and
   # `:time_format`, as that parser's `:format`, or none.
-  defp date_options(options), do: half_options(options, :date_format)
+  defp date_options(options) do
+    half_options(options, :date_format)
+  end
 
-  defp time_options(options), do: half_options(options, :time_format)
+  defp time_options(options) do
+    half_options(options, :time_format)
+  end
 
   defp half_options(options, half) do
     format = Keyword.get(options, half)
@@ -1125,8 +1166,13 @@ defmodule Localize.DateTime.Parser do
     if is_nil(format), do: options, else: Keyword.put(options, :format, format)
   end
 
-  defp half_error({:error, %error{}} = result) when error in @format_errors, do: result
-  defp half_error(_unread), do: nil
+  defp half_error({:error, %error{}} = result) when error in @format_errors do
+    result
+  end
+
+  defp half_error(_unread) do
+    nil
+  end
 
   defp try_split_as_map({date_text, time_text}, options, times) do
     date_opts = options |> date_options() |> Keyword.put(:as, :map)
@@ -1176,10 +1222,13 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp put_zone_fields(map, nil, _options), do: map
+  defp put_zone_fields(map, nil, _options) do
+    map
+  end
 
-  defp put_zone_fields(map, zone, options),
-    do: Map.merge(map, zone_fields_for_map(zone, complete_naive_datetime(map), options))
+  defp put_zone_fields(map, zone, options) do
+    Map.merge(map, zone_fields_for_map(zone, complete_naive_datetime(map), options))
+  end
 
   # The full date and time a merged map gives, which a named zone's
   # offset needs; `nil` when the input left the date partial.
@@ -1196,7 +1245,9 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp complete_naive_datetime(_partial_map), do: nil
+  defp complete_naive_datetime(_partial_map) do
+    nil
+  end
 
   # All non-empty splits of `input` on `sep`, ordered to try
   # the latest-position split first (the "real" glue is usually
@@ -1325,7 +1376,9 @@ defmodule Localize.DateTime.Parser do
   # rather than discarded — the same representation the locale-formatted
   # path produces, so one function no longer returns two different structs
   # for the same instant written two ways.
-  defp restore_offset(datetime, 0), do: datetime
+  defp restore_offset(datetime, 0) do
+    datetime
+  end
 
   defp restore_offset(datetime, offset) do
     datetime
@@ -1431,7 +1484,9 @@ defmodule Localize.DateTime.Parser do
     end
   end
 
-  defp extract_separator(_), do: []
+  defp extract_separator(_) do
+    []
+  end
 
   # CLDR quotes literal pattern text in single quotes (fr's glue is
   # `{1} 'à' {0}`) and escapes a real apostrophe as `''`. Without

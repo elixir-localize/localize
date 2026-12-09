@@ -78,7 +78,9 @@ defmodule Localize.Inflection.Synthesizer.Sv do
     article_lookup(forms, display_value, true)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # Gender lookup with raw-bit fallback; neuter wins on ambiguity.
   defp determine_gender(word) do
@@ -125,8 +127,13 @@ defmodule Localize.Inflection.Synthesizer.Sv do
     end
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   @impl true
   def display_value(display_data, constraints, _guess?) do
@@ -212,7 +219,9 @@ defmodule Localize.Inflection.Synthesizer.Sv do
     output <> binary_part(display_string, position, byte_size(display_string) - position)
   end
 
-  defp genitive_unknown(""), do: ""
+  defp genitive_unknown("") do
+    ""
+  end
 
   defp genitive_unknown(word) do
     last = String.last(word)
@@ -271,6 +280,11 @@ defmodule Localize.Inflection.Synthesizer.Sv do
     end
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

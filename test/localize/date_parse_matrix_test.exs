@@ -134,8 +134,13 @@ defmodule Localize.DateParseMatrixTest do
     compare(row, Localize.Date.parse(row.string, locale: row.locale), {:ok, row.date})
   end
 
-  defp compare(_row, expected, expected), do: nil
-  defp compare(row, result, _expected), do: {row.locale, row.format, row.string, result}
+  defp compare(_row, expected, expected) do
+    nil
+  end
+
+  defp compare(row, result, _expected) do
+    {row.locale, row.format, row.string, result}
+  end
 
   # The CLDR 48 spellings in ICU4C 78.3 that CLDR 49 changed:
   #
@@ -155,18 +160,31 @@ defmodule Localize.DateParseMatrixTest do
   #   U+1021 U+1031 U+1012 U+102E in CLDR 49.
   #
   # * bn's abbreviated era 1 is "খৃষ্টাব্দ" in CLDR 48 and "খ্রি." in CLDR 49.
-  defp cldr_49_change?(%{locale: "es-AR", date: %{month: 9}, string: string}),
-    do: String.contains?(string, "sept ")
+  defp cldr_49_change?(%{locale: "es-AR", date: %{month: 9}, string: string}) do
+    String.contains?(string, "sept ")
+  end
 
-  defp cldr_49_change?(%{locale: "fa", string: string}),
-    do: String.contains?(string, "هٔ")
+  defp cldr_49_change?(%{locale: "fa", string: string}) do
+    String.contains?(string, "هٔ")
+  end
 
-  defp cldr_49_change?(%{locale: "ko", format: "yM"}), do: true
-  defp cldr_49_change?(%{locale: "ky", format: "yMd"}), do: true
+  defp cldr_49_change?(%{locale: "ko", format: "yM"}) do
+    true
+  end
 
-  defp cldr_49_change?(%{locale: "my", format: format}),
-    do: format in ["full", "yMMMEd", "yMMMMEEEEd", "GyMMMd"]
+  defp cldr_49_change?(%{locale: "ky", format: "yMd"}) do
+    true
+  end
 
-  defp cldr_49_change?(%{locale: "bn", format: "GyMMMd"}), do: true
-  defp cldr_49_change?(_row), do: false
+  defp cldr_49_change?(%{locale: "my", format: format}) do
+    format in ["full", "yMMMEd", "yMMMMEEEEd", "GyMMMd"]
+  end
+
+  defp cldr_49_change?(%{locale: "bn", format: "GyMMMd"}) do
+    true
+  end
+
+  defp cldr_49_change?(_row) do
+    false
+  end
 end

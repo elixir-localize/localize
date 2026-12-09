@@ -96,8 +96,13 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
     report_summary(results, directory, hashes)
   end
 
-  defp directory_to_verify([]), do: Provider.locale_cache_dir()
-  defp directory_to_verify([directory]), do: directory
+  defp directory_to_verify([]) do
+    Provider.locale_cache_dir()
+  end
+
+  defp directory_to_verify([directory]) do
+    directory
+  end
 
   defp directory_to_verify(directories) do
     Mix.raise("expected at most one directory, got: #{Enum.join(directories, ", ")}")
@@ -170,7 +175,9 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
     )
   end
 
-  defp refuse_empty(files, _directory), do: files
+  defp refuse_empty(files, _directory) do
+    files
+  end
 
   defp classify(path, expected) do
     name = Path.basename(path, ".etf")
@@ -179,14 +186,25 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
     {status(Map.get(expected, name), actual), name, path}
   end
 
-  defp status(nil, _actual), do: :not_in_manifest
-  defp status(same, same), do: :ok
-  defp status(_expected, _actual), do: :mismatch
+  defp status(nil, _actual) do
+    :not_in_manifest
+  end
 
-  defp report_result({:ok, _name, _path}, true), do: :ok
+  defp status(same, same) do
+    :ok
+  end
 
-  defp report_result({:ok, name, _path}, _quiet),
-    do: Mix.shell().info("  ok               #{name}")
+  defp status(_expected, _actual) do
+    :mismatch
+  end
+
+  defp report_result({:ok, _name, _path}, true) do
+    :ok
+  end
+
+  defp report_result({:ok, name, _path}, _quiet) do
+    Mix.shell().info("  ok               #{name}")
+  end
 
   defp report_result({:mismatch, name, path}, _quiet) do
     Mix.shell().error("  MISMATCH         #{name}  (#{path})")

@@ -197,7 +197,9 @@ defmodule Localize.Number do
     end
   end
 
-  defp number?(value), do: is_number(value) or is_struct(value, Decimal)
+  defp number?(value) do
+    is_number(value) or is_struct(value, Decimal)
+  end
 
   defp invalid_options(options) do
     Localize.InvalidValueError.exception(value: options, expected: "a keyword list of options")
@@ -418,7 +420,9 @@ defmodule Localize.Number do
     end
   end
 
-  defp number_from_parts(_error, number), do: number
+  defp number_from_parts(_error, number) do
+    number
+  end
 
   defp displayed_digits(parts) do
     integer = for %{type: :integer, value: digits} <- parts, into: "", do: digits

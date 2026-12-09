@@ -198,7 +198,9 @@ defmodule Localize.DateTime.PartialValueMatrixTest do
     if :hour in fields and :minute in fields, do: fields -- [:second], else: fields
   end
 
-  defp expected_fields(fields, _format), do: fields
+  defp expected_fields(fields, _format) do
+    fields
+  end
 
   defp dropped_fields(fields, parts, string) do
     case fields -- Enum.map(parts, & &1.type) do
@@ -207,8 +209,13 @@ defmodule Localize.DateTime.PartialValueMatrixTest do
     end
   end
 
-  defp tag(nil, _module, _fields, _format, _locale), do: nil
-  defp tag(problem, module, fields, format, locale), do: {module, fields, format, locale, problem}
+  defp tag(nil, _module, _fields, _format, _locale) do
+    nil
+  end
+
+  defp tag(problem, module, fields, format, locale) do
+    {module, fields, format, locale, problem}
+  end
 
   defp required_fields(format) do
     format

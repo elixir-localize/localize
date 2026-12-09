@@ -55,5 +55,7 @@ defmodule Localize.Utils do
     end
   end
 
-  defp full_otp_version({:error, _unreadable}, major), do: major
+  defp full_otp_version({:error, _unreadable}, major) do
+    major
+  end
 end

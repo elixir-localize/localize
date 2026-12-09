@@ -116,8 +116,9 @@ defmodule Localize.Currency do
     end
   end
 
-  def validate_currency(currency_code),
-    do: {:error, Localize.UnknownCurrencyError.exception(currency: currency_code)}
+  def validate_currency(currency_code) do
+    {:error, Localize.UnknownCurrencyError.exception(currency: currency_code)}
+  end
 
   # The known codes by their string, built once from the atoms the data
   # holds and kept with the data it is built from.
@@ -253,8 +254,9 @@ defmodule Localize.Currency do
     end
   end
 
-  def territory_currencies(territory),
-    do: {:error, Localize.UnknownTerritoryError.exception(territory: territory)}
+  def territory_currencies(territory) do
+    {:error, Localize.UnknownTerritoryError.exception(territory: territory)}
+  end
 
   @doc """
   Returns the current currency for a given territory.
@@ -313,7 +315,9 @@ defmodule Localize.Currency do
     end
   end
 
-  def current_currency_for_territory(_territory), do: nil
+  def current_currency_for_territory(_territory) do
+    nil
+  end
 
   @doc """
   Returns a map of territory codes to their current currency.
@@ -392,8 +396,9 @@ defmodule Localize.Currency do
     current_currency_from_locale(locale)
   end
 
-  def currency_from_locale(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def currency_from_locale(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   @doc """
   Returns the effective currency format for a given locale.
@@ -438,8 +443,9 @@ defmodule Localize.Currency do
     {:ok, :currency}
   end
 
-  def currency_format_from_locale(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def currency_format_from_locale(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   @doc """
   Returns the current currency for a locale's territory.
@@ -486,8 +492,9 @@ defmodule Localize.Currency do
     end
   end
 
-  def current_currency_from_locale(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def current_currency_from_locale(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   @doc """
   Returns the full currency history for a locale's territory.
@@ -539,8 +546,9 @@ defmodule Localize.Currency do
     end
   end
 
-  def currency_history_for_locale(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def currency_history_for_locale(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   # ── Locale-specific currency functions ────────────────────────
 
@@ -610,8 +618,9 @@ defmodule Localize.Currency do
     end
   end
 
-  def currency_for_code(_currency_code, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def currency_for_code(_currency_code, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp resolve_currency_for_code(code, locale, fallback?) do
     with {:ok, language_tag} <- Localize.validate_locale(locale) do
@@ -1156,7 +1165,9 @@ defmodule Localize.Currency do
           {:ok, String.t()} | {:error, Exception.t()}
   def symbol(currency, kind \\ :standard)
 
-  def symbol(%__MODULE__{} = currency, kind), do: {:ok, do_symbol(currency, kind)}
+  def symbol(%__MODULE__{} = currency, kind) do
+    {:ok, do_symbol(currency, kind)}
+  end
 
   def symbol(currency_code, kind) do
     with {:ok, currency} <- currency_for_code(currency_code, fallback: true) do
@@ -1164,17 +1175,45 @@ defmodule Localize.Currency do
     end
   end
 
-  defp do_symbol(%__MODULE__{} = c, :narrow), do: c.narrow_symbol || c.symbol || iso_code(c)
-  defp do_symbol(%__MODULE__{} = c, :variant), do: c.variant_symbol || c.symbol || iso_code(c)
-  defp do_symbol(%__MODULE__{} = c, :iso), do: iso_code(c)
-  defp do_symbol(%__MODULE__{} = c, :symbol), do: c.symbol || iso_code(c)
-  defp do_symbol(%__MODULE__{} = c, :standard), do: c.symbol || iso_code(c)
-  defp do_symbol(%__MODULE__{}, :none), do: ""
-  defp do_symbol(%__MODULE__{} = c, nil), do: c.symbol || iso_code(c)
-  defp do_symbol(%__MODULE__{}, other) when is_binary(other), do: other
-  defp do_symbol(%__MODULE__{} = c, _other), do: c.symbol || iso_code(c)
+  defp do_symbol(%__MODULE__{} = c, :narrow) do
+    c.narrow_symbol || c.symbol || iso_code(c)
+  end
 
-  defp iso_code(%__MODULE__{code: code}), do: Atom.to_string(code)
+  defp do_symbol(%__MODULE__{} = c, :variant) do
+    c.variant_symbol || c.symbol || iso_code(c)
+  end
+
+  defp do_symbol(%__MODULE__{} = c, :iso) do
+    iso_code(c)
+  end
+
+  defp do_symbol(%__MODULE__{} = c, :symbol) do
+    c.symbol || iso_code(c)
+  end
+
+  defp do_symbol(%__MODULE__{} = c, :standard) do
+    c.symbol || iso_code(c)
+  end
+
+  defp do_symbol(%__MODULE__{}, :none) do
+    ""
+  end
+
+  defp do_symbol(%__MODULE__{} = c, nil) do
+    c.symbol || iso_code(c)
+  end
+
+  defp do_symbol(%__MODULE__{}, other) when is_binary(other) do
+    other
+  end
+
+  defp do_symbol(%__MODULE__{} = c, _other) do
+    c.symbol || iso_code(c)
+  end
+
+  defp iso_code(%__MODULE__{code: code}) do
+    Atom.to_string(code)
+  end
 
   @doc """
   Returns the appropriate currency display name based on
@@ -1237,11 +1276,13 @@ defmodule Localize.Currency do
     end
   end
 
-  def pluralize(_number, _currency, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def pluralize(_number, _currency, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def pluralize(number, _currency, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  def pluralize(number, _currency, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
 
   # ── Bang versions ──────────────────────────────────────────
 
@@ -1551,17 +1592,21 @@ defmodule Localize.Currency do
     end
   end
 
-  def currency_filter(currencies, _only, _except),
-    do: {:error, Helpers.invalid_value(currencies, "a map of currencies")}
+  def currency_filter(currencies, _only, _except) do
+    {:error, Helpers.invalid_value(currencies, "a map of currencies")}
+  end
 
-  defp validate_filter([filter | rest]) when is_atom(filter) or is_binary(filter),
-    do: validate_filter(rest)
+  defp validate_filter([filter | rest]) when is_atom(filter) or is_binary(filter) do
+    validate_filter(rest)
+  end
 
-  defp validate_filter(filter) when is_atom(filter) or is_binary(filter) or filter == [],
-    do: :ok
+  defp validate_filter(filter) when is_atom(filter) or is_binary(filter) or filter == [] do
+    :ok
+  end
 
-  defp validate_filter(filter),
-    do: {:error, Helpers.invalid_value(filter, "a currency status or code, or a list of them")}
+  defp validate_filter(filter) do
+    {:error, Helpers.invalid_value(filter, "a currency status or code, or a list of them")}
+  end
 
   defp expand_filter(currencies, :only, [:all | _]) do
     Enum.to_list(currencies)
@@ -1579,25 +1624,33 @@ defmodule Localize.Currency do
     |> Enum.uniq()
   end
 
-  defp expand_one_filter(:all, currencies_list), do: currencies_list
+  defp expand_one_filter(:all, currencies_list) do
+    currencies_list
+  end
 
-  defp expand_one_filter(:historic, currencies_list),
-    do: Enum.filter(currencies_list, fn {_, c} -> historic?(c) end)
+  defp expand_one_filter(:historic, currencies_list) do
+    Enum.filter(currencies_list, fn {_, c} -> historic?(c) end)
+  end
 
-  defp expand_one_filter(:tender, currencies_list),
-    do: Enum.filter(currencies_list, fn {_, c} -> tender?(c) end)
+  defp expand_one_filter(:tender, currencies_list) do
+    Enum.filter(currencies_list, fn {_, c} -> tender?(c) end)
+  end
 
-  defp expand_one_filter(:current, currencies_list),
-    do: Enum.filter(currencies_list, fn {_, c} -> current?(c) end)
+  defp expand_one_filter(:current, currencies_list) do
+    Enum.filter(currencies_list, fn {_, c} -> current?(c) end)
+  end
 
-  defp expand_one_filter(:annotated, currencies_list),
-    do: Enum.filter(currencies_list, fn {_, c} -> annotated?(c) end)
+  defp expand_one_filter(:annotated, currencies_list) do
+    Enum.filter(currencies_list, fn {_, c} -> annotated?(c) end)
+  end
 
-  defp expand_one_filter(:unannotated, currencies_list),
-    do: Enum.filter(currencies_list, fn {_, c} -> unannotated?(c) end)
+  defp expand_one_filter(:unannotated, currencies_list) do
+    Enum.filter(currencies_list, fn {_, c} -> unannotated?(c) end)
+  end
 
-  defp expand_one_filter(code, currencies_list) when is_atom(code),
-    do: Enum.filter(currencies_list, fn {k, _} -> k == code end)
+  defp expand_one_filter(code, currencies_list) when is_atom(code) do
+    Enum.filter(currencies_list, fn {k, _} -> k == code end)
+  end
 
   defp expand_one_filter(code, currencies_list) when is_binary(code) do
     case Helpers.existing_atom(code) do
@@ -1636,7 +1689,9 @@ defmodule Localize.Currency do
       (is_integer(currency.to) && currency.to < Date.utc_today().year)
   end
 
-  def historic?(_currency), do: false
+  def historic?(_currency) do
+    false
+  end
 
   @doc """
   Returns whether a currency is legal tender.
@@ -1661,7 +1716,9 @@ defmodule Localize.Currency do
     !!currency.tender
   end
 
-  def tender?(_currency), do: false
+  def tender?(_currency) do
+    false
+  end
 
   @doc """
   Returns whether a currency is currently in use.
@@ -1690,7 +1747,9 @@ defmodule Localize.Currency do
     !is_nil(currency.iso_digits) && is_nil(currency.to)
   end
 
-  def current?(_currency), do: false
+  def current?(_currency) do
+    false
+  end
 
   @doc """
   Returns whether a currency name contains annotations.
@@ -1722,7 +1781,9 @@ defmodule Localize.Currency do
     String.contains?(name, "(")
   end
 
-  def annotated?(_currency), do: false
+  def annotated?(_currency) do
+    false
+  end
 
   @doc """
   Returns whether a currency name does not contain annotations.
@@ -1751,7 +1812,9 @@ defmodule Localize.Currency do
     !annotated?(currency)
   end
 
-  def unannotated?(_currency), do: false
+  def unannotated?(_currency) do
+    false
+  end
 
   # ── Private helpers ──────────────────────────────────────────
 
@@ -1799,8 +1862,13 @@ defmodule Localize.Currency do
     |> do_resolve_duplicates(currencies)
   end
 
-  defp do_resolve_duplicates([], _currencies), do: []
-  defp do_resolve_duplicates([pair], _currencies), do: [pair]
+  defp do_resolve_duplicates([], _currencies) do
+    []
+  end
+
+  defp do_resolve_duplicates([pair], _currencies) do
+    [pair]
+  end
 
   defp do_resolve_duplicates(
          [{string, code1} = pair1, {string, code2} = pair2 | rest],
@@ -1832,7 +1900,9 @@ defmodule Localize.Currency do
     end
   end
 
-  defp prefer_currency(_pair1, _c1, _pair2, _c2), do: :drop_both
+  defp prefer_currency(_pair1, _c1, _pair2, _c2) do
+    :drop_both
+  end
 
   # A narrow symbol is often shared: "kr" is the narrow symbol of four
   # currencies in en and "$" of dozens in fr. Taking whichever currency the
@@ -1851,7 +1921,9 @@ defmodule Localize.Currency do
     end)
   end
 
-  defp narrow_symbol_claim({_code, %{narrow_symbol: nil}}, _string_map), do: []
+  defp narrow_symbol_claim({_code, %{narrow_symbol: nil}}, _string_map) do
+    []
+  end
 
   defp narrow_symbol_claim({code, currency}, string_map) do
     symbol = String.downcase(currency.narrow_symbol)
@@ -1861,7 +1933,9 @@ defmodule Localize.Currency do
   # One claimant takes the symbol. Among several, a single current currency
   # takes it when every other claimant is historic; any other tie leaves the
   # symbol unassigned, so that it stays ambiguous.
-  defp preferred_claimant([code], _currencies), do: code
+  defp preferred_claimant([code], _currencies) do
+    code
+  end
 
   defp preferred_claimant(codes, currencies) do
     {current, others} = Enum.split_with(codes, &current?(Map.get(currencies, &1)))

@@ -35,8 +35,8 @@ defmodule Localize.LocaleCacheWriteError do
         }
 
   @impl Localize.Exception
-  def reason_atoms,
-    do: [
+  def reason_atoms do
+    [
       :permission_denied,
       :no_such_directory,
       :disk_full,
@@ -44,6 +44,7 @@ defmodule Localize.LocaleCacheWriteError do
       :file_exists,
       :other_io_error
     ]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do

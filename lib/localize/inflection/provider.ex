@@ -59,7 +59,9 @@ defmodule Localize.Inflection.Provider do
       true
 
   """
-  def upstream_sha, do: @upstream_sha
+  def upstream_sha do
+    @upstream_sha
+  end
 
   @doc """
   Returns the inflection data version.
@@ -122,8 +124,9 @@ defmodule Localize.Inflection.Provider do
     base_url() <> "/" <> data_version() <> "/" <> file_name
   end
 
-  def file_url(file_name),
-    do: {:error, Localize.Utils.Helpers.invalid_value(file_name, "a data file name string")}
+  def file_url(file_name) do
+    {:error, Localize.Utils.Helpers.invalid_value(file_name, "a data file name string")}
+  end
 
   @doc """
   Downloads a data file and verifies it against the packaged
@@ -162,8 +165,9 @@ defmodule Localize.Inflection.Provider do
     end
   end
 
-  def download_file(file_name),
-    do: {:error, Localize.Utils.Helpers.invalid_value(file_name, "a data file name string")}
+  def download_file(file_name) do
+    {:error, Localize.Utils.Helpers.invalid_value(file_name, "a data file name string")}
+  end
 
   # `Localize.Utils.Http.get/1` reports transport failures as bare
   # terms (e.g. an HTTP status integer like `404`). Localize's error
@@ -172,7 +176,9 @@ defmodule Localize.Inflection.Provider do
   # (for example from `verify/3`) passes through unchanged. Returning
   # a bare term here previously crashed callers that called
   # `Exception.message/1` on it.
-  defp download_error(%{__exception__: true} = exception, _file_name, _url), do: exception
+  defp download_error(%{__exception__: true} = exception, _file_name, _url) do
+    exception
+  end
 
   defp download_error(reason, file_name, url) do
     Localize.LocaleDownloadError.exception(locale_id: file_name, url: url, cause: reason)

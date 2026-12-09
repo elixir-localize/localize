@@ -112,6 +112,11 @@ defmodule Localize.Data.Normalize.Currency do
     |> Map.new()
   end
 
-  defp parse_currency_digits({digits, _remainder}), do: digits
-  defp parse_currency_digits(:error), do: 0
+  defp parse_currency_digits({digits, _remainder}) do
+    digits
+  end
+
+  defp parse_currency_digits(:error) do
+    0
+  end
 end

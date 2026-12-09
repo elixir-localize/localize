@@ -65,7 +65,9 @@ defmodule Localize.Unit.Operators do
       defmodule MyApp.Physics do
         use Localize.Unit.Operators
 
-        def distance(speed, time), do: speed * time
+        def distance(speed, time) do
+          speed * time
+        end
       end
 
   """
@@ -271,7 +273,15 @@ defmodule Localize.Unit.Operators do
 
   # ── Helpers ──────────────────────────────────────────────────
 
-  defp unwrap!({:ok, result}), do: result
-  defp unwrap!({:error, exception}) when is_exception(exception), do: raise(exception)
-  defp unwrap!({:error, reason}), do: raise(ArgumentError, to_string(reason))
+  defp unwrap!({:ok, result}) do
+    result
+  end
+
+  defp unwrap!({:error, exception}) when is_exception(exception) do
+    raise(exception)
+  end
+
+  defp unwrap!({:error, reason}) do
+    raise(ArgumentError, to_string(reason))
+  end
 end

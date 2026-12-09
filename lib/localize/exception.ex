@@ -113,9 +113,13 @@ defmodule Localize.Exception do
     end
   end
 
-  def safe_message(_msgctxt, msgid, _bindings) when is_binary(msgid), do: msgid
+  def safe_message(_msgctxt, msgid, _bindings) when is_binary(msgid) do
+    msgid
+  end
 
-  def safe_message(_msgctxt, msgid, _bindings), do: inspect(msgid)
+  def safe_message(_msgctxt, msgid, _bindings) do
+    inspect(msgid)
+  end
 
   @doc """
   Normalizes the locale bindings of an exception to locale identifiers.
@@ -158,7 +162,9 @@ defmodule Localize.Exception do
     end)
   end
 
-  def normalize_locale_bindings(bindings), do: bindings
+  def normalize_locale_bindings(bindings) do
+    bindings
+  end
 
   @doc """
   Renders a locale as a name fit for an exception message.
@@ -203,5 +209,7 @@ defmodule Localize.Exception do
     inspect(locale_id)
   end
 
-  def locale_name(locale), do: inspect(locale)
+  def locale_name(locale) do
+    inspect(locale)
+  end
 end

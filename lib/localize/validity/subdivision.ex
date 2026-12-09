@@ -15,7 +15,9 @@ defmodule Localize.Validity.Subdivision do
     end
   end
 
-  def validate(code), do: {:error, code}
+  def validate(code) do
+    {:error, code}
+  end
 
   def normalize(code) when is_binary(code) do
     String.downcase(code)

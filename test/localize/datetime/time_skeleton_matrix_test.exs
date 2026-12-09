@@ -144,19 +144,27 @@ defmodule Localize.DateTime.TimeSkeletonMatrixTest do
     String.starts_with?(skeleton, "J") and String.contains?(pattern, ["hh", "HH", "KK", "kk"])
   end
 
-  defp cldr_48_hour_format?(%{locale: "fr", pattern: pattern}), do: pattern == "HH "
+  defp cldr_48_hour_format?(%{locale: "fr", pattern: pattern}) do
+    pattern == "HH "
+  end
+
   # ICU writes the CLDR 48 pattern with the hour symbol it resolves, so a
   # `J` or `h` request shows "h시 m분 s초".
-  defp cldr_48_hour_format?(%{locale: "ko", pattern: pattern}),
-    do: String.ends_with?(pattern, "시 m분 s초")
+  defp cldr_48_hour_format?(%{locale: "ko", pattern: pattern}) do
+    String.ends_with?(pattern, "시 m분 s초")
+  end
 
-  defp cldr_48_hour_format?(_row), do: false
+  defp cldr_48_hour_format?(_row) do
+    false
+  end
 
   defp pattern_derived_day_period?(%{locale: "zh-Hant", skeleton: skeleton, pattern: pattern}) do
     not String.contains?(skeleton, ["b", "B", "J"]) and String.contains?(pattern, "a")
   end
 
-  defp pattern_derived_day_period?(_row), do: false
+  defp pattern_derived_day_period?(_row) do
+    false
+  end
 
   defp failure(row) do
     datetime = DateTime.from_naive!(NaiveDateTime.new!(~D[2024-07-06], row.time), "Etc/UTC")
@@ -181,8 +189,13 @@ defmodule Localize.DateTime.TimeSkeletonMatrixTest do
     )
   end
 
-  defp joined({:ok, parts}), do: {:ok, Enum.map_join(parts, & &1.value)}
-  defp joined(other), do: other
+  defp joined({:ok, parts}) do
+    {:ok, Enum.map_join(parts, & &1.value)}
+  end
+
+  defp joined(other) do
+    other
+  end
 
   # A pattern's quoted text is literal, not fields, so the rules above look
   # only at what lies outside the quotes.

@@ -267,9 +267,13 @@ defmodule Localize.Number.Formatter.Decimal do
   # The exponent of the most significant digit: floor(log10(|x|)),
   # with 0 for zero and non-finite values (rounding does not apply
   # to them).
-  defp magnitude(%Decimal{coef: coef}) when coef in [:NaN, :inf], do: 0
+  defp magnitude(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
+    0
+  end
 
-  defp magnitude(%Decimal{coef: 0}), do: 0
+  defp magnitude(%Decimal{coef: 0}) do
+    0
+  end
 
   defp magnitude(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
     Localize.Utils.Digits.number_of_digits(coef) + exp - 1
@@ -433,7 +437,9 @@ defmodule Localize.Number.Formatter.Decimal do
     |> List.flatten()
   end
 
-  defp exponent_parts(_exponent_sign, _exponent, %{exponent_digits: 0}, _options), do: []
+  defp exponent_parts(_exponent_sign, _exponent, %{exponent_digits: 0}, _options) do
+    []
+  end
 
   defp exponent_parts(exponent_sign, exponent, meta, options) do
     digit_map = parts_transliteration_map(options)
@@ -472,7 +478,9 @@ defmodule Localize.Number.Formatter.Decimal do
       sign_parts ++ [%{type: :exponent_integer, value: digits}]
   end
 
-  defp parts_symbol(%{symbols: nil}, _kind, placeholder), do: placeholder
+  defp parts_symbol(%{symbols: nil}, _kind, placeholder) do
+    placeholder
+  end
 
   defp parts_symbol(%{symbols: symbols}, kind, placeholder) do
     extract_symbol(Map.fetch!(symbols, kind)) || placeholder
@@ -486,9 +494,13 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  defp parts_transliteration_map(_options), do: nil
+  defp parts_transliteration_map(_options) do
+    nil
+  end
 
-  defp transliterate_part_value(value, nil), do: value
+  defp transliterate_part_value(value, nil) do
+    value
+  end
 
   defp transliterate_part_value(value, digit_map) do
     Localize.Number.Transliterate.transliterate_digits(value, digit_map)
@@ -521,12 +533,29 @@ defmodule Localize.Number.Formatter.Decimal do
     end)
   end
 
-  defp currency_symbol(1, _digits, options), do: options.currency_symbol
-  defp currency_symbol(width, _digits, _options) when width not in [2, 3, 5], do: "�"
-  defp currency_symbol(_width, _digits, %{currency: nil}), do: ""
-  defp currency_symbol(2, _digits, %{currency: currency}), do: symbol_of_kind(currency, :iso)
-  defp currency_symbol(3, digits, options), do: currency_plural_name(digits, options)
-  defp currency_symbol(5, _digits, %{currency: currency}), do: symbol_of_kind(currency, :narrow)
+  defp currency_symbol(1, _digits, options) do
+    options.currency_symbol
+  end
+
+  defp currency_symbol(width, _digits, _options) when width not in [2, 3, 5] do
+    "�"
+  end
+
+  defp currency_symbol(_width, _digits, %{currency: nil}) do
+    ""
+  end
+
+  defp currency_symbol(2, _digits, %{currency: currency}) do
+    symbol_of_kind(currency, :iso)
+  end
+
+  defp currency_symbol(3, digits, options) do
+    currency_plural_name(digits, options)
+  end
+
+  defp currency_symbol(5, _digits, %{currency: currency}) do
+    symbol_of_kind(currency, :narrow)
+  end
 
   defp symbol_of_kind(currency, kind) do
     case Localize.Currency.symbol(currency, kind) do
@@ -565,7 +594,9 @@ defmodule Localize.Number.Formatter.Decimal do
     Decimal.new(1, coefficient, scale)
   end
 
-  defp walk_tokens([], _body, _number_string, _meta, _options), do: []
+  defp walk_tokens([], _body, _number_string, _meta, _options) do
+    []
+  end
 
   defp walk_tokens(
          [{:format, _}, {:currency, symbol} | rest],
@@ -669,8 +700,13 @@ defmodule Localize.Number.Formatter.Decimal do
     [%{type: :literal, value: char} | walk_tokens(rest, body, number_string, meta, options)]
   end
 
-  defp currency_part(@nbsp), do: []
-  defp currency_part(symbol), do: [%{type: :currency, value: symbol}]
+  defp currency_part(@nbsp) do
+    []
+  end
+
+  defp currency_part(symbol) do
+    [%{type: :currency, value: symbol}]
+  end
 
   # ── Sign display ────────────────────────────────────────────
 
@@ -688,17 +724,49 @@ defmodule Localize.Number.Formatter.Decimal do
     }
   end
 
-  defp sign_display_pattern(:never, _negative?, _zero?), do: :positive
-  defp sign_display_pattern(:always, true, _zero?), do: :negative
-  defp sign_display_pattern(:always, false, _zero?), do: :positive_plus
-  defp sign_display_pattern(:except_zero, _negative?, true), do: :positive
-  defp sign_display_pattern(:except_zero, true, false), do: :negative
-  defp sign_display_pattern(:except_zero, false, false), do: :positive_plus
-  defp sign_display_pattern(:negative, _negative?, true), do: :positive
-  defp sign_display_pattern(:negative, true, false), do: :negative
-  defp sign_display_pattern(:negative, false, false), do: :positive
-  defp sign_display_pattern(auto, true, _zero?) when auto in [nil, :auto], do: :negative
-  defp sign_display_pattern(auto, false, _zero?) when auto in [nil, :auto], do: :positive
+  defp sign_display_pattern(:never, _negative?, _zero?) do
+    :positive
+  end
+
+  defp sign_display_pattern(:always, true, _zero?) do
+    :negative
+  end
+
+  defp sign_display_pattern(:always, false, _zero?) do
+    :positive_plus
+  end
+
+  defp sign_display_pattern(:except_zero, _negative?, true) do
+    :positive
+  end
+
+  defp sign_display_pattern(:except_zero, true, false) do
+    :negative
+  end
+
+  defp sign_display_pattern(:except_zero, false, false) do
+    :positive_plus
+  end
+
+  defp sign_display_pattern(:negative, _negative?, true) do
+    :positive
+  end
+
+  defp sign_display_pattern(:negative, true, false) do
+    :negative
+  end
+
+  defp sign_display_pattern(:negative, false, false) do
+    :positive
+  end
+
+  defp sign_display_pattern(auto, true, _zero?) when auto in [nil, :auto] do
+    :negative
+  end
+
+  defp sign_display_pattern(auto, false, _zero?) when auto in [nil, :auto] do
+    :positive
+  end
 
   # In `:auto` mode a number whose digits round away to a bare zero drops its
   # minus sign, so `-0.4` at no fraction digits is "0". Negative zero is not
@@ -717,21 +785,31 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  defp negative_zero?(%Decimal{sign: sign, coef: 0}), do: sign < 0
+  defp negative_zero?(%Decimal{sign: sign, coef: 0}) do
+    sign < 0
+  end
 
-  defp negative_zero?(number) when is_float(number),
-    do: number == 0.0 and match?(<<1::1, _::bitstring>>, <<number::float>>)
+  defp negative_zero?(number) when is_float(number) do
+    number == 0.0 and match?(<<1::1, _::bitstring>>, <<number::float>>)
+  end
 
-  defp negative_zero?(_number), do: false
+  defp negative_zero?(_number) do
+    false
+  end
 
-  defp negative_number?(%Decimal{sign: sign}), do: sign < 0
+  defp negative_number?(%Decimal{sign: sign}) do
+    sign < 0
+  end
 
   # Matches `Options.negative?/1` — see the note there on why the sign bit is
   # read rather than the value.
-  defp negative_number?(number) when is_float(number),
-    do: match?(<<1::1, _::bitstring>>, <<number::float>>)
+  defp negative_number?(number) when is_float(number) do
+    match?(<<1::1, _::bitstring>>, <<number::float>>)
+  end
 
-  defp negative_number?(number), do: number < 0
+  defp negative_number?(number) do
+    number < 0
+  end
 
   # True when every rounded digit is zero — the displayed value is
   # zero regardless of the exponent.
@@ -776,10 +854,17 @@ defmodule Localize.Number.Formatter.Decimal do
   # `Decimal.abs/1`, `Decimal.mult/2` and `Decimal.div/2` round to the
   # context's 34 digits, so a Decimal with more is changed on the struct,
   # exactly, where the operation is a sign, a coefficient or an exponent.
-  defp absolute_value(%Decimal{} = number), do: %{number | sign: 1}
-  defp absolute_value(number), do: abs(number)
+  defp absolute_value(%Decimal{} = number) do
+    %{number | sign: 1}
+  end
 
-  defp multiply_by_factor(number, %{multiplier: 1}), do: number
+  defp absolute_value(number) do
+    abs(number)
+  end
+
+  defp multiply_by_factor(number, %{multiplier: 1}) do
+    number
+  end
 
   defp multiply_by_factor(%Decimal{coef: coef} = number, %{multiplier: factor})
        when is_integer(coef) and is_integer(factor) and factor > 0 do
@@ -809,14 +894,18 @@ defmodule Localize.Number.Formatter.Decimal do
     Math.round_significant(number, max, rounding_mode(options))
   end
 
-  defp rounding_mode(%{rounding_mode: rounding_mode}) when not is_nil(rounding_mode),
-    do: rounding_mode
+  defp rounding_mode(%{rounding_mode: rounding_mode}) when not is_nil(rounding_mode) do
+    rounding_mode
+  end
 
-  defp rounding_mode(_options), do: :half_even
+  defp rounding_mode(_options) do
+    :half_even
+  end
 
   defp round_to_nearest(number, %{round_nearest: rounding}, _options)
-       when rounding == 0,
-       do: number
+       when rounding == 0 do
+    number
+  end
 
   # A Decimal, and an integer to an integer increment, are rounded exactly:
   # `Decimal.div/2` and `Decimal.mult/2` round to 34 digits, and dividing an
@@ -946,7 +1035,9 @@ defmodule Localize.Number.Formatter.Decimal do
     mode
   end
 
-  defp set_exponent(number, %{exponent_digits: 0}, _options), do: {number, 0}
+  defp set_exponent(number, %{exponent_digits: 0}, _options) do
+    {number, 0}
+  end
 
   # TR35 scientific notation. Three flavours, all routed here:
   #
@@ -999,25 +1090,37 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  defp promote_to_decimal(%Decimal{} = decimal), do: decimal
-  defp promote_to_decimal(n) when is_integer(n), do: Decimal.new(n)
-  defp promote_to_decimal(n) when is_float(n), do: Decimal.from_float(n)
+  defp promote_to_decimal(%Decimal{} = decimal) do
+    decimal
+  end
+
+  defp promote_to_decimal(n) when is_integer(n) do
+    Decimal.new(n)
+  end
+
+  defp promote_to_decimal(n) when is_float(n) do
+    Decimal.from_float(n)
+  end
 
   # Pure scientific: 1 integer digit, no shift.
   defp mantissa_shift(_exponent, %{engineering_grouping: 0, integer_digits: %{min: min}})
-       when min <= 1,
-       do: 0
+       when min <= 1 do
+    0
+  end
 
   # Fixed-width mantissa (e.g. `00.###E0`): exactly `min` integer digits.
-  defp mantissa_shift(_exponent, %{engineering_grouping: 0, integer_digits: %{min: min}}),
-    do: min - 1
+  defp mantissa_shift(_exponent, %{engineering_grouping: 0, integer_digits: %{min: min}}) do
+    min - 1
+  end
 
   # Engineering (e.g. `##0.###E0`): exponent ≡ 0 (mod grouping).
   defp mantissa_shift(exponent, %{engineering_grouping: group}) when group > 0 do
     exponent - Integer.floor_div(exponent, group) * group
   end
 
-  defp shift_decimal_point_right(%Decimal{} = decimal, 0), do: decimal
+  defp shift_decimal_point_right(%Decimal{} = decimal, 0) do
+    decimal
+  end
 
   defp shift_decimal_point_right(%Decimal{} = decimal, shift) do
     # `%Decimal{sign, coef, exp}` represents `sign * coef * 10^exp`.
@@ -1075,8 +1178,13 @@ defmodule Localize.Number.Formatter.Decimal do
   # drops the synthetic trailing zeros; `adjust_trailing_zeros/2` still
   # pads back up to `fractional_digits[:min]` for formats (like
   # currency) that mandate a minimum scale.
-  defp strip_trailing_zeros(%Decimal{} = number), do: Localize.Utils.Decimal.reduce(number)
-  defp strip_trailing_zeros(number), do: number
+  defp strip_trailing_zeros(%Decimal{} = number) do
+    Localize.Utils.Decimal.reduce(number)
+  end
+
+  defp strip_trailing_zeros(number) do
+    number
+  end
 
   defp output_to_tuple({coef, exponent}) do
     {integer, fraction, sign} = Digits.to_tuple(coef)
@@ -1126,7 +1234,9 @@ defmodule Localize.Number.Formatter.Decimal do
     {sign, integer, fraction, exp_sign, exponent}
   end
 
-  defp set_max_integer_digits(number, %{integer_digits: %{max: 0}}), do: number
+  defp set_max_integer_digits(number, %{integer_digits: %{max: 0}}) do
+    number
+  end
 
   defp set_max_integer_digits({sign, integer, fraction, exp_sign, exponent}, %{
          integer_digits: %{max: max}
@@ -1221,7 +1331,9 @@ defmodule Localize.Number.Formatter.Decimal do
     number
   end
 
-  defp do_grouping(number, %{first: 0, rest: 0}, _, _, _), do: number
+  defp do_grouping(number, %{first: 0, rest: 0}, _, _, _) do
+    number
+  end
 
   defp do_grouping(number, %{first: 3, rest: 3} = grouping, length, min, :reverse) do
     number
@@ -1259,7 +1371,9 @@ defmodule Localize.Number.Formatter.Decimal do
     |> add_last_group(first_group, @group_separator)
   end
 
-  defp add_separator([], _every, _separator), do: []
+  defp add_separator([], _every, _separator) do
+    []
+  end
 
   defp add_separator(group, every, separator) do
     {_, [_ | rest]} =
@@ -1272,11 +1386,21 @@ defmodule Localize.Number.Formatter.Decimal do
     Enum.reverse(rest)
   end
 
-  defp add_first_group(groups, [], _separator), do: groups
-  defp add_first_group(groups, first, separator), do: [first, separator, groups]
+  defp add_first_group(groups, [], _separator) do
+    groups
+  end
 
-  defp add_last_group(groups, [], _separator), do: groups
-  defp add_last_group(groups, last, separator), do: [groups, separator, last]
+  defp add_first_group(groups, first, separator) do
+    [first, separator, groups]
+  end
+
+  defp add_last_group(groups, [], _separator) do
+    groups
+  end
+
+  defp add_last_group(groups, last, separator) do
+    [groups, separator, last]
+  end
 
   defp reassemble_number_string(
          {_sign, integer, fraction, exponent_sign, exponent},
@@ -1340,12 +1464,17 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp superscripting_symbol(%{symbols: %{superscripting_exponent: s}})
-       when is_binary(s) and s != "",
-       do: s
+       when is_binary(s) and s != "" do
+    s
+  end
 
-  defp superscripting_symbol(_options), do: "×"
+  defp superscripting_symbol(_options) do
+    "×"
+  end
 
-  defp superscript_digit(grapheme), do: Map.get(@superscript_digits, grapheme, grapheme)
+  defp superscript_digit(grapheme) do
+    Map.get(@superscript_digits, grapheme, grapheme)
+  end
 
   # Locale-aware exponent symbols. CLDR's `symbols-numberSystem-…`
   # block carries `exponential` (e.g. "E" in `en`, "أس" in `ar/arab`,
@@ -1354,22 +1483,31 @@ defmodule Localize.Number.Formatter.Decimal do
   # compiler-only tests, etc. — we fall back to the compile-time ASCII
   # placeholders.
   defp exponent_separator_symbol(%{symbols: %{exponential: e}})
-       when is_binary(e) and e != "",
-       do: e
+       when is_binary(e) and e != "" do
+    e
+  end
 
-  defp exponent_separator_symbol(_options), do: @exponent_separator
+  defp exponent_separator_symbol(_options) do
+    @exponent_separator
+  end
 
   defp exponent_minus_symbol(%{symbols: %{minus_sign: m}})
-       when is_binary(m) and m != "",
-       do: m
+       when is_binary(m) and m != "" do
+    m
+  end
 
-  defp exponent_minus_symbol(_options), do: @minus_placeholder
+  defp exponent_minus_symbol(_options) do
+    @minus_placeholder
+  end
 
   defp exponent_plus_symbol(%{symbols: %{plus_sign: p}})
-       when is_binary(p) and p != "",
-       do: p
+       when is_binary(p) and p != "" do
+    p
+  end
 
-  defp exponent_plus_symbol(_options), do: @exponent_sign
+  defp exponent_plus_symbol(_options) do
+    @exponent_sign
+  end
 
   defp transliterate_string(number_string, %{number_system: :latn} = options) do
     transliterate_separators(number_string, options)
@@ -1403,7 +1541,9 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   # Replace placeholder separators (,.) with locale-specific symbols
-  defp transliterate_separators(number_string, %{symbols: nil}), do: number_string
+  defp transliterate_separators(number_string, %{symbols: nil}) do
+    number_string
+  end
 
   defp transliterate_separators(number_string, %{symbols: symbols}) do
     group_sym = extract_symbol(symbols.group)
@@ -1426,9 +1566,17 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  defp extract_symbol(%{standard: value}), do: value
-  defp extract_symbol(value) when is_binary(value), do: value
-  defp extract_symbol(_), do: ""
+  defp extract_symbol(%{standard: value}) do
+    value
+  end
+
+  defp extract_symbol(value) when is_binary(value) do
+    value
+  end
+
+  defp extract_symbol(_) do
+    ""
+  end
 
   defp assemble_format(number_string, meta, options, displayed \\ nil) do
     format =
@@ -1468,7 +1616,9 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Format assembly ─────────────────────────────────────────
 
-  defp assemble_parts([], _number_string, _number, _meta, _options), do: []
+  defp assemble_parts([], _number_string, _number, _meta, _options) do
+    []
+  end
 
   # Currency spacing is decided on the symbol itself, before a wrapper's
   # markup surrounds it.
@@ -1656,7 +1806,9 @@ defmodule Localize.Number.Formatter.Decimal do
     ]
   end
 
-  defp maybe_wrap(string, _tag, nil), do: string
+  defp maybe_wrap(string, _tag, nil) do
+    string
+  end
 
   defp maybe_wrap(string, tag, wrapper) do
     case wrapper.(string, tag) do
@@ -1666,7 +1818,9 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  defp padding_string(%{padding_length: 0}, _number_string), do: @empty_string
+  defp padding_string(%{padding_length: 0}, _number_string) do
+    @empty_string
+  end
 
   defp padding_string(meta, number_string) do
     pad_length = meta.padding_length - String.length(number_string)
@@ -1680,7 +1834,9 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Meta adjustments ───────────────────────────────────────
 
-  defp adjust_fraction_for_currency(meta, nil, _currency_digits), do: meta
+  defp adjust_fraction_for_currency(meta, nil, _currency_digits) do
+    meta
+  end
 
   defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, :accounting) do
     do_adjust_fraction(meta, currency.digits, currency.rounding)
@@ -1694,7 +1850,9 @@ defmodule Localize.Number.Formatter.Decimal do
     do_adjust_fraction(meta, currency.iso_digits, currency.iso_digits)
   end
 
-  defp adjust_fraction_for_currency(meta, _currency, _digits), do: meta
+  defp adjust_fraction_for_currency(meta, _currency, _digits) do
+    meta
+  end
 
   defp do_adjust_fraction(meta, digits, rounding) do
     rounding = Math.power(10, -digits) * rounding
@@ -1789,7 +1947,9 @@ defmodule Localize.Number.Formatter.Decimal do
     min_fd || fd || min(meta.fractional_digits[:min], max_val)
   end
 
-  defp adjust_for_integer_digits(meta, nil), do: meta
+  defp adjust_for_integer_digits(meta, nil) do
+    meta
+  end
 
   defp adjust_for_integer_digits(meta, digits) do
     integer_digits = Map.put(meta.integer_digits, :max, digits)
@@ -1800,15 +1960,22 @@ defmodule Localize.Number.Formatter.Decimal do
   # the requested width. The pipeline pads via
   # `adjust_leading_zeros/2` before grouping is applied, so the
   # padding digits group like ordinary digits ("00,123").
-  defp adjust_for_minimum_integer_digits(meta, nil), do: meta
+  defp adjust_for_minimum_integer_digits(meta, nil) do
+    meta
+  end
 
   defp adjust_for_minimum_integer_digits(meta, digits) do
     integer_digits = Map.put(meta.integer_digits, :min, digits)
     %{meta | integer_digits: integer_digits}
   end
 
-  defp adjust_for_round_nearest(meta, nil), do: meta
-  defp adjust_for_round_nearest(meta, digits), do: %{meta | round_nearest: digits}
+  defp adjust_for_round_nearest(meta, nil) do
+    meta
+  end
+
+  defp adjust_for_round_nearest(meta, digits) do
+    %{meta | round_nearest: digits}
+  end
 
   # ── Currency spacing helpers ────────────────────────────────
 

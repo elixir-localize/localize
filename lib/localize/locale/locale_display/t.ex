@@ -59,7 +59,9 @@ defmodule Localize.Locale.LocaleDisplay.T do
   # As in `Localize.Locale.LocaleDisplay.U`: a `:transform` that is neither a
   # `Localize.LanguageTag.T` nor the plain map a parsed tag carries names no
   # field, so none is displayed rather than raising.
-  defp get_fields(_no_fields), do: []
+  defp get_fields(_no_fields) do
+    []
+  end
 
   defp get_field(%Localize.LanguageTag.T{} = struct, field) do
     Map.get(struct, field)
@@ -101,7 +103,9 @@ defmodule Localize.Locale.LocaleDisplay.T do
     end
   end
 
-  defp canonicalize_value(_field, value) when is_atom(value), do: value
+  defp canonicalize_value(_field, value) when is_atom(value) do
+    value
+  end
 
   defp canonicalize_value(field, value) when is_binary(value) do
     # Try to convert to existing atom for type lookup
@@ -118,7 +122,9 @@ defmodule Localize.Locale.LocaleDisplay.T do
     |> then(&(Helpers.existing_atom(&1) || &1))
   end
 
-  defp canonicalize_value(_field, value), do: value
+  defp canonicalize_value(_field, value) do
+    value
+  end
 
   defp display_value(
          :language,

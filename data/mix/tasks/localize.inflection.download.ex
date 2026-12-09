@@ -125,7 +125,9 @@ defmodule Mix.Tasks.Localize.Inflection.Download do
     if String.starts_with?(head, "version https://git-lfs"), do: :error, else: :ok
   end
 
-  defp not_lfs_pointer(_not_read), do: :ok
+  defp not_lfs_pointer(_not_read) do
+    :ok
+  end
 
   defp locale_downloads(locale) do
     [

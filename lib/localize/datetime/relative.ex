@@ -86,7 +86,9 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  def to_string(_relative, options), do: {:error, invalid_options(options)}
+  def to_string(_relative, options) do
+    {:error, invalid_options(options)}
+  end
 
   @doc """
   Same as `to_string/2` but raises on error.
@@ -191,7 +193,9 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  def to_parts(_relative, options), do: {:error, invalid_options(options)}
+  def to_parts(_relative, options) do
+    {:error, invalid_options(options)}
+  end
 
   @doc """
   Same as `to_parts/2` but raises on error.
@@ -242,7 +246,9 @@ defmodule Localize.DateTime.Relative do
 
   """
   @spec known_units() :: [atom(), ...]
-  def known_units, do: @unit_keys
+  def known_units do
+    @unit_keys
+  end
 
   # ── Formatting ────────────────────────────────────────────
 
@@ -331,7 +337,9 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  defp named_form(_relative, _unit_data, _numeric), do: nil
+  defp named_form(_relative, _unit_data, _numeric) do
+    nil
+  end
 
   # The number is formatted for the locale, and the pattern is chosen by the
   # plural category of the number as displayed: "in 1.5 days" is `:other` in
@@ -355,15 +363,27 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  defp negative?(%Decimal{} = relative), do: Decimal.negative?(relative)
-  defp negative?(relative), do: relative < 0
+  defp negative?(%Decimal{} = relative) do
+    Decimal.negative?(relative)
+  end
 
-  defp magnitude(%Decimal{} = relative), do: Decimal.abs(relative)
-  defp magnitude(relative), do: abs(relative)
+  defp negative?(relative) do
+    relative < 0
+  end
+
+  defp magnitude(%Decimal{} = relative) do
+    Decimal.abs(relative)
+  end
+
+  defp magnitude(relative) do
+    abs(relative)
+  end
 
   # As in ECMA-402's `formatToParts`, every part of the number carries the
   # unit.
-  defp with_unit(parts, unit), do: Enum.map(parts, &Map.put(&1, :unit, unit))
+  defp with_unit(parts, unit) do
+    Enum.map(parts, &Map.put(&1, :unit, unit))
+  end
 
   # ── Counting ───────────────────────────────────────────────
 
@@ -459,8 +479,9 @@ defmodule Localize.DateTime.Relative do
     |> both(relative, relative_to, &date_and_time/1)
   end
 
-  defp moments(%NaiveDateTime{} = relative, %DateTime{} = relative_to),
-    do: moments(relative, DateTime.to_naive(relative_to))
+  defp moments(%NaiveDateTime{} = relative, %DateTime{} = relative_to) do
+    moments(relative, DateTime.to_naive(relative_to))
+  end
 
   defp moments(%Date{} = relative, %Date{} = relative_to) do
     relative_to
@@ -468,11 +489,13 @@ defmodule Localize.DateTime.Relative do
     |> both(relative, relative_to, &date_only/1)
   end
 
-  defp moments(%Date{} = relative, %NaiveDateTime{} = relative_to),
-    do: moments(relative, NaiveDateTime.to_date(relative_to))
+  defp moments(%Date{} = relative, %NaiveDateTime{} = relative_to) do
+    moments(relative, NaiveDateTime.to_date(relative_to))
+  end
 
-  defp moments(%Date{} = relative, %DateTime{} = relative_to),
-    do: moments(relative, DateTime.to_date(relative_to))
+  defp moments(%Date{} = relative, %DateTime{} = relative_to) do
+    moments(relative, DateTime.to_date(relative_to))
+  end
 
   defp moments(%Time{} = relative, %Time{} = relative_to) do
     relative_to
@@ -480,11 +503,13 @@ defmodule Localize.DateTime.Relative do
     |> both(relative, relative_to, &time_only/1)
   end
 
-  defp moments(%Time{} = relative, %NaiveDateTime{} = relative_to),
-    do: moments(relative, NaiveDateTime.to_time(relative_to))
+  defp moments(%Time{} = relative, %NaiveDateTime{} = relative_to) do
+    moments(relative, NaiveDateTime.to_time(relative_to))
+  end
 
-  defp moments(%Time{} = relative, %DateTime{} = relative_to),
-    do: moments(relative, DateTime.to_time(relative_to))
+  defp moments(%Time{} = relative, %DateTime{} = relative_to) do
+    moments(relative, DateTime.to_time(relative_to))
+  end
 
   defp moments(%DateTime{}, relative_to) do
     {:error, invalid_baseline(relative_to, "a DateTime")}
@@ -510,51 +535,76 @@ defmodule Localize.DateTime.Relative do
      )}
   end
 
-  defp both({:ok, baseline}, relative, _relative_to, fields),
-    do: {:ok, fields.(relative), fields.(baseline)}
+  defp both({:ok, baseline}, relative, _relative_to, fields) do
+    {:ok, fields.(relative), fields.(baseline)}
+  end
 
   defp both({:error, _reason}, relative, relative_to, _fields) do
     {:error,
      invalid_baseline(relative_to, "a value convertible to #{inspect(relative.calendar)}")}
   end
 
-  defp date_and_time(%NaiveDateTime{} = datetime),
-    do: fields(NaiveDateTime.to_date(datetime), NaiveDateTime.to_time(datetime))
+  defp date_and_time(%NaiveDateTime{} = datetime) do
+    fields(NaiveDateTime.to_date(datetime), NaiveDateTime.to_time(datetime))
+  end
 
-  defp date_only(%Date{} = date), do: fields(date, nil)
-  defp time_only(%Time{} = time), do: fields(nil, time)
+  defp date_only(%Date{} = date) do
+    fields(date, nil)
+  end
 
-  defp fields(date, time),
-    do: %{date: date, time: time, clock: %{date: date, time: time}, zone: nil}
+  defp time_only(%Time{} = time) do
+    fields(nil, time)
+  end
+
+  defp fields(date, time) do
+    %{date: date, time: time, clock: %{date: date, time: time}, zone: nil}
+  end
 
   # ── Calendar arithmetic ───────────────────────────────────
 
   # The unit's periods from the baseline to the value. Years, quarters and
   # months are the calendar's own count, which an answer that is no count
   # makes an error; every other unit is counted in days and on the clock.
-  defp period_count(%{date: %Date{} = to}, %{date: %Date{} = from}, :year, _locale),
-    do: years_between(from, to)
+  defp period_count(%{date: %Date{} = to}, %{date: %Date{} = from}, :year, _locale) do
+    years_between(from, to)
+  end
 
-  defp period_count(%{date: %Date{} = to}, %{date: %Date{} = from}, :quarter, _locale),
-    do: quarters_between(from, to)
+  defp period_count(%{date: %Date{} = to}, %{date: %Date{} = from}, :quarter, _locale) do
+    quarters_between(from, to)
+  end
 
-  defp period_count(%{date: %Date{} = to}, %{date: %Date{} = from}, :month, _locale),
-    do: months_between(from, to)
+  defp period_count(%{date: %Date{} = to}, %{date: %Date{} = from}, :month, _locale) do
+    months_between(from, to)
+  end
 
-  defp period_count(moment, baseline, unit, locale),
-    do: {:ok, periods(moment, baseline, unit, locale)}
+  defp period_count(moment, baseline, unit, locale) do
+    {:ok, periods(moment, baseline, unit, locale)}
+  end
 
   # The number of the unit's periods from the baseline to the value: weeks
   # from the locale's first day and days, in the calendar's count of days on
   # the wall clock, and then the hours, minutes and seconds on top of the
   # days, on the clock at the value's offset. Two times have no date, and so
   # no days or longer periods between them.
-  defp periods(%{date: nil}, _baseline, unit, _locale) when unit in @date_units, do: 0
+  defp periods(%{date: nil}, _baseline, unit, _locale) when unit in @date_units do
+    0
+  end
 
-  defp periods(moment, baseline, :day, _locale), do: days(moment, baseline)
-  defp periods(moment, baseline, :hour, _locale), do: hours(moment.clock, baseline.clock)
-  defp periods(moment, baseline, :minute, _locale), do: minutes(moment.clock, baseline.clock)
-  defp periods(moment, baseline, :second, _locale), do: seconds(moment.clock, baseline.clock)
+  defp periods(moment, baseline, :day, _locale) do
+    days(moment, baseline)
+  end
+
+  defp periods(moment, baseline, :hour, _locale) do
+    hours(moment.clock, baseline.clock)
+  end
+
+  defp periods(moment, baseline, :minute, _locale) do
+    minutes(moment.clock, baseline.clock)
+  end
+
+  defp periods(moment, baseline, :second, _locale) do
+    seconds(moment.clock, baseline.clock)
+  end
 
   # A week and a weekday count calendar weeks, each starting on the locale's
   # first day of the week: "next Monday" is the Monday of the week after the
@@ -566,16 +616,25 @@ defmodule Localize.DateTime.Relative do
     div(Date.diff(week_start(moment.date, first_day), week_start(baseline.date, first_day)), 7)
   end
 
-  defp days(%{date: nil}, _baseline), do: 0
-  defp days(moment, baseline), do: Date.diff(moment.date, baseline.date)
+  defp days(%{date: nil}, _baseline) do
+    0
+  end
 
-  defp hours(clock, baseline), do: days(clock, baseline) * 24 + hour(clock) - hour(baseline)
+  defp days(moment, baseline) do
+    Date.diff(moment.date, baseline.date)
+  end
 
-  defp minutes(clock, baseline),
-    do: hours(clock, baseline) * 60 + minute(clock) - minute(baseline)
+  defp hours(clock, baseline) do
+    days(clock, baseline) * 24 + hour(clock) - hour(baseline)
+  end
 
-  defp seconds(clock, baseline),
-    do: minutes(clock, baseline) * 60 + second(clock) - second(baseline)
+  defp minutes(clock, baseline) do
+    hours(clock, baseline) * 60 + minute(clock) - minute(baseline)
+  end
+
+  defp seconds(clock, baseline) do
+    minutes(clock, baseline) * 60 + second(clock) - second(baseline)
+  end
 
   # Years from one date to another in their calendar: how many years on from
   # `from`'s the year `to` is in lies. A year is known by its number, and the
@@ -604,7 +663,9 @@ defmodule Localize.DateTime.Relative do
   # 1 and its 13, and both are March, one month of the year that turns in
   # it. `periods_between/4` compares the month reached with the month of
   # `to`, less than a month apart, so the name is enough.
-  defp months_between(from, to), do: periods_between(from, to, :months, &month_identity/2)
+  defp months_between(from, to) do
+    periods_between(from, to, :months, &month_identity/2)
+  end
 
   defp month_identity(calendar, {year, month, day}) do
     case Localize.Calendar.cldr_month(%{year: year, month: month, day: day, calendar: calendar}) do
@@ -642,14 +703,29 @@ defmodule Localize.DateTime.Relative do
     Date.add(date, -Integer.mod(Date.day_of_week(date, :monday) - first_day, 7))
   end
 
-  defp hour(%{time: nil}), do: 0
-  defp hour(%{time: time}), do: time.hour
+  defp hour(%{time: nil}) do
+    0
+  end
 
-  defp minute(%{time: nil}), do: 0
-  defp minute(%{time: time}), do: time.minute
+  defp hour(%{time: time}) do
+    time.hour
+  end
 
-  defp second(%{time: nil}), do: 0
-  defp second(%{time: time}), do: time.second
+  defp minute(%{time: nil}) do
+    0
+  end
+
+  defp minute(%{time: time}) do
+    time.minute
+  end
+
+  defp second(%{time: nil}) do
+    0
+  end
+
+  defp second(%{time: time}) do
+    time.second
+  end
 
   # ── The unit chosen ────────────────────────────────────────
 
@@ -672,10 +748,13 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  defp compare_dates(%{date: nil}, _baseline), do: :eq
+  defp compare_dates(%{date: nil}, _baseline) do
+    :eq
+  end
 
-  defp compare_dates(moment, baseline),
-    do: Localize.Calendar.compare_days(moment.date, baseline.date)
+  defp compare_dates(moment, baseline) do
+    Localize.Calendar.compare_days(moment.date, baseline.date)
+  end
 
   # Whether a whole unit lies between two moments. Hours and minutes are read
   # from the clock. A day, week, month or year is whole as ECMA-262 Temporal's
@@ -685,7 +764,9 @@ defmodule Localize.DateTime.Relative do
   # instant. So a day is not yet whole where its time recurs in a skipped
   # hour, nor where the later moment falls back to before it in a repeated
   # hour.
-  defp whole?(%{date: nil}, _later, unit) when unit in [:year, :month, :week, :day], do: false
+  defp whole?(%{date: nil}, _later, unit) when unit in [:year, :month, :week, :day] do
+    false
+  end
 
   defp whole?(earlier, later, :hour) do
     one_or_more?(hours(later.clock, earlier.clock), fn ->
@@ -706,7 +787,9 @@ defmodule Localize.DateTime.Relative do
   # not known by its year and number alone: where a calendar's year turns
   # within a month, as a Julian year reckoned from 25 March does, the month's
   # first days and its last are a year's length apart.
-  defp whole?(%{date: %{year: year}}, %{date: %{year: year}}, :year), do: false
+  defp whole?(%{date: %{year: year}}, %{date: %{year: year}}, :year) do
+    false
+  end
 
   defp whole?(earlier, later, unit) do
     anniversary = anniversary(earlier.date, unit)
@@ -720,10 +803,21 @@ defmodule Localize.DateTime.Relative do
   # month of
   # the same name next year, as a lunisolar calendar keeps it, Nisan being
   # the eighth month of a Hebrew leap year and the seventh of an ordinary one.
-  defp anniversary(date, :day), do: Date.add(date, 1)
-  defp anniversary(date, :week), do: Date.add(date, 7)
-  defp anniversary(date, :month), do: Date.shift(date, month: 1)
-  defp anniversary(date, :year), do: Date.shift(date, year: 1)
+  defp anniversary(date, :day) do
+    Date.add(date, 1)
+  end
+
+  defp anniversary(date, :week) do
+    Date.add(date, 7)
+  end
+
+  defp anniversary(date, :month) do
+    Date.shift(date, month: 1)
+  end
+
+  defp anniversary(date, :year) do
+    Date.shift(date, year: 1)
+  end
 
   defp on_or_after?(later, date, earlier) do
     case Localize.Calendar.compare_days(later.date, date) do
@@ -739,7 +833,9 @@ defmodule Localize.DateTime.Relative do
   # occurrence, and a skipped time at the offset before the gap. Without a
   # zone, or where the database cannot resolve the time, the wall clock
   # alone decides.
-  defp reached?(%{zone: nil}, _date, _earlier), do: true
+  defp reached?(%{zone: nil}, _date, _earlier) do
+    true
+  end
 
   defp reached?(%{zone: {time_zone, offset, database}} = later, date, earlier) do
     case wall_clock_reached?(later, date, earlier, time_zone, offset, database) do
@@ -758,11 +854,21 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  defp one_or_more?(count, _at_place?) when count > 1, do: true
-  defp one_or_more?(1, at_place?), do: at_place?.()
-  defp one_or_more?(_count, _at_place?), do: false
+  defp one_or_more?(count, _at_place?) when count > 1 do
+    true
+  end
 
-  defp time_of_day(%{time: nil}), do: {0, 0, 0, 0}
+  defp one_or_more?(1, at_place?) do
+    at_place?.()
+  end
+
+  defp one_or_more?(_count, _at_place?) do
+    false
+  end
+
+  defp time_of_day(%{time: nil}) do
+    {0, 0, 0, 0}
+  end
 
   defp time_of_day(%{time: time}) do
     {microsecond, _precision} = time.microsecond
@@ -783,8 +889,13 @@ defmodule Localize.DateTime.Relative do
 
   # ── Validation ─────────────────────────────────────────────
 
-  defp validate_unit(nil), do: {:ok, nil}
-  defp validate_unit(unit) when unit in @unit_keys, do: {:ok, unit}
+  defp validate_unit(nil) do
+    {:ok, nil}
+  end
+
+  defp validate_unit(unit) when unit in @unit_keys do
+    {:ok, unit}
+  end
 
   defp validate_unit(unit) do
     {:error,
@@ -796,7 +907,9 @@ defmodule Localize.DateTime.Relative do
      )}
   end
 
-  defp validate_format(format) when format in @known_formats, do: {:ok, format}
+  defp validate_format(format) when format in @known_formats do
+    {:ok, format}
+  end
 
   defp validate_format(format) do
     {:error,
@@ -808,7 +921,9 @@ defmodule Localize.DateTime.Relative do
      )}
   end
 
-  defp validate_numeric(numeric) when numeric in [:auto, :always], do: {:ok, numeric}
+  defp validate_numeric(numeric) when numeric in [:auto, :always] do
+    {:ok, numeric}
+  end
 
   defp validate_numeric(numeric) do
     {:error,

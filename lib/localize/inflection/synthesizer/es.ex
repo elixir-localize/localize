@@ -85,7 +85,9 @@ defmodule Localize.Inflection.Synthesizer.Es do
     article_lookup(feature, display_value, derived != nil)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   # Port of EsGrammarSynthesizer_ArticleLookupFunction.getFeatureValue/2.
   defp article_lookup(feature, display_value, include?) do
@@ -162,8 +164,13 @@ defmodule Localize.Inflection.Synthesizer.Es do
     default
   end
 
-  defp parse_value(value, _allowed) when value in [nil, ""], do: nil
-  defp parse_value(value, allowed), do: if(value in allowed, do: value)
+  defp parse_value(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse_value(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   # The "el agua" rule: a feminine singular headword whose first
   # word carries the `stressed` grammeme takes the masculine
@@ -431,7 +438,9 @@ defmodule Localize.Inflection.Synthesizer.Es do
     end
   end
 
-  defp guess_gendered(word, _gender), do: word
+  defp guess_gendered(word, _gender) do
+    word
+  end
 
   defp guess_plural(word) do
     cond do
@@ -456,6 +465,11 @@ defmodule Localize.Inflection.Synthesizer.Es do
     )
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

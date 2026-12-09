@@ -210,10 +210,21 @@ defmodule Localize.LintTest do
     test "the lint finds a call that is not ensured, and no call that is" do
       callback = """
         @on_load :init
-        def init, do: load(path())
-        defp path, do: Localize.Priv.path("nif")
-        defp load(path), do: :erlang.load_nif(path, 0)
-        def later, do: Localize.Other.thing()
+        def init do
+          load(path())
+        end
+
+        defp path do
+          Localize.Priv.path("nif")
+        end
+
+        defp load(path) do
+          :erlang.load_nif(path, 0)
+        end
+
+        def later do
+          Localize.Other.thing()
+        end
       """
 
       assert unensured_on_load_calls("defmodule Localize.A do\n#{callback}end") ==
@@ -234,7 +245,9 @@ defmodule Localize.LintTest do
       aliased = """
         alias Localize.{Priv, Other}
         @on_load {:init, 0}
-        def init, do: Priv.path("nif") |> Other.load()
+        def init do
+          Priv.path("nif") |> Other.load()
+        end
       """
 
       assert unensured_on_load_calls("defmodule Localize.A do\n#{aliased}end") ==
@@ -249,13 +262,20 @@ defmodule Localize.LintTest do
 
       own = """
         @on_load :init
-        def init, do: Localize.A.setup() && __MODULE__.setup() && String.length("a")
-        def setup, do: :ok
+        def init do
+          Localize.A.setup() && __MODULE__.setup() && String.length("a")
+        end
+
+        def setup do
+          :ok
+        end
       """
 
       assert unensured_on_load_calls("defmodule Localize.A do\n#{own}end") == []
 
-      assert unensured_on_load_calls("defmodule Localize.A do\n  def a, do: Localize.B.b()\nend") ==
+      assert unensured_on_load_calls(
+               "defmodule Localize.A do\n  def a do\n    Localize.B.b()\n  end\nend"
+             ) ==
                []
     end
 
@@ -313,7 +333,10 @@ defmodule Localize.LintTest do
 
     # The callbacks and every function of the module they call, in turn.
     defp reachable(names, functions, seen \\ [])
-    defp reachable([], _functions, seen), do: seen
+
+    defp reachable([], _functions, seen) do
+      seen
+    end
 
     defp reachable([name | names], functions, seen) do
       if name in seen,

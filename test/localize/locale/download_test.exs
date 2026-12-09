@@ -70,8 +70,13 @@ defmodule Localize.Locale.Provider.DownloadTest do
     {:ok, body: body, locale_data: locale_data}
   end
 
-  defp restore_env(key, nil), do: Application.delete_env(:localize, key)
-  defp restore_env(key, value), do: Application.put_env(:localize, key, value)
+  defp restore_env(key, nil) do
+    Application.delete_env(:localize, key)
+  end
+
+  defp restore_env(key, value) do
+    Application.put_env(:localize, key, value)
+  end
 
   describe "download_locale/1 happy path" do
     test "downloads, verifies, and returns the exact served bytes", %{

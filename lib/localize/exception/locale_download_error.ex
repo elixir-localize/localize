@@ -28,8 +28,8 @@ defmodule Localize.LocaleDownloadError do
         }
 
   @impl Localize.Exception
-  def reason_atoms,
-    do: [
+  def reason_atoms do
+    [
       :not_modified,
       :http_error,
       :connection_timeout,
@@ -39,6 +39,7 @@ defmodule Localize.LocaleDownloadError do
       :safe_decode_failed,
       :stale_version
     ]
+  end
 
   @impl true
   def exception(bindings) when is_list(bindings) do

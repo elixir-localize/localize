@@ -45,11 +45,13 @@ defmodule Localize.Number.PluralRule.Range do
   end
 
   def plural_rule(start_category, end_category, _locale)
-      when start_category in @plural_categories,
-      do: {:error, invalid_category(end_category)}
+      when start_category in @plural_categories do
+    {:error, invalid_category(end_category)}
+  end
 
-  def plural_rule(start_category, _end_category, _locale),
-    do: {:error, invalid_category(start_category)}
+  def plural_rule(start_category, _end_category, _locale) do
+    {:error, invalid_category(start_category)}
+  end
 
   defp invalid_category(category) do
     Localize.InvalidValueError.exception(

@@ -39,9 +39,17 @@ defmodule Localize.Inflection.SpeakableString do
   """
   def print(speakable)
 
-  def print({print, _speak} = speakable) when is_speakable(speakable), do: print
-  def print(print) when is_binary(print), do: print
-  def print(speakable), do: {:error, invalid_speakable(speakable)}
+  def print({print, _speak} = speakable) when is_speakable(speakable) do
+    print
+  end
+
+  def print(print) when is_binary(print) do
+    print
+  end
+
+  def print(speakable) do
+    {:error, invalid_speakable(speakable)}
+  end
 
   @doc """
   Returns the spoken form.
@@ -68,9 +76,17 @@ defmodule Localize.Inflection.SpeakableString do
   """
   def speak(speakable)
 
-  def speak({_print, speak} = speakable) when is_speakable(speakable), do: speak
-  def speak(print) when is_binary(print), do: print
-  def speak(speakable), do: {:error, invalid_speakable(speakable)}
+  def speak({_print, speak} = speakable) when is_speakable(speakable) do
+    speak
+  end
+
+  def speak(print) when is_binary(print) do
+    print
+  end
+
+  def speak(speakable) do
+    {:error, invalid_speakable(speakable)}
+  end
 
   @doc """
   Builds a speakable string, collapsing to a binary when both forms
@@ -96,8 +112,13 @@ defmodule Localize.Inflection.SpeakableString do
       {"den", "dén"}
 
   """
-  def new(print, speak) when print == speak or is_nil(speak), do: print
-  def new(print, speak), do: {print, speak}
+  def new(print, speak) when print == speak or is_nil(speak) do
+    print
+  end
+
+  def new(print, speak) do
+    {print, speak}
+  end
 
   @doc """
   Concatenates two speakable strings.
@@ -128,8 +149,13 @@ defmodule Localize.Inflection.SpeakableString do
     new(print(left) <> print(right), speak(left) <> speak(right))
   end
 
-  def concat(left, right) when is_speakable(left), do: {:error, invalid_speakable(right)}
-  def concat(left, _right), do: {:error, invalid_speakable(left)}
+  def concat(left, right) when is_speakable(left) do
+    {:error, invalid_speakable(right)}
+  end
+
+  def concat(left, _right) do
+    {:error, invalid_speakable(left)}
+  end
 
   defp invalid_speakable(value) do
     Localize.Utils.Helpers.invalid_value(value, "a string or a {print, speak} pair of strings")

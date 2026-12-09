@@ -20,19 +20,26 @@ defmodule Localize.Test.LateStartingMonthCalendar do
   @year_starts_on {3, 25}
   @months_before_the_year_starts 1..2
 
-  def months_in_year(_year), do: 12
+  def months_in_year(_year) do
+    12
+  end
 
-  def days_in_month(@short_year, month) when month in @months_before_the_year_starts, do: 0
+  def days_in_month(@short_year, month) when month in @months_before_the_year_starts do
+    0
+  end
 
   def days_in_month(@short_year, 3) do
     {_month, first} = @year_starts_on
     Calendar.ISO.days_in_month(@short_year, 3) - first + 1
   end
 
-  def days_in_month(year, month), do: Calendar.ISO.days_in_month(year, month)
+  def days_in_month(year, month) do
+    Calendar.ISO.days_in_month(year, month)
+  end
 
-  def valid_date?(@short_year, month, _day) when month in @months_before_the_year_starts,
-    do: false
+  def valid_date?(@short_year, month, _day) when month in @months_before_the_year_starts do
+    false
+  end
 
   def valid_date?(@short_year, 3, day) do
     {_month, first} = @year_starts_on
@@ -40,13 +47,16 @@ defmodule Localize.Test.LateStartingMonthCalendar do
     day in first..Calendar.ISO.days_in_month(@short_year, 3)
   end
 
-  def valid_date?(year, month, day), do: Calendar.ISO.valid_date?(year, month, day)
+  def valid_date?(year, month, day) do
+    Calendar.ISO.valid_date?(year, month, day)
+  end
 
   # The days of a month, which `Localize.Calendar.validate_value/1` asks for
   # a year and a month naming no day. A month the year does not reach is no
   # month of it.
-  def month(@short_year, month) when month in @months_before_the_year_starts,
-    do: {:error, :invalid_date}
+  def month(@short_year, month) when month in @months_before_the_year_starts do
+    {:error, :invalid_date}
+  end
 
   def month(year, month) when month in 1..12 do
     with {:ok, first} <- first_day(year, month),
@@ -56,7 +66,9 @@ defmodule Localize.Test.LateStartingMonthCalendar do
     end
   end
 
-  def month(_year, _month), do: {:error, :invalid_date}
+  def month(_year, _month) do
+    {:error, :invalid_date}
+  end
 
   defp first_day(@short_year, 3) do
     {_month, first} = @year_starts_on
@@ -64,5 +76,7 @@ defmodule Localize.Test.LateStartingMonthCalendar do
     Date.new(@short_year, 3, first, __MODULE__)
   end
 
-  defp first_day(year, month), do: Date.new(year, month, 1, __MODULE__)
+  defp first_day(year, month) do
+    Date.new(year, month, 1, __MODULE__)
+  end
 end

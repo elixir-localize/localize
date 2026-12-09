@@ -22,14 +22,23 @@ defmodule Localize.NativeDigitsParseTest do
 
     @eras [{~D[1744-02-21], 214}, {~D[1741-02-27], 213}]
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
 
     # The era depends on the day, so a date without its month or day is not
     # this calendar's to answer, as Calendrical's Japanese calendar says of one.
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     def year_of_era(year, month, day) do
       date = Date.new!(year, month, day)

@@ -156,13 +156,25 @@ defmodule Localize.GuidesExamplesTest do
     trimmed != "" and not String.starts_with?(trimmed, "```")
   end
 
-  defp strip(line, prompt), do: line |> String.trim_leading(prompt) |> String.trim()
+  defp strip(line, prompt) do
+    line |> String.trim_leading(prompt) |> String.trim()
+  end
 
-  defp join(nil, trimmed), do: trimmed
-  defp join(documented, trimmed), do: documented <> "\n" <> trimmed
+  defp join(nil, trimmed) do
+    trimmed
+  end
 
-  defp flush({acc, nil, _documented}), do: acc
-  defp flush({acc, current, documented}), do: [{current, documented} | acc]
+  defp join(documented, trimmed) do
+    documented <> "\n" <> trimmed
+  end
+
+  defp flush({acc, nil, _documented}) do
+    acc
+  end
+
+  defp flush({acc, current, documented}) do
+    [{current, documented} | acc]
+  end
 
   # A documented value may elide a long tail with `...`, as
   # `{:ok, [:AT, :BE, :CY, ...]}` does. That is a deliberate documentation

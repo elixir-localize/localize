@@ -48,8 +48,13 @@ defmodule Localize.Message.NamespaceDispatchTest do
     end
   end
 
-  defp unknown_function?({:error, %Localize.FormatError{reason: :unknown_function}}), do: true
-  defp unknown_function?(_other), do: false
+  defp unknown_function?({:error, %Localize.FormatError{reason: :unknown_function}}) do
+    true
+  end
+
+  defp unknown_function?(_other) do
+    false
+  end
 
   describe "per-call :namespaces registration" do
     test "routes a namespaced function to its handler by local name" do
@@ -174,5 +179,7 @@ defmodule Localize.Message.NamespaceDispatchTest do
     end
   end
 
-  defp ns, do: %{"acme" => AcmeNamespace}
+  defp ns do
+    %{"acme" => AcmeNamespace}
+  end
 end

@@ -111,8 +111,13 @@ defmodule Localize.Inflection.PhraseProperties do
     end
   end
 
-  defp first_matchable_string(<<_byte, rest::binary>>), do: first_matchable_string(rest)
-  defp first_matchable_string(<<>>), do: nil
+  defp first_matchable_string(<<_byte, rest::binary>>) do
+    first_matchable_string(rest)
+  end
+
+  defp first_matchable_string(<<>>) do
+    nil
+  end
 
   defp dictionary_sound(locale, phrase, vowel_tag, consonant_tag) do
     sound_of(
@@ -133,7 +138,9 @@ defmodule Localize.Inflection.PhraseProperties do
     end
   end
 
-  defp sound_of(_mask, _vowel, _consonant), do: :unknown
+  defp sound_of(_mask, _vowel, _consonant) do
+    :unknown
+  end
 
   defp vowels(:fr) do
     [?h | @default_vowels]
@@ -181,6 +188,11 @@ defmodule Localize.Inflection.PhraseProperties do
     end
   end
 
-  defp first_matchable(<<_byte, rest::binary>>), do: first_matchable(rest)
-  defp first_matchable(<<>>), do: nil
+  defp first_matchable(<<_byte, rest::binary>>) do
+    first_matchable(rest)
+  end
+
+  defp first_matchable(<<>>) do
+    nil
+  end
 end

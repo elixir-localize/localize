@@ -69,7 +69,9 @@ defmodule Localize.Inflection.Quantify.Arabic do
   end
 
   # For one and two the formatted number is dropped entirely.
-  defp join(_formatted_number, noun, category) when category in [:one, :two], do: noun
+  defp join(_formatted_number, noun, category) when category in [:one, :two] do
+    noun
+  end
 
   defp join(formatted_number, noun, _category) do
     formatted_number |> SpeakableString.concat(" ") |> SpeakableString.concat(noun)

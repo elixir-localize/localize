@@ -33,12 +33,17 @@ defmodule Localize.DateTime.TimezoneCalendarTest do
     @offset 621
 
     def valid_date?(year, month, day)
-        when is_integer(year) and is_integer(month) and is_integer(day),
-        do: Calendar.ISO.valid_date?(year + @offset, month, day)
+        when is_integer(year) and is_integer(month) and is_integer(day) do
+      Calendar.ISO.valid_date?(year + @offset, month, day)
+    end
 
-    def valid_date?(_year, _month, _day), do: false
+    def valid_date?(_year, _month, _day) do
+      false
+    end
 
-    def days_in_month(year, month), do: Calendar.ISO.days_in_month(year + @offset, month)
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(year + @offset, month)
+    end
 
     def naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond) do
       Calendar.ISO.naive_datetime_to_iso_days(
@@ -68,13 +73,17 @@ defmodule Localize.DateTime.TimezoneCalendarTest do
     use Localize.Test.StandInCalendar
 
     def valid_date?(year, month, day)
-        when is_integer(year) and month in 1..12 and is_integer(day),
-        do: Calendar.ISO.valid_date?(iso_year(year, month), iso_month(month), day)
+        when is_integer(year) and month in 1..12 and is_integer(day) do
+      Calendar.ISO.valid_date?(iso_year(year, month), iso_month(month), day)
+    end
 
-    def valid_date?(_year, _month, _day), do: false
+    def valid_date?(_year, _month, _day) do
+      false
+    end
 
-    def days_in_month(year, month),
-      do: Calendar.ISO.days_in_month(iso_year(year, month), iso_month(month))
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(iso_year(year, month), iso_month(month))
+    end
 
     def naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond) do
       Calendar.ISO.naive_datetime_to_iso_days(
@@ -97,11 +106,21 @@ defmodule Localize.DateTime.TimezoneCalendarTest do
         else: {year, month + 3, day, hour, minute, second, microsecond}
     end
 
-    defp iso_month(month) when month <= 3, do: month + 9
-    defp iso_month(month), do: month - 3
+    defp iso_month(month) when month <= 3 do
+      month + 9
+    end
 
-    defp iso_year(year, month) when month <= 3, do: year - 1
-    defp iso_year(year, _month), do: year
+    defp iso_month(month) do
+      month - 3
+    end
+
+    defp iso_year(year, month) when month <= 3 do
+      year - 1
+    end
+
+    defp iso_year(year, _month) do
+      year
+    end
   end
 
   @calendars [ShiftedYears, OctoberYears, LadyDayCalendar, ThirteenMonthCalendar]
@@ -309,17 +328,22 @@ defmodule Localize.DateTime.TimezoneCalendarTest do
       end
     end
 
-    defp read_offset(text, datetime, locale) when is_binary(text),
-      do: Timezone.resolve(text, DateTime.to_naive(datetime), locale: locale)
+    defp read_offset(text, datetime, locale) when is_binary(text) do
+      Timezone.resolve(text, DateTime.to_naive(datetime), locale: locale)
+    end
 
-    defp read_offset(unwritten, _datetime, _locale), do: unwritten
+    defp read_offset(unwritten, _datetime, _locale) do
+      unwritten
+    end
 
     defp same_moment?({:ok, %DateTime{} = read}, datetime) do
       read.calendar == datetime.calendar and DateTime.compare(read, datetime) == :eq and
         DateTime.to_naive(read) == DateTime.to_naive(datetime)
     end
 
-    defp same_moment?(_unread, _datetime), do: false
+    defp same_moment?(_unread, _datetime) do
+      false
+    end
   end
 
   describe "a calendar that does not answer" do

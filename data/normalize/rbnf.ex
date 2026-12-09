@@ -133,8 +133,13 @@ defmodule Localize.Data.Normalize.Rbnf do
     |> Map.new()
   end
 
-  defp access_from_set(<<"%%", _rest::binary>>), do: :private
-  defp access_from_set(_), do: :public
+  defp access_from_set(<<"%%", _rest::binary>>) do
+    :private
+  end
+
+  defp access_from_set(_) do
+    :public
+  end
 
   defp rules_from(rules) do
     Enum.map(rules, fn [name, rule] ->
@@ -191,7 +196,9 @@ defmodule Localize.Data.Normalize.Rbnf do
     next_rule
   end
 
-  defp range_from_next_rule(_rule, _next_rule), do: "undefined"
+  defp range_from_next_rule(_rule, _next_rule) do
+    "undefined"
+  end
 
   defp set_divisor([rule]) do
     [Map.put(rule, :divisor, divisor(rule.base_value, rule.radix))]
@@ -223,7 +230,9 @@ defmodule Localize.Data.Normalize.Rbnf do
     end
   end
 
-  defp divisor(_base_value, _radix), do: nil
+  defp divisor(_base_value, _radix) do
+    nil
+  end
 
   defp function_name_from(set) do
     set

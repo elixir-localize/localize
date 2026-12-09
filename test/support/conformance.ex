@@ -107,7 +107,9 @@ defmodule Localize.Inflection.Conformance do
     %{state | cases: [state.case | state.cases], case: nil}
   end
 
-  defp handle_event(_event, _location, state), do: state
+  defp handle_event(_event, _location, state) do
+    state
+  end
 
   defp attribute_map(attributes) do
     Map.new(attributes, fn {_uri, _prefix, name, value} ->
@@ -183,8 +185,13 @@ defmodule Localize.Inflection.Conformance do
     end
   end
 
-  defp normalize(value) when is_binary(value), do: value
-  defp normalize({print, speak}), do: SpeakableString.new(print, speak)
+  defp normalize(value) when is_binary(value) do
+    value
+  end
+
+  defp normalize({print, speak}) do
+    SpeakableString.new(print, speak)
+  end
 
   @doc """
   Runs a whole file and returns `{passed, failures}` where failures
@@ -211,7 +218,9 @@ defmodule Localize.Inflection.Conformance do
   Returns the glob matching the upstream inflection fixture files.
 
   """
-  def fixtures, do: "data/inflection/test/inflection_*.xml"
+  def fixtures do
+    "data/inflection/test/inflection_*.xml"
+  end
 
   @doc """
   Returns one `{locale, path}` pair per upstream inflection fixture

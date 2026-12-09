@@ -73,7 +73,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     end
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp determine_count(word) do
     case Lookup.determine(@locale, word, ["singular", "plural"],
@@ -179,7 +181,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
       0
   end
 
-  defp outer_mask, do: Dictionary.binary_properties(@locale, ["outer"]) || 0
+  defp outer_mask do
+    Dictionary.binary_properties(@locale, ["outer"]) || 0
+  end
 
   # ── Core inflection ──────────────────────────────────────────
 
@@ -221,13 +225,26 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     end
   end
 
-  defp possessive_suffix("second", _back?), do: "si"
-  defp possessive_suffix("third", true), do: "nsa"
-  defp possessive_suffix("third", false), do: "nsä"
-  defp possessive_suffix(_person, _back?), do: ""
+  defp possessive_suffix("second", _back?) do
+    "si"
+  end
+
+  defp possessive_suffix("third", true) do
+    "nsa"
+  end
+
+  defp possessive_suffix("third", false) do
+    "nsä"
+  end
+
+  defp possessive_suffix(_person, _back?) do
+    ""
+  end
 
   # An unknown word requested in citation form stays unchanged.
-  defp plain_inflection(lemma, 0, _pos, "nominative", "singular", _guess?), do: lemma
+  defp plain_inflection(lemma, 0, _pos, "nominative", "singular", _guess?) do
+    lemma
+  end
 
   defp plain_inflection(lemma, binary_type, pos, case_, count, guess?) do
     disambiguation = if pos == "", do: [], else: [pos]
@@ -287,7 +304,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     end
   end
 
-  defp resolve_exemplar(lemma, binary_type, _guess?, _phrase_guess?), do: {lemma, binary_type}
+  defp resolve_exemplar(lemma, binary_type, _guess?, _phrase_guess?) do
+    {lemma, binary_type}
+  end
 
   # The longest dictionary noun (in citation form, at least three
   # characters) that is a proper suffix of an unknown compound
@@ -372,7 +391,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     common_prefix_length(rest_a, rest_b, count + 1)
   end
 
-  defp common_prefix_length(_a, _b, count), do: count
+  defp common_prefix_length(_a, _b, count) do
+    count
+  end
 
   # ── Exemplar and vowel-harmony helpers ───────────────────────
 
@@ -459,7 +480,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     end
   end
 
-  defp scan_back_vowels(<<>>, found?), do: found?
+  defp scan_back_vowels(<<>>, found?) do
+    found?
+  end
 
   # ── Locative features (residing / exiting / entering) ────────
 
@@ -557,7 +580,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     Enum.map(chosen, &Enum.join(&1, " "))
   end
 
-  defp partitions([_single] = words), do: [[words]]
+  defp partitions([_single] = words) do
+    [[words]]
+  end
 
   defp partitions(words) do
     whole = [[words]]
@@ -575,5 +600,7 @@ defmodule Localize.Inflection.Synthesizer.Fi do
     if value in allowed, do: value
   end
 
-  defp parse(_value, _allowed), do: nil
+  defp parse(_value, _allowed) do
+    nil
+  end
 end

@@ -118,7 +118,9 @@ defmodule Localize.Inflection.ConceptList do
     build(locale, concepts, :and, :standard)
   end
 
-  def and_list(locale, concepts), do: invalid_list_arguments(locale, concepts)
+  def and_list(locale, concepts) do
+    invalid_list_arguments(locale, concepts)
+  end
 
   @doc """
   Builds an or-list of concepts.
@@ -154,7 +156,9 @@ defmodule Localize.Inflection.ConceptList do
     build(locale, concepts, :or, :or)
   end
 
-  def or_list(locale, concepts), do: invalid_list_arguments(locale, concepts)
+  def or_list(locale, concepts) do
+    invalid_list_arguments(locale, concepts)
+  end
 
   @doc """
   Builds a plain list of concepts, with no conjunction and no
@@ -195,7 +199,9 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  def plain_list(locale, concepts), do: invalid_list_arguments(locale, concepts)
+  def plain_list(locale, concepts) do
+    invalid_list_arguments(locale, concepts)
+  end
 
   defp build(locale, concepts, kind, style) do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
@@ -210,22 +216,31 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  defp invalid_list_arguments(locale, concepts) when is_locale(locale),
-    do: {:error, invalid_concepts(concepts)}
+  defp invalid_list_arguments(locale, concepts) when is_locale(locale) do
+    {:error, invalid_concepts(concepts)}
+  end
 
-  defp invalid_list_arguments(locale, _concepts),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  defp invalid_list_arguments(locale, _concepts) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   # Members are concepts or nested concept lists; nil members are dropped.
   defp validate_members([member | rest])
-       when is_nil(member) or is_struct(member, Concept) or is_struct(member, __MODULE__),
-       do: validate_members(rest)
+       when is_nil(member) or is_struct(member, Concept) or is_struct(member, __MODULE__) do
+    validate_members(rest)
+  end
 
-  defp validate_members([]), do: :ok
-  defp validate_members([member | _rest]), do: {:error, invalid_concepts(member)}
+  defp validate_members([]) do
+    :ok
+  end
 
-  defp invalid_concepts(value),
-    do: Localize.Utils.Helpers.invalid_value(value, "a list of inflection concepts")
+  defp validate_members([member | _rest]) do
+    {:error, invalid_concepts(member)}
+  end
+
+  defp invalid_concepts(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a list of inflection concepts")
+  end
 
   # Custom conjunction classes bypass the CLDR wiring: a plain
   # ", " delimiter and a dynamic before-last, for every size.
@@ -377,7 +392,9 @@ defmodule Localize.Inflection.ConceptList do
      )}
   end
 
-  def put_separator(list, _field, _value), do: {:error, invalid_list(list)}
+  def put_separator(list, _field, _value) do
+    {:error, invalid_list(list)}
+  end
 
   @doc """
   Sets whether an item that already starts with the item prefix,
@@ -422,7 +439,9 @@ defmodule Localize.Inflection.ConceptList do
     {:error, Localize.Utils.Helpers.invalid_value(avoid?, "a boolean")}
   end
 
-  def put_avoid_affix_redundancy(list, _avoid?), do: {:error, invalid_list(list)}
+  def put_avoid_affix_redundancy(list, _avoid?) do
+    {:error, invalid_list(list)}
+  end
 
   @doc """
   Returns the number of members.
@@ -449,8 +468,13 @@ defmodule Localize.Inflection.ConceptList do
       2
 
   """
-  def size(%__MODULE__{concepts: concepts}), do: length(concepts)
-  def size(list), do: {:error, invalid_list(list)}
+  def size(%__MODULE__{concepts: concepts}) do
+    length(concepts)
+  end
+
+  def size(list) do
+    {:error, invalid_list(list)}
+  end
 
   @doc """
   Returns true when the list has at least one member.
@@ -471,11 +495,17 @@ defmodule Localize.Inflection.ConceptList do
       false
 
   """
-  def exists?(%__MODULE__{concepts: concepts}), do: concepts != []
-  def exists?(_list), do: false
+  def exists?(%__MODULE__{concepts: concepts}) do
+    concepts != []
+  end
 
-  defp invalid_list(value),
-    do: Localize.Utils.Helpers.invalid_value(value, "a Localize.Inflection.ConceptList")
+  def exists?(_list) do
+    false
+  end
+
+  defp invalid_list(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a Localize.Inflection.ConceptList")
+  end
 
   @doc """
   Puts a constraint on every member and records it on the list.
@@ -522,7 +552,9 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  def put_constraint(list, _name, _value), do: {:error, invalid_list(list)}
+  def put_constraint(list, _name, _value) do
+    {:error, invalid_list(list)}
+  end
 
   @doc """
   Returns the value of a feature for the list.
@@ -554,7 +586,9 @@ defmodule Localize.Inflection.ConceptList do
       :singular
 
   """
-  def feature_value(%__MODULE__{concepts: []}, _name), do: nil
+  def feature_value(%__MODULE__{concepts: []}, _name) do
+    nil
+  end
 
   def feature_value(%__MODULE__{} = list, name) do
     feature_name = Localize.Inflection.Feature.to_internal(name)
@@ -566,14 +600,19 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  def feature_value(_list, _name), do: nil
+  def feature_value(_list, _name) do
+    nil
+  end
 
   # The feature model locale comes from the first member (zh_HK
   # lists carry zh concepts).
-  defp model_locale(%__MODULE__{concepts: [%Concept{locale: locale} | _rest]}), do: locale
+  defp model_locale(%__MODULE__{concepts: [%Concept{locale: locale} | _rest]}) do
+    locale
+  end
 
-  defp model_locale(%__MODULE__{concepts: [%__MODULE__{} = nested | _rest]}),
-    do: model_locale(nested)
+  defp model_locale(%__MODULE__{concepts: [%__MODULE__{} = nested | _rest]}) do
+    model_locale(nested)
+  end
 
   @doc """
   Renders the list with locale-correct separators.
@@ -604,7 +643,9 @@ defmodule Localize.Inflection.ConceptList do
     assemble(list, nil)
   end
 
-  def to_speakable_string(list), do: {:error, invalid_list(list)}
+  def to_speakable_string(list) do
+    {:error, invalid_list(list)}
+  end
 
   # ── Assembly ─────────────────────────────────────────────────
 
@@ -612,7 +653,9 @@ defmodule Localize.Inflection.ConceptList do
   # empty are skipped without becoming the previous item, and the
   # first/last roles are positional, so a dropped first item also
   # drops before_first and disables after_first.
-  defp assemble(%__MODULE__{concepts: []}, _feature), do: nil
+  defp assemble(%__MODULE__{concepts: []}, _feature) do
+    nil
+  end
 
   defp assemble(%__MODULE__{} = list, feature) do
     last_index = length(list.concepts) - 1
@@ -643,20 +686,29 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  defp format_member(member, nil), do: member_render(member)
-  defp format_member(member, feature), do: member_feature_value(member, feature)
+  defp format_member(member, nil) do
+    member_render(member)
+  end
+
+  defp format_member(member, feature) do
+    member_feature_value(member, feature)
+  end
 
   defp emit_before_first(parts, list, 0, formatted) do
     push(parts, separator(list, :before_first, {formatted}))
   end
 
-  defp emit_before_first(parts, _list, _index, _formatted), do: parts
+  defp emit_before_first(parts, _list, _index, _formatted) do
+    parts
+  end
 
   # The gap between the previous emitted item and this one:
   # after_first when the previous was the first item, before_last
   # when this is the last, composed in that order; a non-empty
   # composition suppresses the item delimiter.
-  defp emit_gap(parts, _list, _index, _last_index, nil, _formatted), do: parts
+  defp emit_gap(parts, _list, _index, _last_index, nil, _formatted) do
+    parts
+  end
 
   defp emit_gap(parts, list, index, last_index, {previous_index, previous_formatted}, formatted) do
     gap = ""
@@ -719,7 +771,9 @@ defmodule Localize.Inflection.ConceptList do
     push(parts, separator(list, :after_last, {formatted}))
   end
 
-  defp emit_after_last(parts, _list, _index, _last_index, _formatted), do: parts
+  defp emit_after_last(parts, _list, _index, _last_index, _formatted) do
+    parts
+  end
 
   defp push(parts, separator) do
     if SpeakableString.print(separator) == "" and SpeakableString.speak(separator) == "" do
@@ -738,21 +792,35 @@ defmodule Localize.Inflection.ConceptList do
     end
   end
 
-  defp dynamic_separator(%{conjunction: nil}, _field, _arguments), do: ""
+  defp dynamic_separator(%{conjunction: nil}, _field, _arguments) do
+    ""
+  end
 
   defp dynamic_separator(list, :before_last, {previous_formatted, formatted}) do
     list.conjunction.before_last(list.conjunction_kind, previous_formatted, formatted)
   end
 
-  defp dynamic_separator(_list, _field, _arguments), do: ""
+  defp dynamic_separator(_list, _field, _arguments) do
+    ""
+  end
 
   # ── Member dispatch ──────────────────────────────────────────
 
-  defp member_render(%Concept{} = concept), do: Concept.to_speakable_string(concept)
-  defp member_render(%__MODULE__{} = list), do: to_speakable_string(list)
+  defp member_render(%Concept{} = concept) do
+    Concept.to_speakable_string(concept)
+  end
 
-  defp member_feature_value(%Concept{} = concept, name), do: Concept.feature_value(concept, name)
-  defp member_feature_value(%__MODULE__{} = list, name), do: feature_value(list, name)
+  defp member_render(%__MODULE__{} = list) do
+    to_speakable_string(list)
+  end
+
+  defp member_feature_value(%Concept{} = concept, name) do
+    Concept.feature_value(concept, name)
+  end
+
+  defp member_feature_value(%__MODULE__{} = list, name) do
+    feature_value(list, name)
+  end
 
   defp member_put_constraint(%Concept{} = concept, name, value) do
     Concept.put_constraint(concept, name, value)

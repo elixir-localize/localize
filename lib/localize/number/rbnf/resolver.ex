@@ -92,8 +92,13 @@ defmodule Localize.Number.Rbnf.Resolver do
      )}
   end
 
-  defp name_string(rule_name) when is_atom(rule_name), do: Atom.to_string(rule_name)
-  defp name_string(rule_name) when is_binary(rule_name), do: rule_name
+  defp name_string(rule_name) when is_atom(rule_name) do
+    Atom.to_string(rule_name)
+  end
+
+  defp name_string(rule_name) when is_binary(rule_name) do
+    rule_name
+  end
 
   defp resolve_family([], _rule_name, _grammar, _public_names, _locale_id) do
     :not_found
@@ -157,11 +162,25 @@ defmodule Localize.Number.Rbnf.Resolver do
     end)
   end
 
-  defp agrees_on?(_feature, value, value), do: true
-  defp agrees_on?(:grammatical_gender, nil, _value), do: true
-  defp agrees_on?(:grammatical_gender, :masculine, :inanimate), do: true
-  defp agrees_on?(feature, nil, value), do: Map.get(@defaults, feature) == value
-  defp agrees_on?(_feature, _marked, _value), do: false
+  defp agrees_on?(_feature, value, value) do
+    true
+  end
+
+  defp agrees_on?(:grammatical_gender, nil, _value) do
+    true
+  end
+
+  defp agrees_on?(:grammatical_gender, :masculine, :inanimate) do
+    true
+  end
+
+  defp agrees_on?(feature, nil, value) do
+    Map.get(@defaults, feature) == value
+  end
+
+  defp agrees_on?(_feature, _marked, _value) do
+    false
+  end
 
   defp best([], _grammar) do
     nil

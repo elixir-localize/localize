@@ -67,12 +67,29 @@ defmodule Localize.Number.DecimalConformanceTest do
 
   @files Map.keys(@divergences)
 
-  defp options("decimal", ""), do: [max_fractional_digits: 6]
-  defp options("percent", ""), do: [format: :percent, max_fractional_digits: 6]
-  defp options("scientific", ""), do: [format: :scientific, max_fractional_digits: 6]
-  defp options("decimal", "short"), do: [format: :short]
-  defp options("decimal", "long"), do: [format: :long]
-  defp options(_format, _length), do: nil
+  defp options("decimal", "") do
+    [max_fractional_digits: 6]
+  end
+
+  defp options("percent", "") do
+    [format: :percent, max_fractional_digits: 6]
+  end
+
+  defp options("scientific", "") do
+    [format: :scientific, max_fractional_digits: 6]
+  end
+
+  defp options("decimal", "short") do
+    [format: :short]
+  end
+
+  defp options("decimal", "long") do
+    [format: :long]
+  end
+
+  defp options(_format, _length) do
+    nil
+  end
 
   defp rows(file) do
     [__DIR__, "..", "..", "support", "data", file]

@@ -40,7 +40,9 @@ defmodule Localize.Message.Print do
     |> :erlang.iolist_to_binary()
   end
 
-  def to_string(_ast, options), do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def to_string(_ast, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # ── Top-level ───────────────────────────────────────────────────
 
@@ -111,7 +113,9 @@ defmodule Localize.Message.Print do
     ["{#", identifier_to_iolist(name), options_to_iolist(options), attrs_to_iolist(attrs), " /}"]
   end
 
-  defp to_iolist(_node, _options), do: []
+  defp to_iolist(_node, _options) do
+    []
+  end
 
   # ── Expressions ─────────────────────────────────────────────────
 
@@ -125,18 +129,33 @@ defmodule Localize.Message.Print do
     ["{", Enum.reject(parts, &(&1 == [])), "}"]
   end
 
-  defp operand_to_iolist(nil), do: []
-  defp operand_to_iolist({:variable, name}), do: ["$", name]
-  defp operand_to_iolist({:literal, value}), do: ["|", escape_quoted(value), "|"]
-  defp operand_to_iolist({:number_literal, value}), do: [value]
+  defp operand_to_iolist(nil) do
+    []
+  end
 
-  defp func_to_iolist(nil), do: []
+  defp operand_to_iolist({:variable, name}) do
+    ["$", name]
+  end
+
+  defp operand_to_iolist({:literal, value}) do
+    ["|", escape_quoted(value), "|"]
+  end
+
+  defp operand_to_iolist({:number_literal, value}) do
+    [value]
+  end
+
+  defp func_to_iolist(nil) do
+    []
+  end
 
   defp func_to_iolist({:function, name, options}) do
     [" :", identifier_to_iolist(name), options_to_iolist(options)]
   end
 
-  defp options_to_iolist([]), do: []
+  defp options_to_iolist([]) do
+    []
+  end
 
   defp options_to_iolist(options) do
     Enum.map(options, fn {:option, name, value} ->
@@ -144,7 +163,9 @@ defmodule Localize.Message.Print do
     end)
   end
 
-  defp attrs_to_iolist([]), do: []
+  defp attrs_to_iolist([]) do
+    []
+  end
 
   defp attrs_to_iolist(attrs) do
     Enum.map(attrs, fn
@@ -153,16 +174,31 @@ defmodule Localize.Message.Print do
     end)
   end
 
-  defp value_to_iolist({:variable, name}), do: ["$", name]
-  defp value_to_iolist({:literal, value}), do: literal_to_iolist(value)
-  defp value_to_iolist({:number_literal, value}), do: [value]
+  defp value_to_iolist({:variable, name}) do
+    ["$", name]
+  end
 
-  defp key_to_iolist({:literal, value}), do: literal_to_iolist(value)
-  defp key_to_iolist({:number_literal, value}), do: [value]
+  defp value_to_iolist({:literal, value}) do
+    literal_to_iolist(value)
+  end
+
+  defp value_to_iolist({:number_literal, value}) do
+    [value]
+  end
+
+  defp key_to_iolist({:literal, value}) do
+    literal_to_iolist(value)
+  end
+
+  defp key_to_iolist({:number_literal, value}) do
+    [value]
+  end
 
   # Emit unquoted form when the value is a valid unquoted-literal
   # (1*name-char per the MF2 ABNF), otherwise quote with |...|.
-  defp literal_to_iolist(""), do: ["||"]
+  defp literal_to_iolist("") do
+    ["||"]
+  end
 
   defp literal_to_iolist(value) do
     if unquoted_literal?(value) do
@@ -181,26 +217,65 @@ defmodule Localize.Message.Print do
     end
   end
 
-  defp name_char?(c) when c in ?0..?9, do: true
-  defp name_char?(c) when c == ?- or c == ?., do: true
-  defp name_char?(c), do: name_start?(c)
+  defp name_char?(c) when c in ?0..?9 do
+    true
+  end
+
+  defp name_char?(c) when c == ?- or c == ?. do
+    true
+  end
+
+  defp name_char?(c) do
+    name_start?(c)
+  end
 
   # MF2's `name-start` ranges from TR35 Part 9, as the parser's
   # `name_start/0` combinator has them. They omit whitespace (U+1680,
   # U+2000–200A, U+2028–2029, U+202F, U+205F, U+3000), bidi controls,
   # surrogates and noncharacters.
-  defp name_start?(c) when c in ?a..?z or c in ?A..?Z, do: true
-  defp name_start?(c) when c == ?_ or c == ?+, do: true
-  defp name_start?(c) when c in 0xA1..0x61B or c in 0x61D..0x167F or c in 0x1681..0x1FFF, do: true
-  defp name_start?(c) when c in 0x200B..0x200D or c in 0x2010..0x2027, do: true
-  defp name_start?(c) when c in 0x2030..0x205E or c in 0x2060..0x2065, do: true
-  defp name_start?(c) when c in 0x206A..0x2FFF or c in 0x3001..0xD7FF, do: true
-  defp name_start?(c) when c in 0xE000..0xFDCF or c in 0xFDF0..0xFFFD, do: true
-  defp name_start?(c) when c in 0x10000..0x10FFFD and rem(c, 0x10000) <= 0xFFFD, do: true
-  defp name_start?(_), do: false
+  defp name_start?(c) when c in ?a..?z or c in ?A..?Z do
+    true
+  end
 
-  defp identifier_to_iolist({:namespace, ns, name}), do: [ns, ":", name]
-  defp identifier_to_iolist(name) when is_binary(name), do: [name]
+  defp name_start?(c) when c == ?_ or c == ?+ do
+    true
+  end
+
+  defp name_start?(c) when c in 0xA1..0x61B or c in 0x61D..0x167F or c in 0x1681..0x1FFF do
+    true
+  end
+
+  defp name_start?(c) when c in 0x200B..0x200D or c in 0x2010..0x2027 do
+    true
+  end
+
+  defp name_start?(c) when c in 0x2030..0x205E or c in 0x2060..0x2065 do
+    true
+  end
+
+  defp name_start?(c) when c in 0x206A..0x2FFF or c in 0x3001..0xD7FF do
+    true
+  end
+
+  defp name_start?(c) when c in 0xE000..0xFDCF or c in 0xFDF0..0xFFFD do
+    true
+  end
+
+  defp name_start?(c) when c in 0x10000..0x10FFFD and rem(c, 0x10000) <= 0xFFFD do
+    true
+  end
+
+  defp name_start?(_) do
+    false
+  end
+
+  defp identifier_to_iolist({:namespace, ns, name}) do
+    [ns, ":", name]
+  end
+
+  defp identifier_to_iolist(name) when is_binary(name) do
+    [name]
+  end
 
   # ── Escaping ────────────────────────────────────────────────────
 

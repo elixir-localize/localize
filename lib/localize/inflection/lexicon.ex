@@ -59,7 +59,9 @@ defmodule Localize.Inflection.Lexicon do
   # Already packed — generated artifacts ship this form. Idempotent so
   # a caller cannot accidentally pack a struct (which is also a map,
   # and would otherwise fall into the clause below).
-  def pack(%__MODULE__{} = lexicon), do: lexicon
+  def pack(%__MODULE__{} = lexicon) do
+    lexicon
+  end
 
   def pack(lexicon) when is_map(lexicon) do
     entries = Enum.sort_by(Map.to_list(lexicon), &elem(&1, 0))
@@ -98,7 +100,9 @@ defmodule Localize.Inflection.Lexicon do
   Returns the number of entries.
 
   """
-  def size(%__MODULE__{entry_count: count}), do: count
+  def size(%__MODULE__{entry_count: count}) do
+    count
+  end
 
   @doc """
   Returns every entry as a `{word, {mask, pattern_indexes}}` list, in
@@ -109,7 +113,9 @@ defmodule Localize.Inflection.Lexicon do
   against each other.
 
   """
-  def to_list(%__MODULE__{entry_count: 0}), do: []
+  def to_list(%__MODULE__{entry_count: 0}) do
+    []
+  end
 
   def to_list(%__MODULE__{} = lexicon) do
     decode_all(lexicon.keys, <<>>, 0, lexicon, [])
@@ -132,7 +138,9 @@ defmodule Localize.Inflection.Lexicon do
   Looks up `word`, returning `{mask, pattern_indexes}` or nil.
 
   """
-  def lookup(%__MODULE__{entry_count: 0}, _word), do: nil
+  def lookup(%__MODULE__{entry_count: 0}, _word) do
+    nil
+  end
 
   def lookup(%__MODULE__{} = lexicon, word) when is_binary(word) do
     case find_block(lexicon, word) do
@@ -159,7 +167,9 @@ defmodule Localize.Inflection.Lexicon do
     end
   end
 
-  defp find_block(_lexicon, _word, low, high) when low >= high, do: low
+  defp find_block(_lexicon, _word, low, high) when low >= high do
+    low
+  end
 
   defp find_block(lexicon, word, low, high) do
     # Upper midpoint: `low` is already known to satisfy the predicate,
@@ -195,7 +205,9 @@ defmodule Localize.Inflection.Lexicon do
     scan_keys(rest, <<>>, 0, count, base, word)
   end
 
-  defp scan_keys(_rest, _previous, index, count, _base, _word) when index >= count, do: nil
+  defp scan_keys(_rest, _previous, index, count, _base, _word) when index >= count do
+    nil
+  end
 
   defp scan_keys(rest, previous, index, count, base, word) do
     {prefix, rest} = unvarint(rest)
@@ -225,7 +237,9 @@ defmodule Localize.Inflection.Lexicon do
     {mask, decode_indexes(rest, count, lexicon.index_width, [])}
   end
 
-  defp decode_indexes(_rest, 0, _width, acc), do: Enum.reverse(acc)
+  defp decode_indexes(_rest, 0, _width, acc) do
+    Enum.reverse(acc)
+  end
 
   defp decode_indexes(rest, count, width, acc) do
     bits = width * 8
@@ -309,23 +323,39 @@ defmodule Localize.Inflection.Lexicon do
     1 + common_prefix_length(left, right)
   end
 
-  defp common_prefix_length(_left, _right), do: 0
+  defp common_prefix_length(_left, _right) do
+    0
+  end
 
   # Bytes needed to hold `max` as an unsigned big-endian integer.
-  defp byte_width(max) when max <= 0, do: 1
-  defp byte_width(max), do: byte_width(max, 1)
+  defp byte_width(max) when max <= 0 do
+    1
+  end
 
-  defp byte_width(max, width) when max < 1 <<< (width * 8), do: width
-  defp byte_width(max, width), do: byte_width(max, width + 1)
+  defp byte_width(max) do
+    byte_width(max, 1)
+  end
+
+  defp byte_width(max, width) when max < 1 <<< (width * 8) do
+    width
+  end
+
+  defp byte_width(max, width) do
+    byte_width(max, width + 1)
+  end
 
   # LEB128-style: seven bits per byte, high bit set while more follow.
-  defp varint(value) when value < 128, do: <<0::1, value::7>>
+  defp varint(value) when value < 128 do
+    <<0::1, value::7>>
+  end
 
   defp varint(value) do
     <<1::1, band(value, 0x7F)::7, varint(bsr(value, 7))::binary>>
   end
 
-  defp unvarint(<<0::1, value::7, rest::binary>>), do: {value, rest}
+  defp unvarint(<<0::1, value::7, rest::binary>>) do
+    {value, rest}
+  end
 
   defp unvarint(<<1::1, low::7, rest::binary>>) do
     {high, rest} = unvarint(rest)

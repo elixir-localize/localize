@@ -121,11 +121,13 @@ defmodule Localize.Number.PluralRule do
     end
   end
 
-  def plural_type(_number, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def plural_type(_number, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def plural_type(number, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  def plural_type(number, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
 
   # The NIF backend validates the locale through the same canonical
   # path as the Elixir backend (`Localize.validate_locale/1`) and hands
@@ -160,8 +162,13 @@ defmodule Localize.Number.PluralRule do
     end
   end
 
-  defp plural_rules_module(:cardinal), do: {:ok, Localize.Number.PluralRule.Cardinal}
-  defp plural_rules_module(:ordinal), do: {:ok, Localize.Number.PluralRule.Ordinal}
+  defp plural_rules_module(:cardinal) do
+    {:ok, Localize.Number.PluralRule.Cardinal}
+  end
+
+  defp plural_rules_module(:ordinal) do
+    {:ok, Localize.Number.PluralRule.Ordinal}
+  end
 
   defp plural_rules_module(type) do
     {:error,

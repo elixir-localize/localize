@@ -9,14 +9,33 @@ defmodule Localize.CalendarMonthNameTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :hebrew
-    def cardinal_month(month), do: month
-    def year_of_era(year, _month, _day), do: {year, 0}
+    def cldr_calendar_type do
+      :hebrew
+    end
 
-    def leap_year?(year), do: Integer.mod(7 * year + 1, 19) < 7
-    def months_in_year(year), do: if(leap_year?(year), do: 13, else: 12)
-    def days_in_month(_year, _month), do: 29
-    def valid_date?(year, month, day), do: month in 1..months_in_year(year) and day in 1..29
+    def cardinal_month(month) do
+      month
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def leap_year?(year) do
+      Integer.mod(7 * year + 1, 19) < 7
+    end
+
+    def months_in_year(year) do
+      if(leap_year?(year), do: 13, else: 12)
+    end
+
+    def days_in_month(_year, _month) do
+      29
+    end
+
+    def valid_date?(year, month, day) do
+      month in 1..months_in_year(year) and day in 1..29
+    end
 
     # CLDR numbers the months of an ordinary year from Adar on one more than
     # their position, and names month 7 "Adar II" in a leap year.
@@ -33,25 +52,48 @@ defmodule Localize.CalendarMonthNameTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
+    def cldr_calendar_type do
+      :chinese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
 
     # Year 4660 has a leap second month, at position 3.
-    def month_of_year(4660, 3, _day), do: {2, :leap}
-    def month_of_year(4660, month, _day) when month > 3, do: month - 1
-    def month_of_year(_year, month, _day), do: month
+    def month_of_year(4660, 3, _day) do
+      {2, :leap}
+    end
+
+    def month_of_year(4660, month, _day) when month > 3 do
+      month - 1
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
 
     # Year 4660 began in Gregorian 2023.
-    def related_gregorian_year(year, _month, _day), do: year - 2637
+    def related_gregorian_year(year, _month, _day) do
+      year - 2637
+    end
   end
 
   defmodule Unanswering do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def cardinal_month(month), do: month
-    def month_of_year(_year, _month, _day), do: :not_a_month
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, _month, _day) do
+      :not_a_month
+    end
   end
 
   defp month_name(year, month, calendar, options \\ []) do

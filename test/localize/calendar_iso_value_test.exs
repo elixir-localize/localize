@@ -245,15 +245,25 @@ defmodule Localize.CalendarISOValueTest do
   end
 
   # The same fields, held in `Localize.Calendar.ISO`.
-  defp held_in_it(value), do: %{value | calendar: ISO}
+  defp held_in_it(value) do
+    %{value | calendar: ISO}
+  end
 
-  defp unit_option(nil), do: []
-  defp unit_option(unit), do: [unit: unit]
+  defp unit_option(nil) do
+    []
+  end
+
+  defp unit_option(unit) do
+    [unit: unit]
+  end
 
   # What a format answers: its text, or the kind of error it is, which is
   # the same for both where a value has not the fields a format needs.
-  defp answer({:ok, text}), do: {:ok, text}
+  defp answer({:ok, text}) do
+    {:ok, text}
+  end
 
-  defp answer({:error, exception}) when is_exception(exception),
-    do: {:error, exception.__struct__}
+  defp answer({:error, exception}) when is_exception(exception) do
+    {:error, exception.__struct__}
+  end
 end

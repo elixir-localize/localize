@@ -162,8 +162,13 @@ defmodule Localize.DateTime.SkeletonConformanceTest do
       flunk("CLDR's data uses skeleton #{inspect(skeleton)}, which is not in @known_skeletons")
   end
 
-  defp agrees?({{:ok, same}, {:ok, same}}), do: true
-  defp agrees?(_formatted), do: false
+  defp agrees?({{:ok, same}, {:ok, same}}) do
+    true
+  end
+
+  defp agrees?(_formatted) do
+    false
+  end
 
   defp resolves?({locale, skeleton, _pattern}) do
     not match?(

@@ -9,7 +9,9 @@ defmodule Localize.Locale.StaleLocaleWarningTest do
   # it is after an upgrade when runtime downloads are off, and whose `:en`
   # loads.
   defmodule StaleProvider do
-    def load(:en), do: {:ok, %{version: Localize.version()}}
+    def load(:en) do
+      {:ok, %{version: Localize.version()}}
+    end
 
     def load(locale) do
       {:error,
@@ -43,10 +45,13 @@ defmodule Localize.Locale.StaleLocaleWarningTest do
 
   test "a locale that is simply missing is not reported as stale" do
     defmodule MissingProvider do
-      def load(:en), do: {:ok, %{}}
+      def load(:en) do
+        {:ok, %{}}
+      end
 
-      def load(locale),
-        do: {:error, Localize.LocaleNotFoundInCacheError.exception(locale_id: locale)}
+      def load(locale) do
+        {:error, Localize.LocaleNotFoundInCacheError.exception(locale_id: locale)}
+      end
     end
 
     log =

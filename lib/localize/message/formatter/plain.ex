@@ -35,6 +35,7 @@ defmodule Localize.Message.Formatter.Plain do
     for {_class, text} when is_binary(text) <- tokens, into: "", do: text
   end
 
-  def render(tokens),
-    do: {:error, Localize.Utils.Helpers.invalid_value(tokens, "a list of highlighter tokens")}
+  def render(tokens) do
+    {:error, Localize.Utils.Helpers.invalid_value(tokens, "a list of highlighter tokens")}
+  end
 end

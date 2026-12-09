@@ -117,7 +117,9 @@ defmodule Localize.Inflection.Synthesizer.Ml do
     end)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   @impl true
   def display_value(display_data, constraints, guess?) do
@@ -290,7 +292,9 @@ defmodule Localize.Inflection.Synthesizer.Ml do
     end
   end
 
-  defp determine_number(""), do: nil
+  defp determine_number("") do
+    nil
+  end
 
   defp determine_number(word) do
     tags = ["singular", "plural"]
@@ -309,7 +313,9 @@ defmodule Localize.Inflection.Synthesizer.Ml do
     end
   end
 
-  defp determine_gender(""), do: nil
+  defp determine_gender("") do
+    nil
+  end
 
   defp determine_gender(word) do
     tags = ["masculine", "feminine", "neuter"]

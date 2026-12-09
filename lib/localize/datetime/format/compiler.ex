@@ -52,9 +52,13 @@ defmodule Localize.DateTime.Format.Compiler do
     {:ok, seconds_followed_by_fraction(token_list), other}
   end
 
-  defp maybe_add_decimal_separator(other), do: other
+  defp maybe_add_decimal_separator(other) do
+    other
+  end
 
-  defp seconds_followed_by_fraction([]), do: []
+  defp seconds_followed_by_fraction([]) do
+    []
+  end
 
   defp seconds_followed_by_fraction([
          {:second, _, _} = second,
@@ -81,5 +85,7 @@ defmodule Localize.DateTime.Format.Compiler do
      )}
   end
 
-  defp maybe_return_error(other, _format), do: other
+  defp maybe_return_error(other, _format) do
+    other
+  end
 end

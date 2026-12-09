@@ -216,7 +216,9 @@ defmodule Localize.Number.Formatter.Short do
     %{options | minimum_grouping_digits: 2}
   end
 
-  defp maybe_set_minimum_grouping(options), do: options
+  defp maybe_set_minimum_grouping(options) do
+    options
+  end
 
   # When the caller supplies no fraction-digit options, apply the
   # compact default of ECMA-402, which TR35's own examples show
@@ -263,7 +265,9 @@ defmodule Localize.Number.Formatter.Short do
     %{options | min_fractional_digits: 0, max_fractional_digits: compact_max_fraction(mantissa)}
   end
 
-  defp maybe_set_fractional_digits(options, _mantissa), do: options
+  defp maybe_set_fractional_digits(options, _mantissa) do
+    options
+  end
 
   # That precision is an integer of at least two significant digits: round
   # the mantissa to an integer, but never below two significant digits
@@ -420,7 +424,9 @@ defmodule Localize.Number.Formatter.Short do
     {number, rules.standard}
   end
 
-  defp maybe_get_default_format(rule, _number, _rules), do: rule
+  defp maybe_get_default_format(rule, _number, _rules) do
+    rule
+  end
 
   defp standard_or_currency(options) do
     if options.currency, do: :currency, else: :standard
@@ -436,9 +442,13 @@ defmodule Localize.Number.Formatter.Short do
     end
   end
 
-  defp normalise_number(number, _range, _number_of_zeros) when number < 1000, do: number
+  defp normalise_number(number, _range, _number_of_zeros) when number < 1000 do
+    number
+  end
 
-  defp normalise_number(number, _range, ["0", _number_of_zeros]), do: number
+  defp normalise_number(number, _range, ["0", _number_of_zeros]) do
+    number
+  end
 
   defp normalise_number(number, range, [_format, number_of_zeros])
        when is_integer(number) and number >= @float_safe_integer do

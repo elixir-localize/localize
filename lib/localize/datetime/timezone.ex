@@ -207,7 +207,9 @@ defmodule Localize.DateTime.Timezone do
 
   """
   @spec timezones() :: %{String.t() => map()}
-  def timezones, do: @timezones
+  def timezones do
+    @timezones
+  end
 
   @doc """
   Returns the canonical IANA time zone names known to CLDR.
@@ -268,7 +270,9 @@ defmodule Localize.DateTime.Timezone do
             ...
           ]
         }
-  def timezones_by_territory, do: @timezones_by_territory
+  def timezones_by_territory do
+    @timezones_by_territory
+  end
 
   @doc """
   Returns a mapping of IANA time zone names to their
@@ -289,7 +293,9 @@ defmodule Localize.DateTime.Timezone do
 
   """
   @spec territories_by_timezone() :: %{String.t() => atom()}
-  def territories_by_timezone, do: @territories_by_timezone
+  def territories_by_timezone do
+    @territories_by_timezone
+  end
 
   @doc """
   Returns a list of timezone maps for a given territory.
@@ -416,7 +422,9 @@ defmodule Localize.DateTime.Timezone do
     Map.get(@short_zone_ids, iana_id, @unknown_short_zone_id)
   end
 
-  def short_zone_id(_iana_id), do: @unknown_short_zone_id
+  def short_zone_id(_iana_id) do
+    @unknown_short_zone_id
+  end
 
   @doc """
   Returns `{:ok, map}` for a given CLDR short zone code,
@@ -639,7 +647,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp metazone_instant(_datetime), do: nil
+  defp metazone_instant(_datetime) do
+    nil
+  end
 
   # The date and time a map's fields name, as an ISO date and time. The
   # fields are its calendar's, so its calendar says which day they are: the
@@ -690,9 +700,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp with_iso_wall_time(datetime), do: datetime
+  defp with_iso_wall_time(datetime) do
+    datetime
+  end
 
-  defp within_period?(nil, _from, to), do: is_nil(to)
+  defp within_period?(nil, _from, to) do
+    is_nil(to)
+  end
 
   defp within_period?(instant, from, to) do
     (is_nil(from) or NaiveDateTime.compare(instant, from) != :lt) and
@@ -804,13 +818,17 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def non_location_format(_datetime, _locale_id, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def non_location_format(_datetime, _locale_id, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def non_location_format(datetime, _locale_id, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(datetime, "a map with a :time_zone")}
+  def non_location_format(datetime, _locale_id, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(datetime, "a map with a :time_zone")}
+  end
 
-  defp non_location_type(type) when type in @non_location_types, do: {:ok, type}
+  defp non_location_type(type) when type in @non_location_types do
+    {:ok, type}
+  end
 
   defp non_location_type(type) do
     {:error,
@@ -834,7 +852,9 @@ defmodule Localize.DateTime.Timezone do
       else: time_zone
   end
 
-  defp named_zone(time_zone, _datetime), do: time_zone
+  defp named_zone(time_zone, _datetime) do
+    time_zone
+  end
 
   defp generic_location_or_gmt(datetime, time_zone, locale_id, gmt_options) do
     case generic_location_format(time_zone, locale_id) do
@@ -858,7 +878,9 @@ defmodule Localize.DateTime.Timezone do
     |> metazone_data_name(format, type, datetime)
   end
 
-  defp zone_name(_time_zone, _tz_data, _format, _type, _datetime), do: nil
+  defp zone_name(_time_zone, _tz_data, _format, _type, _datetime) do
+    nil
+  end
 
   defp zone_data(time_zone, tz_data) do
     case zone_path(Map.get(@zone_canonical_names, time_zone, time_zone)) do
@@ -870,13 +892,17 @@ defmodule Localize.DateTime.Timezone do
   # Look up the non-location name for a metazone. Returns `nil`
   # when the zone has no metazone mapping or the locale has no
   # data for it, triggering the GMT format fallback.
-  defp metazone_name(nil, _tz_data, _format, _type, _datetime), do: nil
+  defp metazone_name(nil, _tz_data, _format, _type, _datetime) do
+    nil
+  end
 
   defp metazone_name(metazone_key, tz_data, format, type, datetime) do
     metazone_data_name(tz_data[:metazone][metazone_key], format, type, datetime)
   end
 
-  defp metazone_data_name(nil, _format, _type, _datetime), do: nil
+  defp metazone_data_name(nil, _format, _type, _datetime) do
+    nil
+  end
 
   defp metazone_data_name(metazone_data, format, type, datetime) do
     format_key = if format == :short, do: :short, else: :long
@@ -932,7 +958,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp generic_name(_time_zone, _tz_data, _format, _datetime, _locale_id), do: nil
+  defp generic_name(_time_zone, _tz_data, _format, _datetime, _locale_id) do
+    nil
+  end
 
   # A generic name, or where there is none the standard one when the zone
   # keeps a single offset for 184 days either side of the time, as TR35's
@@ -949,7 +977,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp generic_or_standard(_names, _format, _time_zone, _datetime), do: nil
+  defp generic_or_standard(_names, _format, _time_zone, _datetime) do
+    nil
+  end
 
   # Whether the zone keeps one offset for 184 days either side of the time,
   # as the time zone database the application configures says. Without a
@@ -1049,8 +1079,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp standard_name(%{standard: name}), do: name
-  defp standard_name(_no_standard_name), do: nil
+  defp standard_name(%{standard: name}) do
+    name
+  end
+
+  defp standard_name(_no_standard_name) do
+    nil
+  end
 
   defp city_name(time_zone, locale_id) do
     case exemplar_city(time_zone, locale_id) do
@@ -1179,8 +1214,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def gmt_format(_datetime, _locale_id, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def gmt_format(_datetime, _locale_id, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp validate_designation(options) do
     case Keyword.get(options, :designation, :gmt) do
@@ -1212,11 +1248,21 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp unknown_default(:utc), do: @default_gmt_unknown_format_alt_utc
-  defp unknown_default(_gmt), do: @default_gmt_unknown_format
+  defp unknown_default(:utc) do
+    @default_gmt_unknown_format_alt_utc
+  end
 
-  defp gmt_default(:utc), do: @default_gmt_format_alt_utc
-  defp gmt_default(_gmt), do: @default_gmt_format
+  defp unknown_default(_gmt) do
+    @default_gmt_unknown_format
+  end
+
+  defp gmt_default(:utc) do
+    @default_gmt_format_alt_utc
+  end
+
+  defp gmt_default(_gmt) do
+    @default_gmt_format
+  end
 
   # The offsets the format writes: the one the value carries, or, asked for
   # a zone's pair, the distinct offsets it keeps around that time. A zone
@@ -1243,7 +1289,9 @@ defmodule Localize.DateTime.Timezone do
     datetime |> metazone_instant() |> sampled_totals(time_zone)
   end
 
-  defp dual_offsets(_datetime), do: nil
+  defp dual_offsets(_datetime) do
+    nil
+  end
 
   defp sampled_totals(%NaiveDateTime{} = instant, time_zone) do
     case sampled_offsets(instant, time_zone, Calendar.get_time_zone_database()) do
@@ -1252,7 +1300,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp sampled_totals(_no_instant, _time_zone), do: nil
+  defp sampled_totals(_no_instant, _time_zone) do
+    nil
+  end
 
   defp distinct_totals(sampled) do
     totals = sampled |> Enum.map(fn {utc, std} -> utc + std end) |> Enum.uniq()
@@ -1282,7 +1332,9 @@ defmodule Localize.DateTime.Timezone do
   # One offset goes into the GMT pattern as it is; a pair goes through the
   # locale's `dualOffsetFormat` first, so the pattern's own literal is
   # written once around both: "GMT-8/-7" and not "GMT-8/GMT-7".
-  defp join_offsets([offset], _tz_data), do: offset
+  defp join_offsets([offset], _tz_data) do
+    offset
+  end
 
   defp join_offsets(offsets, tz_data) do
     template = tz_data[:dual_offset_format] || @default_dual_offset_format
@@ -1308,10 +1360,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp offset_number_system(locale_id, nil),
-    do: Localize.Number.System.number_system_from_locale(locale_id)
+  defp offset_number_system(locale_id, nil) do
+    Localize.Number.System.number_system_from_locale(locale_id)
+  end
 
-  defp offset_number_system(_locale_id, number_system), do: {:ok, number_system}
+  defp offset_number_system(_locale_id, number_system) do
+    {:ok, number_system}
+  end
 
   @doc """
   Parses a fixed UTC offset from a time zone string.
@@ -1384,8 +1439,9 @@ defmodule Localize.DateTime.Timezone do
     |> read_offset(options, :optional)
   end
 
-  def parse_offset(_zone_string, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def parse_offset(_zone_string, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def parse_offset(zone_string, _options) do
     {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
@@ -1437,10 +1493,14 @@ defmodule Localize.DateTime.Timezone do
 
   # ── ISO 8601 offsets ─────────────────────────────────────────
 
-  defp parse_iso_offset(zone) when zone in ["Z", "z"], do: {:ok, 0}
+  defp parse_iso_offset(zone) when zone in ["Z", "z"] do
+    {:ok, 0}
+  end
 
   # ISO 8601 requires a two-digit hour, so `+5` is not an ISO offset.
-  defp parse_iso_offset(zone), do: parse_signed_offset(zone, :two_digit_hour)
+  defp parse_iso_offset(zone) do
+    parse_signed_offset(zone, :two_digit_hour)
+  end
 
   # ── Localized GMT format, ASCII spellings ────────────────────
 
@@ -1485,10 +1545,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp parse_unsigned_offset(<<digit, _rest::binary>> = digits) when digit in ?0..?9,
-    do: offset_seconds(digits, :short_hour)
+  defp parse_unsigned_offset(<<digit, _rest::binary>> = digits) when digit in ?0..?9 do
+    offset_seconds(digits, :short_hour)
+  end
 
-  defp parse_unsigned_offset(_remainder), do: :error
+  defp parse_unsigned_offset(_remainder) do
+    :error
+  end
 
   defp strip_leading_literal(zone, literal) do
     size = byte_size(literal)
@@ -1553,8 +1616,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp found_offset({:ok, offset}), do: {:ok, offset}
-  defp found_offset(_no_offset), do: nil
+  defp found_offset({:ok, offset}) do
+    {:ok, offset}
+  end
+
+  defp found_offset(_no_offset) do
+    nil
+  end
 
   # TR35's parsing: "the absence of a numeric offset should be interpreted
   # as offset 0, whether in localized or global formats. For example, "GMT"
@@ -1562,13 +1630,17 @@ defmodule Localize.DateTime.Timezone do
   # locale, as "GMT" is in every locale: "غرينتش" in `ar`, and `ga`'s "MAG",
   # which is its name for Greenwich Mean Time too. `yo`'s is "WAT", which
   # CLDR's data has for GMT there.
-  defp gmt_offset(zone, _place, "", _sign) when zone != "", do: {:ok, 0}
+  defp gmt_offset(zone, _place, "", _sign) when zone != "" do
+    {:ok, 0}
+  end
 
-  defp gmt_offset(_zone, :leading, remainder, sign),
-    do: parse_offset_after_literal(remainder, sign)
+  defp gmt_offset(_zone, :leading, remainder, sign) do
+    parse_offset_after_literal(remainder, sign)
+  end
 
-  defp gmt_offset(_zone, :trailing, remainder, _sign),
-    do: parse_signed_offset(remainder, :short_hour)
+  defp gmt_offset(_zone, :trailing, remainder, _sign) do
+    parse_signed_offset(remainder, :short_hour)
+  end
 
   # Returns the validated tag rather than its id: its one caller reads locale
   # data with it, and zone parsing asks for that data once per candidate
@@ -1590,12 +1662,19 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp strip_gmt_pattern(_zone, _pattern), do: :error
+  defp strip_gmt_pattern(_zone, _pattern) do
+    :error
+  end
 
   # Whether the pattern's literal leads the offset ("GMT{0}", `mr`'s
   # "[GMT]{0}") or follows it (`pt`'s "{0} GMT", `fa`'s "{0} گرینویچ").
-  defp literal_place(prefix, "") when prefix != "", do: :leading
-  defp literal_place(_prefix, _suffix), do: :trailing
+  defp literal_place(prefix, "") when prefix != "" do
+    :leading
+  end
+
+  defp literal_place(_prefix, _suffix) do
+    :trailing
+  end
 
   defp pattern_literal(parts) do
     parts
@@ -1604,7 +1683,9 @@ defmodule Localize.DateTime.Timezone do
     |> strip_bidi_marks()
   end
 
-  defp strip_leading(string, ""), do: {:ok, string}
+  defp strip_leading(string, "") do
+    {:ok, string}
+  end
 
   defp strip_leading(string, prefix) do
     if String.starts_with?(string, prefix) do
@@ -1615,7 +1696,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp strip_trailing(string, ""), do: {:ok, string}
+  defp strip_trailing(string, "") do
+    {:ok, string}
+  end
 
   defp strip_trailing(string, suffix) do
     if String.ends_with?(string, suffix) do
@@ -1641,7 +1724,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp split_offset_sign("+" <> rest), do: {1, rest}
+  defp split_offset_sign("+" <> rest) do
+    {1, rest}
+  end
 
   defp split_offset_sign(offset) do
     case Enum.find(@minus_signs, &String.starts_with?(offset, &1)) do
@@ -1696,7 +1781,9 @@ defmodule Localize.DateTime.Timezone do
     offset_total(h, "00", "00")
   end
 
-  defp offset_digit_groups(_digits, _hours), do: :error
+  defp offset_digit_groups(_digits, _hours) do
+    :error
+  end
 
   # An hour is TR35's `H`, 0 to 23, which the pattern writes it with: the
   # offsets zones keep today end at fourteen hours, but Juneau kept
@@ -1710,7 +1797,9 @@ defmodule Localize.DateTime.Timezone do
     {:ok, hh * 3600 + mm * 60 + ss}
   end
 
-  defp offset_seconds_of(_hours, _minutes, _seconds), do: :error
+  defp offset_seconds_of(_hours, _minutes, _seconds) do
+    :error
+  end
 
   # ── Parsing a zone ───────────────────────────────────────────
 
@@ -1794,11 +1883,13 @@ defmodule Localize.DateTime.Timezone do
     |> read_zone(options, :optional)
   end
 
-  def parse_zone(_zone_string, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def parse_zone(_zone_string, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def parse_zone(zone_string, _options),
-    do: {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
+  def parse_zone(zone_string, _options) do
+    {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
+  end
 
   @doc false
   # A zone that is a field of a date or time, as the parsers take one from
@@ -1811,11 +1902,13 @@ defmodule Localize.DateTime.Timezone do
           {:ok, {:offset, integer()} | {:zone, String.t(), :generic | :standard | :daylight}}
           | {:error, Exception.t()}
   def parse_zone_field(zone_string, options)
-      when is_binary(zone_string) and is_keyword_list(options),
-      do: read_zone(zone_string, options, :required)
+      when is_binary(zone_string) and is_keyword_list(options) do
+    read_zone(zone_string, options, :required)
+  end
 
-  def parse_zone_field(zone_string, _options),
-    do: {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
+  def parse_zone_field(zone_string, _options) do
+    {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
+  end
 
   defp read_zone(zone_string, options, sign) do
     with {:ok, language_tag} <-
@@ -1908,11 +2001,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def resolve(_zone_string, _naive_datetime, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def resolve(_zone_string, _naive_datetime, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def resolve(zone_string, _naive_datetime, _options),
-    do: {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
+  def resolve(zone_string, _naive_datetime, _options) do
+    {:error, Localize.UnknownTimezoneError.exception(timezone: zone_string)}
+  end
 
   # Every reading of a zone string, the one `parse_zone/2` gives first: an
   # offset, which has one reading, or each zone the string can name with the
@@ -1944,8 +2039,9 @@ defmodule Localize.DateTime.Timezone do
   # the first reading stands, as `parse_zone/2` gives it. The date and time
   # is the one read: a reading that moves it, as a generic name's does where
   # the clocks skip it, is not the one the string was written from.
-  defp resolve_readings([reading], _zone_string, naive_datetime, database, language_tag),
-    do: resolve_parsed_zone(reading, naive_datetime, database, language_tag)
+  defp resolve_readings([reading], _zone_string, naive_datetime, database, language_tag) do
+    resolve_parsed_zone(reading, naive_datetime, database, language_tag)
+  end
 
   defp resolve_readings([first | _rest] = readings, zone_string, naive_datetime, database, tag) do
     key = name_key(zone_string)
@@ -2022,8 +2118,9 @@ defmodule Localize.DateTime.Timezone do
           std_offset: 0,
           zone_abbr: String.t()
         }
-  def offset_zone_fields(0),
-    do: %{time_zone: "Etc/UTC", utc_offset: 0, std_offset: 0, zone_abbr: "UTC"}
+  def offset_zone_fields(0) do
+    %{time_zone: "Etc/UTC", utc_offset: 0, std_offset: 0, zone_abbr: "UTC"}
+  end
 
   def offset_zone_fields(offset) do
     zone = offset_zone(offset)
@@ -2035,7 +2132,9 @@ defmodule Localize.DateTime.Timezone do
   # `xxxxx` writes it, with its seconds where it has them, "+05:30", and
   # "-07:52:58" for Los Angeles before standard time.
   @spec offset_zone(integer()) :: String.t()
-  def offset_zone(offset) when is_integer(offset), do: format_iso_offset(offset, :full, :extended)
+  def offset_zone(offset) when is_integer(offset) do
+    format_iso_offset(offset, :full, :extended)
+  end
 
   @doc false
   # The offset, in seconds, of a time zone that is a fixed offset's
@@ -2049,7 +2148,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def zone_offset(_no_zone), do: :error
+  def zone_offset(_no_zone) do
+    :error
+  end
 
   defp signed(sign, hours, minutes, seconds) do
     offset =
@@ -2166,10 +2267,13 @@ defmodule Localize.DateTime.Timezone do
     Map.has_key?(index.names, key) or named_place?(key, index) or named_place?(located, index)
   end
 
-  defp named_place?(nil, _index), do: false
+  defp named_place?(nil, _index) do
+    false
+  end
 
-  defp named_place?(place, index),
-    do: Map.has_key?(index.countries, place) or Map.has_key?(index.cities, place)
+  defp named_place?(place, index) do
+    Map.has_key?(index.countries, place) or Map.has_key?(index.cities, place)
+  end
 
   # One reading's zones, the likeliest first: N may be a place in a region
   # format ("Italy Time"), M, and a country among P, N and M is C. In TR35's
@@ -2241,15 +2345,23 @@ defmodule Localize.DateTime.Timezone do
   # Time", and "LR" where the region format is the place alone), so a code
   # is read only for those: where the locale names Saint Pierre and
   # Miquelon, "PM" is never its zone.
-  defp unnamed_country(nil, _index), do: nil
-  defp unnamed_country(located, index), do: Map.get(index.unnamed_countries, located)
+  defp unnamed_country(nil, _index) do
+    nil
+  end
+
+  defp unnamed_country(located, index) do
+    Map.get(index.unnamed_countries, located)
+  end
 
   # The country the fallback format's qualifier names, by the locale's name
   # for it or by its code.
-  defp qualifier_country(nil, _index), do: nil
+  defp qualifier_country(nil, _index) do
+    nil
+  end
 
-  defp qualifier_country(place, index),
-    do: Map.get(index.countries, place) || Map.get(index.country_codes, place)
+  defp qualifier_country(place, index) do
+    Map.get(index.countries, place) || Map.get(index.country_codes, place)
+  end
 
   # The place a region format ("{0} Time", "heure : {0}") names, and the
   # type of time that format is for.
@@ -2270,7 +2382,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp sole_zone(nil, _type), do: nil
+  defp sole_zone(nil, _type) do
+    nil
+  end
 
   defp sole_zone(country, type) do
     case Map.get(@sole_zones, country) do
@@ -2279,7 +2393,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp country_zone(nil, _type), do: nil
+  defp country_zone(nil, _type) do
+    nil
+  end
 
   defp country_zone(country, type) do
     case Map.get(@territory_zones, country) do
@@ -2288,7 +2404,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp city_zone(nil, _type, _index), do: nil
+  defp city_zone(nil, _type, _index) do
+    nil
+  end
 
   defp city_zone(city, type, index) do
     case Map.get(index.cities, city) do
@@ -2297,7 +2415,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp own_name_zone(nil, _index), do: nil
+  defp own_name_zone(nil, _index) do
+    nil
+  end
 
   defp own_name_zone(name, index) do
     case Map.get(index.names, name) do
@@ -2314,7 +2434,9 @@ defmodule Localize.DateTime.Timezone do
   # Jamaica keeps Eastern time too. With no country named, the zone is the
   # locale's country's, else the golden zone, which stands for every country
   # CLDR maps no zone of its own to.
-  defp metazone_name_zone(nil, _country, _index, _language_tag), do: nil
+  defp metazone_name_zone(nil, _country, _index, _language_tag) do
+    nil
+  end
 
   defp metazone_name_zone(name, country, index, language_tag) do
     case Map.get(index.names, name) do
@@ -2370,7 +2492,9 @@ defmodule Localize.DateTime.Timezone do
 
   # Names are matched without regard to case, spacing, bidi marks or the
   # apostrophe used.
-  defp name_key(string), do: string |> literal_key() |> String.trim()
+  defp name_key(string) do
+    string |> literal_key() |> String.trim()
+  end
 
   defp literal_key(string) do
     string
@@ -2474,10 +2598,13 @@ defmodule Localize.DateTime.Timezone do
         do: {name, type}
   end
 
-  defp names_of(_forms), do: []
+  defp names_of(_forms) do
+    []
+  end
 
-  defp place_order({place, type}),
-    do: {Enum.find_index(@zone_name_types, &(&1 == type)), place}
+  defp place_order({place, type}) do
+    {Enum.find_index(@zone_name_types, &(&1 == type)), place}
+  end
 
   # The exemplar cities the locale names, and the city every other zone's
   # name gives ("Los Angeles"), which the locale writes where it names none.
@@ -2572,12 +2699,15 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp template_regex(_template, _quantifier), do: nil
+  defp template_regex(_template, _quantifier) do
+    nil
+  end
 
   # ── Resolving a parsed zone ──────────────────────────────────
 
-  defp resolve_parsed_zone({:offset, offset}, naive_datetime, _database, _language_tag),
-    do: {:ok, offset_datetime(naive_datetime, offset)}
+  defp resolve_parsed_zone({:offset, offset}, naive_datetime, _database, _language_tag) do
+    {:ok, offset_datetime(naive_datetime, offset)}
+  end
 
   defp resolve_parsed_zone({:zone, time_zone, :generic}, naive_datetime, database, _language_tag) do
     case DateTime.from_naive(naive_datetime, time_zone, database) do
@@ -2657,13 +2787,17 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp stands_for_every_type?(_daylight, _time_zone, _reference, _language_tag), do: false
+  defp stands_for_every_type?(_daylight, _time_zone, _reference, _language_tag) do
+    false
+  end
 
   defp daylight_name?(%{} = names) do
     is_binary(get_in(names, [:long, :daylight])) or is_binary(get_in(names, [:short, :daylight]))
   end
 
-  defp daylight_name?(_no_names), do: false
+  defp daylight_name?(_no_names) do
+    false
+  end
 
   # A wall time the clocks skip is read at the offset before the change, as
   # `Localize.DateTime.WallClock` reads one (user, 2026-10-06,
@@ -2687,9 +2821,17 @@ defmodule Localize.DateTime.Timezone do
   # sides of a fall-back overlap, or none in a spring-forward gap — and a
   # reading the zone's time is known by there: the first of them, or the one
   # before the gap.
-  defp wall_readings({:ok, datetime}), do: {[datetime], datetime}
-  defp wall_readings({:ambiguous, first, second}), do: {[first, second], first}
-  defp wall_readings({:gap, just_before, _just_after}), do: {[], just_before}
+  defp wall_readings({:ok, datetime}) do
+    {[datetime], datetime}
+  end
+
+  defp wall_readings({:ambiguous, first, second}) do
+    {[first, second], first}
+  end
+
+  defp wall_readings({:gap, just_before, _just_after}) do
+    {[], just_before}
+  end
 
   defp nearby_readings(naive_datetime, time_zone, database) do
     case NaiveDateTime.convert(naive_datetime, Calendar.ISO) do
@@ -2810,8 +2952,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def iso_format(_datetime, options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def iso_format(_datetime, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   # ── Offset helpers ─────────────────────────────────────────
 
@@ -2820,13 +2963,17 @@ defmodule Localize.DateTime.Timezone do
     utc + std
   end
 
-  defp total_offset(%{utc_offset: utc}) when is_integer(utc), do: utc
+  defp total_offset(%{utc_offset: utc}) when is_integer(utc) do
+    utc
+  end
 
   # TR35's second localized GMT style is for a zone whose offset is not
   # known. Returning zero here would spell "GMT+00:00" — a definite claim
   # about a zone we know nothing about — so the absence is preserved and
   # `gmt_format/3` renders `gmtUnknownFormat`.
-  defp total_offset(_no_offset), do: nil
+  defp total_offset(_no_offset) do
+    nil
+  end
 
   # Where the zone's metazone period names which offset is standard time
   # and which daylight (TR35's `stdOffset` and `dstOffset`), the offset
@@ -2844,7 +2991,9 @@ defmodule Localize.DateTime.Timezone do
     )
   end
 
-  defp specific_type(type, _time_zone, _datetime, _reach), do: type
+  defp specific_type(type, _time_zone, _datetime, _reach) do
+    type
+  end
 
   # A zone whose metazone names neither offset, or whose own offset is
   # neither, is typed by the flag the value carries.
@@ -2857,17 +3006,29 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  defp offset_type(_period, _offset, datetime), do: resolve_type(:specific, datetime)
+  defp offset_type(_period, _offset, datetime) do
+    resolve_type(:specific, datetime)
+  end
 
-  defp resolve_type(:generic, _datetime), do: :generic
-  defp resolve_type(:standard, _datetime), do: :standard
-  defp resolve_type(:daylight, _datetime), do: :daylight
+  defp resolve_type(:generic, _datetime) do
+    :generic
+  end
+
+  defp resolve_type(:standard, _datetime) do
+    :standard
+  end
+
+  defp resolve_type(:daylight, _datetime) do
+    :daylight
+  end
 
   defp resolve_type(:specific, %{std_offset: std}) when is_integer(std) and std > 0 do
     :daylight
   end
 
-  defp resolve_type(:specific, _datetime), do: :standard
+  defp resolve_type(:specific, _datetime) do
+    :standard
+  end
 
   # Format offset using CLDR hour_format pattern ("+HH:mm;-HH:mm")
   defp format_hour_offset(offset, hour_format_str, format) do
@@ -2945,7 +3106,9 @@ defmodule Localize.DateTime.Timezone do
   # `am`'s "+HHmmss", with what follows the minutes (`he`'s left-to-right
   # mark) after them. An offset of whole minutes, and a pattern without
   # minutes or hours, has none.
-  defp seconds_pattern(sign_format, 0), do: sign_format
+  defp seconds_pattern(sign_format, 0) do
+    sign_format
+  end
 
   defp seconds_pattern(sign_format, _seconds) do
     case hours_before_minutes(sign_format) do
@@ -3079,11 +3242,13 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def exemplar_city(_iana_id, _locale, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def exemplar_city(_iana_id, _locale, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  def exemplar_city(iana_id, _locale, _options),
-    do: {:error, Localize.UnknownTimezoneError.exception(timezone: iana_id)}
+  def exemplar_city(iana_id, _locale, _options) do
+    {:error, Localize.UnknownTimezoneError.exception(timezone: iana_id)}
+  end
 
   defp derived_exemplar_city(iana_id, options) do
     if Keyword.get(options, :derive, true) do
@@ -3231,8 +3396,9 @@ defmodule Localize.DateTime.Timezone do
     end
   end
 
-  def location_name(_iana_id, _locale, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  def location_name(_iana_id, _locale, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   def location_name(iana_id, _locale, _options) do
     {:error, Localize.UnknownTimezoneError.exception(timezone: iana_id)}
@@ -3277,9 +3443,17 @@ defmodule Localize.DateTime.Timezone do
 
   # The name the location format writes a country by: TR35 prefers the
   # short name where the locale has one.
-  defp location_country_name(%{short: name}) when is_binary(name), do: name
-  defp location_country_name(%{standard: name}) when is_binary(name), do: name
-  defp location_country_name(_no_name), do: nil
+  defp location_country_name(%{short: name}) when is_binary(name) do
+    name
+  end
+
+  defp location_country_name(%{standard: name}) when is_binary(name) do
+    name
+  end
+
+  defp location_country_name(_no_name) do
+    nil
+  end
 
   @doc """
   Returns the generic location format for a timezone.
@@ -3322,7 +3496,9 @@ defmodule Localize.DateTime.Timezone do
     if etc_zone?(iana_id), do: :error, else: located_generic_format(iana_id, locale)
   end
 
-  def generic_location_format(_iana_id, _locale), do: :error
+  def generic_location_format(_iana_id, _locale) do
+    :error
+  end
 
   defp located_generic_format(iana_id, locale) do
     case region_template_and_place(iana_id, locale) do
@@ -3352,8 +3528,13 @@ defmodule Localize.DateTime.Timezone do
 
   # `Etc/*` zones are not locations — there is no place to name — so TR35
   # sends them to the localized GMT format instead.
-  defp etc_zone?("Etc/" <> _rest), do: true
-  defp etc_zone?(_time_zone), do: false
+  defp etc_zone?("Etc/" <> _rest) do
+    true
+  end
+
+  defp etc_zone?(_time_zone) do
+    false
+  end
 
   defp pad(integer, n) when is_integer(integer) do
     str = Integer.to_string(integer)

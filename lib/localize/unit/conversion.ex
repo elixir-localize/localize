@@ -112,8 +112,9 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
-  def convert(value, _from, _to),
-    do: {:error, Localize.Utils.Helpers.invalid_value(value, "a number or a Decimal")}
+  def convert(value, _from, _to) do
+    {:error, Localize.Utils.Helpers.invalid_value(value, "a number or a Decimal")}
+  end
 
   # The error names the units as they were given, not as they parsed.
   defp convertible(from, to, parsed_from, parsed_to) do
@@ -233,11 +234,21 @@ defmodule Localize.Unit.Conversion do
     {:ok, result}
   end
 
-  defp add_offset(value, +0.0), do: value
-  defp add_offset(value, offset), do: Decimal.add(value, Decimal.from_float(offset))
+  defp add_offset(value, +0.0) do
+    value
+  end
 
-  defp sub_offset(value, +0.0), do: value
-  defp sub_offset(value, offset), do: Decimal.sub(value, Decimal.from_float(offset))
+  defp add_offset(value, offset) do
+    Decimal.add(value, Decimal.from_float(offset))
+  end
+
+  defp sub_offset(value, +0.0) do
+    value
+  end
+
+  defp sub_offset(value, offset) do
+    Decimal.sub(value, Decimal.from_float(offset))
+  end
 
   defp do_convert(value, from_ast, to_ast) do
     case {special_unit(from_ast), special_unit(to_ast)} do
@@ -421,7 +432,9 @@ defmodule Localize.Unit.Conversion do
     {:error, Localize.UnitConversionError.exception(reason: :mixed_units)}
   end
 
-  defp product_factor([]), do: {:ok, 1.0}
+  defp product_factor([]) do
+    {:ok, 1.0}
+  end
 
   defp product_factor(units) do
     Enum.reduce_while(units, {:ok, 1.0}, fn unit, {:ok, acc} ->
@@ -473,7 +486,9 @@ defmodule Localize.Unit.Conversion do
     {:ok, apply_power_to_factor(total, power)}
   end
 
-  defp prefix_multiplier(nil), do: 1.0
+  defp prefix_multiplier(nil) do
+    1.0
+  end
 
   defp prefix_multiplier(prefix) do
     Map.get(Localize.Unit.Data.si_prefix_multipliers(), Atom.to_string(prefix), 1.0)
@@ -496,12 +511,25 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
-  defp single_unit_offset(_numerator, _denominator), do: 0.0
+  defp single_unit_offset(_numerator, _denominator) do
+    0.0
+  end
 
-  defp apply_power_to_factor(factor, nil), do: factor
-  defp apply_power_to_factor(factor, :square), do: factor_pow(factor, 2)
-  defp apply_power_to_factor(factor, :cubic), do: factor_pow(factor, 3)
-  defp apply_power_to_factor(factor, {:pow, n}), do: factor_pow(factor, n)
+  defp apply_power_to_factor(factor, nil) do
+    factor
+  end
+
+  defp apply_power_to_factor(factor, :square) do
+    factor_pow(factor, 2)
+  end
+
+  defp apply_power_to_factor(factor, :cubic) do
+    factor_pow(factor, 3)
+  end
+
+  defp apply_power_to_factor(factor, {:pow, n}) do
+    factor_pow(factor, n)
+  end
 
   # Unit factors are positive. Each is a float while it stays in the normal
   # float range, where a float operation neither overflows, which raises,
@@ -584,7 +612,9 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
-  defp special_unit({:mixed_unit, _}), do: nil
+  defp special_unit({:mixed_unit, _}) do
+    nil
+  end
 
   defp special_base(options) do
     case {Keyword.get(options, :prefix), Keyword.get(options, :power),
@@ -616,6 +646,11 @@ defmodule Localize.Unit.Conversion do
 
   # ── Helpers ─────────────────────────────────────────────────────────
 
-  defp to_float(value) when is_integer(value), do: value * 1.0
-  defp to_float(value) when is_float(value), do: value
+  defp to_float(value) when is_integer(value) do
+    value * 1.0
+  end
+
+  defp to_float(value) when is_float(value) do
+    value
+  end
 end

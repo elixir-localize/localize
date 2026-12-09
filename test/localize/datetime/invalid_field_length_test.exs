@@ -161,6 +161,11 @@ defmodule Localize.DateTime.InvalidFieldLengthTest do
     Localize.DateTime.to_string(datetime, format: pattern, locale: :en)
   end
 
-  defp formatted?({:ok, string}), do: not String.contains?(string, "�")
-  defp formatted?(_error), do: false
+  defp formatted?({:ok, string}) do
+    not String.contains?(string, "�")
+  end
+
+  defp formatted?(_error) do
+    false
+  end
 end

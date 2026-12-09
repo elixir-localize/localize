@@ -81,6 +81,11 @@ defmodule Localize.InvalidValueError do
     )
   end
 
-  defp context_suffix(nil), do: ""
-  defp context_suffix(context), do: " for #{inspect(context)}"
+  defp context_suffix(nil) do
+    ""
+  end
+
+  defp context_suffix(context) do
+    " for #{inspect(context)}"
+  end
 end

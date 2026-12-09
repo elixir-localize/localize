@@ -20,7 +20,9 @@ defmodule Mix.Tasks.Localize.VerifyLocalesTest do
   # one without copying all 657.
   @locales ["en", "fr", "ja"]
 
-  defp published_dir, do: Path.join(Localize.Priv.dir(), "localize/locales")
+  defp published_dir do
+    Path.join(Localize.Priv.dir(), "localize/locales")
+  end
 
   defp stage(tmp_dir, locales \\ @locales) do
     for locale <- locales do
@@ -32,7 +34,9 @@ defmodule Mix.Tasks.Localize.VerifyLocalesTest do
 
   # Failing files are reported on stderr, which `capture_io/1` does not take.
   # Wrapping both streams keeps a deliberate failure out of the suite output.
-  defp silently(fun), do: capture_io(:stderr, fn -> capture_io(fun) end)
+  defp silently(fun) do
+    capture_io(:stderr, fn -> capture_io(fun) end)
+  end
 
   describe "a directory of published files" do
     @tag :tmp_dir

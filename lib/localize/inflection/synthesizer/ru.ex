@@ -100,7 +100,9 @@ defmodule Localize.Inflection.Synthesizer.Ru do
     derived_or(display_value, "toPrep", &to_preposition/1)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp derived_or(display_value, derived_feature, preposition_fun) do
     article =
@@ -267,8 +269,13 @@ defmodule Localize.Inflection.Synthesizer.Ru do
 
   # Only an accusative phrase with no animacy of its own takes the animacy of
   # its head word, and only where the dictionary knows that word.
-  defp deduce_animacy("", "accusative", tokens), do: head_animacy(List.last(tokens), "")
-  defp deduce_animacy(animacy, _case, _tokens), do: animacy
+  defp deduce_animacy("", "accusative", tokens) do
+    head_animacy(List.last(tokens), "")
+  end
+
+  defp deduce_animacy(animacy, _case, _tokens) do
+    animacy
+  end
 
   defp head_animacy(%{value: head}, animacy) do
     case Dictionary.combined_grammemes(@locale, head) do
@@ -277,11 +284,21 @@ defmodule Localize.Inflection.Synthesizer.Ru do
     end
   end
 
-  defp head_animacy(_no_head, animacy), do: animacy
+  defp head_animacy(_no_head, animacy) do
+    animacy
+  end
 
-  defp remap_case("ablative"), do: "instrumental"
-  defp remap_case("locative"), do: "prepositional"
-  defp remap_case(case_), do: case_
+  defp remap_case("ablative") do
+    "instrumental"
+  end
+
+  defp remap_case("locative") do
+    "prepositional"
+  end
+
+  defp remap_case(case_) do
+    case_
+  end
 
   defp constraint_vector(case_, count, gender, animacy) do
     Enum.reject([case_, count, gender, animacy], &(&1 == ""))
@@ -338,8 +355,13 @@ defmodule Localize.Inflection.Synthesizer.Ru do
     end
   end
 
-  defp recased(word, {:ok, inflected}), do: restore_case(word, inflected)
-  defp recased(_word, _not_inflected), do: nil
+  defp recased(word, {:ok, inflected}) do
+    restore_case(word, inflected)
+  end
+
+  defp recased(_word, _not_inflected) do
+    nil
+  end
 
   defp restore_case(original, inflected) do
     if original == String.upcase(original) and original != String.downcase(original) do
@@ -371,7 +393,9 @@ defmodule Localize.Inflection.Synthesizer.Ru do
 
   # `nil` where the suffix has no exemplar, or where the exemplar will not
   # inflect: the next shorter suffix is tried.
-  defp spliced_exemplar(_word, [], _constraint_values, _pos), do: nil
+  defp spliced_exemplar(_word, [], _constraint_values, _pos) do
+    nil
+  end
 
   defp spliced_exemplar(word, [exemplar | _rest], constraint_values, pos) do
     case Dictionary.combined_grammemes(@locale, exemplar) do
@@ -396,13 +420,17 @@ defmodule Localize.Inflection.Synthesizer.Ru do
     String.slice(word, 0, stem_length) <> String.slice(inflected, common..-1//1)
   end
 
-  defp common_prefix_length(a, b), do: common_prefix_length(a, b, 0)
+  defp common_prefix_length(a, b) do
+    common_prefix_length(a, b, 0)
+  end
 
   defp common_prefix_length(<<c::utf8, rest_a::binary>>, <<c::utf8, rest_b::binary>>, count) do
     common_prefix_length(rest_a, rest_b, count + 1)
   end
 
-  defp common_prefix_length(_a, _b, count), do: count
+  defp common_prefix_length(_a, _b, count) do
+    count
+  end
 
   # Right-to-left phrase inflection with hyphen-compound joining.
   defp inflect_phrase(body, tokens, constraint_values, pos, guess?) do
@@ -417,7 +445,9 @@ defmodule Localize.Inflection.Synthesizer.Ru do
     end
   end
 
-  defp do_inflect_phrase([], _body, acc, _constraints, _guess?), do: acc
+  defp do_inflect_phrase([], _body, acc, _constraints, _guess?) do
+    acc
+  end
 
   defp do_inflect_phrase([token | rest], body, acc, constraint_values, guess?) do
     # Hyphenated compound: join with the token before the hyphen
@@ -524,6 +554,11 @@ defmodule Localize.Inflection.Synthesizer.Ru do
     end
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

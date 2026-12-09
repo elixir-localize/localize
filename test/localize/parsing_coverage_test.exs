@@ -7,15 +7,24 @@ defmodule Localize.ParsingCoverageTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :gregorian
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :gregorian
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
 
     for {name, arity} <- Calendar.behaviour_info(:callbacks) do
       args = Macro.generate_arguments(arity, __MODULE__)
 
-      def unquote(name)(unquote_splicing(args)),
-        do: Calendar.ISO.unquote(name)(unquote_splicing(args))
+      def unquote(name)(unquote_splicing(args)) do
+        Calendar.ISO.unquote(name)(unquote_splicing(args))
+      end
     end
   end
 

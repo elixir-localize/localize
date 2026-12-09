@@ -441,8 +441,19 @@ defmodule Localize.CalendarISOTest do
   # The module answers with dates of itself, each the `Calendar.ISO` date of
   # the same year, month and day; the expected values are Elixir's, so its
   # dates are read here as the `Calendar.ISO` dates they are.
-  defp iso(%Date{} = date), do: %{date | calendar: Calendar.ISO}
-  defp iso(%Date.Range{first: first, last: last}), do: Date.range(iso(first), iso(last))
-  defp iso(dates) when is_list(dates), do: Enum.map(dates, &iso/1)
-  defp iso(answer), do: answer
+  defp iso(%Date{} = date) do
+    %{date | calendar: Calendar.ISO}
+  end
+
+  defp iso(%Date.Range{first: first, last: last}) do
+    Date.range(iso(first), iso(last))
+  end
+
+  defp iso(dates) when is_list(dates) do
+    Enum.map(dates, &iso/1)
+  end
+
+  defp iso(answer) do
+    answer
+  end
 end

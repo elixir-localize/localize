@@ -17,8 +17,13 @@ defmodule Localize.Test.PreferenceData do
     |> Enum.reject(&is_nil/1)
   end
 
-  defp parse_test({"", _}), do: nil
-  defp parse_test({<<"#", _rest::binary>>, _}), do: nil
+  defp parse_test({"", _}) do
+    nil
+  end
+
+  defp parse_test({<<"#", _rest::binary>>, _}) do
+    nil
+  end
 
   defp parse_test({test, index}) do
     parts =
@@ -55,13 +60,29 @@ defmodule Localize.Test.PreferenceData do
     {:output, parsed}
   end
 
-  defp transform({:input_double, string}), do: {:input_double, parse_number(string)}
-  defp transform({:input_rational, string}), do: {:input_rational, parse_rational(string)}
-  defp transform({:region, string}), do: {:region, string}
-  defp transform({:usage, string}), do: {:usage, String.replace(string, "-", "_")}
+  defp transform({:input_double, string}) do
+    {:input_double, parse_number(string)}
+  end
 
-  defp transform({:input_unit, string}), do: {:input_unit, string}
-  defp transform(other), do: other
+  defp transform({:input_rational, string}) do
+    {:input_rational, parse_rational(string)}
+  end
+
+  defp transform({:region, string}) do
+    {:region, string}
+  end
+
+  defp transform({:usage, string}) do
+    {:usage, String.replace(string, "-", "_")}
+  end
+
+  defp transform({:input_unit, string}) do
+    {:input_unit, string}
+  end
+
+  defp transform(other) do
+    other
+  end
 
   defp parse_output_parts(parts) do
     case parts do
@@ -77,7 +98,9 @@ defmodule Localize.Test.PreferenceData do
     end
   end
 
-  defp parse_mixed_output([], acc), do: Enum.reverse(acc)
+  defp parse_mixed_output([], acc) do
+    Enum.reverse(acc)
+  end
 
   defp parse_mixed_output([int, unit, rational, double, last_unit], acc) do
     Enum.reverse([{last_unit, [rational, double]}, {unit, [int, nil]} | acc])

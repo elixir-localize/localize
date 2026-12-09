@@ -127,7 +127,9 @@ defmodule Localize.Collation.ImplicitWeights do
 
   """
   @spec hangul_syllable?(non_neg_integer()) :: boolean()
-  def hangul_syllable?(cp), do: cp >= @hangul_start and cp <= @hangul_end
+  def hangul_syllable?(cp) do
+    cp >= @hangul_start and cp <= @hangul_end
+  end
 
   @doc """
   Compute implicit collation elements for a codepoint not in the allkeys table.

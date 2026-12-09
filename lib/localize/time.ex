@@ -159,8 +159,9 @@ defmodule Localize.Time do
     end
   end
 
-  defp formatting_plan(_time, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp formatting_plan(_time, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp formatting_plan(_time, _options) do
     {:error, Localize.DateTimeInvalidInputError.exception(type: :time)}
@@ -173,7 +174,9 @@ defmodule Localize.Time do
     derive_format_id(time)
   end
 
-  defp partial_format(format, _time), do: format
+  defp partial_format(format, _time) do
+    format
+  end
 
   @doc """
   Same as `to_string/2` but raises on error.
@@ -384,16 +387,21 @@ defmodule Localize.Time do
   # otherwise; `c24` is h24 where `k` comes before `H`, and h23 otherwise.
   @spec resolved_hour_cycle(Localize.LanguageTag.t()) :: :h11 | :h12 | :h23 | :h24 | nil
   def resolved_hour_cycle(%Localize.LanguageTag{locale: %{hc: hc}})
-      when hc in [:h11, :h12, :h23, :h24],
-      do: hc
+      when hc in [:h11, :h12, :h23, :h24] do
+    hc
+  end
 
-  def resolved_hour_cycle(%Localize.LanguageTag{locale: %{hc: :c12}} = language_tag),
-    do: allowed_cycle(language_tag, {"K", :h11}, {"h", :h12})
+  def resolved_hour_cycle(%Localize.LanguageTag{locale: %{hc: :c12}} = language_tag) do
+    allowed_cycle(language_tag, {"K", :h11}, {"h", :h12})
+  end
 
-  def resolved_hour_cycle(%Localize.LanguageTag{locale: %{hc: :c24}} = language_tag),
-    do: allowed_cycle(language_tag, {"k", :h24}, {"H", :h23})
+  def resolved_hour_cycle(%Localize.LanguageTag{locale: %{hc: :c24}} = language_tag) do
+    allowed_cycle(language_tag, {"k", :h24}, {"H", :h23})
+  end
 
-  def resolved_hour_cycle(_language_tag), do: nil
+  def resolved_hour_cycle(_language_tag) do
+    nil
+  end
 
   defp allowed_cycle(language_tag, {symbol, cycle}, {other_symbol, other_cycle}) do
     %{allowed: allowed} = Localize.DateTime.Format.Match.time_preferences_for(language_tag)
@@ -406,10 +414,21 @@ defmodule Localize.Time do
     if first == symbol, do: cycle, else: other_cycle
   end
 
-  defp hour_cycle_from_symbol("h"), do: :h12
-  defp hour_cycle_from_symbol("K"), do: :h11
-  defp hour_cycle_from_symbol("H"), do: :h23
-  defp hour_cycle_from_symbol("k"), do: :h24
+  defp hour_cycle_from_symbol("h") do
+    :h12
+  end
+
+  defp hour_cycle_from_symbol("K") do
+    :h11
+  end
+
+  defp hour_cycle_from_symbol("H") do
+    :h23
+  end
+
+  defp hour_cycle_from_symbol("k") do
+    :h24
+  end
 
   # ── Format resolution ──────────────────────────────────────
 
@@ -433,7 +452,9 @@ defmodule Localize.Time do
     end
   end
 
-  defp apply_hc_override(format, _language_tag), do: format
+  defp apply_hc_override(format, _language_tag) do
+    format
+  end
 
   # Applies a locale's `-u-hc-` Unicode-extension override to a
   # user-supplied skeleton atom. TR35's hour cycle replaces the
@@ -457,8 +478,9 @@ defmodule Localize.Time do
   # A standard format is a sentinel, not a skeleton of fields: it carries no
   # hour symbol to substitute and is returned as it came, without being spelt
   # out as a string to look for one.
-  defp apply_hc_to_skeleton(format, _language_tag) when format in @standard_formats,
-    do: format
+  defp apply_hc_to_skeleton(format, _language_tag) when format in @standard_formats do
+    format
+  end
 
   defp apply_hc_to_skeleton(format, language_tag) when is_atom(format) do
     case hour_cycle_of(language_tag) do
@@ -473,7 +495,9 @@ defmodule Localize.Time do
     {:skeleton, hour_cycle_skeleton_half(skeleton, language_tag)}
   end
 
-  defp apply_hc_to_skeleton(format, _language_tag), do: format
+  defp apply_hc_to_skeleton(format, _language_tag) do
+    format
+  end
 
   defp hour_cycle_skeleton_atom(format, hc) do
     string = Atom.to_string(format)
@@ -522,10 +546,21 @@ defmodule Localize.Time do
     end
   end
 
-  defp preferred_symbol_for_cycle(:h11), do: "K"
-  defp preferred_symbol_for_cycle(:h12), do: "h"
-  defp preferred_symbol_for_cycle(:h23), do: "H"
-  defp preferred_symbol_for_cycle(:h24), do: "k"
+  defp preferred_symbol_for_cycle(:h11) do
+    "K"
+  end
+
+  defp preferred_symbol_for_cycle(:h12) do
+    "h"
+  end
+
+  defp preferred_symbol_for_cycle(:h23) do
+    "H"
+  end
+
+  defp preferred_symbol_for_cycle(:h24) do
+    "k"
+  end
 
   @doc false
   # TR35 part 1 gives each `-u-hc-` hour cycle its pattern symbol: h11 is K,
@@ -550,10 +585,13 @@ defmodule Localize.Time do
     end
   end
 
-  def apply_hour_cycle(pattern, _locale, _skeleton), do: pattern
+  def apply_hour_cycle(pattern, _locale, _skeleton) do
+    pattern
+  end
 
-  defp hour_cycle_of(%Localize.LanguageTag{} = language_tag),
-    do: resolved_hour_cycle(language_tag)
+  defp hour_cycle_of(%Localize.LanguageTag{} = language_tag) do
+    resolved_hour_cycle(language_tag)
+  end
 
   defp hour_cycle_of(locale) when is_binary(locale) or (is_atom(locale) and not is_nil(locale)) do
     case Localize.validate_locale(locale) do
@@ -562,7 +600,9 @@ defmodule Localize.Time do
     end
   end
 
-  defp hour_cycle_of(_locale), do: nil
+  defp hour_cycle_of(_locale) do
+    nil
+  end
 
   # Quoted text alternates with pattern text around each quote, so the
   # even-numbered pieces are pattern.
@@ -581,23 +621,30 @@ defmodule Localize.Time do
     end)
   end
 
-  defp hour_without_day_period?(skeleton) when is_atom(skeleton),
-    do: skeleton |> Atom.to_string() |> String.contains?("J")
+  defp hour_without_day_period?(skeleton) when is_atom(skeleton) do
+    skeleton |> Atom.to_string() |> String.contains?("J")
+  end
 
-  defp hour_without_day_period?(skeleton) when is_binary(skeleton),
-    do: String.contains?(skeleton, "J")
+  defp hour_without_day_period?(skeleton) when is_binary(skeleton) do
+    String.contains?(skeleton, "J")
+  end
 
-  defp hour_without_day_period?(_skeleton), do: false
+  defp hour_without_day_period?(_skeleton) do
+    false
+  end
 
   # A literal pattern keeps the hour symbol it was written with.
-  defp hour_cycle_pattern(pattern, format, _language_tag) when is_binary(format), do: pattern
+  defp hour_cycle_pattern(pattern, format, _language_tag) when is_binary(format) do
+    pattern
+  end
 
   defp hour_cycle_pattern(pattern, {:skeleton, skeleton}, language_tag) do
     apply_hour_cycle(pattern, language_tag, skeleton)
   end
 
-  defp hour_cycle_pattern(pattern, format, language_tag),
-    do: apply_hour_cycle(pattern, language_tag, format)
+  defp hour_cycle_pattern(pattern, format, language_tag) do
+    apply_hour_cycle(pattern, language_tag, format)
+  end
 
   # A value with no time zone, as a `%Time{}` and a `%NaiveDateTime{}`
   # are by construction and a map is that holds neither `:time_zone` nor
@@ -628,7 +675,9 @@ defmodule Localize.Time do
     do_strip_zone_chars(format, {locale_id, cldr_calendar_for(time)})
   end
 
-  defp strip_zone_for_time_struct(format, _time, _original, _locale_id), do: format
+  defp strip_zone_for_time_struct(format, _time, _original, _locale_id) do
+    format
+  end
 
   defp do_strip_zone_chars(format, {locale_id, calendar}) when format in @standard_formats do
     case Localize.DateTime.Format.time_format_patterns(locale_id, calendar) do
@@ -641,7 +690,9 @@ defmodule Localize.Time do
     strip_zone_chars_from_atom(format, format)
   end
 
-  defp do_strip_zone_chars(format, _lookup), do: format
+  defp do_strip_zone_chars(format, _lookup) do
+    format
+  end
 
   # The format itself where the locale's pattern carries no zone field, or
   # carries nothing but zone fields.
@@ -677,7 +728,9 @@ defmodule Localize.Time do
     |> Enum.map(fn [field, _letter] -> field end)
   end
 
-  defp zone_field?(field), do: String.first(field) in ~w(z Z O v V x X)
+  defp zone_field?(field) do
+    String.first(field) in ~w(z Z O v V x X)
+  end
 
   # The order CLDR writes a skeleton's time fields in: the day period, the
   # hour, the minute, the second and its fractions.
@@ -817,7 +870,9 @@ defmodule Localize.Time do
     {:ok, Localize.DateTime.SemanticSkeleton.apply_pattern_variations(pattern, semantic)}
   end
 
-  defp apply_semantic_variations(other, _semantic), do: other
+  defp apply_semantic_variations(other, _semantic) do
+    other
+  end
 
   # Fractional seconds (S) never participate in skeleton matching
   # per TR35: the S field is stripped before resolution and appended
@@ -905,10 +960,13 @@ defmodule Localize.Time do
 
   # The CLDR calendar whose data formats a value: its calendar's answer for
   # the value's date.
-  defp cldr_calendar_for(value) when is_map(value),
-    do: Localize.Calendar.date_calendar_type(value)
+  defp cldr_calendar_for(value) when is_map(value) do
+    Localize.Calendar.date_calendar_type(value)
+  end
 
-  defp cldr_calendar_for(_value), do: :gregorian
+  defp cldr_calendar_for(_value) do
+    :gregorian
+  end
 
   @doc false
   # The skeleton is built from three fixed symbols, so at most seven atoms

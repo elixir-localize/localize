@@ -101,7 +101,9 @@ defmodule Localize.Inflection.Synthesizer.Pt do
     article_lookup(feature, display_value, derived != nil)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp determine_number(phrase) do
     GrammemeLookup.determine(@locale, phrase, @number_tags,
@@ -151,8 +153,13 @@ defmodule Localize.Inflection.Synthesizer.Pt do
     end
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   @impl true
   def display_value(display_data, constraints, guess?) do
@@ -224,7 +231,9 @@ defmodule Localize.Inflection.Synthesizer.Pt do
     output <> binary_part(display_string, position, byte_size(display_string) - position)
   end
 
-  defp inflect_significant_words([], _constraints, _guess?), do: {:ok, []}
+  defp inflect_significant_words([], _constraints, _guess?) do
+    {:ok, []}
+  end
 
   defp inflect_significant_words([word], constraints, guess?) do
     case inflect_word(
@@ -417,6 +426,11 @@ defmodule Localize.Inflection.Synthesizer.Pt do
     )
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

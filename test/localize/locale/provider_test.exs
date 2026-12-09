@@ -51,12 +51,29 @@ defmodule Localize.Locale.ProviderTest do
     defmodule AlwaysFailProvider do
       @moduledoc false
       @behaviour Provider
-      def load(_), do: {:error, :missing}
-      def available?(_), do: false
-      def available_locales, do: []
-      def get(_, _, _), do: nil
-      def loaded?(_), do: false
-      def store(_, _), do: :ok
+      def load(_) do
+        {:error, :missing}
+      end
+
+      def available?(_) do
+        false
+      end
+
+      def available_locales do
+        []
+      end
+
+      def get(_, _, _) do
+        nil
+      end
+
+      def loaded?(_) do
+        false
+      end
+
+      def store(_, _) do
+        :ok
+      end
     end
 
     test "terminates when every locale load fails (no infinite recursion)" do
@@ -103,18 +120,24 @@ defmodule Localize.Locale.ProviderTest do
     # data are in the cache.
     defmodule BundledOnlyProvider do
       @moduledoc false
-      def load(locale) when locale in [:en, :und], do: {:ok, %{data_of: locale}}
+      def load(locale) when locale in [:en, :und] do
+        {:ok, %{data_of: locale}}
+      end
 
-      def load(locale),
-        do: {:error, struct!(Localize.LocaleNotFoundInCacheError, locale_id: locale)}
+      def load(locale) do
+        {:error, struct!(Localize.LocaleNotFoundInCacheError, locale_id: locale)}
+      end
     end
 
     defmodule RootOnlyProvider do
       @moduledoc false
-      def load(:und), do: {:ok, %{data_of: :und}}
+      def load(:und) do
+        {:ok, %{data_of: :und}}
+      end
 
-      def load(locale),
-        do: {:error, struct!(Localize.LocaleNotFoundInCacheError, locale_id: locale)}
+      def load(locale) do
+        {:error, struct!(Localize.LocaleNotFoundInCacheError, locale_id: locale)}
+      end
     end
 
     test "de-CH without data loads en, not the und root" do

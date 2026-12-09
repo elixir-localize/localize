@@ -131,7 +131,9 @@ defmodule Localize.Data.Normalize.DateTime do
     |> Map.new()
   end
 
-  defp deep_atomize_structural(other), do: other
+  defp deep_atomize_structural(other) do
+    other
+  end
 
   # Atomize data keys within :zone (two levels: region → city)
   # and :metazone (one level: metazone name).
@@ -161,8 +163,13 @@ defmodule Localize.Data.Normalize.DateTime do
     Map.new(map, fn {k, v} -> {to_atom(k), v} end)
   end
 
-  defp to_atom(k) when is_atom(k), do: k
-  defp to_atom(k) when is_binary(k), do: String.to_atom(k)
+  defp to_atom(k) when is_atom(k) do
+    k
+  end
+
+  defp to_atom(k) when is_binary(k) do
+    String.to_atom(k)
+  end
 
   defp hoist(content, key) do
     calendars =
@@ -234,7 +241,9 @@ defmodule Localize.Data.Normalize.DateTime do
     {key, Localize.Substitution.parse(value)}
   end
 
-  defp compile_items(other), do: other
+  defp compile_items(other) do
+    other
+  end
 
   defp normalize_number_system({"number_system" = key, value}) do
     value =
@@ -263,7 +272,9 @@ defmodule Localize.Data.Normalize.DateTime do
     {key, day_periods}
   end
 
-  defp group_day_periods(other), do: other
+  defp group_day_periods(other) do
+    other
+  end
 
   defp group_formats(item, default \\ :unicode)
 
@@ -279,7 +290,9 @@ defmodule Localize.Data.Normalize.DateTime do
     {key, formats}
   end
 
-  defp group_formats(other, _), do: other
+  defp group_formats(other, _) do
+    other
+  end
 
   def group_region_formats({"time_zone_names" = key, formats}) do
     {generic, formats} = Map.pop(formats, "region_format")
@@ -393,5 +406,7 @@ defmodule Localize.Data.Normalize.DateTime do
     |> Map.new()
   end
 
-  defp map_interval_formats(interval_formats), do: interval_formats
+  defp map_interval_formats(interval_formats) do
+    interval_formats
+  end
 end

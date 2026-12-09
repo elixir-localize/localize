@@ -179,11 +179,13 @@ defmodule Localize.Number.PluralRule.Ordinal do
      Localize.Utils.Helpers.invalid_value(substitutions, "a map of plural categories to values")}
   end
 
-  def pluralize(number, %LanguageTag{}, _substitutions),
-    do: {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  def pluralize(number, %LanguageTag{}, _substitutions) do
+    {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
 
-  def pluralize(_number, locale, _substitutions),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def pluralize(_number, locale, _substitutions) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   defp do_pluralize(number, %LanguageTag{} = locale, %{} = substitutions) do
     plural = plural_rule(number, locale)
@@ -225,8 +227,9 @@ defmodule Localize.Number.PluralRule.Ordinal do
     end
   end
 
-  def plural_rules_for(locale),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def plural_rules_for(locale) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   # The locale whose rules apply, found on the plurals chain of the locale
   # the request resolves to (`Localize.Number.PluralRule.rules_locale/2`).
@@ -367,16 +370,18 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   def plural_rule(number, %LanguageTag{}, rounding)
       when (is_float(number) or is_struct(number, Decimal)) and
-             not (is_integer(rounding) and rounding > 0),
-      do: {:error, Localize.Utils.Helpers.invalid_value(rounding, "a positive integer")}
+             not (is_integer(rounding) and rounding > 0) do
+    {:error, Localize.Utils.Helpers.invalid_value(rounding, "a positive integer")}
+  end
 
   def plural_rule(number, %LanguageTag{}, _rounding) do
     {:error,
      Localize.Utils.Helpers.invalid_value(number, "a number, a Decimal or a number string")}
   end
 
-  def plural_rule(_number, locale, _rounding),
-    do: {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  def plural_rule(_number, locale, _rounding) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: locale)}
+  end
 
   defp plural_rule_with_exponent(%Decimal{} = number, e, locale, _rounding) do
     shifted = %{number | exp: number.exp + e}

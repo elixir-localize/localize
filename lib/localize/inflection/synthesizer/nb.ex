@@ -74,7 +74,9 @@ defmodule Localize.Inflection.Synthesizer.Nb do
     article_lookup({sg_m, sg_f, sg_n, plural}, display_value, include?)
   end
 
-  def feature_value(_feature, _display_value, _constraints), do: nil
+  def feature_value(_feature, _display_value, _constraints) do
+    nil
+  end
 
   defp article_lookup({sg_m, sg_f, sg_n, plural}, display_value, include?) do
     display_string = display_value.display_string
@@ -103,8 +105,13 @@ defmodule Localize.Inflection.Synthesizer.Nb do
     end
   end
 
-  defp parse(value, _allowed) when value in [nil, ""], do: nil
-  defp parse(value, allowed), do: if(value in allowed, do: value)
+  defp parse(value, _allowed) when value in [nil, ""] do
+    nil
+  end
+
+  defp parse(value, allowed) do
+    if(value in allowed, do: value)
+  end
 
   @impl true
   def display_value(display_data, constraints, _guess?) do
@@ -254,7 +261,9 @@ defmodule Localize.Inflection.Synthesizer.Nb do
     end
   end
 
-  defp genitive(""), do: ""
+  defp genitive("") do
+    ""
+  end
 
   defp genitive(string) do
     if String.last(string) in ["s", "z", "x"] do
@@ -362,6 +371,11 @@ defmodule Localize.Inflection.Synthesizer.Nb do
     end
   end
 
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
+  defp empty_to_nil("") do
+    nil
+  end
+
+  defp empty_to_nil(value) do
+    value
+  end
 end

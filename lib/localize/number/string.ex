@@ -11,11 +11,15 @@ defmodule Localize.Number.String do
 
   @not_latin1 "([^\\x00-\\x7F])"
 
-  def latin1, do: ~r/#{@latin1}/
+  def latin1 do
+    ~r/#{@latin1}/
+  end
 
   # # not_latin1/0
   # Returns a regex matching all non-Latin-1 characters.
-  def not_latin1, do: ~r/#{@not_latin1}/
+  def not_latin1 do
+    ~r/#{@not_latin1}/
+  end
 
   # # hex_string/1
   # Converts a string to hex escape representation.
@@ -86,8 +90,13 @@ defmodule Localize.Number.String do
   @spec chunk_string(String.t(), integer(), :forward | :reverse) :: [String.t()]
   def chunk_string(string, size, direction \\ :forward)
 
-  def chunk_string(string, 0, _direction), do: [string]
-  def chunk_string("", _size, _direction), do: [""]
+  def chunk_string(string, 0, _direction) do
+    [string]
+  end
+
+  def chunk_string("", _size, _direction) do
+    [""]
+  end
 
   def chunk_string(string, size, :forward) do
     string
@@ -108,7 +117,9 @@ defmodule Localize.Number.String do
     end
   end
 
-  defp do_chunk_string("", _size), do: []
+  defp do_chunk_string("", _size) do
+    []
+  end
 
   defp do_chunk_string(string, size) do
     {chunk, rest} = String.split_at(string, size)

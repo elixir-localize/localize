@@ -4,7 +4,9 @@ defmodule Localize.Unit.MathCoverageTest do
   alias Localize.Unit
   alias Localize.Unit.Math
 
-  defp unit!(value, name), do: Unit.new!(value, name)
+  defp unit!(value, name) do
+    Unit.new!(value, name)
+  end
 
   describe "sqrt/1 and cbrt/1" do
     test "square root of a square unit" do

@@ -350,8 +350,9 @@ defmodule Localize.Duration do
     )
   end
 
-  def new_from_seconds(seconds),
-    do: {:error, Localize.Utils.Helpers.invalid_value(seconds, "a number of seconds")}
+  def new_from_seconds(seconds) do
+    {:error, Localize.Utils.Helpers.invalid_value(seconds, "a number of seconds")}
+  end
 
   # ── Formatting ──────────────────────────────────────────────────
 
@@ -442,16 +443,22 @@ defmodule Localize.Duration do
     end
   end
 
-  def to_string(duration, options), do: invalid_arguments(duration, options)
+  def to_string(duration, options) do
+    invalid_arguments(duration, options)
+  end
 
   # A value that is not a duration, or options that are not a keyword list.
-  defp invalid_arguments(_duration, options) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp invalid_arguments(_duration, options) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
-  defp invalid_arguments(duration, _options),
-    do: {:error, Localize.Utils.Helpers.invalid_value(duration, "a Localize.Duration")}
+  defp invalid_arguments(duration, _options) do
+    {:error, Localize.Utils.Helpers.invalid_value(duration, "a Localize.Duration")}
+  end
 
-  defp validate_except(except) when is_list(except), do: :ok
+  defp validate_except(except) when is_list(except) do
+    :ok
+  end
 
   defp validate_except(except) do
     {:error,
@@ -539,7 +546,9 @@ defmodule Localize.Duration do
     end
   end
 
-  def to_parts(duration, options), do: invalid_arguments(duration, options)
+  def to_parts(duration, options) do
+    invalid_arguments(duration, options)
+  end
 
   @doc """
   Same as `to_parts/2` but raises on error.
@@ -643,9 +652,17 @@ defmodule Localize.Duration do
   # `:standard` prose conjunction "3 days and 2 hr". The width follows
   # the overall `:format` option, so a per-unit `:formats` override
   # changes only that field's unit width, not the join (as in ECMA-402).
-  defp list_style(:short), do: :unit_short
-  defp list_style(:narrow), do: :unit_narrow
-  defp list_style(_long), do: :unit
+  defp list_style(:short) do
+    :unit_short
+  end
+
+  defp list_style(:narrow) do
+    :unit_narrow
+  end
+
+  defp list_style(_long) do
+    :unit
+  end
 
   defp validate_per_unit(per_unit, option_name, allowed) when is_list(per_unit) do
     Enum.find_value(per_unit, :ok, fn
@@ -772,7 +789,9 @@ defmodule Localize.Duration do
     |> time_string(duration)
   end
 
-  def to_time_string(duration, options), do: invalid_arguments(duration, options)
+  def to_time_string(duration, options) do
+    invalid_arguments(duration, options)
+  end
 
   @doc """
   Same as `to_time_string/2` but raises on error.
@@ -814,11 +833,13 @@ defmodule Localize.Duration do
 
   # ── Time pattern formatting ─────────────────────────────────────
 
-  defp time_string(format, duration) when is_binary(format),
-    do: {:ok, format_time_pattern(duration, format)}
+  defp time_string(format, duration) when is_binary(format) do
+    {:ok, format_time_pattern(duration, format)}
+  end
 
-  defp time_string(format, _duration),
-    do: {:error, Localize.Utils.Helpers.invalid_value(format, "a format pattern string")}
+  defp time_string(format, _duration) do
+    {:error, Localize.Utils.Helpers.invalid_value(format, "a format pattern string")}
+  end
 
   defp format_time_pattern(duration, format) do
     format
@@ -843,9 +864,13 @@ defmodule Localize.Duration do
   # TR35 pattern quoting: text between single quotes is literal, and
   # a doubled quote is a literal quote character, so "h'h' m'm'"
   # renders as "37h 48m".
-  defp chunk_pattern(graphemes), do: chunk_pattern(graphemes, [])
+  defp chunk_pattern(graphemes) do
+    chunk_pattern(graphemes, [])
+  end
 
-  defp chunk_pattern([], acc), do: Enum.reverse(acc)
+  defp chunk_pattern([], acc) do
+    Enum.reverse(acc)
+  end
 
   defp chunk_pattern(["'", "'" | rest], acc) do
     chunk_pattern(rest, [{:literal, "'"} | acc])
@@ -869,10 +894,21 @@ defmodule Localize.Duration do
   # Consume up to the closing quote; a doubled quote inside the span
   # is a literal quote. An unterminated quote takes the rest of the
   # pattern as literal text.
-  defp quoted_span(["'", "'" | rest], acc), do: quoted_span(rest, ["'" | acc])
-  defp quoted_span(["'" | rest], acc), do: {acc |> Enum.reverse() |> Enum.join(), rest}
-  defp quoted_span([g | rest], acc), do: quoted_span(rest, [g | acc])
-  defp quoted_span([], acc), do: {acc |> Enum.reverse() |> Enum.join(), []}
+  defp quoted_span(["'", "'" | rest], acc) do
+    quoted_span(rest, ["'" | acc])
+  end
+
+  defp quoted_span(["'" | rest], acc) do
+    {acc |> Enum.reverse() |> Enum.join(), rest}
+  end
+
+  defp quoted_span([g | rest], acc) do
+    quoted_span(rest, [g | acc])
+  end
+
+  defp quoted_span([], acc) do
+    {acc |> Enum.reverse() |> Enum.join(), []}
+  end
 
   defp pad(number, width) do
     number
@@ -894,7 +930,9 @@ defmodule Localize.Duration do
     end
   end
 
-  defp measure(from, to), do: wall_clock_duration(from, to, from, to)
+  defp measure(from, to) do
+    wall_clock_duration(from, to, from, to)
+  end
 
   # The duration between two date-times on one wall clock, `from` and `to`
   # being the values as they were given.
@@ -955,8 +993,9 @@ defmodule Localize.Duration do
   # date or before, and otherwise its wall-clock time on that date, resolved
   # in its time zone. Without a time zone database that knows the zone, and
   # for a fixed offset, the wall clock keeps the earlier's offset.
-  defp moment_on(_date, days_on, _from, from_wall) when days_on <= 0,
-    do: {:ok, {date_fields(from_wall), from_wall}}
+  defp moment_on(_date, days_on, _from, from_wall) when days_on <= 0 do
+    {:ok, {date_fields(from_wall), from_wall}}
+  end
 
   defp moment_on({year, month, day} = date, _days_on, from, from_wall) do
     %{hour: hour, minute: minute, second: second, microsecond: microsecond} = from_wall
@@ -1008,10 +1047,13 @@ defmodule Localize.Duration do
     end
   end
 
-  defp date_fields(%{year: year, month: month, day: day}), do: {year, month, day}
+  defp date_fields(%{year: year, month: month, day: day}) do
+    {year, month, day}
+  end
 
-  defp clock_fields(%{hour: hour, minute: minute, second: second, microsecond: {microsecond, _}}),
-    do: {hour, minute, second, microsecond}
+  defp clock_fields(%{hour: hour, minute: minute, second: second, microsecond: {microsecond, _}}) do
+    {hour, minute, second, microsecond}
+  end
 
   defp time_duration(from, to) do
     Time.diff(to, from, :microsecond)
@@ -1057,10 +1099,13 @@ defmodule Localize.Duration do
     end
   end
 
-  defp most(calendar, from, to, _count, shift, limit),
-    do: more(calendar, from, to, 0, shift, limit)
+  defp most(calendar, from, to, _count, shift, limit) do
+    more(calendar, from, to, 0, shift, limit)
+  end
 
-  defp more(_calendar, _from, _to, 0, _shift, 0), do: {:ok, 0}
+  defp more(_calendar, _from, _to, 0, _shift, 0) do
+    {:ok, 0}
+  end
 
   defp more(calendar, from, to, count, shift, limit) when count < limit do
     case passes?(calendar, from, to, shift.(count + 1)) do
@@ -1107,10 +1152,13 @@ defmodule Localize.Duration do
   # A value's wall clock, to be measured against another's: a date-time's
   # own, as it is written, and a date's at midnight. A value its calendar
   # does not have is an error.
-  defp wall_clock(%DateTime{} = datetime), do: {:ok, DateTime.to_naive(datetime)}
+  defp wall_clock(%DateTime{} = datetime) do
+    {:ok, DateTime.to_naive(datetime)}
+  end
 
-  defp wall_clock(%{__struct__: _, year: _, month: _, day: _, hour: _} = datetime),
-    do: {:ok, datetime}
+  defp wall_clock(%{__struct__: _, year: _, month: _, day: _, hour: _} = datetime) do
+    {:ok, datetime}
+  end
 
   defp wall_clock(%{__struct__: _, year: y, month: m, day: d} = date)
        when is_integer(y) and is_integer(m) and is_integer(d) do
@@ -1121,7 +1169,9 @@ defmodule Localize.Duration do
     end
   end
 
-  defp wall_clock(value), do: {:error, not_a_date_or_time(value)}
+  defp wall_clock(value) do
+    {:error, not_a_date_or_time(value)}
+  end
 
   # A time, or a date-time's time of day on the wall clock it is written in.
   # Hours, minutes and seconds are `Calendar.ISO`'s in every calendar.
@@ -1136,9 +1186,13 @@ defmodule Localize.Duration do
     end
   end
 
-  defp time_of_day(value), do: {:error, not_a_date_or_time(value)}
+  defp time_of_day(value) do
+    {:error, not_a_date_or_time(value)}
+  end
 
-  defp its_calendar_has({:ok, _value} = ok, _given), do: ok
+  defp its_calendar_has({:ok, _value} = ok, _given) do
+    ok
+  end
 
   defp its_calendar_has({:error, _reason}, given) do
     {:error,
@@ -1191,7 +1245,9 @@ defmodule Localize.Duration do
     end
   end
 
-  defp confirm_same_calendar(%{calendar: c}, %{calendar: c}), do: :ok
+  defp confirm_same_calendar(%{calendar: c}, %{calendar: c}) do
+    :ok
+  end
 
   defp confirm_same_calendar(from, to) do
     {:error,
@@ -1215,10 +1271,17 @@ defmodule Localize.Duration do
 
   # ── Private: microsecond handling ───────────────────────────────
 
-  defp extract_microseconds(:microsecond, {microseconds, _precision}), do: microseconds
-  defp extract_microseconds(_key, value), do: value
+  defp extract_microseconds(:microsecond, {microseconds, _precision}) do
+    microseconds
+  end
 
-  defp microseconds_from_fraction(number) when is_integer(number), do: {0, 6}
+  defp extract_microseconds(_key, value) do
+    value
+  end
+
+  defp microseconds_from_fraction(number) when is_integer(number) do
+    {0, 6}
+  end
 
   defp microseconds_from_fraction(number) when is_float(number) do
     fraction = number - trunc(number)
@@ -1231,13 +1294,35 @@ defmodule Localize.Duration do
     end
   end
 
-  defp microsecond_precision(0), do: {0, 6}
-  defp microsecond_precision(us) when us < 10, do: {us, 1}
-  defp microsecond_precision(us) when us < 100, do: {us, 2}
-  defp microsecond_precision(us) when us < 1_000, do: {us, 3}
-  defp microsecond_precision(us) when us < 10_000, do: {us, 4}
-  defp microsecond_precision(us) when us < 100_000, do: {us, 5}
-  defp microsecond_precision(us), do: {us, 6}
+  defp microsecond_precision(0) do
+    {0, 6}
+  end
 
-  defp div_mod(a, b), do: {div(a, b), rem(a, b)}
+  defp microsecond_precision(us) when us < 10 do
+    {us, 1}
+  end
+
+  defp microsecond_precision(us) when us < 100 do
+    {us, 2}
+  end
+
+  defp microsecond_precision(us) when us < 1_000 do
+    {us, 3}
+  end
+
+  defp microsecond_precision(us) when us < 10_000 do
+    {us, 4}
+  end
+
+  defp microsecond_precision(us) when us < 100_000 do
+    {us, 5}
+  end
+
+  defp microsecond_precision(us) do
+    {us, 6}
+  end
+
+  defp div_mod(a, b) do
+    {div(a, b), rem(a, b)}
+  end
 end

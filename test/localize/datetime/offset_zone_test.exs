@@ -28,8 +28,9 @@ defmodule Localize.DateTime.OffsetZoneTest do
     datetime
   end
 
-  defp zone_fields(%DateTime{} = datetime),
-    do: {datetime.time_zone, datetime.zone_abbr, datetime.utc_offset, datetime.std_offset}
+  defp zone_fields(%DateTime{} = datetime) do
+    {datetime.time_zone, datetime.zone_abbr, datetime.utc_offset, datetime.std_offset}
+  end
 
   describe "a date and time read with an offset" do
     test "has the offset as its time zone, and the wall time as written" do

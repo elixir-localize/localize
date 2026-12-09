@@ -19,14 +19,23 @@ defmodule Localize.IntervalCalendarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :japanese
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :japanese
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
 
     # The era depends on the day, so a date without its month or day is not
     # this calendar's to answer, as Calendrical's Japanese calendar says of one.
-    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day),
-      do: {:error, :missing_fields}
+    def year_of_era(_year, month, day) when is_nil(month) or is_nil(day) do
+      {:error, :missing_fields}
+    end
 
     # Reiwa began on 2019-05-01 and Heisei on 1989-01-08.
     def year_of_era(year, month, day) do
@@ -59,26 +68,61 @@ defmodule Localize.IntervalCalendarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
-    def cardinal_month(month), do: month
+    def cldr_calendar_type do
+      :chinese
+    end
 
-    def months_in_year(4660), do: 13
-    def months_in_year(_year), do: 12
+    def cardinal_month(month) do
+      month
+    end
 
-    def days_in_month(4660, 3), do: 29
-    def days_in_month(_year, _month), do: 30
+    def months_in_year(4660) do
+      13
+    end
 
-    def valid_date?(year, month, day),
-      do: month in 1..months_in_year(year) and day in 1..days_in_month(year, month)
+    def months_in_year(_year) do
+      12
+    end
 
-    def month_of_year(4660, 3, _day), do: {2, :leap}
-    def month_of_year(4660, month, _day) when month > 3, do: month - 1
-    def month_of_year(_year, month, _day), do: month
+    def days_in_month(4660, 3) do
+      29
+    end
 
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day), do: {year, 0}
-    def related_gregorian_year(year, _month, _day), do: year - 2637
-    def cyclic_year(year, _month, _day), do: Localize.Utils.Math.amod(year, 60)
+    def days_in_month(_year, _month) do
+      30
+    end
+
+    def valid_date?(year, month, day) do
+      month in 1..months_in_year(year) and day in 1..days_in_month(year, month)
+    end
+
+    def month_of_year(4660, 3, _day) do
+      {2, :leap}
+    end
+
+    def month_of_year(4660, month, _day) when month > 3 do
+      month - 1
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def related_gregorian_year(year, _month, _day) do
+      year - 2637
+    end
+
+    def cyclic_year(year, _month, _day) do
+      Localize.Utils.Math.amod(year, 60)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
   end
@@ -89,9 +133,17 @@ defmodule Localize.IntervalCalendarTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :hebrew
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
+    def cldr_calendar_type do
+      :hebrew
+    end
+
+    def cardinal_month(month) do
+      month
+    end
+
+    def month_of_year(_year, month, _day) do
+      month
+    end
   end
 
   # The Buddhist calendar: the Gregorian calendar's arithmetic, its years
@@ -101,18 +153,41 @@ defmodule Localize.IntervalCalendarTest do
     use Localize.Test.StandInCalendar
     @offset 543
 
-    def cldr_calendar_type, do: :buddhist
-    def cardinal_month(month), do: month
-    def month_of_year(_year, month, _day), do: month
-    def calendar_year(year, _month, _day), do: year
-    def year_of_era(year, _month, _day), do: {year, 0}
+    def cldr_calendar_type do
+      :buddhist
+    end
 
-    def valid_date?(year, month, day), do: Calendar.ISO.valid_date?(year - @offset, month, day)
-    def days_in_month(year, month), do: Calendar.ISO.days_in_month(year - @offset, month)
-    def months_in_year(year), do: Calendar.ISO.months_in_year(year - @offset)
+    def cardinal_month(month) do
+      month
+    end
 
-    def day_of_week(year, month, day, starting_on),
-      do: Calendar.ISO.day_of_week(year - @offset, month, day, starting_on)
+    def month_of_year(_year, month, _day) do
+      month
+    end
+
+    def calendar_year(year, _month, _day) do
+      year
+    end
+
+    def year_of_era(year, _month, _day) do
+      {year, 0}
+    end
+
+    def valid_date?(year, month, day) do
+      Calendar.ISO.valid_date?(year - @offset, month, day)
+    end
+
+    def days_in_month(year, month) do
+      Calendar.ISO.days_in_month(year - @offset, month)
+    end
+
+    def months_in_year(year) do
+      Calendar.ISO.months_in_year(year - @offset)
+    end
+
+    def day_of_week(year, month, day, starting_on) do
+      Calendar.ISO.day_of_week(year - @offset, month, day, starting_on)
+    end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
     defdelegate day_rollover_relative_to_midnight_utc, to: Calendar.ISO
@@ -137,8 +212,9 @@ defmodule Localize.IntervalCalendarTest do
     end
   end
 
-  defp date(calendar, year, month, day),
-    do: struct!(Date, calendar: calendar, year: year, month: month, day: day)
+  defp date(calendar, year, month, day) do
+    struct!(Date, calendar: calendar, year: year, month: month, day: day)
+  end
 
   defp datetime(calendar, year, month, day, hour, minute) do
     struct!(NaiveDateTime,
@@ -153,15 +229,15 @@ defmodule Localize.IntervalCalendarTest do
     )
   end
 
-  defp time(calendar, hour, minute),
-    do:
-      struct!(Time,
-        calendar: calendar,
-        hour: hour,
-        minute: minute,
-        second: 0,
-        microsecond: {0, 0}
-      )
+  defp time(calendar, hour, minute) do
+    struct!(Time,
+      calendar: calendar,
+      hour: hour,
+      minute: minute,
+      second: 0,
+      microsecond: {0, 0}
+    )
+  end
 
   describe "a date interval takes its calendar's interval formats" do
     # `en`'s Japanese medium date is `GyMMMd`.

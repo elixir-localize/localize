@@ -118,7 +118,9 @@ defmodule Localize.LiteralMemoryTest do
 
   # A list of integers: two words a cell, so 131,072 cells are two megabytes
   # on the heap of a 64-bit VM.
-  defp two_megabytes, do: Enum.to_list(1..div(2 * @megabyte, 16))
+  defp two_megabytes do
+    Enum.to_list(1..div(2 * @megabyte, 16))
+  end
 
   defp fill(peer, term) do
     Enum.reduce_while(1..64, {0, nil}, fn index, {kept, _error} ->

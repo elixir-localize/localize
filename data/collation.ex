@@ -628,9 +628,13 @@ defmodule Localize.Data.Collation do
     imported_rule_lines(Map.get(raw_map, {lang, type, :standard}))
   end
 
-  defp resolve_import_tag(nil, _raw_map), do: []
+  defp resolve_import_tag(nil, _raw_map) do
+    []
+  end
 
-  defp imported_rule_lines(nil), do: []
+  defp imported_rule_lines(nil) do
+    []
+  end
 
   defp imported_rule_lines(imported_rules) do
     imported_rules

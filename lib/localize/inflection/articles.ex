@@ -209,5 +209,7 @@ defmodule Localize.Inflection.Articles do
     binary_part(display_string, length, byte_size(display_string) - length)
   end
 
-  defp strip_prefix(display_string, _length), do: display_string
+  defp strip_prefix(display_string, _length) do
+    display_string
+  end
 end

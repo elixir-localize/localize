@@ -40,7 +40,9 @@ defmodule Localize.Unit.FormatterPropertyTest do
 
   # ── Generators ──────────────────────────────────────────────
 
-  defp base_unit_gen, do: member_of(@base_units)
+  defp base_unit_gen do
+    member_of(@base_units)
+  end
 
   # A "times" product of two distinct base units ("tonne-kilometer").
   defp times_unit_gen do
@@ -56,7 +58,9 @@ defmodule Localize.Unit.FormatterPropertyTest do
     end
   end
 
-  defp prefixed_unit_gen, do: member_of(@prefixed_units)
+  defp prefixed_unit_gen do
+    member_of(@prefixed_units)
+  end
 
   # Biased toward compounds and prefixed units — the axes CLDR fixtures
   # leave uncovered.
@@ -71,8 +75,13 @@ defmodule Localize.Unit.FormatterPropertyTest do
     ])
   end
 
-  defp locale_gen, do: member_of(@locales)
-  defp style_gen, do: member_of(@styles)
+  defp locale_gen do
+    member_of(@locales)
+  end
+
+  defp style_gen do
+    member_of(@styles)
+  end
 
   defp number_gen do
     one_of([

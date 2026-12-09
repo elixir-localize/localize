@@ -162,8 +162,9 @@ defmodule Localize.DateTime do
     end
   end
 
-  defp do_format(_datetime, options, _output) when not is_keyword_list(options),
-    do: {:error, Localize.Utils.Helpers.invalid_options(options)}
+  defp do_format(_datetime, options, _output) when not is_keyword_list(options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
 
   defp do_format(_invalid, _options, _output) do
     {:error, Localize.DateTimeInvalidInputError.exception(type: :datetime)}
@@ -176,12 +177,16 @@ defmodule Localize.DateTime do
     Localize.Calendar.convert_to_locale_calendar(value, locale)
   end
 
-  defp convert_to_locale_calendar(value, _options), do: {:ok, value}
+  defp convert_to_locale_calendar(value, _options) do
+    {:ok, value}
+  end
 
   # A complete value holds every date and time field. A partial one holds
   # some of each, and neither half's fields may be dropped. The rest hold
   # fields of only one kind.
-  defp value_shape(%{year: _, month: _, day: _, hour: _, minute: _, second: _}), do: :complete
+  defp value_shape(%{year: _, month: _, day: _, hour: _, minute: _, second: _}) do
+    :complete
+  end
 
   defp value_shape(value) do
     has_date_field = Enum.any?(@value_date_fields, &Map.has_key?(value, &1))
@@ -195,8 +200,13 @@ defmodule Localize.DateTime do
     end
   end
 
-  defp delegate_format(module, value, options, :string), do: module.to_string(value, options)
-  defp delegate_format(module, value, options, :parts), do: module.to_parts(value, options)
+  defp delegate_format(module, value, options, :string) do
+    module.to_string(value, options)
+  end
+
+  defp delegate_format(module, value, options, :parts) do
+    module.to_parts(value, options)
+  end
 
   defp format_datetime(datetime, options, output, shape) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
@@ -430,14 +440,29 @@ defmodule Localize.DateTime do
     end
   end
 
-  defp format_half(:string, module, value, options), do: module.to_string(value, options)
-  defp format_half(:parts, module, value, options), do: module.to_parts(value, options)
+  defp format_half(:string, module, value, options) do
+    module.to_string(value, options)
+  end
 
-  defp literal_piece(:string, text), do: text
-  defp literal_piece(:parts, text), do: [%{type: :literal, value: text}]
+  defp format_half(:parts, module, value, options) do
+    module.to_parts(value, options)
+  end
 
-  defp join_pieces(:string, pieces), do: IO.iodata_to_binary(pieces)
-  defp join_pieces(:parts, pieces), do: Enum.concat(pieces)
+  defp literal_piece(:string, text) do
+    text
+  end
+
+  defp literal_piece(:parts, text) do
+    [%{type: :literal, value: text}]
+  end
+
+  defp join_pieces(:string, pieces) do
+    IO.iodata_to_binary(pieces)
+  end
+
+  defp join_pieces(:parts, pieces) do
+    Enum.concat(pieces)
+  end
 
   defp format_with_wrapper(datetime, options, locale_id, format, style, output) do
     date_format = Keyword.get(options, :date_format, format)
@@ -940,7 +965,9 @@ defmodule Localize.DateTime do
     adjusted
   end
 
-  defp adjust_to_requested_widths(pattern, _skeleton, _matched_id), do: pattern
+  defp adjust_to_requested_widths(pattern, _skeleton, _matched_id) do
+    pattern
+  end
 
   defp format_combined_patterns(
          date_pattern,
@@ -1110,7 +1137,9 @@ defmodule Localize.DateTime do
   # follows the requested date fields — full for a wide month with a
   # weekday, long for a wide month, medium for an abbreviated month and
   # short otherwise. A standard format is its own length.
-  defp wrapper_length(format) when format in @standard_formats, do: format
+  defp wrapper_length(format) when format in @standard_formats do
+    format
+  end
 
   # The input skeleton symbols `j`, `J` and `C` ask for the locale's own hour
   # and are no pattern symbols, so the tokenizer rejects them — which sent
@@ -1129,7 +1158,9 @@ defmodule Localize.DateTime do
     wrapper_length(skeleton)
   end
 
-  defp wrapper_length(_format), do: :medium
+  defp wrapper_length(_format) do
+    :medium
+  end
 
   defp length_for_date_fields(tokens) do
     month_widths =
@@ -1320,6 +1351,7 @@ defmodule Localize.DateTime do
 
   # The CLDR calendar whose data formats a value: its calendar's answer for
   # the value's date.
-  defp cldr_calendar_for(value) when is_map(value),
-    do: Localize.Calendar.date_calendar_type(value)
+  defp cldr_calendar_for(value) when is_map(value) do
+    Localize.Calendar.date_calendar_type(value)
+  end
 end

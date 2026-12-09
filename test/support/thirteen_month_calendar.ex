@@ -12,14 +12,22 @@ defmodule Localize.Test.ThirteenMonthCalendar do
   @days_in_month 28
   @days_in_year @months_in_year * @days_in_month
 
-  def months_in_year(_year), do: @months_in_year
-  def days_in_month(_year, _month), do: @days_in_month
+  def months_in_year(_year) do
+    @months_in_year
+  end
+
+  def days_in_month(_year, _month) do
+    @days_in_month
+  end
 
   def valid_date?(year, month, day)
-      when is_integer(year) and is_integer(month) and is_integer(day),
-      do: month in 1..@months_in_year and day in 1..@days_in_month
+      when is_integer(year) and is_integer(month) and is_integer(day) do
+    month in 1..@months_in_year and day in 1..@days_in_month
+  end
 
-  def valid_date?(_year, _month, _day), do: false
+  def valid_date?(_year, _month, _day) do
+    false
+  end
 
   def naive_datetime_to_iso_days(year, month, day, hour, minute, second, microsecond) do
     {days(year, month, day), Calendar.ISO.time_to_day_fraction(hour, minute, second, microsecond)}
@@ -46,10 +54,13 @@ defmodule Localize.Test.ThirteenMonthCalendar do
     Calendar.ISO.day_of_week(iso_year, iso_month, iso_day, starting_on)
   end
 
-  def quarter_of_year(_year, month, _day), do: min(div(month - 1, 3) + 1, 4)
+  def quarter_of_year(_year, month, _day) do
+    min(div(month - 1, 3) + 1, 4)
+  end
 
-  defp days(year, month, day),
-    do: @epoch + (year - 1) * @days_in_year + (month - 1) * @days_in_month + day - 1
+  defp days(year, month, day) do
+    @epoch + (year - 1) * @days_in_year + (month - 1) * @days_in_month + day - 1
+  end
 
   defp date(days) do
     days = days - @epoch

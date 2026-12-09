@@ -17,7 +17,9 @@ defmodule Localize.TimeCalendarParseTest do
     @moduledoc false
     use Localize.Test.StandInCalendar
 
-    def cldr_calendar_type, do: :chinese
+    def cldr_calendar_type do
+      :chinese
+    end
   end
 
   describe "a time written for a calendar" do
