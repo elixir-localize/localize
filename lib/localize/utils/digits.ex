@@ -21,6 +21,13 @@ defmodule Localize.Utils.Digits do
   # The largest float.
   @max_float 1.797_693_134_862_315_7e308
 
+  # 10^0 to 10^22, each a float exactly.
+  @float_powers_of_ten List.to_tuple(for power <- 0..22, do: :math.pow(10, power))
+
+  # Below this an integer's trailing zeros are counted by division, above
+  # it from its decimal string, which is linear in its length.
+  @small_integer Integer.pow(10, 64)
+
   @typedoc """
   Defines a number in a tuple form of three parts:
 
@@ -337,6 +344,14 @@ defmodule Localize.Utils.Digits do
       3
 
   """
+  def number_of_trailing_zeros(0) do
+    1
+  end
+
+  def number_of_trailing_zeros(number) when is_integer(number) and abs(number) < @small_integer do
+    count_trailing_zeros(abs(number), 0)
+  end
+
   def number_of_trailing_zeros(number) when is_integer(number) do
     {integer_digits, _fraction_digits, _sign} = to_tuple(number)
     number_of_trailing_zeros(integer_digits)
@@ -347,6 +362,14 @@ defmodule Localize.Utils.Digits do
     |> Enum.reverse()
     |> Enum.take_while(fn c -> c == ?0 or c == 0 end)
     |> length()
+  end
+
+  defp count_trailing_zeros(number, count) when rem(number, 10) == 0 do
+    count_trailing_zeros(div(number, 10), count + 1)
+  end
+
+  defp count_trailing_zeros(_number, count) do
+    count
   end
 
   @doc """
@@ -390,18 +413,10 @@ defmodule Localize.Utils.Digits do
   # ECMA-402 have it.
   def to_digits(float) when is_float(float) do
     sign = if float < 0, do: -1, else: 1
-    string = :erlang.float_to_binary(abs(float), [:short])
-
-    {mantissa, exponent} =
-      case String.split(string, "e") do
-        [mantissa, exponent] -> {mantissa, String.to_integer(exponent)}
-        [mantissa] -> {mantissa, 0}
-      end
-
-    [integer, fraction] = String.split(mantissa, ".")
-    digits = for <<character <- integer <> fraction>>, do: character - ?0
-    {digits, place} = drop_leading_zeros(digits, byte_size(integer) + exponent)
-    {drop_trailing_zeros(digits), place, sign}
+    short = :erlang.float_to_binary(abs(float), [:short])
+    {reversed, point, exponent} = short_digits(short, [], 0, 0)
+    {digits, place} = drop_leading_zeros(drop_trailing_zeros(reversed), point + exponent)
+    {digits, place, sign}
   end
 
   def to_digits(%Decimal{} = number) do
@@ -595,12 +610,32 @@ defmodule Localize.Utils.Digits do
   # 123456789.1234568. A string past the float range is the largest float,
   # as elsewhere in Localize, and one below it underflows to zero.
   def to_float({digits, place, sign}) do
-    digit_string = for digit <- digits, into: "", do: <<digit + ?0>>
-    exponent = Integer.to_string(place - length(digits))
+    count = length(digits)
+    exponent = place - count
 
-    case Float.parse(digit_string <> "e" <> exponent) do
-      {float, ""} -> float * sign
-      _out_of_range -> sign * @max_float
+    if count <= 15 and abs(exponent) <= 22 do
+      exact_float(Integer.undigits(digits), exponent) * sign
+    else
+      parsed_float(digits, exponent) * sign
+    end
+  end
+
+  # At most 15 digits are an integer a float holds exactly, and so is 10^k
+  # up to 10^22, so one float multiply or divide is correctly rounded.
+  defp exact_float(mantissa, exponent) when exponent >= 0 do
+    mantissa * elem(@float_powers_of_ten, exponent)
+  end
+
+  defp exact_float(mantissa, exponent) do
+    mantissa / elem(@float_powers_of_ten, -exponent)
+  end
+
+  defp parsed_float(digits, exponent) do
+    digit_string = for digit <- digits, into: "", do: <<digit + ?0>>
+
+    case Float.parse(digit_string <> "e" <> Integer.to_string(exponent)) do
+      {float, ""} -> float
+      _out_of_range -> @max_float
     end
   end
 
@@ -635,24 +670,40 @@ defmodule Localize.Utils.Digits do
   # based on table 1 from FP-Printing paper
   # Assumes frac is scaled to integer (and exponent scaled appropriately)
 
+  # OTP's short form is digits with one point and an optional exponent,
+  # "1.0e20" or "0.001". One pass reads the digits, most recent first, the
+  # count of digits before the point and the exponent.
+  defp short_digits(<<?., rest::binary>>, reversed, count, _point) do
+    short_digits(rest, reversed, count, count)
+  end
+
+  defp short_digits(<<?e, exponent::binary>>, reversed, _count, point) do
+    {reversed, point, String.to_integer(exponent)}
+  end
+
+  defp short_digits(<<digit, rest::binary>>, reversed, count, point) do
+    short_digits(rest, [digit - ?0 | reversed], count + 1, point)
+  end
+
+  defp short_digits(<<>>, reversed, _count, point) do
+    {reversed, point, 0}
+  end
+
+  # Takes the digits most recent first and returns them in order.
+  defp drop_trailing_zeros([0 | [_ | _] = reversed]) do
+    drop_trailing_zeros(reversed)
+  end
+
+  defp drop_trailing_zeros(reversed) do
+    Enum.reverse(reversed)
+  end
+
   defp drop_leading_zeros([0 | [_ | _] = digits], place) do
     drop_leading_zeros(digits, place - 1)
   end
 
   defp drop_leading_zeros(digits, place) do
     {digits, place}
-  end
-
-  defp drop_trailing_zeros(digits) do
-    case Enum.reverse(digits) do
-      [0 | [_ | _]] = reversed ->
-        reversed
-        |> Enum.drop_while(&(&1 == 0))
-        |> Enum.reverse()
-
-      _no_trailing_zero ->
-        digits
-    end
   end
 
   # The frexp() function is as per the clib function with the same name. It breaks

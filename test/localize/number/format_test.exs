@@ -124,4 +124,95 @@ defmodule Localize.Number.FormatTest do
                Localize.Number.to_string(long, locale: :en)
     end
   end
+
+  describe "rounding a negative number toward an infinity" do
+    test ":floor rounds the magnitude up and :ceiling rounds it down" do
+      for value <- [-1.25, Decimal.new("-1.25")] do
+        assert {:ok, "-1.3"} =
+                 Localize.Number.to_string(value,
+                   locale: :en,
+                   fractional_digits: 1,
+                   rounding_mode: :floor
+                 )
+
+        assert {:ok, "-1.2"} =
+                 Localize.Number.to_string(value,
+                   locale: :en,
+                   fractional_digits: 1,
+                   rounding_mode: :ceiling
+                 )
+
+        assert {:ok, "-1.3"} =
+                 Localize.Number.to_string(value,
+                   locale: :en,
+                   maximum_significant_digits: 2,
+                   rounding_mode: :floor
+                 )
+      end
+
+      assert {:ok, "1.2"} =
+               Localize.Number.to_string(1.25,
+                 locale: :en,
+                 fractional_digits: 1,
+                 rounding_mode: :floor
+               )
+
+      assert {:ok, "-5"} =
+               Localize.Number.to_string(-1.25,
+                 locale: :en,
+                 round_nearest: 5,
+                 rounding_mode: :floor
+               )
+    end
+  end
+
+  describe "rounding to an increment" do
+    test "an integer past the float range and a long Decimal round exactly" do
+      assert {:ok, formatted} =
+               Localize.Number.to_string(Integer.pow(10, 309) + 3, locale: :en, round_nearest: 5)
+
+      assert String.ends_with?(formatted, ",005")
+
+      value = Decimal.new(1, 123_456_789_012_345_678_901_234_567_890_123_456_703, -2)
+
+      assert {:ok, "1,234,567,890,123,456,789,012,345,678,901,234,567.05"} =
+               Localize.Number.to_string(value,
+                 locale: :en,
+                 round_nearest: 0.05,
+                 fractional_digits: 2
+               )
+    end
+
+    test "ordinary values round as before" do
+      assert {:ok, "1.15"} = Localize.Number.to_string(1.17, locale: :en, round_nearest: 0.05)
+      assert {:ok, "15"} = Localize.Number.to_string(17, locale: :en, round_nearest: 5)
+      assert {:ok, "-15"} = Localize.Number.to_string(-17, locale: :en, round_nearest: 5)
+    end
+  end
+
+  describe "values at the edges of the float and Decimal ranges" do
+    test "format without raising" do
+      assert {:ok, "180,000,000" <> _rest} =
+               Localize.Number.to_string(1.797_693_134_862_315_7e308,
+                 locale: :en,
+                 maximum_significant_digits: 2
+               )
+
+      assert {:ok, _formatted} =
+               Localize.Number.to_string(Decimal.new(1, 1, -6176),
+                 locale: :en,
+                 maximum_significant_digits: 2
+               )
+
+      for format <- [:short, :long] do
+        assert {:ok, positive} =
+                 Localize.Number.to_string(Integer.pow(10, 300), locale: :en, format: format)
+
+        assert {:ok, negative} =
+                 Localize.Number.to_string(-Integer.pow(10, 300), locale: :en, format: format)
+
+        assert negative == "-" <> positive
+      end
+    end
+  end
 end

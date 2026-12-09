@@ -54,7 +54,7 @@ defmodule Localize.Number.OutOfFloatRangeTest do
   for {value_label, value} <- @values, {call_label, function, options} <- @calls do
     test "#{call_label} of #{value_label} returns without raising" do
       result = call(unquote(function), unquote(Macro.escape(value)), unquote(options))
-      assert match?({:ok, _}, result) or match?({:error, _}, result) or is_atom(result)
+      assert returned?(result)
     end
   end
 
@@ -65,6 +65,21 @@ defmodule Localize.Number.OutOfFloatRangeTest do
 
   test "a value below the smallest float takes the other plural category" do
     assert Localize.Number.PluralRule.Cardinal.plural_rule(Decimal.new(1, 1, -400), :en) == :other
+  end
+
+  # A helper rather than `match?/2` in the test: each test calls one
+  # function, and Elixir's type checker warns where that function's result
+  # can never match an error tuple.
+  defp returned?({:ok, _value}) do
+    true
+  end
+
+  defp returned?({:error, _exception}) do
+    true
+  end
+
+  defp returned?(result) do
+    is_atom(result)
   end
 
   defp call(:plural, value, _options) do

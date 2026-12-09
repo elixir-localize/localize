@@ -24,6 +24,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A float formats with all of its shortest digits, the even ones on a tie, so `123456789.12345679` to eight places is "123,456,789.12345679" and `1000000000000000.2` is "…000.2"; one digit was lost or wrong. A `Decimal` of more than 34 digits keeps every digit, where `Decimal.abs/1` and `Decimal.normalize/1` rounded it.
 
+* `Localize.Number.to_range_string/3`, `to_approximately_string/2`, `to_at_least_string/2` and `to_at_most_string/2` use the locale's default system's patterns for an algorithmic number system such as `taml` or `hansfin`, as ICU does. They returned `ItemNotFoundError`.
+
+* `rounding_mode: :floor` and `:ceiling` round a negative number toward the right infinity, so -1.25 floored to one place is "-1.3"; the formatter rounded its magnitude in the given direction, giving "-1.2".
+
+* Formatting no longer raises for a negative number past the float range in a compact format, for significant digits of the largest float or the smallest `Decimal`, or for `:round_nearest` past the float range. Rounding a `Decimal` to an increment is exact at any number of digits, where it was rounded to 34.
+
+* `Localize.Number.Parser.parse/2` refuses a nonzero number too small for a float, as it refuses one too large, rather than reading it as 0.0, and reads a zero with any exponent as zero for every number type.
+
 * Formatting a number of many thousands of digits takes linear time: digit grouping measured the remaining digits once per group, and digit counts divided by ten once per digit, so a 100,000-digit integer took two seconds and now takes 40 milliseconds.
 
 * `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.

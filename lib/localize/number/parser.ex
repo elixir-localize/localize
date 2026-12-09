@@ -603,6 +603,10 @@ defmodule Localize.Number.Parser do
     float_value(value, string)
   end
 
+  defp within_exponent_limit(%Decimal{coef: 0} = value, _string) do
+    {:ok, value}
+  end
+
   defp within_exponent_limit(%Decimal{exp: exp} = value, string) when is_integer(exp) do
     if abs(exp) > max_decimal_exponent() do
       {:error, parse_error(string)}
@@ -623,9 +627,11 @@ defmodule Localize.Number.Parser do
     end
   end
 
-  defp float_value(value, string) do
+  # A nonzero value too small for a float, like one too large, is an error
+  # rather than 0.0, as a plain number is.
+  defp float_value(%Decimal{coef: coef} = value, string) do
     case Float.parse(Decimal.to_string(value, :scientific)) do
-      {float, ""} -> {:ok, float}
+      {float, ""} when float != 0.0 or coef == 0 -> {:ok, float}
       _other -> {:error, parse_error(string)}
     end
   end

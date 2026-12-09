@@ -98,4 +98,17 @@ defmodule Localize.Utils.DigitsTest do
     <<large_norm::float>> = <<127, 239, 255, 255, 255, 255, 255, 255>>
     assert {0.99999999999999989, 1024} == Digits.frexp(large_norm)
   end
+
+  test "to_float/1 reads short and long digit lists alike" do
+    assert 1.23 == Digits.to_float({[1, 2, 3], 1, 1})
+    assert -1.0e22 == Digits.to_float({[1], 23, -1})
+    assert 1.0e23 == Digits.to_float({[1], 24, 1})
+    assert 0.1 == Digits.to_float({[1], 0, 1})
+  end
+
+  test "number_of_trailing_zeros/1 counts small and large integers" do
+    assert 3 == Digits.number_of_trailing_zeros(1000)
+    assert 0 == Digits.number_of_trailing_zeros(-7)
+    assert 200 == Digits.number_of_trailing_zeros(3 * Integer.pow(10, 200))
+  end
 end

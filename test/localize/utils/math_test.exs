@@ -363,4 +363,25 @@ defmodule Localize.Utils.MathTest do
   defp result_digits(%Decimal{coef: coef, exp: exp}, places) do
     max(length(Integer.digits(coef)) + exp, 1) + places
   end
+
+  describe "round_significant at the edges of the float and Decimal ranges" do
+    test "a Decimal of more than 34 digits is rounded exactly" do
+      value = Decimal.new(1, Integer.pow(10, 40) + 15, -40)
+
+      # 40 significant digits rounds the last 5 half away from zero.
+      assert Decimal.new(1, Integer.pow(10, 39) + 2, -39) ==
+               Localize.Utils.Math.round_significant(value, 40)
+    end
+
+    test "the smallest Decimal and the largest float round without raising" do
+      assert Decimal.new(1, 1, -6176) ==
+               Localize.Utils.Math.round_significant(Decimal.new(1, 1, -6176), 2)
+
+      assert Decimal.new("1.8E+308") ==
+               Localize.Utils.Math.round_significant(1.797_693_134_862_315_7e308, 2)
+
+      assert Decimal.new("-1.8E+308") ==
+               Localize.Utils.Math.round_significant(-1.797_693_134_862_315_7e308, 2, :half_even)
+    end
+  end
 end

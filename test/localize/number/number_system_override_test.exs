@@ -111,4 +111,13 @@ defmodule Localize.Number.NumberSystemOverrideTest do
       assert {:ok, "5"} = Localize.Number.to_string(5, locale: "en-u-nu-traditio")
     end
   end
+
+  describe "ranges in an algorithmic number system" do
+    test "take the patterns of the locale's default system" do
+      assert {:ok, "௧–௫"} = Localize.Number.to_range_string(1, 5, locale: "ta-u-nu-traditio")
+      assert {:ok, "壹-伍"} = Localize.Number.to_range_string(1, 5, locale: "zh-u-nu-finance")
+      assert {:ok, "~三"} = Localize.Number.to_range_string(3, 3, locale: "zh-u-nu-traditio")
+      assert {:ok, "伍+"} = Localize.Number.to_at_least_string(5, locale: "zh-u-nu-finance")
+    end
+  end
 end

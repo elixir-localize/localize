@@ -323,14 +323,16 @@ defmodule Localize.Number.Formatter.Short do
   # with instead. The plural form is chosen last, by `pluralize_format/2`,
   # once the rounding carry has settled which rule applies: choosing it here
   # chose it twice and threw the first away (#67).
+  # A large integer's mantissa is a Decimal, and `Decimal.abs/1` and
+  # `Decimal.mult/2` round to 34 digits, so the sign is set by `negate/1`.
   defp choose_short_format(number, rules) when is_number(number) and number < 0 do
     {normalized, selection} = choose_short_format(abs(number), rules)
-    {normalized * -1, selection}
+    {negate(normalized), selection}
   end
 
   defp choose_short_format(%Decimal{sign: -1} = number, rules) do
-    {normalized, selection} = choose_short_format(Decimal.abs(number), rules)
-    {Decimal.mult(normalized, -1), selection}
+    {normalized, selection} = choose_short_format(%{number | sign: 1}, rules)
+    {negate(normalized), selection}
   end
 
   defp choose_short_format(number, rules) do
@@ -341,6 +343,14 @@ defmodule Localize.Number.Formatter.Short do
       {number, format} ->
         {number, format}
     end
+  end
+
+  defp negate(%Decimal{sign: sign} = number) do
+    %{number | sign: -sign}
+  end
+
+  defp negate(number) do
+    -number
   end
 
   # The plural form is chosen from the mantissa's absolute value, as it was

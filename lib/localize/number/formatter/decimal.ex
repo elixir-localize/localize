@@ -22,6 +22,10 @@ defmodule Localize.Number.Formatter.Decimal do
   # The largest adjusted exponent of Decimal's default decimal128 context.
   # Every Decimal operation overflows a larger value to ±Infinity.
   @decimal_emax 6_144
+
+  # Below 2^53 a float divides and multiplies by a rounding increment
+  # without overflow; above it the value is rounded as a Decimal.
+  @max_exact_float 9_007_199_254_740_992
   @exponent_sign Compiler.placeholder(:exponent_sign)
   @minus_placeholder Compiler.placeholder(:minus)
   @nbsp "\u200b"
@@ -318,17 +322,19 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp do_to_string(number, %{integer_digits: _} = meta, options) do
+    rounding_options = magnitude_rounding(options, number)
+
     digit_tuple =
       number
       |> absolute_value()
       |> multiply_by_factor(meta)
-      |> round_to_significant_digits(meta, options)
-      |> round_to_nearest(meta, options)
-      |> set_exponent(meta, options)
-      |> round_fractional_digits(meta, options)
+      |> round_to_significant_digits(meta, rounding_options)
+      |> round_to_nearest(meta, rounding_options)
+      |> set_exponent(meta, rounding_options)
+      |> round_fractional_digits(meta, rounding_options)
       |> output_to_tuple()
       |> adjust_leading_zeros(meta)
-      |> adjust_trailing_zeros(meta, options)
+      |> adjust_trailing_zeros(meta, rounding_options)
       |> set_max_integer_digits(meta)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
@@ -363,17 +369,19 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp do_to_parts(number, %{integer_digits: _} = meta, options) do
+    rounding_options = magnitude_rounding(options, number)
+
     digit_tuple =
       number
       |> absolute_value()
       |> multiply_by_factor(meta)
-      |> round_to_significant_digits(meta, options)
-      |> round_to_nearest(meta, options)
-      |> set_exponent(meta, options)
-      |> round_fractional_digits(meta, options)
+      |> round_to_significant_digits(meta, rounding_options)
+      |> round_to_nearest(meta, rounding_options)
+      |> set_exponent(meta, rounding_options)
+      |> round_fractional_digits(meta, rounding_options)
       |> output_to_tuple()
       |> adjust_leading_zeros(meta)
-      |> adjust_trailing_zeros(meta, options)
+      |> adjust_trailing_zeros(meta, rounding_options)
       |> set_max_integer_digits(meta)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
@@ -733,6 +741,38 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Pipeline stages ─────────────────────────────────────────
 
+  # The digits are rounded as a magnitude, so `:floor` and `:ceiling`, which
+  # round toward an infinity, swap for a negative number: -1.25 floored to
+  # one place is -1.3, the magnitude rounded up.
+  defp magnitude_rounding(%{rounding_mode: mode} = options, number)
+       when mode in [:floor, :ceiling] do
+    if negative?(number) do
+      %{options | rounding_mode: opposite_rounding(mode)}
+    else
+      options
+    end
+  end
+
+  defp magnitude_rounding(options, _number) do
+    options
+  end
+
+  defp negative?(%Decimal{sign: sign}) do
+    sign < 0
+  end
+
+  defp negative?(number) do
+    number < 0
+  end
+
+  defp opposite_rounding(:floor) do
+    :ceiling
+  end
+
+  defp opposite_rounding(:ceiling) do
+    :floor
+  end
+
   # `Decimal.abs/1`, `Decimal.mult/2` and `Decimal.div/2` round to the
   # context's 34 digits, so a Decimal with more is changed on the struct,
   # exactly, where the operation is a sign, a coefficient or an exponent.
@@ -778,20 +818,23 @@ defmodule Localize.Number.Formatter.Decimal do
        when rounding == 0,
        do: number
 
-  defp round_to_nearest(%Decimal{} = number, %{round_nearest: rounding}, %{
-         rounding_mode: rounding_mode
-       }) do
-    rounding =
-      if is_integer(rounding), do: Decimal.new(rounding), else: Decimal.from_float(rounding)
+  # A Decimal, and an integer to an integer increment, are rounded exactly:
+  # `Decimal.div/2` and `Decimal.mult/2` round to 34 digits, and dividing an
+  # integer as a float overflows past the float range.
+  defp round_to_nearest(%Decimal{} = number, %{round_nearest: rounding}, options) do
+    round_to_multiple(number, increment(rounding), rounding_mode(options))
+  end
 
+  defp round_to_nearest(number, %{round_nearest: rounding}, options)
+       when is_integer(number) and is_integer(rounding) do
     number
-    |> Decimal.div(rounding)
-    |> Math.round(0, rounding_mode)
-    |> Decimal.mult(rounding)
+    |> Decimal.new()
+    |> round_to_multiple(Decimal.new(rounding), rounding_mode(options))
+    |> Decimal.to_integer()
   end
 
   defp round_to_nearest(number, %{round_nearest: rounding}, %{rounding_mode: rounding_mode})
-       when is_float(number) do
+       when is_float(number) and abs(number) < @max_exact_float do
     number
     |> Kernel./(rounding)
     |> Math.round(0, rounding_mode)
@@ -799,12 +842,108 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp round_to_nearest(number, %{round_nearest: rounding}, %{rounding_mode: rounding_mode})
-       when is_integer(number) do
+       when is_integer(number) and abs(number) < @max_exact_float do
     number
     |> Kernel./(rounding)
     |> Math.round(0, rounding_mode)
     |> Kernel.*(rounding)
     |> trunc()
+  end
+
+  defp round_to_nearest(number, %{round_nearest: rounding}, options) do
+    number
+    |> to_decimal()
+    |> round_to_multiple(increment(rounding), rounding_mode(options))
+  end
+
+  defp increment(rounding) when is_integer(rounding) do
+    Decimal.new(rounding)
+  end
+
+  defp increment(rounding) when is_float(rounding) do
+    Decimal.from_float(rounding)
+  end
+
+  defp to_decimal(number) when is_integer(number) do
+    Decimal.new(number)
+  end
+
+  defp to_decimal(number) when is_float(number) do
+    Decimal.from_float(number)
+  end
+
+  # Both are brought to the smaller exponent, so the value and the
+  # increment are integers and the multiple is found by integer division.
+  defp round_to_multiple(
+         %Decimal{sign: sign, coef: coef, exp: exp} = number,
+         %Decimal{coef: step_coef, exp: step_exp},
+         mode
+       )
+       when is_integer(coef) and is_integer(step_coef) and step_coef > 0 do
+    common = min(exp, step_exp)
+    value = coef * Integer.pow(10, exp - common)
+    step = step_coef * Integer.pow(10, step_exp - common)
+    quotient = div(value, step)
+    remainder = rem(value, step)
+    multiple = rounded_quotient(quotient, remainder, step, magnitude_mode(mode, sign))
+
+    %{number | coef: multiple * step, exp: common}
+  end
+
+  defp round_to_multiple(number, _increment, _mode) do
+    number
+  end
+
+  # The quotient of a magnitude, rounded by a mode that applies to
+  # magnitudes: `:down` toward zero, `:up` away from it.
+  defp rounded_quotient(quotient, 0, _step, _mode) do
+    quotient
+  end
+
+  defp rounded_quotient(quotient, _remainder, _step, :down) do
+    quotient
+  end
+
+  defp rounded_quotient(quotient, _remainder, _step, :up) do
+    quotient + 1
+  end
+
+  defp rounded_quotient(quotient, remainder, step, :half_even) when 2 * remainder == step do
+    quotient + rem(quotient, 2)
+  end
+
+  defp rounded_quotient(quotient, remainder, step, :half_up) when 2 * remainder == step do
+    quotient + 1
+  end
+
+  defp rounded_quotient(quotient, remainder, step, _half) when 2 * remainder > step do
+    quotient + 1
+  end
+
+  defp rounded_quotient(quotient, _remainder, _step, _half) do
+    quotient
+  end
+
+  # `:floor` and `:ceiling` round toward an infinity, so on a magnitude
+  # they are `:down` or `:up` according to the sign.
+  defp magnitude_mode(:floor, -1) do
+    :up
+  end
+
+  defp magnitude_mode(:floor, _sign) do
+    :down
+  end
+
+  defp magnitude_mode(:ceiling, -1) do
+    :down
+  end
+
+  defp magnitude_mode(:ceiling, _sign) do
+    :up
+  end
+
+  defp magnitude_mode(mode, _sign) do
+    mode
   end
 
   defp set_exponent(number, %{exponent_digits: 0}, _options), do: {number, 0}

@@ -1053,4 +1053,27 @@ defmodule Localize.Number.ParserTest do
       assert ["see ", 1, ".end"] = Parser.scan("see 1.end", locale: :en)
     end
   end
+
+  describe "parse/2 at the edges of the float range" do
+    test "a nonzero number too small for a float is an error for every number type" do
+      for string <- ["1e-400", "1.e-400", "2e-324"],
+          number <- [nil, :float, :decimal],
+          format <- [nil, :percent] do
+        assert {:error, _exception} =
+                 Parser.parse(string, locale: :en, number: number, format: format)
+      end
+    end
+
+    test "a zero is zero whatever its exponent, for every number type" do
+      for string <- ["0e9999999999", "0e-9999999999", "0.000e500"], format <- [nil, :percent] do
+        assert {:ok, +0.0} = Parser.parse(string, locale: :en, number: :float, format: format)
+
+        assert {:ok, %Decimal{coef: 0}} =
+                 Parser.parse(string, locale: :en, number: :decimal, format: format)
+
+        assert {:ok, zero} = Parser.parse(string, locale: :en, format: format)
+        assert zero == 0
+      end
+    end
+  end
 end

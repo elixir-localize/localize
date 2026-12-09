@@ -34,7 +34,9 @@ defmodule Localize.Utils.Math do
   @zero Decimal.new(0)
   @one Decimal.new(1)
   @two Decimal.new(2)
-  @ten Decimal.new(10)
+
+  # The largest float, as a Decimal, exactly.
+  @max_float_decimal Decimal.from_float(1.797_693_134_862_315_7e308)
 
   @ln10 Decimal.from_float(2.30258509299)
 
@@ -687,9 +689,10 @@ defmodule Localize.Utils.Math do
     d = Float.ceil(:math.log10(abs(number)))
     power = n - d
 
-    if power > 300 do
-      # 10^power would overflow a float, so a tiny float is rounded as a
-      # Decimal and stays one.
+    if power > 300 or d > 308 do
+      # 10^power would overflow a float, or the rounded value would pass
+      # the largest float, so the float is rounded as a Decimal and stays
+      # one.
       number
       |> Decimal.from_float()
       |> round_significant(n)
@@ -698,31 +701,10 @@ defmodule Localize.Utils.Math do
     end
   end
 
-  # The sign is set on the struct: `Decimal.abs/1` and `Decimal.negate/1`
-  # round to the context's 34 digits.
-  def round_significant(%Decimal{sign: sign} = number, n) when sign < 0 and n > 0 do
-    rounded = round_significant(%{number | sign: 1}, n)
-    %{rounded | sign: -1}
-  end
-
-  def round_significant(%Decimal{sign: sign} = number, n) when sign > 0 and n > 0 do
-    d =
-      number
-      |> log10
-      |> Localize.Utils.Decimal.round(0, :ceiling)
-
-    power =
-      n
-      |> Decimal.new()
-      |> Decimal.sub(d)
-      |> Decimal.to_integer()
-
-    magnitude = power(@ten, power)
-
-    number
-    |> Decimal.mult(magnitude)
-    |> Localize.Utils.Decimal.round(0)
-    |> Decimal.div(magnitude)
+  # Rounded on the coefficient, exactly, half away from zero as
+  # `Float.round/1` rounds the native numbers above.
+  def round_significant(%Decimal{} = number, n) when n > 0 do
+    round_significant(number, n, :half_up)
   end
 
   defp round_by_power(number, power) when number < 0 do
@@ -802,10 +784,22 @@ defmodule Localize.Utils.Math do
   end
 
   def round_significant(number, n, rounding_mode) when is_float(number) do
-    number
-    |> Decimal.from_float()
-    |> round_significant(n, rounding_mode)
-    |> Localize.Utils.Decimal.to_float()
+    rounded =
+      number
+      |> Decimal.from_float()
+      |> round_significant(n, rounding_mode)
+
+    float_if_in_range(rounded)
+  end
+
+  # A float rounded up past the largest float has no float to be, so the
+  # rounded Decimal is returned rather than a float with other digits.
+  defp float_if_in_range(%Decimal{} = rounded) do
+    if Decimal.compare(%{rounded | sign: 1}, @max_float_decimal) == :gt do
+      rounded
+    else
+      Localize.Utils.Decimal.to_float(rounded)
+    end
   end
 
   @doc """

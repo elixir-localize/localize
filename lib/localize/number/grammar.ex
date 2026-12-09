@@ -691,8 +691,14 @@ defmodule Localize.Number.Grammar do
   # A decimal mark with no fraction before an exponent, `"1.e5"`, is
   # dropped as a final one is: `Float.parse/1` refuses it where
   # `Decimal.parse/1` reads it, and every number type must agree.
+  # Most numbers have no point before an exponent, so they are returned
+  # untouched rather than copied byte by byte.
   defp point_before_exponent(number) do
-    point_before_exponent(number, <<>>)
+    if point_then_exponent?(number) do
+      point_before_exponent(number, <<>>)
+    else
+      number
+    end
   end
 
   defp point_before_exponent(<<digit, ?., exponent, rest::binary>>, read)
@@ -706,6 +712,18 @@ defmodule Localize.Number.Grammar do
 
   defp point_before_exponent(<<>>, read) do
     read
+  end
+
+  defp point_then_exponent?(<<?., exponent, _rest::binary>>) when exponent in [?e, ?E] do
+    true
+  end
+
+  defp point_then_exponent?(<<_byte, rest::binary>>) do
+    point_then_exponent?(rest)
+  end
+
+  defp point_then_exponent?(<<>>) do
+    false
   end
 
   defp signed(number, true) do
@@ -732,7 +750,7 @@ defmodule Localize.Number.Grammar do
 
   defp parse_number(string, :float) do
     case Float.parse(string) do
-      {float, ""} -> {:ok, float}
+      {float, ""} -> unless_underflow(float, string)
       _other -> {:error, :not_a_number}
     end
   end
@@ -742,7 +760,7 @@ defmodule Localize.Number.Grammar do
   # `Integer.parse/1` and `Float.parse/1` refuse. Only a finite decimal is
   # a number here.
   defp parse_number(string, :decimal) do
-    case Localize.Utils.Decimal.parse(string) do
+    case Localize.Utils.Decimal.parse(decimal_figure(string)) do
       {%Decimal{coef: coef} = decimal, ""} when is_integer(coef) -> {:ok, decimal}
       _other -> {:error, :not_a_number}
     end
@@ -751,6 +769,10 @@ defmodule Localize.Number.Grammar do
   # A decimal whose exponent would make downstream operations expensive is
   # refused rather than returned to misbehave under multiplication or
   # formatting. Integers and floats are bounded by their own ranges.
+  defp bound_decimal_exponent(%Decimal{coef: 0} = decimal, _max_exponent) do
+    {:ok, decimal}
+  end
+
   defp bound_decimal_exponent(%Decimal{exp: exp} = decimal, max_exponent)
        when is_integer(exp) and is_integer(max_exponent) do
     if abs(exp) > max_exponent do
@@ -762,6 +784,50 @@ defmodule Localize.Number.Grammar do
 
   defp bound_decimal_exponent(value, _max_exponent) do
     {:ok, value}
+  end
+
+  # A nonzero figure too small for a float, like one too large, is not
+  # read: reading it as 0.0 would lose the value.
+  defp unless_underflow(float, string) when float == 0.0 do
+    if zero_figure?(string) do
+      {:ok, float}
+    else
+      {:error, :not_a_number}
+    end
+  end
+
+  defp unless_underflow(float, _string) do
+    {:ok, float}
+  end
+
+  # A zero is zero whatever its exponent, which no limit needs to bound,
+  # so a zero figure is read without it: "0e9999999999" is 0 for every
+  # number type.
+  defp decimal_figure(string) do
+    if zero_figure?(string) do
+      string
+      |> :binary.split(["e", "E"])
+      |> hd()
+    else
+      string
+    end
+  end
+
+  # Whether no digit before the exponent is a nonzero one.
+  defp zero_figure?(<<exponent, _rest::binary>>) when exponent in [?e, ?E] do
+    true
+  end
+
+  defp zero_figure?(<<digit, _rest::binary>>) when digit in ?1..?9 do
+    false
+  end
+
+  defp zero_figure?(<<_byte, rest::binary>>) do
+    zero_figure?(rest)
+  end
+
+  defp zero_figure?(<<>>) do
+    true
   end
 
   # ── Tokens ────────────────────────────────────────────────────

@@ -634,7 +634,10 @@ defmodule Localize.Number.Format do
   number system.
 
   These patterns include range, approximately, at-least, and
-  at-most formatting templates.
+  at-most formatting templates. CLDR gives none for an algorithmic
+  number system such as `:taml` or `:hansfin`, so for one of those the
+  patterns of the locale's default number system are returned, as ICU
+  uses them.
 
   ### Arguments
 
@@ -663,11 +666,26 @@ defmodule Localize.Number.Format do
           {:ok, map()} | {:error, Exception.t()}
   def misc_patterns_for(locale, number_system \\ :latn) do
     with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      Localize.Locale.get(language_tag, [:number_formats, number_system, :other])
+      misc_patterns(language_tag, number_system)
     end
   end
 
   # ── Private helpers ──────────────────────────────────────────
+
+  defp misc_patterns(language_tag, number_system) do
+    if Map.has_key?(System.algorithmic_systems(), number_system) do
+      default_misc_patterns(language_tag)
+    else
+      Localize.Locale.get(language_tag, [:number_formats, number_system, :other])
+    end
+  end
+
+  defp default_misc_patterns(language_tag) do
+    with {:ok, systems} <- System.number_systems_for(language_tag) do
+      default = Map.fetch!(systems, System.default_number_system_type())
+      Localize.Locale.get(language_tag, [:number_formats, default, :other])
+    end
+  end
 
   # Extract grouping from a standard format pattern string.
   # Parses patterns like "#,##0.###" or "#,##,##0.###".
