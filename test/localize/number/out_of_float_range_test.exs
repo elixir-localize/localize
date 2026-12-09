@@ -2,7 +2,10 @@ defmodule Localize.Number.OutOfFloatRangeTest do
   use ExUnit.Case, async: true
 
   # Numbers outside the float range reach code that converts to a float for
-  # a plural operand or a magnitude. None of them may raise.
+  # a plural operand or a magnitude. None of them may raise. With them are
+  # the other edges of each number type: zero and -0.0, the largest and
+  # smallest floats, and the Decimal special values, which format with
+  # their CLDR symbols.
 
   @values [
     {"an integer of 401 digits", Integer.pow(10, 400)},
@@ -11,7 +14,18 @@ defmodule Localize.Number.OutOfFloatRangeTest do
     {"-1E+400", Decimal.new(-1, 1, 400)},
     {"1E-400", Decimal.new(1, 1, -400)},
     {"a wide Decimal near 100", Decimal.new(1, Integer.pow(10, 400) + 1, -398)},
-    {"just above the largest float", Decimal.new(1, 17_976_931_348_623_159, 292)}
+    {"just above the largest float", Decimal.new(1, 17_976_931_348_623_159, 292)},
+    {"zero", 0},
+    {"-1", -1},
+    {"the float -0.0", -0.0},
+    {"the largest float", 1.797_693_134_862_315_7e308},
+    {"the smallest float", 5.0e-324},
+    {"Decimal NaN", Decimal.new("NaN")},
+    {"Decimal infinity", Decimal.new("Infinity")},
+    {"Decimal -infinity", Decimal.new("-Infinity")},
+    {"Decimal -0", Decimal.new("-0")},
+    {"1E+6000", Decimal.new(1, 1, 6000)},
+    {"1E-6000", Decimal.new(1, 1, -6000)}
   ]
 
   @calls [
@@ -22,7 +36,19 @@ defmodule Localize.Number.OutOfFloatRangeTest do
     {"currency long", :number, [format: :currency_long, currency: :USD]},
     {"spellout", :number, [format: :spellout]},
     {"unit", :unit, []},
-    {"message", :message, []}
+    {"message", :message, []},
+    {"scientific", :number, [format: :scientific]},
+    {"currency", :number, [currency: :USD]},
+    {"percent", :number, [format: :percent]},
+    {"per mille", :number, [format: :permille]},
+    {"range", :range, []},
+    {"approximately", :approximately, []},
+    {"ratio", :ratio, []},
+    {"parts", :parts, []},
+    {"plural type", :plural_type, []},
+    {"MF2 :integer", :integer_message, []},
+    {"unit conversion", :convert, []},
+    {"unit arithmetic", :unit_math, []}
   ]
 
   for {value_label, value} <- @values, {call_label, function, options} <- @calls do
@@ -55,6 +81,68 @@ defmodule Localize.Number.OutOfFloatRangeTest do
 
   defp call(:message, value, _options) do
     message(value)
+  end
+
+  defp call(:range, value, _options) do
+    Localize.Number.to_range_string(value, 5, locale: :en)
+  end
+
+  defp call(:approximately, value, _options) do
+    Localize.Number.to_approximately_string(value, locale: :en)
+  end
+
+  defp call(:ratio, value, _options) do
+    Localize.Number.to_ratio_string(value, locale: :en)
+  end
+
+  defp call(:parts, value, _options) do
+    Localize.Number.to_parts(value, locale: :en)
+  end
+
+  defp call(:plural_type, value, _options) do
+    Localize.Number.PluralRule.plural_type(value, locale: :en)
+  end
+
+  defp call(:integer_message, value, _options) do
+    Localize.Message.format("{$n :integer}", %{"n" => value}, locale: :en)
+  end
+
+  defp call(:convert, value, _options) do
+    with {:ok, unit} <- Localize.Unit.new(value, "celsius") do
+      Localize.Unit.convert(unit, "fahrenheit")
+    end
+  end
+
+  # Every arithmetic function, with the value against itself, zero and the
+  # largest float, in units that need a conversion.
+  defp call(:unit_math, value, _options) do
+    {:ok, meters} = Localize.Unit.new(value, "meter")
+    {:ok, square_meters} = Localize.Unit.new(value, "square-meter")
+    {:ok, cubic_meters} = Localize.Unit.new(value, "cubic-meter")
+
+    others =
+      for other <- [value, 0, 1.797_693_134_862_315_7e308] do
+        {:ok, feet} = Localize.Unit.new(other, "foot")
+        feet
+      end
+
+    results =
+      [
+        Localize.Unit.Math.invert(meters),
+        Localize.Unit.Math.sqrt(square_meters),
+        Localize.Unit.Math.cbrt(cubic_meters),
+        Localize.Unit.Math.mult(meters, value),
+        Localize.Unit.Math.div(meters, value)
+      ] ++
+        for other <- others, operation <- [:add, :sub, :mult, :div] do
+          apply(Localize.Unit.Math, operation, [meters, other])
+        end
+
+    if Enum.all?(results, &(match?({:ok, _}, &1) or match?({:error, _}, &1))) do
+      {:ok, results}
+    else
+      {:unexpected, results}
+    end
   end
 
   describe "NaN, infinity and exponents beyond the Decimal context" do

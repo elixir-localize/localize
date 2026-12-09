@@ -331,6 +331,10 @@ defmodule Localize.Number.Parser do
     default, `nil` or `:standard`, reads a plain number; any other
     value is an error.
 
+  Only a finite number is read: NaN and infinity, whether written as
+  `"NaN"`, `"inf"` and `"Infinity"` or as the locale's own symbols, are
+  an error.
+
   ### Returns
 
   * `{:ok, number}` on success, or
@@ -1369,9 +1373,11 @@ defmodule Localize.Number.Parser do
     replace_strings(string_map, string, fuzzy, period_strings(language_tag))
   end
 
+  # Blank text holds nothing to match, so it is a miss like any other,
+  # not the text returned as it stands, which no caller's spec allows.
   defp replace_strings(string_map, string, fuzzy, period_strings) do
     if String.trim(string) == "" do
-      {:ok, string}
+      {:error, parse_error("No match was found")}
     else
       do_find_and_replace(string_map, string, fuzzy, period_strings)
     end

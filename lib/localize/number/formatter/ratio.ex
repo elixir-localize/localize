@@ -21,6 +21,9 @@ defmodule Localize.Number.Formatter.Ratio do
 
   alias Localize.Substitution
 
+  # From 2^53 up a float has no fraction, so neither has a number that size.
+  @whole_float 9_007_199_254_740_992
+
   @superscript_map %{
     "0" => "⁰",
     "1" => "¹",
@@ -135,29 +138,13 @@ defmodule Localize.Number.Formatter.Ratio do
          {:ok, number_system} <- Localize.Number.System.number_system_from_locale(language_tag),
          {:ok, formats} <- Localize.Number.Format.formats_for(language_tag, number_system),
          {:ok, rational_formats} <- extract_rational_formats(formats, language_tag) do
-      float_number = to_float(number)
-
-      # A fraction within `:epsilon` of zero has no continued fraction to
-      # render, so the number formats without one.
-      case number_to_integer_and_fraction(float_number) do
-        {0, fraction} when abs(fraction) < epsilon ->
-          Localize.Number.to_string(number, number_options)
-
-        {0, fraction} ->
-          format_fraction(fraction, rational_formats, prefer, ratio_options, number_options)
-
-        {integer, fraction} when abs(fraction) < epsilon ->
-          Localize.Number.to_string(integer, number_options)
-
-        {integer, fraction} ->
-          format_integer_and_fraction(
-            integer,
-            fraction,
-            rational_formats,
-            prefer,
-            ratio_options,
-            number_options
-          )
+      # A number with no fraction to show formats as itself, exactly: an
+      # integer of any size, a Decimal NaN or infinity, and anything from
+      # 2^53 up, which a float would turn into the largest float or raise.
+      if fractionless?(number) do
+        Localize.Number.to_string(number, number_options)
+      else
+        ratio_string(number, rational_formats, prefer, ratio_options, number_options)
       end
     end
   end
@@ -210,6 +197,49 @@ defmodule Localize.Number.Formatter.Ratio do
 
   defp extract_rational_formats(%{rational: rational}, _language_tag) do
     {:ok, rational}
+  end
+
+  defp fractionless?(number) when is_integer(number) do
+    true
+  end
+
+  defp fractionless?(number) when is_float(number) do
+    abs(number) >= @whole_float
+  end
+
+  defp fractionless?(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
+    true
+  end
+
+  defp fractionless?(%Decimal{} = number) do
+    Decimal.compare(Decimal.abs(number), @whole_float) != :lt
+  end
+
+  # A fraction within `:epsilon` of zero has no continued fraction to
+  # render, so the number formats without one.
+  defp ratio_string(number, rational_formats, prefer, ratio_options, number_options) do
+    epsilon = ratio_options[:epsilon]
+
+    case number_to_integer_and_fraction(to_float(number)) do
+      {0, fraction} when abs(fraction) < epsilon ->
+        Localize.Number.to_string(number, number_options)
+
+      {0, fraction} ->
+        format_fraction(fraction, rational_formats, prefer, ratio_options, number_options)
+
+      {integer, fraction} when abs(fraction) < epsilon ->
+        Localize.Number.to_string(integer, number_options)
+
+      {integer, fraction} ->
+        format_integer_and_fraction(
+          integer,
+          fraction,
+          rational_formats,
+          prefer,
+          ratio_options,
+          number_options
+        )
+    end
   end
 
   defp to_float(%Decimal{} = d), do: Localize.Utils.Decimal.to_float(d)

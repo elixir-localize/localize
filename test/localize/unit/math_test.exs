@@ -475,4 +475,64 @@ defmodule Localize.Unit.MathTest do
       assert_in_delta inv2.value, 4.0, 0.0001
     end
   end
+
+  describe "arithmetic at the edges of each number type" do
+    test "division by zero is an error for every type, as divisor or inversion" do
+      for zero <- [0, 0.0, -0.0, Decimal.new(0)] do
+        assert {:error, %Localize.InvalidValueError{}} = Math.div(unit!(5, "meter"), zero)
+        assert {:error, %Localize.InvalidValueError{}} = Math.invert(unit!(zero, "meter"))
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Math.div(unit!(5, "meter"), unit!(0, "second"))
+    end
+
+    test "a result past the float range is the exact Decimal" do
+      assert {:ok, %Unit{value: product}} = Math.mult(unit!(1.0e308, "meter"), 10)
+      assert Decimal.equal?(product, Decimal.new("1E+309"))
+
+      big = Integer.pow(10, 400)
+      assert {:ok, %Unit{value: sum}} = Math.add(unit!(big, "meter"), unit!(0, "meter"))
+      assert Decimal.equal?(sum, Decimal.new(big))
+
+      assert {:ok, %Unit{value: inverse}} = Math.invert(unit!(5.0e-324, "meter"))
+      assert Decimal.equal?(inverse, Decimal.new("2E+323"))
+    end
+
+    test "a result within the float range stays a float" do
+      assert {:ok, %Unit{value: 3.0}} = Math.mult(unit!(1.5, "meter"), 2)
+      assert {:ok, %Unit{value: 12}} = Math.mult(unit!(3, "meter"), 4)
+      assert {:ok, %Unit{value: 0.25}} = Math.invert(unit!(4, "meter"))
+    end
+
+    test "infinity less infinity, infinity times zero and infinity over infinity are errors" do
+      infinity = Decimal.new("Infinity")
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Math.sub(unit!(infinity, "meter"), unit!(infinity, "meter"))
+
+      assert {:error, %Localize.InvalidValueError{}} = Math.mult(unit!(infinity, "meter"), 0)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Math.div(unit!(infinity, "meter"), infinity)
+    end
+
+    test "an odd root keeps the sign and an even root of a negative number is an error" do
+      assert {:ok, %Unit{value: -2.0, name: "meter"}} = Math.cbrt(unit!(-8, "cubic-meter"))
+      assert {:error, %Localize.InvalidValueError{}} = Math.sqrt(unit!(-1, "square-meter"))
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Math.sqrt(unit!(Decimal.new("-Infinity"), "square-meter"))
+    end
+
+    test "the root of a number past the float range is read from its digits" do
+      assert {:ok, %Unit{value: 1.0e200}} = Math.sqrt(unit!(Integer.pow(10, 400), "square-meter"))
+
+      assert {:ok, %Unit{value: root}} = Math.sqrt(unit!(Decimal.new("1E+6000"), "square-meter"))
+      assert Decimal.equal?(root, Decimal.new("1E+3000"))
+
+      assert {:ok, %Unit{value: nan}} = Math.sqrt(unit!(Decimal.new("NaN"), "square-meter"))
+      assert Decimal.nan?(nan)
+    end
+  end
 end

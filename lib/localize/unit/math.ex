@@ -14,6 +14,7 @@ defmodule Localize.Unit.Math do
   """
 
   alias Localize.Unit
+  alias Localize.Unit.Arithmetic
   alias Localize.Unit.Canonical
   alias Localize.Unit.Conversion
 
@@ -70,9 +71,11 @@ defmodule Localize.Unit.Math do
 
   ### Returns
 
-  * `{:ok, unit}` with the summed value in `unit_1`'s unit type, or
+  * `{:ok, unit}` with the summed value in `unit_1`'s unit type, a
+    `Decimal` when the sum lies past the float range, or
 
-  * `{:error, reason}` if the units are not convertible.
+  * `{:error, reason}` if the units are not convertible, or the values
+    are infinities of opposite sign.
 
   ### Examples
 
@@ -89,8 +92,9 @@ defmodule Localize.Unit.Math do
 
   def add(%Unit{value: value_1} = unit_1, %Unit{value: value_2} = unit_2)
       when not is_nil(value_1) and not is_nil(value_2) do
-    with {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name) do
-      {:ok, %{unit_1 | value: add_values(value_1, converted)}}
+    with {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name),
+         {:ok, sum} <- Arithmetic.add(value_1, converted) do
+      {:ok, %{unit_1 | value: sum}}
     end
   end
 
@@ -117,9 +121,11 @@ defmodule Localize.Unit.Math do
 
   ### Returns
 
-  * `{:ok, unit}` with the difference in `unit_1`'s unit type, or
+  * `{:ok, unit}` with the difference in `unit_1`'s unit type, a
+    `Decimal` when it lies past the float range, or
 
-  * `{:error, reason}` if the units are not convertible.
+  * `{:error, reason}` if the units are not convertible, or the values
+    are infinities of the same sign.
 
   ### Examples
 
@@ -136,8 +142,9 @@ defmodule Localize.Unit.Math do
 
   def sub(%Unit{value: value_1} = unit_1, %Unit{value: value_2} = unit_2)
       when not is_nil(value_1) and not is_nil(value_2) do
-    with {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name) do
-      {:ok, %{unit_1 | value: sub_values(value_1, converted)}}
+    with {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name),
+         {:ok, difference} <- Arithmetic.sub(value_1, converted) do
+      {:ok, %{unit_1 | value: difference}}
     end
   end
 
@@ -162,9 +169,11 @@ defmodule Localize.Unit.Math do
 
   ### Returns
 
-  * `{:ok, unit}` with the inverted unit and value, or
+  * `{:ok, unit}` with the inverted unit and value, a `Decimal` when
+    the inverse lies past the float range, or
 
-  * `{:error, reason}` if the unit cannot be inverted.
+  * `{:error, reason}` if the unit cannot be inverted or its value is
+    zero.
 
   ### Examples
 
@@ -181,12 +190,13 @@ defmodule Localize.Unit.Math do
   def invert(%Unit{value: value, parsed: {:unit, keyword}} = _unit) when not is_nil(value) do
     numerator = Keyword.get(keyword, :numerator, [])
     denominator = Keyword.get(keyword, :denominator, [])
-    inverted_value = invert_value(value)
 
-    # Swap numerator and denominator; no consolidation or cancellation needed
-    inverted_name = Canonical.format_name(denominator, numerator)
-    inverted_ast = {:unit, type: nil, numerator: denominator, denominator: numerator}
-    {:ok, Unit.from_ast(inverted_value, inverted_name, inverted_ast)}
+    with {:ok, inverted_value} <- Arithmetic.invert(value) do
+      # Swap numerator and denominator; no consolidation or cancellation needed
+      inverted_name = Canonical.format_name(denominator, numerator)
+      inverted_ast = {:unit, type: nil, numerator: denominator, denominator: numerator}
+      {:ok, Unit.from_ast(inverted_value, inverted_name, inverted_ast)}
+    end
   end
 
   def invert(%Unit{value: nil}) do
@@ -221,9 +231,11 @@ defmodule Localize.Unit.Math do
 
   ### Returns
 
-  * `{:ok, unit}` with the product value and combined unit type, or
+  * `{:ok, unit}` with the product value and combined unit type, a
+    `Decimal` when the product lies past the float range, or
 
-  * `{:error, reason}` if the resulting unit name cannot be parsed.
+  * `{:error, reason}` if the resulting unit name cannot be parsed, or
+    the product is infinity times zero.
 
   ### Examples
 
@@ -247,7 +259,9 @@ defmodule Localize.Unit.Math do
 
   def mult(%Unit{value: value} = unit, number)
       when not is_nil(value) and (is_number(number) or is_struct(number, Decimal)) do
-    {:ok, %{unit | value: mult_values(value, number)}}
+    with {:ok, product} <- Arithmetic.mult(value, number) do
+      {:ok, %{unit | value: product}}
+    end
   end
 
   def mult(
@@ -256,11 +270,11 @@ defmodule Localize.Unit.Math do
       )
       when not is_nil(value_1) and not is_nil(value_2) do
     with {:ok, %Unit{parsed: {:unit, kw_2}} = aligned_unit_2} <-
-           single_dimension_list(maybe_align_units(unit_2, unit_1)) do
+           single_dimension_list(maybe_align_units(unit_2, unit_1)),
+         {:ok, result_value} <- Arithmetic.mult(value_1, aligned_unit_2.value) do
       # (a/b) * (c/d) = (a*c) / (b*d)
       new_num = Keyword.get(kw_1, :numerator, []) ++ Keyword.get(kw_2, :numerator, [])
       new_den = Keyword.get(kw_1, :denominator, []) ++ Keyword.get(kw_2, :denominator, [])
-      result_value = mult_values(value_1, aligned_unit_2.value)
 
       build_compound_result(result_value, new_num, new_den)
     end
@@ -314,9 +328,11 @@ defmodule Localize.Unit.Math do
 
   ### Returns
 
-  * `{:ok, unit}` with the quotient value and combined unit type, or
+  * `{:ok, unit}` with the quotient value and combined unit type, a
+    `Decimal` when the quotient lies past the float range, or
 
-  * `{:error, reason}` if the resulting unit name cannot be parsed.
+  * `{:error, reason}` if the resulting unit name cannot be parsed, the
+    divisor is zero, or both values are infinite.
 
   ### Examples
 
@@ -340,7 +356,9 @@ defmodule Localize.Unit.Math do
 
   def div(%Unit{value: value} = unit, number)
       when not is_nil(value) and (is_number(number) or is_struct(number, Decimal)) do
-    {:ok, %{unit | value: div_values(value, number)}}
+    with {:ok, quotient} <- Arithmetic.divide(value, number) do
+      {:ok, %{unit | value: quotient}}
+    end
   end
 
   def div(
@@ -349,11 +367,11 @@ defmodule Localize.Unit.Math do
       )
       when not is_nil(value_1) and not is_nil(value_2) do
     with {:ok, %Unit{parsed: {:unit, kw_2}} = aligned_unit_2} <-
-           single_dimension_list(maybe_align_units(unit_2, unit_1)) do
+           single_dimension_list(maybe_align_units(unit_2, unit_1)),
+         {:ok, result_value} <- Arithmetic.divide(value_1, aligned_unit_2.value) do
       # (a/b) / (c/d) = (a*d) / (b*c)
       new_num = Keyword.get(kw_1, :numerator, []) ++ Keyword.get(kw_2, :denominator, [])
       new_den = Keyword.get(kw_1, :denominator, []) ++ Keyword.get(kw_2, :numerator, [])
-      result_value = div_values(value_1, aligned_unit_2.value)
 
       build_compound_result(result_value, new_num, new_den)
     end
@@ -615,7 +633,8 @@ defmodule Localize.Unit.Math do
   * `{:ok, unit}` with the square root of the value and halved unit
     powers, or
 
-  * `{:error, reason}` if any dimension has an odd power.
+  * `{:error, reason}` if any dimension has an odd power, or the value
+    is negative.
 
   ### Examples
 
@@ -653,8 +672,8 @@ defmodule Localize.Unit.Math do
 
   ### Returns
 
-  * `{:ok, unit}` with the cube root of the value and divided unit
-    powers, or
+  * `{:ok, unit}` with the cube root of the value, negative for a
+    negative value, and divided unit powers, or
 
   * `{:error, reason}` if any dimension has a power not divisible by 3.
 
@@ -1190,28 +1209,6 @@ defmodule Localize.Unit.Math do
   defp negate_value(%Decimal{} = value), do: Decimal.negate(value)
   defp negate_value(value), do: -value
 
-  @dialyzer {:nowarn_function, add_values: 2}
-  defp add_values(%Decimal{} = a, b), do: Decimal.add(a, to_decimal(b))
-  defp add_values(a, %Decimal{} = b), do: Decimal.add(to_decimal(a), b)
-  defp add_values(a, b), do: a + b
-
-  @dialyzer {:nowarn_function, sub_values: 2}
-  defp sub_values(%Decimal{} = a, b), do: Decimal.sub(a, to_decimal(b))
-  defp sub_values(a, %Decimal{} = b), do: Decimal.sub(to_decimal(a), b)
-  defp sub_values(a, b), do: a - b
-
-  defp mult_values(%Decimal{} = a, b), do: Decimal.mult(a, to_decimal(b))
-  defp mult_values(a, %Decimal{} = b), do: Decimal.mult(to_decimal(a), b)
-  defp mult_values(a, b), do: a * b
-
-  defp div_values(%Decimal{} = a, b), do: Decimal.div(a, to_decimal(b))
-  defp div_values(a, %Decimal{} = b), do: Decimal.div(to_decimal(a), b)
-  defp div_values(a, b) when is_integer(a) and is_integer(b), do: a / b
-  defp div_values(a, b), do: a / b
-
-  defp invert_value(%Decimal{} = value), do: Decimal.div(Decimal.new(1), value)
-  defp invert_value(value), do: 1.0 / value
-
   defp abs_value(%Decimal{} = value), do: Decimal.abs(value)
   defp abs_value(value), do: Kernel.abs(value)
 
@@ -1268,10 +1265,6 @@ defmodule Localize.Unit.Math do
   defp to_float(value) when is_integer(value), do: value / 1
   defp to_float(value) when is_float(value), do: value
 
-  defp to_decimal(%Decimal{} = d), do: d
-  defp to_decimal(value) when is_float(value), do: Decimal.from_float(value)
-  defp to_decimal(value) when is_integer(value), do: Decimal.new(value)
-
   # ── Root helpers ───────────────────────────────────────────────────
 
   # Takes the nth root of a unit by dividing all dimension powers by n.
@@ -1282,8 +1275,8 @@ defmodule Localize.Unit.Math do
     denominator = Keyword.get(kw, :denominator, [])
 
     with {:ok, rooted_num} <- root_components(numerator, degree, label),
-         {:ok, rooted_den} <- root_components(denominator, degree, label) do
-      rooted_value = :math.pow(to_float(value), 1.0 / degree)
+         {:ok, rooted_den} <- root_components(denominator, degree, label),
+         {:ok, rooted_value} <- Arithmetic.root(value, degree) do
       build_compound_result(rooted_value, rooted_num, rooted_den)
     end
   end

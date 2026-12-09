@@ -661,6 +661,7 @@ defmodule Localize.Number.Grammar do
     number
     |> open_point()
     |> close_point()
+    |> point_before_exponent()
   end
 
   defp open_point("." <> <<digit, _::binary>> = number) when digit in ?0..?9 do
@@ -685,6 +686,26 @@ defmodule Localize.Number.Grammar do
 
   defp close_point(number) do
     number
+  end
+
+  # A decimal mark with no fraction before an exponent, `"1.e5"`, is
+  # dropped as a final one is: `Float.parse/1` refuses it where
+  # `Decimal.parse/1` reads it, and every number type must agree.
+  defp point_before_exponent(number) do
+    point_before_exponent(number, <<>>)
+  end
+
+  defp point_before_exponent(<<digit, ?., exponent, rest::binary>>, read)
+       when digit in ?0..?9 and exponent in [?e, ?E] do
+    <<read::binary, digit, exponent, rest::binary>>
+  end
+
+  defp point_before_exponent(<<byte, rest::binary>>, read) do
+    point_before_exponent(rest, <<read::binary, byte>>)
+  end
+
+  defp point_before_exponent(<<>>, read) do
+    read
   end
 
   defp signed(number, true) do
@@ -716,9 +737,13 @@ defmodule Localize.Number.Grammar do
     end
   end
 
+  # `Decimal.parse/1` also reads "NaN", "inf" and "Infinity" in English, in
+  # any case and with a sign, which no locale writes a number as and which
+  # `Integer.parse/1` and `Float.parse/1` refuse. Only a finite decimal is
+  # a number here.
   defp parse_number(string, :decimal) do
     case Localize.Utils.Decimal.parse(string) do
-      {decimal, ""} -> {:ok, decimal}
+      {%Decimal{coef: coef} = decimal, ""} when is_integer(coef) -> {:ok, decimal}
       _other -> {:error, :not_a_number}
     end
   end

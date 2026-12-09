@@ -1,0 +1,267 @@
+defmodule Localize.Unit.Arithmetic do
+  @moduledoc false
+
+  # Arithmetic on unit values, each an integer, a float or a Decimal, that
+  # returns `{:ok, value}` or `{:error, exception}` and never raises.
+  #
+  # A float operation whose result would pass the float range raises, and
+  # so does turning an integer past that range into a float, so each float
+  # operation is checked against the range first. Where it would pass it,
+  # the operation is done exactly in Decimal and the result is a Decimal.
+  # Two integers add, subtract and multiply exactly as integers.
+  #
+  # Decimal raises where IEEE 754 gives NaN: infinity minus infinity,
+  # infinity times zero, zero over zero and infinity over infinity, and for
+  # a nonzero number over zero. Those, and division by zero for every
+  # type, are errors here. NaN passes through every operation, as Decimal
+  # passes it.
+
+  @max_float 1.797_693_134_862_315_7e308
+  @max_float_integer trunc(@max_float)
+  @max_float_decimal Decimal.from_float(@max_float)
+  @min_float_decimal Decimal.from_float(2.225_073_858_507_201_4e-308)
+
+  @type value :: integer() | float() | Decimal.t()
+
+  @spec add(value(), value()) :: {:ok, value()} | {:error, Exception.t()}
+  def add(number_1, number_2) when is_integer(number_1) and is_integer(number_2) do
+    {:ok, number_1 + number_2}
+  end
+
+  def add(number_1, number_2) do
+    if floats?(number_1, number_2) and abs(number_1) <= @max_float - abs(number_2) do
+      {:ok, number_1 + number_2}
+    else
+      decimal_add(to_decimal(number_1), to_decimal(number_2))
+    end
+  end
+
+  @spec sub(value(), value()) :: {:ok, value()} | {:error, Exception.t()}
+  def sub(number_1, number_2) when is_integer(number_1) and is_integer(number_2) do
+    {:ok, number_1 - number_2}
+  end
+
+  def sub(number_1, number_2) do
+    if floats?(number_1, number_2) and abs(number_1) <= @max_float - abs(number_2) do
+      {:ok, number_1 - number_2}
+    else
+      decimal_sub(to_decimal(number_1), to_decimal(number_2))
+    end
+  end
+
+  @spec mult(value(), value()) :: {:ok, value()} | {:error, Exception.t()}
+  def mult(number_1, number_2) when is_integer(number_1) and is_integer(number_2) do
+    {:ok, number_1 * number_2}
+  end
+
+  def mult(number_1, number_2) do
+    if floats?(number_1, number_2) and
+         (abs(number_2) <= 1.0 or abs(number_1) <= @max_float / abs(number_2)) do
+      {:ok, number_1 * number_2}
+    else
+      decimal_mult(to_decimal(number_1), to_decimal(number_2))
+    end
+  end
+
+  @spec divide(value(), value()) :: {:ok, value()} | {:error, Exception.t()}
+  def divide(_number_1, number_2) when is_number(number_2) and number_2 == 0 do
+    {:error, division_by_zero(number_2)}
+  end
+
+  def divide(_number_1, %Decimal{coef: 0} = number_2) do
+    {:error, division_by_zero(number_2)}
+  end
+
+  def divide(number_1, number_2) do
+    if floats?(number_1, number_2) and
+         (abs(number_2) >= 1.0 or abs(number_1) <= @max_float * abs(number_2)) do
+      {:ok, number_1 / number_2}
+    else
+      decimal_divide(to_decimal(number_1), to_decimal(number_2))
+    end
+  end
+
+  @spec invert(value()) :: {:ok, value()} | {:error, Exception.t()}
+  def invert(number) do
+    divide(1, number)
+  end
+
+  # The root of NaN is NaN and of infinity is infinity; an odd root keeps
+  # the sign, and an even root of a negative number has no value. A number
+  # a float holds takes its root as a float. One past the float range, or
+  # too small for a normal float, takes it from its digits and exponent,
+  # and the root is a float where it fits and a Decimal otherwise.
+  @spec root(value(), pos_integer()) :: {:ok, value()} | {:error, Exception.t()}
+  def root(%Decimal{coef: :NaN} = nan, _degree) do
+    {:ok, nan}
+  end
+
+  def root(%Decimal{coef: :inf, sign: 1} = infinity, _degree) do
+    {:ok, infinity}
+  end
+
+  def root(%Decimal{coef: :inf} = infinity, degree) when rem(degree, 2) == 1 do
+    {:ok, infinity}
+  end
+
+  def root(number, degree) do
+    if rem(degree, 2) == 0 and negative?(number) do
+      {:error, Localize.Utils.Helpers.invalid_value(number, "a number that is not negative")}
+    else
+      {:ok, signed_root(number, degree)}
+    end
+  end
+
+  defp negative?(%Decimal{sign: sign, coef: coef}) do
+    sign == -1 and coef != 0
+  end
+
+  defp negative?(number) do
+    number < 0
+  end
+
+  defp signed_root(number, degree) do
+    magnitude = magnitude_root(number, degree)
+
+    if negative?(number) do
+      negate(magnitude)
+    else
+      magnitude
+    end
+  end
+
+  defp magnitude_root(number, degree) do
+    if float_root?(number) do
+      :math.pow(abs(to_float(number)), 1.0 / degree)
+    else
+      decimal_root(Decimal.abs(to_decimal(number)), degree)
+    end
+  end
+
+  defp float_root?(%Decimal{coef: 0}) do
+    true
+  end
+
+  defp float_root?(%Decimal{} = decimal) do
+    magnitude = Decimal.abs(decimal)
+
+    Decimal.compare(magnitude, @max_float_decimal) != :gt and
+      Decimal.compare(magnitude, @min_float_decimal) != :lt
+  end
+
+  defp float_root?(number) do
+    float_range?(number)
+  end
+
+  # `decimal` is m × 10^(k × degree) with 1 ≤ m < 10^degree, so its root is
+  # the float root of m times 10^k.
+  defp decimal_root(%Decimal{coef: coef, exp: exp}, degree) do
+    leading_exponent = exp + length(Integer.digits(coef)) - 1
+    k = Integer.floor_div(leading_exponent, degree)
+    mantissa = Decimal.to_float(Decimal.new(1, coef, exp - k * degree))
+
+    root =
+      Decimal.mult(Decimal.from_float(:math.pow(mantissa, 1.0 / degree)), Decimal.new(1, 1, k))
+
+    if float_root?(root) do
+      Decimal.to_float(root)
+    else
+      root
+    end
+  end
+
+  defp negate(%Decimal{} = decimal) do
+    Decimal.negate(decimal)
+  end
+
+  defp negate(number) do
+    -number
+  end
+
+  defp to_float(%Decimal{} = decimal) do
+    Decimal.to_float(decimal)
+  end
+
+  defp to_float(number) do
+    number / 1
+  end
+
+  defp floats?(number_1, number_2) do
+    float_range?(number_1) and float_range?(number_2)
+  end
+
+  defp float_range?(number) when is_float(number) do
+    true
+  end
+
+  defp float_range?(number) when is_integer(number) do
+    abs(number) <= @max_float_integer
+  end
+
+  defp float_range?(%Decimal{}) do
+    false
+  end
+
+  defp decimal_add(
+         %Decimal{coef: :inf, sign: sign_1},
+         %Decimal{coef: :inf, sign: sign_2} = infinity
+       )
+       when sign_1 != sign_2 do
+    {:error, undefined(infinity, "sum", "infinity")}
+  end
+
+  defp decimal_add(decimal_1, decimal_2) do
+    {:ok, Decimal.add(decimal_1, decimal_2)}
+  end
+
+  defp decimal_sub(%Decimal{coef: :inf, sign: sign}, %Decimal{coef: :inf, sign: sign} = infinity) do
+    {:error, undefined(infinity, "difference", "infinity")}
+  end
+
+  defp decimal_sub(decimal_1, decimal_2) do
+    {:ok, Decimal.sub(decimal_1, decimal_2)}
+  end
+
+  defp decimal_mult(%Decimal{coef: :inf}, %Decimal{coef: 0} = zero) do
+    {:error, undefined(zero, "product", "infinity")}
+  end
+
+  defp decimal_mult(%Decimal{coef: 0}, %Decimal{coef: :inf} = infinity) do
+    {:error, undefined(infinity, "product", "zero")}
+  end
+
+  defp decimal_mult(decimal_1, decimal_2) do
+    {:ok, Decimal.mult(decimal_1, decimal_2)}
+  end
+
+  defp decimal_divide(%Decimal{coef: :inf}, %Decimal{coef: :inf} = infinity) do
+    {:error, undefined(infinity, "quotient", "infinity")}
+  end
+
+  defp decimal_divide(decimal_1, decimal_2) do
+    {:ok, Decimal.div(decimal_1, decimal_2)}
+  end
+
+  defp to_decimal(%Decimal{} = decimal) do
+    decimal
+  end
+
+  defp to_decimal(number) when is_integer(number) do
+    Decimal.new(number)
+  end
+
+  defp to_decimal(number) when is_float(number) do
+    Decimal.from_float(number)
+  end
+
+  defp division_by_zero(divisor) do
+    Localize.Utils.Helpers.invalid_value(divisor, "a divisor that is not zero")
+  end
+
+  defp undefined(operand, operation, other) do
+    Localize.Utils.Helpers.invalid_value(
+      operand,
+      "an operand whose #{operation} with #{other} is defined"
+    )
+  end
+end

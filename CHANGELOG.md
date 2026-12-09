@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.1] — December 9th, 2026
+
+### Fixed
+
+* `Localize.Number.Parser.parse/2` with `number: :decimal` refuses `"NaN"`, `"inf"` and `"Infinity"` in any locale, as the integer and float readings already did; they reached `Decimal.parse/1` and returned NaN or infinity.
+
+* `Localize.Number.Parser.parse/2` reads a decimal mark before an exponent, `"1.e5"`, for every number type, as it reads `"1."`; only `number: :decimal` accepted it.
+
+* `Localize.Number.Parser.resolve_per/2`, `resolve_currency/2` and `find_and_replace/3` return an error for blank text, as for any text without a match; they returned the text, which their specs do not allow.
+
+* `Localize.Unit.Math` and `Localize.Unit.Conversion.convert/3` never raise: a result past the float range is the exact `Decimal`, and division by zero, ∞ − ∞, ∞ × 0, ∞ ÷ ∞ and an even root of a negative number are errors. A cube root keeps a negative sign.
+
+* `Localize.Number.to_ratio_string/2` formats an integer of any size, a `Decimal` NaN or infinity, and any number from 2^53 up as `to_string/2` does; it raised past the float range and gave the largest float for infinity.
+
 ## [1.13.0] — December 9th, 2026
 
 ### Added

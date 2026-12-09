@@ -181,4 +181,26 @@ defmodule Localize.Unit.ConversionTest do
         0.5
     end
   end
+
+  describe "convert/3 past the float range" do
+    test "a linear conversion whose float result would overflow is the exact Decimal" do
+      expected = Decimal.div(Decimal.from_float(1.0e308), Decimal.from_float(0.3048))
+      assert {:ok, %Decimal{} = feet} = Conversion.convert(1.0e308, "meter", "foot")
+      assert Decimal.equal?(feet, expected)
+
+      assert {:ok, %Decimal{}} = Conversion.convert(Integer.pow(10, 400), "meter", "foot")
+      assert {:ok, %Decimal{}} = Conversion.convert(1.0e308, "celsius", "fahrenheit")
+      assert {:ok, %Decimal{}} = Conversion.convert(-1.0e308, "kelvin", "fahrenheit")
+    end
+
+    test "a conversion within the float range is a float, as before" do
+      assert {:ok, feet} = Conversion.convert(1.5, "meter", "foot")
+      assert_in_delta feet, 4.921259842519685, 1.0e-12
+      assert {:ok, 700.0} = Conversion.convert(7, "meter", "centimeter")
+    end
+
+    test "a special conversion clamps a base past the float range" do
+      assert {:ok, 17.0} = Conversion.convert(1.0e308, "kilometer-per-hour", "beaufort")
+    end
+  end
 end

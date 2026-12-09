@@ -644,6 +644,94 @@ defmodule Localize.Number.ParserTest do
   # after the digits (en), after a no-break space (de, ckb), before them
   # (tr), before them and a no-break space (eu), between left-to-right
   # marks (ar), and as the Arabic percent with its letter mark (ar-EG).
+  describe "parse/2 refuses NaN and infinity" do
+    test "in Decimal's English words, for every number type" do
+      for text <- ["NaN", "nan", "-NaN", "inf", "-inf", "INF", "Infinity", "-Infinity"],
+          number <- [nil, :integer, :float, :decimal],
+          locale <- [:en, :de, :fa] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Parser.parse(text, locale: locale, number: number)
+
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Parser.parse(text, locale: locale, number: number, format: :percent)
+      end
+    end
+
+    test "every number type reads the same text, or none does" do
+      pieces =
+        ["1", "12", "1.5", "1,5", ".", ",", "e", "E", "e5", "e-5", "e+5", "x", "_"] ++
+          ["+", "-", " ", "NaN", "nan", "inf", "Infinity", "sNaN", "∞", "%", "0x"]
+
+      strings =
+        for first <- pieces,
+            second <- pieces,
+            last <- ["", "1", "e5", "."],
+            do: first <> second <> last
+
+      for locale <- [:en, :de], format <- [nil, :percent], string <- Enum.uniq(strings) do
+        values =
+          for number <- [nil, :float, :decimal] do
+            case Parser.parse(string, locale: locale, number: number, format: format) do
+              {:ok, %Decimal{} = value} -> Decimal.to_float(value)
+              {:ok, value} -> value * 1.0
+              {:error, _exception} -> :error
+            end
+          end
+
+        assert match?([_], Enum.uniq(values)),
+               "#{inspect(string)} in #{locale}, format #{inspect(format)}: #{inspect(values)}"
+      end
+    end
+
+    test "no parse function raises or returns NaN or infinity, whatever the input" do
+      inputs =
+        [nil, "", :"", :x, 1, 1.5, Decimal.new("NaN"), %{}, [], {1}, "\xFF", "1\xFF", <<0>>] ++
+          ["1e400", "1e-400", "-1e309", "NaN", "sNaN", "Infinity", "∞", "-∞", "1.e5", "e5", "."] ++
+          [String.duplicate("9", 10_000), "1" <> String.duplicate("0", 400) <> "e5"]
+
+      locales = [:en, :de, :"ar-EG", :fa, "xx", nil, 12, "\xFF"]
+
+      calls = [
+        &Parser.parse(&1, locale: &2, number: &3),
+        &Parser.parse(&1, locale: &2, number: &3, format: :percent),
+        &Parser.parse(&1, locale: &2, number: &3, format: :permille),
+        &Localize.Number.parse(&1, locale: &2, number: &3),
+        &Parser.scan(&1, locale: &2, number: &3),
+        &Parser.parse_currency_amount(&1, locale: &2, number: &3),
+        fn input, locale, _number -> Parser.resolve_per(input, locale: locale) end
+      ]
+
+      for call <- calls,
+          input <- inputs,
+          locale <- locales,
+          number <- [nil, :integer, :float, :decimal] do
+        values =
+          case call.(input, locale, number) do
+            {:ok, value} -> [value]
+            {:error, _exception} -> []
+            list when is_list(list) -> list
+          end
+
+        refute Enum.any?(values, &match?(%Decimal{coef: coef} when not is_integer(coef), &1)),
+               "#{inspect(input)} in #{inspect(locale)} as #{inspect(number)} gave #{inspect(values)}"
+      end
+    end
+
+    test "blank text is a miss for the single-string resolvers, and stays text in a list" do
+      for text <- ["", "  "] do
+        assert {:error, _exception} = Parser.resolve_per(text, locale: :en)
+        assert {:error, _exception} = Parser.resolve_currency(text, locale: :en)
+        assert {:error, _exception} = Parser.find_and_replace(%{"%" => :percent}, text)
+        assert [^text, 5] = Parser.resolve_pers([text, 5], locale: :en)
+      end
+    end
+
+    test "leaves the words as text when scanning for decimals" do
+      assert ["x NaN ", Decimal.new("5"), " y"] ==
+               Parser.scan("x NaN 5 y", locale: :en, number: :decimal)
+    end
+  end
+
   describe "parse/2 with format: :percent" do
     test "reads back what to_string/2 formats as a percent" do
       for locale <- @percent_locales, value <- @percent_values do

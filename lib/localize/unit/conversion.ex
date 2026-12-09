@@ -17,6 +17,12 @@ defmodule Localize.Unit.Conversion do
 
   # Built-in special conversions compiled from CLDR data. These are
   # always available without requiring CustomRegistry registration.
+  # The largest float, and the largest integer a float can hold. A float
+  # operation whose result would pass it raises, so each float step of a
+  # conversion is checked against it first.
+  @max_float 1.797_693_134_862_315_7e308
+  @max_float_integer trunc(@max_float)
+
   @built_in_special %{
     "beaufort" => {
       {Localize.Unit.Conversion.Beaufort, :forward},
@@ -71,7 +77,9 @@ defmodule Localize.Unit.Conversion do
 
   ### Returns
 
-  * `{:ok, converted_value}` where the result is a float, or
+  * `{:ok, converted_value}` where the result is a float, or a
+    `Decimal` when the value is a `Decimal` or the result lies past the
+    float range, which is then computed exactly, or
 
   * `{:error, reason}` if the units cannot be parsed or are not convertible.
 
@@ -111,6 +119,12 @@ defmodule Localize.Unit.Conversion do
 
   defp converted(value, parsed_from, parsed_to) when is_struct(value, Decimal) do
     do_convert_decimal(value, parsed_from, parsed_to)
+  end
+
+  # An integer past the float range converts exactly, in Decimal.
+  defp converted(value, parsed_from, parsed_to)
+       when is_integer(value) and abs(value) > @max_float_integer do
+    do_convert_decimal(Decimal.new(value), parsed_from, parsed_to)
   end
 
   defp converted(value, parsed_from, parsed_to) do
@@ -198,8 +212,7 @@ defmodule Localize.Unit.Conversion do
 
       {nil, {:special, _fwd, inv}} ->
         with {:ok, from_params} <- conversion_params(from_ast) do
-          base_value = value * from_params.factor + from_params.offset
-          {:ok, apply(elem(inv, 0), elem(inv, 1), [base_value])}
+          {:ok, apply(elem(inv, 0), elem(inv, 1), [clamped_base(value, from_params)])}
         end
 
       {{:special, fwd, _}, {:special, _, inv}} ->
@@ -209,18 +222,103 @@ defmodule Localize.Unit.Conversion do
       {nil, nil} ->
         with {:ok, from_params} <- conversion_params(from_ast),
              {:ok, to_params} <- conversion_params(to_ast) do
-          base_value = value * from_params.factor + from_params.offset
-          result = (base_value - to_params.offset) / to_params.factor
-          {:ok, result}
+          linear(value, from_params, to_params, from_ast, to_ast)
         end
+    end
+  end
+
+  # A result past the float range is computed in Decimal, exactly, and
+  # returned as a Decimal.
+  defp linear(value, from_params, to_params, from_ast, to_ast) do
+    case float_steps(value, from_params, to_params) do
+      {:ok, result} -> {:ok, result}
+      :overflow -> do_convert_decimal(decimal_of(value), from_ast, to_ast)
+    end
+  end
+
+  defp float_steps(value, from_params, to_params) do
+    with {:ok, base_value} <- to_base(value, from_params) do
+      from_base(base_value, to_params)
     end
   end
 
   defp convert_from_base(base_value, to_ast) do
     with {:ok, to_params} <- conversion_params(to_ast) do
-      result = (base_value - to_params.offset) / to_params.factor
-      {:ok, result}
+      case from_base(base_value, to_params) do
+        {:ok, result} -> {:ok, result}
+        :overflow -> {:ok, decimal_from_base(decimal_of(base_value), to_params)}
+      end
     end
+  end
+
+  # A special conversion takes a float, so a base past the float range
+  # reaches it as the largest float, which the conversion clamps as it
+  # clamps any value beyond its scale.
+  defp clamped_base(value, from_params) do
+    case to_base(value, from_params) do
+      {:ok, base_value} ->
+        base_value
+
+      :overflow ->
+        value
+        |> decimal_of()
+        |> Decimal.mult(Decimal.from_float(from_params.factor))
+        |> add_offset(from_params.offset)
+        |> Localize.Utils.Decimal.to_float()
+    end
+  end
+
+  defp decimal_from_base(base_value, to_params) do
+    base_value
+    |> sub_offset(to_params.offset)
+    |> Decimal.div(Decimal.from_float(to_params.factor))
+  end
+
+  defp to_base(value, %{factor: factor, offset: offset}) do
+    with {:ok, scaled} <- float_mult(value, factor) do
+      float_add(scaled, offset)
+    end
+  end
+
+  defp from_base(base_value, %{factor: factor, offset: offset}) do
+    with {:ok, shifted} <- float_add(base_value, -offset) do
+      float_div(shifted, factor)
+    end
+  end
+
+  # Factors are positive, so each test is a comparison that cannot itself
+  # overflow. `float_add/2` is cautious with opposite signs, which only
+  # sends a value near the limit to Decimal.
+  defp float_mult(value, factor) do
+    if factor > 1.0 and abs(value) > @max_float / factor do
+      :overflow
+    else
+      {:ok, value * factor}
+    end
+  end
+
+  defp float_add(value, offset) do
+    if abs(value) > @max_float - abs(offset) do
+      :overflow
+    else
+      {:ok, value + offset}
+    end
+  end
+
+  defp float_div(value, factor) do
+    if factor < 1.0 and abs(value) > @max_float * factor do
+      :overflow
+    else
+      {:ok, value / factor}
+    end
+  end
+
+  defp decimal_of(value) when is_integer(value) do
+    Decimal.new(value)
+  end
+
+  defp decimal_of(value) when is_float(value) do
+    Decimal.from_float(value)
   end
 
   # Compute the total factor and offset for a parsed unit AST.
