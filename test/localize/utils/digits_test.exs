@@ -21,8 +21,22 @@ defmodule Localize.Utils.DigitsTest do
     # 4.94065645841246544177e-324
     <<small_denorm::float>> = <<0, 0, 0, 0, 0, 0, 0, 1>>
 
-    assert {[4, 9, 4, 0, 6, 5, 6, 4, 5, 8, 4, 1, 2, 4, 6, 5, 4], -323, 1} ==
-             Digits.to_digits(small_denorm)
+    # The shortest digits that read back as it, as Erlang prints 5.0e-324.
+    assert {[5], -323, 1} == Digits.to_digits(small_denorm)
+  end
+
+  test "to_digits/1 gives the shortest digits, the even ones on a tie" do
+    # 1000000000000000.2 is ...0.25 exactly, a tie between .2 and .3.
+    assert {[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2], 16, 1} ==
+             Digits.to_digits(1_000_000_000_000_000.2)
+
+    assert {[1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7, 9], 9, 1} ==
+             Digits.to_digits(123_456_789.123_456_79)
+  end
+
+  test "to_float/1 reads every digit of a value past 2^53" do
+    assert 123_456_789.123_456_79 ==
+             Digits.to_float({[1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7, 9], 9, 1})
   end
 
   test "test to_digits(large denormalized number)" do

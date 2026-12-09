@@ -18,7 +18,7 @@ defmodule Localize.Number.Scanner do
   number    = bidi, [ sign, bidi ], integer, [ fraction ], [ exponent ] ;
   bidi      = { bidi-control } ;
   integer   = digits, { digits | "_" | group, digits } ;
-  fraction  = decimal, zero-dash | decimal, { digits | "_" }- ;
+  fraction  = decimal, zero-dash | decimal, { digits | "_" }- | decimal ;
   zero-dash = dash, [ dash ] ;
   exponent  = ( "e" | "E" ), [ sign ], digits ;
   ```
@@ -44,7 +44,10 @@ defmodule Localize.Number.Scanner do
     ends the number (`zero_dash/2`);
 
   * an exponent is an ASCII `e` or `E`, a sign and digits, after the
-    integer or after a fraction written with digits (`exponent/1`);
+    integer or after a fraction written with digits (`exponent/1`); a
+    decimal mark with no digits is part of the number only before an
+    exponent, so "1.e5" reads as "1e5", as `Localize.Number.Parser.parse/2`
+    reads it;
 
   * a bidi control before the digits, or between the sign and the
     digits, is part of the number; one after the digits is text
@@ -287,10 +290,19 @@ defmodule Localize.Number.Scanner do
     end
   end
 
+  # A mark with no digits after it is part of the number only before an
+  # exponent, "1.e5", which the parser reads as it reads "1e5".
   defp digit_fraction(mark, rest, tokens) do
     case Enum.split_while(rest, &digit_or_underscore?/1) do
-      {[], _rest} -> {[], tokens, true}
+      {[], _rest} -> mark_before_exponent(mark, rest, tokens)
       {digits, after_digits} -> {[mark | digits], after_digits, true}
+    end
+  end
+
+  defp mark_before_exponent(mark, rest, tokens) do
+    case exponent(rest, true) do
+      {[], _rest} -> {[], tokens, true}
+      {_exponent, _after} -> {[mark], rest, true}
     end
   end
 

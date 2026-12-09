@@ -57,14 +57,16 @@ defmodule Localize.Number.ScannerTest do
       assert [5, "-"] = scan("5.---", :en)
     end
 
-    test "an exponent follows the integer or a fraction written with digits" do
+    test "an exponent follows the integer, a fraction written with digits, or a bare decimal mark" do
       assert [1.0e5] = scan("1e5", :en)
       assert [1.2e6] = scan("12e5", :en)
       assert [0.0015] = scan("1.5e-3", :en)
       assert [1500.0] = scan("1.5e3", :en)
       assert [1, "e"] = scan("1e", :en)
       assert [1, "ex"] = scan("1ex", :en)
-      assert [1, ".e", 5] = scan("1.e5", :en)
+      assert [100_000.0] = scan("1.e5", :en)
+      assert [1, ".e"] = scan("1.e", :en)
+      assert [1, ".end"] = scan("1.end", :en)
     end
 
     test "an underscore is read only between two digits" do

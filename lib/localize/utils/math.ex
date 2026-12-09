@@ -698,9 +698,11 @@ defmodule Localize.Utils.Math do
     end
   end
 
+  # The sign is set on the struct: `Decimal.abs/1` and `Decimal.negate/1`
+  # round to the context's 34 digits.
   def round_significant(%Decimal{sign: sign} = number, n) when sign < 0 and n > 0 do
-    round_significant(Decimal.abs(number), n)
-    |> Decimal.negate()
+    rounded = round_significant(%{number | sign: 1}, n)
+    %{rounded | sign: -1}
   end
 
   def round_significant(%Decimal{sign: sign} = number, n) when sign > 0 and n > 0 do
@@ -781,12 +783,12 @@ defmodule Localize.Utils.Math do
     # right of the coefficient keeps `n` significant digits exactly. Rounding
     # pads the coefficient to those places, so the trailing zeros it adds are
     # dropped again: 1.2345 to seven digits is 1.2345, not 1.234500.
-    digits = number.coef |> Integer.digits() |> length()
+    digits = Localize.Utils.Digits.number_of_digits(number.coef)
     places = -(number.exp + digits - n)
 
     number
     |> Localize.Utils.Decimal.round(places, rounding_mode)
-    |> Decimal.normalize()
+    |> Localize.Utils.Decimal.reduce()
   end
 
   def round_significant(number, _n, _rounding_mode) when is_number(number) and number == 0,

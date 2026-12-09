@@ -288,17 +288,6 @@ defmodule Localize.Number.Format.Options do
 
   # ── Number system resolution ────────────────────────────────
 
-  # Fast path: read directly from the LanguageTag U extension struct
-  defp resolve_number_system(%Localize.LanguageTag{locale: %{nu: ns}}, :default)
-       when not is_nil(ns) do
-    {:ok, ns}
-  end
-
-  defp resolve_number_system(%Localize.LanguageTag{locale: %{nu: ns}}, nil)
-       when not is_nil(ns) do
-    {:ok, ns}
-  end
-
   defp resolve_number_system(language_tag, :default) do
     System.number_system_from_locale(language_tag)
   end

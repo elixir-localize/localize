@@ -349,9 +349,11 @@ defmodule Localize.Number.System do
   @doc """
   Returns the default number system from a language tag or locale.
 
-  If the language tag has a `-u-nu-` extension, that number system
-  is returned. Otherwise, the default number system for the locale
-  is returned.
+  If the language tag has a `-u-nu-` extension naming a number system,
+  that number system is returned. The keywords `native`, `traditio` and
+  `finance` name the locale's number system of that type, or its default
+  number system where it has none, as UTS #35 specifies. Otherwise, the
+  default number system for the locale is returned.
 
   ### Arguments
 
@@ -360,7 +362,8 @@ defmodule Localize.Number.System do
 
   ### Returns
 
-  * A number system name atom.
+  * `{:ok, number_system}` where `number_system` is a number system
+    name atom, or
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
@@ -369,9 +372,29 @@ defmodule Localize.Number.System do
       iex> Localize.Number.System.number_system_from_locale("en-US")
       {:ok, :latn}
 
+      iex> Localize.Number.System.number_system_from_locale("hi-u-nu-native")
+      {:ok, :deva}
+
+      iex> Localize.Number.System.number_system_from_locale("en-u-nu-finance")
+      {:ok, :latn}
+
   """
   @spec number_system_from_locale(Localize.LanguageTag.t() | atom() | String.t()) ::
           {:ok, system_name()} | {:error, Exception.t()}
+  # `native`, `traditio` and `finance` are keywords for the locale's system
+  # of that type, not system names; the tag stores `traditio` as
+  # `:traditional`. A locale without the type has its default system.
+  def number_system_from_locale(%Localize.LanguageTag{locale: %{nu: system_type}} = locale)
+      when system_type in [:native, :traditional, :finance] do
+    with {:ok, validated} <- Localize.validate_locale(locale),
+         {:ok, systems} <- number_systems_for(validated) do
+      {:ok,
+       Map.get_lazy(systems, system_type, fn ->
+         Map.fetch!(systems, @default_number_system_type)
+       end)}
+    end
+  end
+
   def number_system_from_locale(%Localize.LanguageTag{locale: %{nu: number_system}})
       when not is_nil(number_system) do
     {:ok, number_system}

@@ -313,7 +313,7 @@ defmodule Localize.Number.Formatter.Short do
   # The exponent of the leading digit, which is floor(log10(value)) exactly,
   # with no float conversion to overflow or underflow.
   defp decimal_magnitude(%Decimal{coef: coef, exp: exp}) do
-    length(Integer.digits(coef)) + exp - 1
+    Localize.Utils.Digits.number_of_digits(coef) + exp - 1
   end
 
   # ── Format selection ────────────────────────────────────────
@@ -476,7 +476,7 @@ defmodule Localize.Number.Formatter.Short do
   defp round_to_display(%Decimal{} = number, max_fraction) do
     number
     |> Localize.Utils.Decimal.round(max_fraction, :half_even)
-    |> Decimal.normalize()
+    |> Localize.Utils.Decimal.reduce()
   end
 
   defp round_to_display(number, max_fraction) when is_float(number) do

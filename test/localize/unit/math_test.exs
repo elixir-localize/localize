@@ -562,4 +562,13 @@ defmodule Localize.Unit.MathTest do
       assert is_float(value)
     end
   end
+
+  describe "arithmetic on units whose factor is outside the float range" do
+    test "adding and multiplying such units does not raise" do
+      {:ok, volume} = Unit.new(1, "pow11-quettameter")
+      assert {:ok, %Unit{value: value}} = Math.add(volume, volume)
+      assert value == 2 or value == 2.0
+      assert {:ok, %Unit{}} = Math.mult(volume, 3)
+    end
+  end
 end

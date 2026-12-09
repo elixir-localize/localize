@@ -21,6 +21,9 @@ defmodule Localize.Utils.Decimal do
   @doc """
   Normalizes a `Decimal` value by removing trailing zeros from the coefficient.
 
+  Unlike `Decimal.normalize/1`, which rounds to the context's precision of
+  34 digits, this keeps every significant digit.
+
   ### Arguments
 
   * `decimal` — a `Decimal.t()` value to normalize.
@@ -36,8 +39,17 @@ defmodule Localize.Utils.Decimal do
 
   """
   @spec reduce(Decimal.t()) :: Decimal.t()
-  def reduce(decimal) do
-    Decimal.normalize(decimal)
+  def reduce(%Decimal{coef: coef} = decimal) when coef in [:NaN, :inf] do
+    decimal
+  end
+
+  def reduce(%Decimal{coef: 0} = decimal) do
+    %{decimal | exp: 0}
+  end
+
+  def reduce(%Decimal{coef: coef, exp: exp} = decimal) do
+    zeros = Localize.Utils.Digits.number_of_trailing_zeros(coef)
+    %{decimal | coef: div(coef, Integer.pow(10, zeros)), exp: exp + zeros}
   end
 
   @doc """
@@ -98,7 +110,7 @@ defmodule Localize.Utils.Decimal do
   def round(%Decimal{sign: sign, coef: coef, exp: exp}, places, mode) do
     shift = -places - exp
 
-    if shift > length(Integer.digits(coef)) do
+    if shift > Localize.Utils.Digits.number_of_digits(coef) do
       # Every digit is discarded: the quotient is zero, the remainder is the
       # whole coefficient and it is below half the divisor, so only the
       # direction of the mode decides, and no power of ten is built.

@@ -167,7 +167,7 @@ defmodule Localize.Unit.Arithmetic do
   # `decimal` is m × 10^(k × degree) with 1 ≤ m < 10^degree, so its root is
   # the float root of m times 10^k.
   defp decimal_root(%Decimal{coef: coef, exp: exp}, degree) do
-    leading_exponent = exp + length(Integer.digits(coef)) - 1
+    leading_exponent = exp + Localize.Utils.Digits.number_of_digits(coef) - 1
     k = Integer.floor_div(leading_exponent, degree)
     mantissa = Decimal.to_float(Decimal.new(1, coef, exp - k * degree))
 

@@ -268,7 +268,7 @@ defmodule Localize.Number.Formatter.Decimal do
   defp magnitude(%Decimal{coef: 0}), do: 0
 
   defp magnitude(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
-    Integer.digits(coef) |> length() |> Kernel.+(exp - 1)
+    Localize.Utils.Digits.number_of_digits(coef) + exp - 1
   end
 
   defp magnitude(number) when is_number(number) do
@@ -291,7 +291,7 @@ defmodule Localize.Number.Formatter.Decimal do
   # applies, so it is formatted as the infinity it becomes.
   defp within_decimal_range(%Decimal{sign: sign, coef: coef, exp: exp} = number)
        when is_integer(coef) and coef > 0 do
-    if length(Integer.digits(coef)) + exp - 1 > @decimal_emax do
+    if Localize.Utils.Digits.number_of_digits(coef) + exp - 1 > @decimal_emax do
       Decimal.new(sign, :inf, 0)
     else
       number
@@ -733,10 +733,18 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Pipeline stages ─────────────────────────────────────────
 
-  defp absolute_value(%Decimal{} = number), do: Decimal.abs(number)
+  # `Decimal.abs/1`, `Decimal.mult/2` and `Decimal.div/2` round to the
+  # context's 34 digits, so a Decimal with more is changed on the struct,
+  # exactly, where the operation is a sign, a coefficient or an exponent.
+  defp absolute_value(%Decimal{} = number), do: %{number | sign: 1}
   defp absolute_value(number), do: abs(number)
 
   defp multiply_by_factor(number, %{multiplier: 1}), do: number
+
+  defp multiply_by_factor(%Decimal{coef: coef} = number, %{multiplier: factor})
+       when is_integer(coef) and is_integer(factor) and factor > 0 do
+    %{number | coef: coef * factor}
+  end
 
   defp multiply_by_factor(%Decimal{} = number, %{multiplier: factor}) do
     Decimal.mult(number, Decimal.new(factor))
@@ -845,10 +853,10 @@ defmodule Localize.Number.Formatter.Decimal do
   defp round_mantissa({coef, exponent}, digits, rounding_mode) do
     rounded = Math.round_significant(coef, digits, rounding_mode)
 
-    if Decimal.compare(Decimal.abs(rounded), 10) == :lt do
+    if Decimal.compare(%{rounded | sign: 1}, 10) == :lt do
       {rounded, exponent}
     else
-      {Decimal.div(rounded, 10), exponent + 1}
+      {%{rounded | exp: rounded.exp - 1}, exponent + 1}
     end
   end
 
@@ -928,7 +936,7 @@ defmodule Localize.Number.Formatter.Decimal do
   # drops the synthetic trailing zeros; `adjust_trailing_zeros/2` still
   # pads back up to `fractional_digits[:min]` for formats (like
   # currency) that mandate a minimum scale.
-  defp strip_trailing_zeros(%Decimal{} = number), do: Decimal.normalize(number)
+  defp strip_trailing_zeros(%Decimal{} = number), do: Localize.Utils.Decimal.reduce(number)
   defp strip_trailing_zeros(number), do: number
 
   defp output_to_tuple({coef, exponent}) do
@@ -1083,8 +1091,10 @@ defmodule Localize.Number.Formatter.Decimal do
     |> Enum.reverse()
   end
 
-  defp do_grouping([a, b, c | rest], %{first: 3, rest: 3} = grouping, _length, min, :forward) do
-    [a, b, c, @group_separator | do_grouping(rest, grouping, length(rest), min, :forward)]
+  # The length is carried down rather than measured again for each group,
+  # which made grouping quadratic in the number of digits.
+  defp do_grouping([a, b, c | rest], %{first: 3, rest: 3} = grouping, length, min, :forward) do
+    [a, b, c, @group_separator | do_grouping(rest, grouping, length - 3, min, :forward)]
   end
 
   defp do_grouping(number, %{first: first, rest: first}, length, _, :forward) do

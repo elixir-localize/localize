@@ -218,4 +218,40 @@ defmodule Localize.Unit.ConversionTest do
                Conversion.convert(Decimal.new("NaN"), "kilometer-per-hour", "beaufort")
     end
   end
+
+  describe "convert/3 with unit factors outside the float range" do
+    test "a factor past the float range converts in Decimal" do
+      assert {:ok, %Decimal{} = result} =
+               Conversion.convert(1, "pow11-quettameter", "pow11-meter")
+
+      assert Decimal.compare(result, Decimal.new("9.9E+329")) == :gt
+      assert Decimal.compare(result, Decimal.new("1.1E+330")) == :lt
+    end
+
+    test "a factor below the float range is not read as zero" do
+      assert {:ok, %Decimal{} = result} =
+               Conversion.convert(1, "pow15-meter", "pow15-quectometer")
+
+      assert Decimal.compare(result, Decimal.new("9.9E+449")) == :gt
+
+      assert {:ok, %Decimal{coef: :inf}} =
+               Conversion.convert(Decimal.new("Infinity"), "pow15-quectometer", "pow15-meter")
+    end
+
+    test "a constant past the float range is a factor, not a raise" do
+      assert {:ok, %Decimal{} = result} = Conversion.convert(1, "meter-per-1e400", "meter")
+      assert Decimal.equal?(result, Decimal.new("1E-400"))
+    end
+
+    test "a float result inside the float range stays a float" do
+      assert {:ok, 2.5} = Conversion.convert(2.5, "pow11-quettameter", "pow11-quettameter")
+      assert {:ok, 1.0} = Conversion.convert(1000, "meter", "kilometer")
+    end
+
+    test "Beaufort has nothing below force 0" do
+      for speed <- [0, -0.0, 0.1, 0.15] do
+        assert {:ok, +0.0} = Conversion.convert(speed, "meter-per-second", "beaufort")
+      end
+    end
+  end
 end

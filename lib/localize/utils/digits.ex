@@ -17,11 +17,9 @@ defmodule Localize.Utils.Digits do
   @moduledoc false
 
   import Bitwise
-  import Localize.Utils.Math, only: [power_of_10: 1]
 
-  # The largest n for which 10^n is a finite double.
-  @max_float_exponent 308
-  require Integer
+  # The largest float.
+  @max_float 1.797_693_134_862_315_7e308
 
   @typedoc """
   Defines a number in a tuple form of three parts:
@@ -36,12 +34,7 @@ defmodule Localize.Utils.Digits do
   """
   @type t :: {[0..9, ...], non_neg_integer, 1 | -1}
 
-  @two52 bsl(1, 52)
-  @two53 bsl(1, 53)
   @float_bias 1022
-  @min_e -1074
-
-  @log_0_approx -60
 
   @doc """
   Returns the fractional part of an integer, float or Decimal as an integer.
@@ -362,9 +355,9 @@ defmodule Localize.Utils.Digits do
 
   Given an IEEE 754 float, computes the shortest, correctly rounded list of
   digits that converts back to the same Double value when read back with
-  `String.to_float/1`.  Implements the algorithm from "Printing Floating-Point
-  Numbers Quickly and Accurately" in Proceedings of the SIGPLAN '96 Conference
-  on Programming Language Design and Implementation.
+  `String.to_float/1`, the nearer of two such lists to the float's value
+  and the even one on a tie, as OTP's `:erlang.float_to_binary/2` with
+  `:short` gives them.
 
   A "compact" representation is returned, so there may be fewer digits returned
   than the decimal point location.
@@ -388,39 +381,49 @@ defmodule Localize.Utils.Digits do
 
   """
 
-  # Code extracted from:
-  # https://github.com/ewildgoose/elixir-float_pp/blob/master/lib/float_pp/digits.ex,
-  # which is licensed under http://www.apache.org/licenses/LICENSE-2.0
-
   def to_digits(float_0) when float_0 == 0.0, do: {[0], 1, 1}
   def to_digits(0), do: {[0], 1, 1}
 
+  # OTP's shortest representation is the fewest digits that read back as
+  # the float, and of two such the one nearer its value, the even one on a
+  # tie: 1000000000000000.2, whose value is ...0.25, is ".2" as ICU and
+  # ECMA-402 have it.
   def to_digits(float) when is_float(float) do
-    # Find mantissa and exponent from IEEE-754 packed notation
-    {frac, exp} = frexp(float)
+    sign = if float < 0, do: -1, else: 1
+    string = :erlang.float_to_binary(abs(float), [:short])
 
-    # Scale fraction to integer (and adjust mantissa to compensate)
-    frac = trunc(abs(frac) * @two53)
-    exp = exp - 53
+    {mantissa, exponent} =
+      case String.split(string, "e") do
+        [mantissa, exponent] -> {mantissa, String.to_integer(exponent)}
+        [mantissa] -> {mantissa, 0}
+      end
 
-    # Compute digits
-    flonum(float, frac, exp)
+    [integer, fraction] = String.split(mantissa, ".")
+    digits = for <<character <- integer <> fraction>>, do: character - ?0
+    {digits, place} = drop_leading_zeros(digits, byte_size(integer) + exponent)
+    {drop_trailing_zeros(digits), place, sign}
   end
 
   def to_digits(%Decimal{} = number) do
-    %Decimal{coef: coef, exp: exp, sign: sign} = Decimal.normalize(number)
+    %Decimal{coef: coef, exp: exp, sign: sign} = Localize.Utils.Decimal.reduce(number)
     {digits, _place, _sign} = to_digits(coef)
     {digits, length(digits) + exp, sign}
   end
 
   def to_digits(integer) when is_integer(integer) and integer >= 0 do
-    digits = Integer.digits(integer)
+    digits = integer_digits(integer)
     {digits, length(digits), 1}
   end
 
   def to_digits(integer) when is_integer(integer) do
-    digits = Integer.digits(abs(integer))
+    digits = integer_digits(abs(integer))
     {digits, length(digits), -1}
+  end
+
+  # `Integer.digits/1` divides by ten once per digit, which is quadratic in
+  # the length of a big integer; its decimal string is not.
+  defp integer_digits(integer) do
+    for <<character <- Integer.to_string(integer)>>, do: character - ?0
   end
 
   @doc """
@@ -428,9 +431,9 @@ defmodule Localize.Utils.Digits do
 
   Given an IEEE 754 float, computes the shortest, correctly rounded list of
   digits that converts back to the same Double value when read back with
-  `String.to_float/1`.  Implements the algorithm from "Printing Floating-Point
-  Numbers Quickly and Accurately" in Proceedings of the SIGPLAN '96 Conference
-  on Programming Language Design and Implementation.
+  `String.to_float/1`, the nearer of two such lists to the float's value
+  and the even one on a tie, as OTP's `:erlang.float_to_binary/2` with
+  `:short` gives them.
 
   Returns a tuple comprising a list for the integer part,
   a list for the fractional part, and an integer for the sign.
@@ -453,7 +456,7 @@ defmodule Localize.Utils.Digits do
   @spec to_tuple(Decimal.t() | number) :: {list(), list(), integer}
   def to_tuple(%Decimal{sign: sign, coef: coef, exp: exp}) do
     sign_val = if sign == 1, do: 1, else: -1
-    all_digits = Integer.digits(coef)
+    all_digits = integer_digits(coef)
 
     cond do
       exp == 0 ->
@@ -586,35 +589,19 @@ defmodule Localize.Utils.Digits do
     0.0
   end
 
-  def to_float({digits, place, sign}) when length(digits) >= place do
-    scale = length(digits) - place
-
-    scaled_float(Integer.undigits(digits), scale) * sign
-  end
-
+  # Erlang reads a decimal string to the nearest float. An integer divided by
+  # a power of ten is not that once the integer passes 2^53: it is rounded
+  # to a float before the division, so 123456789.12345679 came back as
+  # 123456789.1234568. A string past the float range is the largest float,
+  # as elsewhere in Localize, and one below it underflows to zero.
   def to_float({digits, place, sign}) do
-    Integer.undigits(digits) * power_of_10(place - length(digits)) * sign * 1.0
-  end
+    digit_string = for digit <- digits, into: "", do: <<digit + ?0>>
+    exponent = Integer.to_string(place - length(digits))
 
-  # `mantissa / power_of_10(scale)` divides two integers and Erlang converts
-  # both to floats to do it. Above 10^308 the divisor is not a finite double
-  # and the conversion raises `ArithmeticError` — for a quotient that is
-  # perfectly representable, since it is the result that is tiny, not the
-  # divisor. `1.0e-308` decomposes to 16 digits at place -308, a scale of 324,
-  # which is how `Localize.Number.to_string/2` came to raise out of a non-bang
-  # function.
-  #
-  # Dividing in steps keeps every intermediate inside the double range: a
-  # value that is representable stays exact, and one that is not underflows to
-  # zero rather than raising.
-  defp scaled_float(mantissa, scale) when scale <= @max_float_exponent do
-    mantissa / power_of_10(scale)
-  end
-
-  defp scaled_float(mantissa, scale) do
-    mantissa
-    |> Kernel./(power_of_10(@max_float_exponent))
-    |> scaled_float(scale - @max_float_exponent)
+    case Float.parse(digit_string <> "e" <> exponent) do
+      {float, ""} -> float * sign
+      _out_of_range -> sign * @max_float
+    end
   end
 
   @doc """
@@ -648,90 +635,25 @@ defmodule Localize.Utils.Digits do
   # based on table 1 from FP-Printing paper
   # Assumes frac is scaled to integer (and exponent scaled appropriately)
 
-  defp flonum(float, frac, exp) do
-    round = Integer.is_even(frac)
+  defp drop_leading_zeros([0 | [_ | _] = digits], place) do
+    drop_leading_zeros(digits, place - 1)
+  end
 
-    if exp >= 0 do
-      b_exp = bsl(1, exp)
+  defp drop_leading_zeros(digits, place) do
+    {digits, place}
+  end
 
-      if frac !== @two52 do
-        scale(frac * b_exp * 2, 2, b_exp, b_exp, round, round, float)
-      else
-        scale(frac * b_exp * 4, 4, b_exp * 2, b_exp, round, round, float)
-      end
-    else
-      if exp === @min_e or frac !== @two52 do
-        scale(frac * 2, bsl(1, 1 - exp), 1, 1, round, round, float)
-      else
-        scale(frac * 4, bsl(1, 2 - exp), 2, 1, round, round, float)
-      end
+  defp drop_trailing_zeros(digits) do
+    case Enum.reverse(digits) do
+      [0 | [_ | _]] = reversed ->
+        reversed
+        |> Enum.drop_while(&(&1 == 0))
+        |> Enum.reverse()
+
+      _no_trailing_zero ->
+        digits
     end
   end
-
-  @doc false
-  def scale(r, s, m_plus, m_minus, low_ok, high_ok, float) do
-    est =
-      if float == 0 do
-        @log_0_approx
-      else
-        trunc(Float.ceil(:math.log10(abs(float)) - 1.0e-10))
-      end
-
-    if est >= 0 do
-      fixup(r, s * power_of_10(est), m_plus, m_minus, est, low_ok, high_ok, float)
-    else
-      scale = power_of_10(-est)
-      fixup(r * scale, s, m_plus * scale, m_minus * scale, est, low_ok, high_ok, float)
-    end
-  end
-
-  @doc false
-  def fixup(r, s, m_plus, m_minus, k, low_ok, high_ok, float) do
-    too_low = if high_ok, do: r + m_plus >= s, else: r + m_plus > s
-
-    if too_low do
-      {generate(r, s, m_plus, m_minus, low_ok, high_ok), k + 1, sign(float)}
-    else
-      {generate(r * 10, s, m_plus * 10, m_minus * 10, low_ok, high_ok), k, sign(float)}
-    end
-  end
-
-  defp generate(r, s, m_plus, m_minus, low_ok, high_ok) do
-    d = div(r, s)
-    r = rem(r, s)
-
-    tc1 = if low_ok, do: r <= m_minus, else: r < m_minus
-    tc2 = if high_ok, do: r + m_plus >= s, else: r + m_plus > s
-
-    generate_digits({tc1, tc2}, d, r, s, m_plus, m_minus, low_ok, high_ok)
-  end
-
-  # Emit the next digit (or terminate) based on the two boundary
-  # conditions computed in `generate/6`: `tc1` (within the low
-  # boundary) and `tc2` (within the high boundary), passed together
-  # as a `{tc1, tc2}` tuple.
-  defp generate_digits({true, true}, d, r, s, _m_plus, _m_minus, _low_ok, _high_ok) do
-    if r * 2 < s do
-      [d]
-    else
-      [d + 1]
-    end
-  end
-
-  defp generate_digits({true, false}, d, _r, _s, _m_plus, _m_minus, _low_ok, _high_ok) do
-    [d]
-  end
-
-  defp generate_digits({false, true}, d, _r, _s, _m_plus, _m_minus, _low_ok, _high_ok) do
-    [d + 1]
-  end
-
-  defp generate_digits({false, false}, d, r, s, m_plus, m_minus, low_ok, high_ok) do
-    [d | generate(r * 10, s, m_plus * 10, m_minus * 10, low_ok, high_ok)]
-  end
-
-  ############################################################################
-  # Utility functions
 
   # The frexp() function is as per the clib function with the same name. It breaks
   # the floating-point number value into a normalized fraction and an integral
@@ -773,7 +695,4 @@ defmodule Localize.Utils.Digits do
 
   defp bitwise_length(0, n), do: n
   defp bitwise_length(value, n), do: bitwise_length(bsr(value, 1), n + 1)
-
-  defp sign(float) when float < 0, do: -1
-  defp sign(_float), do: 1
 end

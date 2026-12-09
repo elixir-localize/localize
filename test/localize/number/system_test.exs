@@ -221,4 +221,19 @@ defmodule Localize.Number.SystemTest do
       assert Enum.all?(systems, fn {key, value} -> is_atom(key) and is_atom(value) end)
     end
   end
+
+  describe "number_system_from_locale/1 with a number system type keyword" do
+    test "native, traditio and finance resolve to the locale's system of that type" do
+      assert {:ok, :deva} = Localize.Number.System.number_system_from_locale("hi-u-nu-native")
+      assert {:ok, :hansfin} = Localize.Number.System.number_system_from_locale("zh-u-nu-finance")
+      assert {:ok, :taml} = Localize.Number.System.number_system_from_locale("ta-u-nu-traditio")
+    end
+
+    test "a locale without the type has its default system" do
+      for keyword <- ["native", "finance", "traditio"] do
+        assert {:ok, :latn} =
+                 Localize.Number.System.number_system_from_locale("en-u-nu-" <> keyword)
+      end
+    end
+  end
 end

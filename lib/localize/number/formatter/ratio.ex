@@ -226,25 +226,47 @@ defmodule Localize.Number.Formatter.Ratio do
       {0, fraction} when abs(fraction) < epsilon ->
         Localize.Number.to_string(number, number_options)
 
-      {0, fraction} ->
-        with {:ok, fraction_string} <-
-               format_fraction(fraction, rational_formats, prefer, ratio_options, number_options) do
-          {:ok, signed_fraction(fraction, fraction_string, rational_formats)}
-        end
-
       {integer, fraction} when abs(fraction) < epsilon ->
         Localize.Number.to_string(integer, number_options)
 
       {integer, fraction} ->
-        format_integer_and_fraction(
-          integer,
-          fraction,
-          rational_formats,
-          prefer,
-          ratio_options,
-          number_options
-        )
+        case whole_ratio(integer, fraction, ratio_options) do
+          {:whole, whole} ->
+            Localize.Number.to_string(whole, number_options)
+
+          :fraction ->
+            fraction_string(
+              integer,
+              fraction,
+              rational_formats,
+              prefer,
+              ratio_options,
+              number_options
+            )
+        end
     end
+  end
+
+  # A fraction whose nearest ratio is 0⁄n or n⁄n is no fraction: the number
+  # is its integer, or the next integer away from zero.
+  defp whole_ratio(integer, fraction, ratio_options) do
+    case Localize.Utils.Math.float_to_ratio(abs(fraction), ratio_options) do
+      {0, _denominator} -> {:whole, integer}
+      {denominator, denominator} when fraction < 0 -> {:whole, integer - 1}
+      {denominator, denominator} -> {:whole, integer + 1}
+      _ratio -> :fraction
+    end
+  end
+
+  defp fraction_string(0, fraction, formats, prefer, ratio_options, number_options) do
+    with {:ok, fraction_string} <-
+           format_fraction(fraction, formats, prefer, ratio_options, number_options) do
+      {:ok, signed_fraction(fraction, fraction_string, formats)}
+    end
+  end
+
+  defp fraction_string(integer, fraction, formats, prefer, ratio_options, number_options) do
+    format_integer_and_fraction(integer, fraction, formats, prefer, ratio_options, number_options)
   end
 
   # The integer and the fraction of a number that has a fraction to show.
@@ -256,7 +278,7 @@ defmodule Localize.Number.Formatter.Ratio do
   end
 
   defp integer_and_fraction(%Decimal{coef: coef, exp: exp} = decimal) do
-    if -exp > length(Integer.digits(coef)) do
+    if -exp > Localize.Utils.Digits.number_of_digits(coef) do
       {0, Localize.Utils.Decimal.to_float(decimal)}
     else
       split_decimal(decimal)

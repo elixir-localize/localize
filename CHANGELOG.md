@@ -10,15 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Number.Parser.parse/2` with `number: :decimal` refuses `"NaN"`, `"inf"` and `"Infinity"` in any locale, as the integer and float readings already did; they reached `Decimal.parse/1` and returned NaN or infinity.
 
-* `Localize.Number.Parser.parse/2` reads a decimal mark before an exponent, `"1.e5"`, for every number type, as it reads `"1."`; only `number: :decimal` accepted it.
+* `Localize.Number.Parser.parse/2` and `scan/2` read a decimal mark before an exponent, `"1.e5"`, for every number type, as they read `"1e5"`; only `parse/2` with `number: :decimal` accepted it.
 
 * `Localize.Number.Parser.resolve_per/2`, `resolve_currency/2` and `find_and_replace/3` return an error for blank text, as for any text without a match; they returned the text, which their specs do not allow.
 
-* `Localize.Unit.Math` and `Localize.Unit.Conversion.convert/3` never raise: a result past the float range is a `Decimal`, and division by zero, ∞ − ∞, ∞ × 0, ∞ ÷ ∞, an even root of a negative number and a result past Decimal's exponent range are errors. Decimal NaN converted to Beaufort stays NaN.
+* `Localize.Unit.Math` and `Localize.Unit.Conversion.convert/3` never raise: a result or a unit factor outside the float range (`pow11-quettameter`, `meter-per-1e400`) is a `Decimal`, and division by zero, ∞ − ∞, ∞ × 0, ∞ ÷ ∞, an even root of a negative number and a result past Decimal's exponent range are errors. Decimal NaN converted to Beaufort stays NaN, and a speed below band 0 is force 0 rather than a negative force.
 
-* `Localize.Number.to_ratio_string/2` formats an integer of any size and a `Decimal` NaN or infinity as `to_string/2` does, and splits a `Decimal` on its own digits at any size. It raised past the float range, gave the largest float for infinity, and dropped the minus sign of a negative proper fraction (`-0.5` was "1⁄2").
+* `Localize.Number.to_ratio_string/2` formats an integer of any size and a `Decimal` NaN or infinity as `to_string/2` does, and splits a `Decimal` on its own digits at any size. It raised past the float range, gave the largest float for infinity, dropped the minus sign of a negative proper fraction (`-0.5` was "1⁄2"), and wrote a fraction nearest 0⁄n or n⁄n as one ("0⁄1").
 
 * `Localize.Number.Parser.parse/2` with `number: :decimal` reads more than 34 significant digits, as `:integer` does; Decimal 3's default limit refused them.
+
+* A `-u-nu-native`, `-u-nu-traditio` or `-u-nu-finance` locale formats in the locale's number system of that type, or its default system, as UTS #35 specifies. A negative number raised `BadMapError`, and `en-u-nu-finance` returned `UnknownRbnfRuleError`.
+
+* A float formats with all of its shortest digits, the even ones on a tie, so `123456789.12345679` to eight places is "123,456,789.12345679" and `1000000000000000.2` is "…000.2"; one digit was lost or wrong. A `Decimal` of more than 34 digits keeps every digit, where `Decimal.abs/1` and `Decimal.normalize/1` rounded it.
+
+* Formatting a number of many thousands of digits takes linear time: digit grouping measured the remaining digits once per group, and digit counts divided by ten once per digit, so a 100,000-digit integer took two seconds and now takes 40 milliseconds.
 
 * `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.
 

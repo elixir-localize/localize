@@ -93,4 +93,22 @@ defmodule Localize.Number.NumberSystemOverrideTest do
       assert {:error, _} = Localize.Number.Symbol.number_symbols_for(:en, :nonsense_xyz)
     end
   end
+
+  describe "-u-nu- number system type keywords" do
+    test "a negative number formats in the system the keyword names" do
+      assert {:ok, "-7"} = Localize.Number.to_string(-7, locale: "en-u-nu-native")
+      assert {:ok, "-१,२३४"} = Localize.Number.to_string(-1234, locale: "hi-u-nu-native")
+
+      assert {:ok, "-५०%"} =
+               Localize.Number.to_string(-0.5, locale: "hi-u-nu-native", format: :percent)
+
+      assert {:ok, _negative} = Localize.Number.to_string(-1, locale: "zh-u-nu-finance")
+      assert {:ok, _negative} = Localize.Number.to_string(-1, locale: "ta-u-nu-traditio")
+    end
+
+    test "a locale without the type formats in its default system" do
+      assert {:ok, "5"} = Localize.Number.to_string(5, locale: "en-u-nu-finance")
+      assert {:ok, "5"} = Localize.Number.to_string(5, locale: "en-u-nu-traditio")
+    end
+  end
 end

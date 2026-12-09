@@ -80,4 +80,48 @@ defmodule Localize.Number.FormatTest do
                {:ok, [:default, :native, :traditional, :finance]}
     end
   end
+
+  describe "very long numbers" do
+    test "a 20,000-digit integer and a 6,000-digit Decimal group every three digits" do
+      integer = Integer.pow(10, 20_000)
+      assert {:ok, integer_string} = Localize.Number.to_string(integer, locale: :en)
+      assert_grouped(integer_string, integer)
+
+      # 10^6002 is within decimal128's exponent range; a Decimal past it
+      # formats as infinity.
+      decimal = Integer.pow(10, 6_002)
+      assert {:ok, decimal_string} = Localize.Number.to_string(Decimal.new(decimal), locale: :en)
+      assert_grouped(decimal_string, decimal)
+    end
+  end
+
+  defp assert_grouped(string, integer) do
+    assert Regex.match?(~r/\A\d{1,3}(,\d{3})*\z/, string)
+    assert String.replace(string, ",", "") == Integer.to_string(integer)
+  end
+
+  describe "every digit of a float or a long Decimal" do
+    test "a float keeps all of its shortest digits" do
+      assert {:ok, "123,456,789.12345679"} =
+               Localize.Number.to_string(123_456_789.123_456_79,
+                 locale: :en,
+                 max_fractional_digits: 8
+               )
+
+      assert {:ok, "1,000,000,000,000,000.2"} =
+               Localize.Number.to_string(1_000_000_000_000_000.2, locale: :en)
+    end
+
+    test "a Decimal of more than 34 digits keeps every digit" do
+      value = Decimal.new(1, Integer.pow(10, 35) + 1, -35)
+
+      assert {:ok, "1.00000000000000000000000000000000001"} =
+               Localize.Number.to_string(value, locale: :en, max_fractional_digits: 35)
+
+      long = Decimal.new(-1, 123_456_789_012_345_678_901_234_567_890_123_456_789, 0)
+
+      assert {:ok, "-123,456,789,012,345,678,901,234,567,890,123,456,789"} =
+               Localize.Number.to_string(long, locale: :en)
+    end
+  end
 end

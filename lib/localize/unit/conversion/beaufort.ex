@@ -70,7 +70,8 @@ defmodule Localize.Unit.Conversion.Beaufort do
   Converts meters per second to a Beaufort scale value.
 
   Finds the Beaufort band whose midpoint range contains the given
-  speed and interpolates within it. Negative speeds return `0.0`.
+  speed and interpolates within it. Speeds of zero or below, and any
+  that would interpolate below band 0, return `0.0`.
 
   ### Arguments
 
@@ -91,10 +92,12 @@ defmodule Localize.Unit.Conversion.Beaufort do
   """
   @spec inverse(number()) :: float()
   def inverse(mps) do
+    # Below the midpoint of band 0 the interpolation falls under zero, and
+    # the scale, like `forward/1`, has nothing below 0.
     if mps < 0.0 do
       0.0
     else
-      find_band(mps, 0)
+      max(find_band(mps, 0), 0.0)
     end
   end
 

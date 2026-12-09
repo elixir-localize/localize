@@ -15,14 +15,20 @@ defmodule Localize.Unit.Conversion do
 
   alias Localize.Unit.{BaseUnit, Parser}
 
-  # Built-in special conversions compiled from CLDR data. These are
-  # always available without requiring CustomRegistry registration.
   # The largest float, and the largest integer a float can hold. A float
   # operation whose result would pass it raises, so each float step of a
   # conversion is checked against it first.
   @max_float 1.797_693_134_862_315_7e308
   @max_float_integer trunc(@max_float)
 
+  # The smallest normal float. A unit factor kept as a float stays between
+  # it and the largest float, and as a Decimal outside them.
+  @min_normal_float 2.225_073_858_507_201_4e-308
+  @max_normal_decimal Decimal.from_float(@max_float)
+  @min_normal_decimal Decimal.from_float(@min_normal_float)
+
+  # Built-in special conversions compiled from CLDR data. These are
+  # always available without requiring CustomRegistry registration.
   @built_in_special %{
     "beaufort" => {
       {Localize.Unit.Conversion.Beaufort, :forward},
@@ -78,8 +84,9 @@ defmodule Localize.Unit.Conversion do
   ### Returns
 
   * `{:ok, converted_value}` where the result is a float, or a
-    `Decimal` when the value is a `Decimal` or the result lies past the
-    float range, computed then to Decimal's 34 significant digits, or
+    `Decimal` when the value is a `Decimal` and neither unit is a
+    special conversion such as Beaufort, or when the result lies outside
+    the float range, computed then to Decimal's 34 significant digits, or
 
   * `{:error, reason}` if the units cannot be parsed or are not
     convertible, or if the result lies past Decimal's exponent range.
@@ -186,13 +193,13 @@ defmodule Localize.Unit.Conversion do
              {:ok, to_params} <- conversion_params(to_ast) do
           base_value =
             value
-            |> Decimal.mult(Decimal.from_float(from_params.factor))
+            |> Decimal.mult(factor_decimal(from_params.factor))
             |> add_offset(from_params.offset)
 
           result =
             base_value
             |> sub_offset(to_params.offset)
-            |> Decimal.div(Decimal.from_float(to_params.factor))
+            |> Decimal.div(factor_decimal(to_params.factor))
 
           finite_result(result, value)
         end
@@ -260,8 +267,26 @@ defmodule Localize.Unit.Conversion do
   defp linear(value, from_params, to_params, from_ast, to_ast) do
     case float_steps(value, from_params, to_params) do
       {:ok, result} -> {:ok, result}
-      :overflow -> do_convert_decimal(decimal_of(value), from_ast, to_ast)
+      :overflow -> float_in_range(do_convert_decimal(decimal_of(value), from_ast, to_ast))
     end
+  end
+
+  # A number converted in Decimal, because a step or a factor lay outside
+  # the float range, is a float again when its result lies inside it.
+  defp float_in_range({:ok, %Decimal{coef: coef} = result}) when is_integer(coef) do
+    magnitude = %{result | sign: 1}
+
+    if coef == 0 or
+         (Decimal.compare(magnitude, @max_normal_decimal) != :gt and
+            Decimal.compare(magnitude, @min_normal_decimal) != :lt) do
+      {:ok, Decimal.to_float(result)}
+    else
+      {:ok, result}
+    end
+  end
+
+  defp float_in_range(result) do
+    result
   end
 
   defp float_steps(value, from_params, to_params) do
@@ -277,10 +302,11 @@ defmodule Localize.Unit.Conversion do
           {:ok, result}
 
         :overflow ->
-          finite_result(
-            decimal_from_base(decimal_of(base_value), to_params),
-            decimal_of(base_value)
-          )
+          base_value
+          |> decimal_of()
+          |> decimal_from_base(to_params)
+          |> finite_result(decimal_of(base_value))
+          |> float_in_range()
       end
     end
   end
@@ -296,7 +322,7 @@ defmodule Localize.Unit.Conversion do
       :overflow ->
         value
         |> decimal_of()
-        |> Decimal.mult(Decimal.from_float(from_params.factor))
+        |> Decimal.mult(factor_decimal(from_params.factor))
         |> add_offset(from_params.offset)
         |> Localize.Utils.Decimal.to_float()
     end
@@ -305,13 +331,31 @@ defmodule Localize.Unit.Conversion do
   defp decimal_from_base(base_value, to_params) do
     base_value
     |> sub_offset(to_params.offset)
-    |> Decimal.div(Decimal.from_float(to_params.factor))
+    |> Decimal.div(factor_decimal(to_params.factor))
+  end
+
+  defp factor_decimal(%Decimal{} = factor) do
+    factor
+  end
+
+  defp factor_decimal(factor) do
+    Decimal.from_float(factor)
+  end
+
+  # A factor outside the float range is a Decimal, and the conversion is
+  # done in Decimal.
+  defp to_base(_value, %{factor: %Decimal{}}) do
+    :overflow
   end
 
   defp to_base(value, %{factor: factor, offset: offset}) do
     with {:ok, scaled} <- float_mult(value, factor) do
       float_add(scaled, offset)
     end
+  end
+
+  defp from_base(_base_value, %{factor: %Decimal{}}) do
+    :overflow
   end
 
   defp from_base(base_value, %{factor: factor, offset: offset}) do
@@ -364,7 +408,7 @@ defmodule Localize.Unit.Conversion do
 
     with {:ok, num_factor} <- product_factor(numerator),
          {:ok, den_factor} <- product_factor(denominator) do
-      total_factor = num_factor / den_factor
+      total_factor = factor_div(num_factor, den_factor)
 
       # Offset only applies to single simple units (temperature conversions)
       offset = single_unit_offset(numerator, denominator)
@@ -382,7 +426,7 @@ defmodule Localize.Unit.Conversion do
   defp product_factor(units) do
     Enum.reduce_while(units, {:ok, 1.0}, fn unit, {:ok, acc} ->
       case single_factor(unit) do
-        {:ok, factor} -> {:cont, {:ok, acc * factor}}
+        {:ok, factor} -> {:cont, {:ok, factor_mult(acc, factor)}}
         {:error, _} = error -> {:halt, error}
       end
     end)
@@ -400,17 +444,16 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
+  # A constant such as "1e9" or "100" is read in Decimal, so one past the
+  # float range is a Decimal factor rather than a raise or a zero.
   defp single_factor({:constant, value_string}) do
-    value =
-      if String.contains?(value_string, "e") do
-        {v, ""} = Float.parse("1" <> String.replace(value_string, "1e", "e"))
-        v
-      else
-        {v, ""} = Float.parse(value_string)
-        v
-      end
+    case Decimal.parse(value_string, max_digits: :infinity) do
+      {%Decimal{coef: coef} = constant, ""} when is_integer(coef) and coef > 0 ->
+        {:ok, normal_factor(constant)}
 
-    {:ok, value}
+      _other ->
+        {:error, Localize.Utils.Helpers.invalid_value(value_string, "a positive constant")}
+    end
   end
 
   defp factor_for_base(base, nil, _prefix, _power) do
@@ -426,7 +469,7 @@ defmodule Localize.Unit.Conversion do
   end
 
   defp factor_for_base(_base, %{factor: base_factor}, prefix, power) do
-    total = base_factor * prefix_multiplier(prefix)
+    total = factor_mult(base_factor, prefix_multiplier(prefix))
     {:ok, apply_power_to_factor(total, power)}
   end
 
@@ -456,9 +499,78 @@ defmodule Localize.Unit.Conversion do
   defp single_unit_offset(_numerator, _denominator), do: 0.0
 
   defp apply_power_to_factor(factor, nil), do: factor
-  defp apply_power_to_factor(factor, :square), do: factor * factor
-  defp apply_power_to_factor(factor, :cubic), do: factor * factor * factor
-  defp apply_power_to_factor(factor, {:pow, n}), do: :math.pow(factor, n)
+  defp apply_power_to_factor(factor, :square), do: factor_pow(factor, 2)
+  defp apply_power_to_factor(factor, :cubic), do: factor_pow(factor, 3)
+  defp apply_power_to_factor(factor, {:pow, n}), do: factor_pow(factor, n)
+
+  # Unit factors are positive. Each is a float while it stays in the normal
+  # float range, where a float operation neither overflows, which raises,
+  # nor underflows to a zero or a subnormal, which loses the value, and a
+  # Decimal outside it. A Decimal factor back in the range is a float again.
+  defp factor_mult(factor_1, factor_2) when is_float(factor_1) and is_float(factor_2) do
+    if factor_2 > 1.0 and factor_1 > @max_float / factor_2 do
+      decimal_factor_mult(factor_1, factor_2)
+    else
+      float_or_decimal(factor_1 * factor_2, fn -> decimal_factor_mult(factor_1, factor_2) end)
+    end
+  end
+
+  defp factor_mult(factor_1, factor_2) do
+    decimal_factor_mult(factor_1, factor_2)
+  end
+
+  defp factor_div(factor_1, factor_2) when is_float(factor_1) and is_float(factor_2) do
+    if factor_2 < 1.0 and factor_1 > @max_float * factor_2 do
+      decimal_factor_div(factor_1, factor_2)
+    else
+      float_or_decimal(factor_1 / factor_2, fn -> decimal_factor_div(factor_1, factor_2) end)
+    end
+  end
+
+  defp factor_div(factor_1, factor_2) do
+    decimal_factor_div(factor_1, factor_2)
+  end
+
+  defp factor_pow(factor, power) do
+    if is_float(factor) and abs(power * :math.log10(factor)) < 307 do
+      :math.pow(factor, power)
+    else
+      decimal_pow(factor, power)
+    end
+  end
+
+  defp decimal_pow(factor, power) when power < 0 do
+    factor_div(1.0, decimal_pow(factor, -power))
+  end
+
+  defp decimal_pow(factor, power) do
+    Enum.reduce(1..power//1, 1.0, fn _step, product -> factor_mult(product, factor) end)
+  end
+
+  defp float_or_decimal(result, decimal) do
+    if result >= @min_normal_float do
+      result
+    else
+      decimal.()
+    end
+  end
+
+  defp decimal_factor_mult(factor_1, factor_2) do
+    normal_factor(Decimal.mult(factor_decimal(factor_1), factor_decimal(factor_2)))
+  end
+
+  defp decimal_factor_div(factor_1, factor_2) do
+    normal_factor(Decimal.div(factor_decimal(factor_1), factor_decimal(factor_2)))
+  end
+
+  defp normal_factor(%Decimal{} = factor) do
+    if Decimal.compare(factor, @max_normal_decimal) != :gt and
+         Decimal.compare(factor, @min_normal_decimal) != :lt do
+      Decimal.to_float(factor)
+    else
+      factor
+    end
+  end
 
   # ── Special (nonlinear) conversion detection ─────────────────────
 

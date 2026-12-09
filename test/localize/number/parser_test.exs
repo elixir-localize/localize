@@ -1038,4 +1038,19 @@ defmodule Localize.Number.ParserTest do
       assert Decimal.equal?(decimal, Decimal.new(integer))
     end
   end
+
+  describe "scan/2 reads a decimal mark before an exponent" do
+    test "scan/2 reads \"1.e5\" as parse/2 does" do
+      for type <- [nil, :float] do
+        assert ["costs ", 100_000.0, " now"] =
+                 Parser.scan("costs 1.e5 now", locale: :en, number: type)
+      end
+
+      assert ["costs ", %Decimal{} = decimal, " now"] =
+               Parser.scan("costs 1.e5 now", locale: :en, number: :decimal)
+
+      assert Decimal.equal?(decimal, Decimal.new("1E+5"))
+      assert ["see ", 1, ".end"] = Parser.scan("see 1.end", locale: :en)
+    end
+  end
 end
