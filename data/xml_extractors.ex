@@ -241,10 +241,18 @@ defmodule Localize.Data.XmlExtractors do
         base_unit: ~x"./@baseUnit"s,
         factor: ~x"./@factor"s,
         offset: ~x"./@offset"s,
-        special: ~x"./@special"s
+        special: ~x"./@special"s,
+        systems: ~x"./@systems"s
       )
 
     base_units = (Enum.map(raw_convert_units, & &1.source) ++ ["generic"]) |> Enum.uniq()
+
+    # The measurement systems CLDR lists each unit in (`si`, `metric`,
+    # `ussystem`, `jpsystem`, `person_age`, ...).
+    unit_systems =
+      Map.new(raw_convert_units, fn %{source: source, systems: systems} ->
+        {source, String.split(systems)}
+      end)
 
     conversions =
       Map.new(raw_convert_units, fn %{source: source, base_unit: base_unit} ->
@@ -360,6 +368,7 @@ defmodule Localize.Data.XmlExtractors do
       si_prefix_multipliers: si_prefix_multipliers,
       base_units: base_units,
       conversions: conversions,
+      unit_systems: unit_systems,
       unit_quantities: unit_quantities,
       simple_base_units: simple_base_units,
       base_unit_order: base_unit_order,

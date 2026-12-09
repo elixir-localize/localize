@@ -81,7 +81,7 @@ defmodule Localize.Number.SignificantDigitsTest do
     end
   end
 
-  describe "minimum/maximum_significant_digits options on Localize.Number.to_string/2" do
+  describe "minimum/max_significant_digits options on Localize.Number.to_string/2" do
     # ECMA-402 / TR35 expose `:minimumSignificantDigits` and
     # `:maximumSignificantDigits` as caller-supplied options. The
     # internal mechanism (the `significant_digits` field on the
@@ -90,35 +90,35 @@ defmodule Localize.Number.SignificantDigitsTest do
     # present for pattern-based usage (`@@##`); this exposes it
     # via the Options API.
 
-    test "maximum_significant_digits truncates a fractional number" do
+    test "max_significant_digits truncates a fractional number" do
       assert {:ok, "0.0012"} =
-               Localize.Number.to_string(0.001234, maximum_significant_digits: 2)
+               Localize.Number.to_string(0.001234, max_significant_digits: 2)
     end
 
-    test "maximum_significant_digits rounds a large integer to trailing zeros" do
+    test "max_significant_digits rounds a large integer to trailing zeros" do
       assert {:ok, "1,230,000"} =
-               Localize.Number.to_string(1_234_567, maximum_significant_digits: 3)
+               Localize.Number.to_string(1_234_567, max_significant_digits: 3)
     end
 
-    test "maximum_significant_digits applied to a small decimal" do
+    test "max_significant_digits applied to a small decimal" do
       assert {:ok, "0.000123"} =
-               Localize.Number.to_string(0.00012345, maximum_significant_digits: 3)
+               Localize.Number.to_string(0.00012345, max_significant_digits: 3)
     end
 
     test "minimum and maximum together — exactly 5 significant digits" do
       assert {:ok, "123.46"} =
                Localize.Number.to_string(
                  123.456,
-                 minimum_significant_digits: 5,
-                 maximum_significant_digits: 5
+                 min_significant_digits: 5,
+                 max_significant_digits: 5
                )
     end
 
-    test "minimum_significant_digits without maximum lets a high-precision input through" do
+    test "min_significant_digits without maximum lets a high-precision input through" do
       # min: 5, max defaults to 21 (ECMA-402 ceiling). 123.456
       # already has 6 sig digits which is in range — output as-is.
       assert {:ok, "123.456"} =
-               Localize.Number.to_string(123.456, minimum_significant_digits: 5)
+               Localize.Number.to_string(123.456, min_significant_digits: 5)
     end
 
     test "zero formats cleanly with significant-digit options (no crash)" do
@@ -127,9 +127,9 @@ defmodule Localize.Number.SignificantDigitsTest do
       # render "0" per ECMA-402/ICU: with only a maximum set, the
       # minimum significant digits default to 1 and zero carries no
       # forced fraction. A minimum forces trailing zeros instead.
-      assert {:ok, "0"} = Localize.Number.to_string(0, maximum_significant_digits: 3)
-      assert {:ok, "0"} = Localize.Number.to_string(0.0, maximum_significant_digits: 3)
-      assert {:ok, "0.00"} = Localize.Number.to_string(0.0, minimum_significant_digits: 3)
+      assert {:ok, "0"} = Localize.Number.to_string(0, max_significant_digits: 3)
+      assert {:ok, "0"} = Localize.Number.to_string(0.0, max_significant_digits: 3)
+      assert {:ok, "0.00"} = Localize.Number.to_string(0.0, min_significant_digits: 3)
     end
 
     test "no significant-digit option leaves output identical to default" do
@@ -141,62 +141,109 @@ defmodule Localize.Number.SignificantDigitsTest do
       # ICU renders 1234.567 at 3 significant digits as "1,230" — the
       # significant digits are satisfied by the integer part, so no
       # trailing ".0" may be forced (TR35; previously "1,230.0").
-      assert {:ok, "1,230"} = Localize.Number.to_string(1234.567, maximum_significant_digits: 3)
+      assert {:ok, "1,230"} = Localize.Number.to_string(1234.567, max_significant_digits: 3)
 
       assert {:ok, "1,230"} =
-               Localize.Number.to_string(Decimal.new("1234.567"), maximum_significant_digits: 3)
+               Localize.Number.to_string(Decimal.new("1234.567"), max_significant_digits: 3)
     end
 
     test "minimum significant digits force trailing fraction zeros" do
-      assert {:ok, "1.00"} = Localize.Number.to_string(1.0, minimum_significant_digits: 3)
-      assert {:ok, "1.00"} = Localize.Number.to_string(1, minimum_significant_digits: 3)
-      assert {:ok, "12.3"} = Localize.Number.to_string(12.3, minimum_significant_digits: 3)
-      assert {:ok, "0.500"} = Localize.Number.to_string(0.5, minimum_significant_digits: 3)
+      assert {:ok, "1.00"} = Localize.Number.to_string(1.0, min_significant_digits: 3)
+      assert {:ok, "1.00"} = Localize.Number.to_string(1, min_significant_digits: 3)
+      assert {:ok, "12.3"} = Localize.Number.to_string(12.3, min_significant_digits: 3)
+      assert {:ok, "0.500"} = Localize.Number.to_string(0.5, min_significant_digits: 3)
     end
 
     test "Decimal input honours significant-digit options" do
       assert {:ok, "0.0012"} =
                Localize.Number.to_string(
                  Decimal.new("0.001234"),
-                 maximum_significant_digits: 2
+                 max_significant_digits: 2
                )
     end
 
-    test "rejects minimum_significant_digits below 1" do
+    test "rejects min_significant_digits below 1" do
       assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Number.to_string(123, minimum_significant_digits: 0)
+               Localize.Number.to_string(123, min_significant_digits: 0)
     end
 
-    test "rejects minimum_significant_digits above 21" do
+    test "rejects min_significant_digits above 21" do
       assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Number.to_string(123, minimum_significant_digits: 22)
+               Localize.Number.to_string(123, min_significant_digits: 22)
     end
 
-    test "rejects negative maximum_significant_digits" do
+    test "rejects negative max_significant_digits" do
       assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Number.to_string(123, maximum_significant_digits: -1)
+               Localize.Number.to_string(123, max_significant_digits: -1)
     end
 
     test "rejects non-integer significant-digit options" do
       assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Number.to_string(123, maximum_significant_digits: 2.5)
+               Localize.Number.to_string(123, max_significant_digits: 2.5)
     end
 
     test "rejects maximum < minimum" do
       assert {:error, %Localize.InvalidValueError{}} =
                Localize.Number.to_string(
                  123,
-                 minimum_significant_digits: 5,
-                 maximum_significant_digits: 3
+                 min_significant_digits: 5,
+                 max_significant_digits: 3
                )
     end
 
     test "options struct can be reused across calls" do
       {:ok, opts} =
-        Localize.Number.Format.Options.validate_options(0, maximum_significant_digits: 3)
+        Localize.Number.Format.Options.validate_options(0, max_significant_digits: 3)
 
       assert {:ok, "1,230"} = Localize.Number.to_string(1234, opts)
       assert {:ok, "12,300"} = Localize.Number.to_string(12_345, opts)
+    end
+  end
+
+  describe "the deprecated :minimum_significant_digits option" do
+    test "formats as :min_significant_digits does" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert Localize.Number.to_string(1.5, minimum_significant_digits: 4) ==
+                 Localize.Number.to_string(1.5, min_significant_digits: 4)
+
+        assert {:ok, "1.500"} = Localize.Number.to_string(1.5, minimum_significant_digits: 4)
+      end)
+    end
+
+    test ":min_significant_digits wins when both are given" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, "1.50"} =
+                 Localize.Number.to_string(1.5,
+                   min_significant_digits: 3,
+                   minimum_significant_digits: 5
+                 )
+      end)
+    end
+  end
+
+  describe "the deprecated :maximum_significant_digits option" do
+    test "formats as :max_significant_digits does" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert Localize.Number.to_string(12_345, maximum_significant_digits: 3) ==
+                 Localize.Number.to_string(12_345, max_significant_digits: 3)
+      end)
+    end
+
+    test ":max_significant_digits wins when both are given" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, "12,000"} =
+                 Localize.Number.to_string(12_345,
+                   max_significant_digits: 2,
+                   maximum_significant_digits: 4
+                 )
+      end)
+    end
+
+    test "is validated under its new name" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Number.to_string(12_345, maximum_significant_digits: 0)
+      end)
     end
   end
 end

@@ -143,8 +143,8 @@ defmodule Localize.Number.Formatter.Decimal do
     |> Map.put(:number, number)
   end
 
-  # Caller-supplied `:minimum_significant_digits` /
-  # `:maximum_significant_digits` override whatever the format
+  # Caller-supplied `:min_significant_digits` /
+  # `:max_significant_digits` override whatever the format
   # pattern's `@@##` metadata produced. Per TR35 / ECMA-402,
   # significant-digit settings take precedence over fractional-
   # digit settings — this is enforced naturally because the
@@ -154,13 +154,13 @@ defmodule Localize.Number.Formatter.Decimal do
   # whenever significant digits are active.
   #
   # When only one of the two options is set, the other defaults to
-  # the same value (single-digit precision) for `:minimum_significant_digits`
+  # the same value (single-digit precision) for `:min_significant_digits`
   # and to `21` (the ECMA-402 upper bound) for unset
-  # `:maximum_significant_digits`. When neither is set, the meta
+  # `:max_significant_digits`. When neither is set, the meta
   # struct is unchanged.
   defp apply_significant_digit_options(meta, options) do
-    min = options.minimum_significant_digits
-    max = options.maximum_significant_digits
+    min = options.min_significant_digits
+    max = options.max_significant_digits
 
     if is_nil(min) and is_nil(max) do
       meta
@@ -193,8 +193,8 @@ defmodule Localize.Number.Formatter.Decimal do
   # fraction digits.
   defp resolve_rounding_priority(%{rounding_priority: priority} = options, number, defaults)
        when priority in [:more_precision, :less_precision] do
-    min_sd = options.minimum_significant_digits || 1
-    max_sd = options.maximum_significant_digits || 21
+    min_sd = options.min_significant_digits || 1
+    max_sd = options.max_significant_digits || 21
     # A minimum the caller gave raises the defaulted maximum to it, and a
     # maximum caps the defaulted minimum, as ECMA-402's defaults do.
     max_fd =
@@ -209,8 +209,8 @@ defmodule Localize.Number.Formatter.Decimal do
     if significant_wins?(priority, significant_magnitude, -max_fd) do
       %{
         options
-        | minimum_significant_digits: min_sd,
-          maximum_significant_digits: max_sd,
+        | min_significant_digits: min_sd,
+          max_significant_digits: max_sd,
           fractional_digits: nil,
           min_fractional_digits: nil,
           max_fractional_digits: nil
@@ -218,8 +218,8 @@ defmodule Localize.Number.Formatter.Decimal do
     else
       %{
         options
-        | minimum_significant_digits: nil,
-          maximum_significant_digits: nil,
+        | min_significant_digits: nil,
+          max_significant_digits: nil,
           fractional_digits: nil,
           min_fractional_digits: min_fd,
           max_fractional_digits: max_fd
@@ -233,8 +233,8 @@ defmodule Localize.Number.Formatter.Decimal do
   # digits win outright, not merely round first.
   defp resolve_rounding_priority(options, _number, _defaults) do
     significant? =
-      not is_nil(options.minimum_significant_digits) or
-        not is_nil(options.maximum_significant_digits)
+      not is_nil(options.min_significant_digits) or
+        not is_nil(options.max_significant_digits)
 
     if significant? do
       %{

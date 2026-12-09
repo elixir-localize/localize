@@ -49,8 +49,8 @@ defmodule Localize.Number.RoundingPriorityIntlTest do
           options =
             format_options(notation, style) ++
               [rounding_priority: @priorities[priority], rounding_mode: @rounding_modes[mode]] ++
-              digit_option(:maximum_significant_digits, max_sd) ++
-              digit_option(:minimum_significant_digits, min_sd) ++
+              digit_option(:max_significant_digits, max_sd) ++
+              digit_option(:min_significant_digits, min_sd) ++
               digit_option(:max_fractional_digits, max_fd) ++
               digit_option(:min_fractional_digits, min_fd),
           result = Localize.Number.to_string(Decimal.new(value), options),
@@ -69,7 +69,7 @@ defmodule Localize.Number.RoundingPriorityIntlTest do
     for value <- [1.0e308, -1.0e308, 1.797_693_134_862_315_7e308],
         format <- [:percent, "#,##0‰"],
         priority <- [:auto, :more_precision, :less_precision],
-        digits <- [[], [maximum_significant_digits: 3], [max_fractional_digits: 1]] do
+        digits <- [[], [max_significant_digits: 3], [max_fractional_digits: 1]] do
       options = [format: format, rounding_priority: priority] ++ digits
       assert {:ok, _string} = Localize.Number.to_string(value, options), inspect({value, options})
     end

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [1.13.1] — December 9th, 2026
 
+### Added
+
+* `Localize.Unit.Data.unit_systems/0` gives the measurement systems CLDR lists each unit in, such as `["jpsystem"]` for `fun`.
+
+### Deprecated
+
+* `:minimum_significant_digits` and `:maximum_significant_digits` are renamed `:min_significant_digits` and `:max_significant_digits`, in line with the fractional-digit options. The old names are accepted until Localize 2.0 and each logs a warning once.
+
 ### Fixed
 
 * `Localize.Number.Parser.parse/2` with `number: :decimal` refuses `"NaN"`, `"inf"` and `"Infinity"` in any locale, as the integer and float readings already did; they reached `Decimal.parse/1` and returned NaN or infinity.
@@ -33,6 +41,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Number.Parser.parse/2` refuses a nonzero number too small for a float, as it refuses one too large, rather than reading it as 0.0, and reads a zero with any exponent as zero for every number type.
 
 * Formatting a number of many thousands of digits takes linear time: digit grouping measured the remaining digits once per group, and digit counts divided by ten once per digit, so a 100,000-digit integer took two seconds and now takes 40 milliseconds.
+
+* `Localize.Unit.unit_category/1` gives CLDR's category for every unit in its test data: `lumen` is luminous flux, `liter-per-100-kilometer` consumption and `mile-per-gallon` consumption-inverse. `known_categories/0` returns those categories rather than CLDR's unit types (`concentr`, `electric`), and `known_units_by_category/0` lists the units CLDR displays under them.
+
+* `Localize.Unit.parse/2` reads a unit whose name holds a number or surrounds the value, such as "2 liters per 100 kilometers", Korean "갤런당 2마일" and Mongolian "100 километр тутамд 2 литр".
+
+* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches, then the one with that name in more forms, the locale's measurement system and CLDR's systems, so "5 m" is meters, Japanese "5 秒" seconds and "5 Gb" gigabits.
 
 * `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.
 

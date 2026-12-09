@@ -221,6 +221,38 @@ defmodule Localize.Unit.BaseUnit do
   def recompose(powers),
     do: {:error, Localize.Utils.Helpers.invalid_value(powers, "a map of unit names to powers")}
 
+  @doc false
+  # The base unit as CLDR's category lookup reads it first: each unit's
+  # base factors stay on the side of the identifier they fall on, and
+  # like units combine only within a side, so `liter-per-kilometer` is
+  # `cubic-meter-per-meter` (consumption) where `base_unit/1` reduces it
+  # to `square-meter` (area). `Localize.Unit.unit_category/1` tries this
+  # form before the reduced one, as CLDR's own unit test data does.
+  @spec unreduced_base_unit(tuple()) :: {:ok, String.t()} | {:error, Exception.t()}
+  def unreduced_base_unit({:unit, keyword}) when is_list(keyword) do
+    numerator = Keyword.get(keyword, :numerator, [])
+    denominator = Keyword.get(keyword, :denominator, [])
+
+    with {:ok, sides} <- side_powers(numerator, 1, {%{}, %{}}),
+         {:ok, {above, below}} <- side_powers(denominator, -1, sides) do
+      {:ok, recompose_sides(above, below)}
+    end
+  end
+
+  def unreduced_base_unit({:mixed_unit, [first | _rest]}) do
+    unreduced_base_unit(first)
+  end
+
+  def unreduced_base_unit({:single_unit, keyword} = single) when is_list(keyword) do
+    with {:ok, {above, below}} <- side_powers([single], 1, {%{}, %{}}) do
+      {:ok, recompose_sides(above, below)}
+    end
+  end
+
+  def unreduced_base_unit(ast) do
+    {:error, Localize.Utils.Helpers.invalid_value(ast, "a parsed unit")}
+  end
+
   # ── Private helpers ─────────────────────────────────────────────────
 
   defp decompose_list(units) when is_list(units) do
@@ -256,6 +288,78 @@ defmodule Localize.Unit.BaseUnit do
 
   defp invalid_component(component),
     do: Localize.Utils.Helpers.invalid_value(component, "a parsed unit component")
+
+  defp side_powers(components, sign, sides) when is_list(components) do
+    Enum.reduce_while(components, {:ok, sides}, fn component, {:ok, {above, below}} ->
+      case component_sides(component) do
+        {:ok, component_sides} -> {:cont, {:ok, add_sides(above, below, component_sides, sign)}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp side_powers(components, _sign, _sides),
+    do:
+      {:error,
+       Localize.Utils.Helpers.invalid_value(components, "a list of parsed unit components")}
+
+  defp add_sides(above, below, {upper, lower}, 1) do
+    {merge_powers(above, upper), merge_powers(below, lower)}
+  end
+
+  defp add_sides(above, below, {upper, lower}, -1) do
+    {merge_powers(above, lower), merge_powers(below, upper)}
+  end
+
+  defp component_sides({:single_unit, keyword} = component) when is_list(keyword) do
+    with {:ok, base} <- base_unit_string(Keyword.get(keyword, :base), component) do
+      power = Keyword.get(keyword, :power)
+      {upper, lower} = split_base_unit_string(base)
+      {:ok, {apply_power(upper, power), apply_power(lower, power)}}
+    end
+  end
+
+  defp component_sides({:constant, _value}) do
+    {:ok, {%{}, %{}}}
+  end
+
+  defp component_sides(component), do: {:error, invalid_component(component)}
+
+  defp base_unit_string("curr-" <> _code = currency_base, _component) do
+    {:ok, currency_base}
+  end
+
+  defp base_unit_string(name, _component) when is_binary(name) do
+    case Localize.Unit.Data.Overlay.conversion(name) do
+      nil -> {:error, Localize.UnknownUnitError.exception(unit: name)}
+      base_unit_string -> {:ok, base_unit_string}
+    end
+  end
+
+  defp base_unit_string(_name, component), do: {:error, invalid_component(component)}
+
+  defp split_base_unit_string("per-" <> lower) do
+    {%{}, parse_product_string(lower, 1)}
+  end
+
+  defp split_base_unit_string(string) do
+    case String.split(string, "-per-", parts: 2) do
+      [upper] -> {parse_product_string(upper, 1), %{}}
+      [upper, lower] -> {parse_product_string(upper, 1), parse_product_string(lower, 1)}
+    end
+  end
+
+  defp recompose_sides(above, below) do
+    upper = format_product(sort_by_canonical_order(Map.to_list(above)))
+    lower = format_product(sort_by_canonical_order(Map.to_list(below)))
+
+    case {upper, lower} do
+      {"", ""} -> ""
+      {upper, ""} -> upper
+      {"", lower} -> "per-" <> lower
+      {upper, lower} -> upper <> "-per-" <> lower
+    end
+  end
 
   defp resolve_base_unit("curr-" <> _code = currency_base) do
     {:ok, %{currency_base => 1}}

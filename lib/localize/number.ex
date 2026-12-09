@@ -99,9 +99,13 @@ defmodule Localize.Number do
 
   * `:rounding_priority` is `:auto` (the default), `:more_precision`, or `:less_precision`, mirroring ECMA-402's `roundingPriority`. Under `:auto` a significant-digit bound, when given, wins over any fraction-digit bound. Under `:more_precision` and `:less_precision` both bounds always take part, a bound not given taking its default (one to 21 significant digits, the format's own fraction digits), and whichever yields more or fewer digits for the value being formatted applies; on a tie `:more_precision` takes the significant digits and `:less_precision` the fraction digits.
 
-  * `:minimum_significant_digits` is an integer in `1..21` specifying the minimum number of significant digits the formatted output should retain. When set, significant-digit precision overrides the format pattern's fractional-digit settings. Defaults to the value derived from the format pattern's `@@##` notation, or `nil` (no significant-digit constraint).
+  * `:min_significant_digits` is an integer in `1..21` specifying the minimum number of significant digits the formatted output should retain. When set, significant-digit precision overrides the format pattern's fractional-digit settings. Defaults to the value derived from the format pattern's `@@##` notation, or `nil` (no significant-digit constraint).
 
-  * `:maximum_significant_digits` is an integer in `1..21` specifying the maximum number of significant digits to display. Values are rounded to fit using the configured `:rounding_mode`. Pairs with `:minimum_significant_digits`; when only one is set the other defaults to the corresponding ECMA-402 boundary (`1` for minimum, `21` for maximum).
+  * `:minimum_significant_digits` is the deprecated name of `:min_significant_digits`, accepted until Localize 2.0.
+
+  * `:max_significant_digits` is an integer in `1..21` specifying the maximum number of significant digits to display. Values are rounded to fit using the configured `:rounding_mode`. Pairs with `:min_significant_digits`; when only one is set the other defaults to the corresponding ECMA-402 boundary (`1` for minimum, `21` for maximum).
+
+  * `:maximum_significant_digits` is the deprecated name of `:max_significant_digits`, accepted until Localize 2.0.
 
   * `:sign_display` controls when the number's sign is shown,
     mirroring ECMA-402's `signDisplay` option. `:auto` (the

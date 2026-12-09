@@ -164,10 +164,10 @@ defmodule Localize.Number.Formatter.Short do
     max_fractional_digits = resolved.max_fractional_digits || resolved.fractional_digits
 
     cond do
-      is_integer(resolved.maximum_significant_digits) ->
+      is_integer(resolved.max_significant_digits) ->
         Math.round_significant(
           mantissa,
-          resolved.maximum_significant_digits,
+          resolved.max_significant_digits,
           options.rounding_mode
         )
 
@@ -255,8 +255,8 @@ defmodule Localize.Number.Formatter.Short do
            fractional_digits: nil,
            min_fractional_digits: nil,
            max_fractional_digits: nil,
-           minimum_significant_digits: nil,
-           maximum_significant_digits: nil
+           min_significant_digits: nil,
+           max_significant_digits: nil
          } = options,
          mantissa
        ) do

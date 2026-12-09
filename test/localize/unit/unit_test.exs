@@ -5,6 +5,21 @@ defmodule Localize.UnitTest do
 
   alias Localize.Unit
 
+  # CLDR's unitsTest.txt: each row's first field is the category of the
+  # unit in its second.
+  @cldr_unit_categories "test/support/data/conversion_test_data.txt"
+                        |> File.read!()
+                        |> String.split("\n")
+                        |> Enum.reject(&(String.starts_with?(&1, "#") or String.trim(&1) == ""))
+                        |> Enum.map(fn line ->
+                          [category, unit | _rest] =
+                            line
+                            |> String.split(";")
+                            |> Enum.map(&String.trim/1)
+
+                          {unit, category}
+                        end)
+
   describe "new/2" do
     test "creates a unit with an integer value" do
       assert {:ok, unit} = Unit.new(100, "meter")
@@ -276,6 +291,74 @@ defmodule Localize.UnitTest do
       assert_raise Localize.InvalidValueError, fn ->
         Unit.new!(5, "meter") |> Unit.humanize!()
       end
+    end
+  end
+
+  describe "unit categories" do
+    test "unit_category/1 gives the category CLDR's test data gives for every unit" do
+      wrong =
+        for {unit, category} <- @cldr_unit_categories,
+            Unit.unit_category(unit) != {:ok, category},
+            do: {unit, category, Unit.unit_category(unit)}
+
+      assert wrong == []
+    end
+
+    test "a converted unit takes the quantity of its CLDR base unit as it stands" do
+      assert Unit.unit_category("lumen") == {:ok, "luminous-flux"}
+      assert Unit.unit_category("candela") == {:ok, "luminous-intensity"}
+    end
+
+    test "a compound unit keeps the base unit CLDR keys its quantity by" do
+      assert Unit.unit_category("liter-per-100-kilometer") == {:ok, "consumption"}
+      assert Unit.unit_category("liter-per-kilometer") == {:ok, "consumption"}
+      assert Unit.unit_category("kilowatt-hour") == {:ok, "energy"}
+      assert Unit.unit_category("milligram-ofglucose-per-deciliter") == {:ok, "concentration"}
+    end
+
+    test "the reciprocal of a quantity is that quantity with -inverse" do
+      assert Unit.unit_category("mile-per-gallon") == {:ok, "consumption-inverse"}
+      assert Unit.unit_category("mile-per-gallon-imperial") == {:ok, "consumption-inverse"}
+      assert Unit.unit_category("second-per-meter") == {:ok, "speed-inverse"}
+    end
+
+    test "known_categories/0 holds every category a known unit has" do
+      categories = Unit.known_categories()
+
+      for {category, _units} <- Unit.known_units_by_category() do
+        assert category in categories
+      end
+
+      for {_unit, category} <- @cldr_unit_categories do
+        assert category in categories
+      end
+
+      assert categories == Enum.sort(Enum.uniq(categories))
+    end
+
+    test "known_categories/0 holds categories, not unit types" do
+      categories = Unit.known_categories()
+
+      for unit_type <- ~w(concentr electric light magnetic torque) do
+        refute unit_type in categories
+      end
+    end
+
+    test "known_units_by_category/0 files every unit under its own category" do
+      for {category, units} <- Unit.known_units_by_category(), unit <- units do
+        assert Unit.unit_category(unit) == {:ok, category}
+      end
+    end
+
+    test "known_units_by_category/0 lists the units CLDR displays" do
+      by_category = Unit.known_units_by_category()
+
+      assert "liter-per-100-kilometer" in by_category["consumption"]
+      assert "mile-per-gallon" in by_category["consumption-inverse"]
+      assert "lumen" in by_category["luminous-flux"]
+      assert "volt" in by_category["voltage"]
+      assert "month" in by_category["year-duration"]
+      refute Map.has_key?(by_category, "unknown")
     end
   end
 end

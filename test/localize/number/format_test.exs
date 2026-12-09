@@ -145,7 +145,7 @@ defmodule Localize.Number.FormatTest do
         assert {:ok, "-1.3"} =
                  Localize.Number.to_string(value,
                    locale: :en,
-                   maximum_significant_digits: 2,
+                   max_significant_digits: 2,
                    rounding_mode: :floor
                  )
       end
@@ -195,13 +195,13 @@ defmodule Localize.Number.FormatTest do
       assert {:ok, "180,000,000" <> _rest} =
                Localize.Number.to_string(1.797_693_134_862_315_7e308,
                  locale: :en,
-                 maximum_significant_digits: 2
+                 max_significant_digits: 2
                )
 
       assert {:ok, _formatted} =
                Localize.Number.to_string(Decimal.new(1, 1, -6176),
                  locale: :en,
-                 maximum_significant_digits: 2
+                 max_significant_digits: 2
                )
 
       for format <- [:short, :long] do

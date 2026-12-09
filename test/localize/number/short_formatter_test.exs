@@ -132,70 +132,70 @@ defmodule Localize.Number.ShortFormatterTest do
       assert {:ok, "36.44M"} =
                Localize.Number.to_string(36_437_123,
                  format: :short,
-                 maximum_significant_digits: 4
+                 max_significant_digits: 4
                )
 
       assert {:ok, "$142.9M"} =
                Localize.Number.to_string(142_934_567,
                  format: :short,
                  currency: :USD,
-                 maximum_significant_digits: 4
+                 max_significant_digits: 4
                )
 
       assert {:ok, "1.234K"} =
-               Localize.Number.to_string(1234, format: :short, maximum_significant_digits: 4)
+               Localize.Number.to_string(1234, format: :short, max_significant_digits: 4)
 
       assert {:ok, "36.44 million"} =
-               Localize.Number.to_string(36_437_123, format: :long, maximum_significant_digits: 4)
+               Localize.Number.to_string(36_437_123, format: :long, max_significant_digits: 4)
     end
 
     test "a negative number, a Decimal and a float round alike" do
       for value <- [-36_437_123, Decimal.new(-36_437_123), -36_437_123.0] do
         assert {:ok, "-36.44M"} =
-                 Localize.Number.to_string(value, format: :short, maximum_significant_digits: 4)
+                 Localize.Number.to_string(value, format: :short, max_significant_digits: 4)
       end
     end
 
     test "rounding that carries moves to the next magnitude" do
       assert {:ok, "1M"} =
-               Localize.Number.to_string(999_950, format: :short, maximum_significant_digits: 4)
+               Localize.Number.to_string(999_950, format: :short, max_significant_digits: 4)
 
       assert {:ok, "1M"} =
                Localize.Number.to_string(999_950,
                  format: :short,
-                 maximum_significant_digits: 4,
+                 max_significant_digits: 4,
                  max_fractional_digits: 3
                )
 
       assert {:ok, "1.0M"} =
                Localize.Number.to_string(999_950,
                  format: :short,
-                 minimum_significant_digits: 2,
-                 maximum_significant_digits: 4
+                 min_significant_digits: 2,
+                 max_significant_digits: 4
                )
     end
 
     test "a minimum alone leaves the maximum at ECMA-402's default of 21" do
       assert {:ok, "1.234K"} =
-               Localize.Number.to_string(1234, format: :short, minimum_significant_digits: 3)
+               Localize.Number.to_string(1234, format: :short, min_significant_digits: 3)
 
       assert {:ok, "36.437123M"} =
                Localize.Number.to_string(36_437_123,
                  format: :short,
-                 minimum_significant_digits: 3
+                 min_significant_digits: 3
                )
     end
 
     test "significant digits take precedence over fraction digits" do
       for fraction <- [[max_fractional_digits: 3], [fractional_digits: 0]] do
-        options = [format: :short, maximum_significant_digits: 4] ++ fraction
+        options = [format: :short, max_significant_digits: 4] ++ fraction
         assert {:ok, "36.44M"} = Localize.Number.to_string(36_437_123, options)
         assert {:ok, "0.008318"} = Localize.Number.to_string(0.00831765, options)
       end
     end
 
     test "the rounding priority chooses the precision a carry is checked at" do
-      options = [format: :short, maximum_significant_digits: 4, max_fractional_digits: 3]
+      options = [format: :short, max_significant_digits: 4, max_fractional_digits: 3]
 
       assert {:ok, "999.95K"} =
                Localize.Number.to_string(999_950, options ++ [rounding_priority: :more_precision])
@@ -206,7 +206,7 @@ defmodule Localize.Number.ShortFormatterTest do
       assert {:ok, "36M"} =
                Localize.Number.to_string(36_437_123,
                  format: :short,
-                 maximum_significant_digits: 4,
+                 max_significant_digits: 4,
                  max_fractional_digits: 0,
                  rounding_priority: :less_precision
                )

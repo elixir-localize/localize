@@ -7,8 +7,14 @@ defmodule Localize.Number.Format.Options do
   """
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
+  import Localize.Macros, only: [warn_once: 2]
 
   alias Localize.Number.{Format, Symbol, System}
+
+  @deprecated_options [
+    minimum_significant_digits: :min_significant_digits,
+    maximum_significant_digits: :max_significant_digits
+  ]
 
   @options [
     :locale,
@@ -33,8 +39,8 @@ defmodule Localize.Number.Format.Options do
     :max_fractional_digits,
     :maximum_integer_digits,
     :minimum_integer_digits,
-    :minimum_significant_digits,
-    :maximum_significant_digits,
+    :min_significant_digits,
+    :max_significant_digits,
     :round_nearest,
     :wrapper,
     :separators,
@@ -198,6 +204,7 @@ defmodule Localize.Number.Format.Options do
   @spec validate_options(number() | Decimal.t(), Keyword.t()) ::
           {:ok, t()} | {:error, Exception.t()}
   def validate_options(number, options) when is_keyword_list(options) do
+    options = deprecated_option_names(options)
     locale = Keyword.get(options, :locale, Localize.get_locale())
     currency = Keyword.get(options, :currency)
     format = options |> Keyword.get(:format, :standard) |> resolve_format_alias(currency)
@@ -382,6 +389,29 @@ defmodule Localize.Number.Format.Options do
      )}
   end
 
+  # The names the significant-digit options had before 1.13.1, read until
+  # 2.0 with a warning logged once for each. The new name wins when both
+  # are given.
+  defp deprecated_option_names(options) do
+    Enum.reduce(@deprecated_options, options, &rename_deprecated_option/2)
+  end
+
+  defp rename_deprecated_option({deprecated, current}, options) do
+    {value, options} = Keyword.pop(options, deprecated)
+
+    if is_nil(value) do
+      options
+    else
+      warn_once(
+        deprecated,
+        "The #{inspect(deprecated)} option is deprecated and will be removed in " <>
+          "Localize 2.0. Use #{inspect(current)}."
+      )
+
+      Keyword.put_new(options, current, value)
+    end
+  end
+
   # ── Significant-digit validation ────────────────────────────
 
   # Per ECMA-402 / TR35, both options must be positive integers in
@@ -390,22 +420,21 @@ defmodule Localize.Number.Format.Options do
   # pattern's significant-digit metadata (which defaults to no
   # rounding when the pattern has no `@`).
   defp validate_significant_digits(options) do
-    min = Keyword.get(options, :minimum_significant_digits)
-    max = Keyword.get(options, :maximum_significant_digits)
+    min = Keyword.get(options, :min_significant_digits)
+    max = Keyword.get(options, :max_significant_digits)
 
     cond do
       not significant_digit_value?(min) ->
-        invalid_significant_digits(:minimum_significant_digits, min)
+        invalid_significant_digits(:min_significant_digits, min)
 
       not significant_digit_value?(max) ->
-        invalid_significant_digits(:maximum_significant_digits, max)
+        invalid_significant_digits(:max_significant_digits, max)
 
       is_integer(min) and is_integer(max) and max < min ->
         {:error,
          Localize.InvalidValueError.exception(
            value: {min, max},
-           expected:
-             "maximum_significant_digits (#{max}) to be >= minimum_significant_digits (#{min})"
+           expected: "max_significant_digits (#{max}) to be >= min_significant_digits (#{min})"
          )}
 
       true ->

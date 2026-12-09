@@ -3,8 +3,8 @@ defmodule Localize.Unit.ParseTest do
 
   # `Localize.Unit.parse/2` and `parse_unit_name/2` — localized
   # unit-string parsing, mirroring ex_cldr_units' `Cldr.Unit.parse/2`
-  # including the :only/:except disambiguation and alphabetical
-  # resolution of ambiguous names.
+  # including the :only/:except disambiguation and the ranking of
+  # ambiguous names.
 
   describe "parse/2" do
     test "parses number and unit with or without whitespace" do
@@ -19,11 +19,58 @@ defmodule Localize.Unit.ParseTest do
       assert {unit.value, unit.name} == {23, "kilometer"}
     end
 
-    test "an ambiguous name resolves alphabetically" do
+    test "an ambiguous name takes the unit whose name matches its case" do
       # "w" matches watt (narrow "W") and week (narrow "w")
-      # case-insensitively; watt sorts first.
-      assert {:ok, unit} = Localize.Unit.parse("2w")
-      assert unit.name == "watt"
+      # case-insensitively; the case written picks one.
+      assert {:ok, %{name: "week"}} = Localize.Unit.parse("2w")
+      assert {:ok, %{name: "watt"}} = Localize.Unit.parse("2W")
+      assert {:ok, %{name: "gigabyte"}} = Localize.Unit.parse("5 GB")
+      assert {:ok, %{name: "gigabit"}} = Localize.Unit.parse("5 Gb")
+      assert {:ok, %{name: "milliwatt"}} = Localize.Unit.parse("5 mW")
+      assert {:ok, %{name: "megawatt"}} = Localize.Unit.parse("5 MW")
+      assert {:ok, %{name: "kilogram"}} = Localize.Unit.parse("5 KG")
+    end
+
+    test "a name units share takes the unit in more measurement systems, then the base unit" do
+      assert {:ok, %{name: "minute"}} = Localize.Unit.parse("5 分", locale: :ja)
+      assert {:ok, %{name: "second"}} = Localize.Unit.parse("5 秒", locale: :ja)
+      assert {:ok, %{name: "second"}} = Localize.Unit.parse("5 giây", locale: :vi)
+      assert {:ok, %{name: "day"}} = Localize.Unit.parse("5 days")
+      assert {:ok, %{name: "tonne"}} = Localize.Unit.parse("5 ton", locale: :tr)
+      assert {:ok, %{name: "pixel"}} = Localize.Unit.parse("5 px", locale: :"zh-Hant")
+      assert {:ok, %{name: "arc-second"}} = Localize.Unit.parse("5 秒", locale: :ja, only: :angle)
+    end
+
+    test "a name units share takes the unit with more forms of it, then one in the locale's system" do
+      assert {:ok, %{name: "meter"}} = Localize.Unit.parse("5 m")
+      assert {:ok, %{name: "meter"}} = Localize.Unit.parse("5m")
+      assert {:ok, %{name: "gallon"}} = Localize.Unit.parse("5 gallons")
+
+      assert {:ok, %{name: "gallon-imperial"}} =
+               Localize.Unit.parse("5 gallons", locale: :"en-GB")
+    end
+
+    test "a name units share takes the unit that puts the number where the text has it" do
+      assert {:ok, %{name: "beaufort"}} = Localize.Unit.parse("B 5", locale: :ak)
+      assert {:ok, %{name: "byte"}} = Localize.Unit.parse("5 B", locale: :ak)
+    end
+
+    test "a name the locale gives a unit comes before another unit's identifier" do
+      assert {:ok, %{name: "gallon-imperial"}} =
+               Localize.Unit.parse("1 gallon", locale: :"en-001")
+
+      assert {:ok, %{name: "gallon"}} = Localize.Unit.parse("1 gallon")
+    end
+
+    test "a name that writes its count in words" do
+      assert {:ok, %{value: 2, name: "second"}} = Localize.Unit.parse("ثانيتان", locale: :ar)
+      assert {:ok, %{value: 1, name: "second"}} = Localize.Unit.parse("ثانية", locale: :ar)
+      assert {:ok, %{value: 2, name: "radian"}} = Localize.Unit.parse("שני רדיאנים", locale: :he)
+
+      assert {:ok, %{value: 2, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("لتران لكل ١٠٠ كيلومتر", locale: :ar)
+
+      assert {:error, %Localize.InvalidValueError{}} = Localize.Unit.parse("days")
     end
 
     test ":only and :except disambiguate by category or unit name" do
@@ -82,6 +129,21 @@ defmodule Localize.Unit.ParseTest do
 
       assert {:error, %Localize.InvalidValueError{}} = Localize.Unit.parse("no number here")
       assert {:error, %Localize.InvalidValueError{}} = Localize.Unit.parse("42")
+      assert {:error, %Localize.InvalidValueError{}} = Localize.Unit.parse("1 2")
+    end
+
+    test "a unit name holding a number of its own" do
+      assert {:ok, %{value: 2, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("2 liters per 100 kilometers")
+
+      assert {:ok, %{value: 2, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("2 Liter pro 100 Kilometer", locale: :de)
+
+      assert {:ok, %{value: 2, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("2 litres aux 100 km", locale: :fr)
+
+      assert {:ok, %{value: 2, name: "kilowatt-hour-per-100-kilometer"}} =
+               Localize.Unit.parse("2 kilowatt-hours per 100 kilometers")
     end
 
     test "an invalid locale is an error" do
@@ -106,7 +168,8 @@ defmodule Localize.Unit.ParseTest do
     end
 
     test "applies the same disambiguation options" do
-      assert Localize.Unit.parse_unit_name("w") == {:ok, "watt"}
+      assert Localize.Unit.parse_unit_name("W") == {:ok, "watt"}
+      assert Localize.Unit.parse_unit_name("w", except: :duration) == {:ok, "watt"}
       assert Localize.Unit.parse_unit_name("w", only: :duration) == {:ok, "week"}
     end
 

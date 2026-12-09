@@ -162,21 +162,21 @@ defmodule Localize.Number.OutOfFloatRangeTest do
 
   describe "NaN, infinity and exponents beyond the Decimal context" do
     test "significant digits keep NaN and infinity as their symbols" do
-      assert Localize.Number.to_string(Decimal.new("NaN"), maximum_significant_digits: 3) ==
+      assert Localize.Number.to_string(Decimal.new("NaN"), max_significant_digits: 3) ==
                {:ok, "NaN"}
 
-      assert Localize.Number.to_string(Decimal.new("Inf"), maximum_significant_digits: 3) ==
+      assert Localize.Number.to_string(Decimal.new("Inf"), max_significant_digits: 3) ==
                {:ok, "∞"}
 
-      assert Localize.Number.to_string(Decimal.new("-Inf"), minimum_significant_digits: 3) ==
+      assert Localize.Number.to_string(Decimal.new("-Inf"), min_significant_digits: 3) ==
                {:ok, "-∞"}
 
       assert Localize.Number.to_string(Decimal.new("NaN"), format: "@@#") == {:ok, "NaN"}
     end
 
     test "significant digits of a float near the bottom of its range return a result" do
-      assert {:ok, _} = Localize.Number.to_string(1.0e-300, minimum_significant_digits: 5)
-      assert {:ok, _} = Localize.Number.to_string(5.0e-324, minimum_significant_digits: 5)
+      assert {:ok, _} = Localize.Number.to_string(1.0e-300, min_significant_digits: 5)
+      assert {:ok, _} = Localize.Number.to_string(5.0e-324, min_significant_digits: 5)
     end
 
     test "a Decimal beyond the context's exponent range formats as infinity" do

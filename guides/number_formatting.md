@@ -106,10 +106,10 @@ iex> Localize.Number.to_string(1234567, format: :currency_short, currency: :USD)
 A compact number is written to two significant digits by default, as ECMA-402's compact notation is. Significant-digit or fraction-digit options replace that default, and a value that rounds up to the next magnitude moves to it:
 
 ```elixir
-iex> Localize.Number.to_string(36_437_123, format: :short, maximum_significant_digits: 4)
+iex> Localize.Number.to_string(36_437_123, format: :short, max_significant_digits: 4)
 {:ok, "36.44M"}
 
-iex> Localize.Number.to_string(999_950, format: :short, maximum_significant_digits: 4)
+iex> Localize.Number.to_string(999_950, format: :short, max_significant_digits: 4)
 {:ok, "1M"}
 ```
 
@@ -409,8 +409,10 @@ All options accepted by `Localize.Number.to_string/2`:
 | `:max_fractional_digits` | integer | `nil` | Maximum decimal digits (rounds to this). Overrides `:fractional_digits` for the maximum. |
 | `:maximum_integer_digits` | integer | `nil` | Maximum integer digits to display. |
 | `:minimum_integer_digits` | integer | `nil` | Minimum integer digits (1–21); zero-pads and groups the padding. Mirrors ECMA-402 `minimumIntegerDigits`. |
-| `:minimum_significant_digits` | integer | `nil` | Minimum significant digits (1–21). Takes precedence over fractional digit settings. |
-| `:maximum_significant_digits` | integer | `nil` | Maximum significant digits (1–21). Values are rounded to fit. |
+| `:min_significant_digits` | integer | `nil` | Minimum significant digits (1–21). Takes precedence over fractional digit settings. |
+| `:minimum_significant_digits` | integer | `nil` | Deprecated name of `:min_significant_digits`, accepted until Localize 2.0. |
+| `:max_significant_digits` | integer | `nil` | Maximum significant digits (1–21). Values are rounded to fit. |
+| `:maximum_significant_digits` | integer | `nil` | Deprecated name of `:max_significant_digits`, accepted until Localize 2.0. |
 | `:rounding_priority` | atom | `:auto` | How significant and fraction bounds combine: `:auto` (significant digits win), `:more_precision`, or `:less_precision` (both bounds compared, a missing one at its default). Mirrors ECMA-402 `roundingPriority`. |
 | `:trailing_zero_display` | atom | `:auto` | `:strip_if_integer` drops the fraction when the rounded value is an integer. Mirrors ECMA-402 `trailingZeroDisplay`. |
 | `:sign_display` | atom | `:auto` | When to show the sign: `:auto`, `:always`, `:except_zero`, `:negative`, or `:never`. Mirrors ECMA-402 `signDisplay`. |
@@ -475,10 +477,10 @@ iex> Localize.Number.to_string(1000, fractional_digits: 2, trailing_zero_display
 iex> Localize.Number.to_string(1000.5, fractional_digits: 2, trailing_zero_display: :strip_if_integer)
 {:ok, "1,000.50"}
 
-iex> Localize.Number.to_string(1.23456, max_fractional_digits: 3, maximum_significant_digits: 2, rounding_priority: :more_precision)
+iex> Localize.Number.to_string(1.23456, max_fractional_digits: 3, max_significant_digits: 2, rounding_priority: :more_precision)
 {:ok, "1.235"}
 
-iex> Localize.Number.to_string(1.23456, max_fractional_digits: 3, maximum_significant_digits: 2, rounding_priority: :less_precision)
+iex> Localize.Number.to_string(1.23456, max_fractional_digits: 3, max_significant_digits: 2, rounding_priority: :less_precision)
 {:ok, "1.2"}
 ```
 

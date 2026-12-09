@@ -60,7 +60,7 @@ iex> unit.value
 
 ### Parsing unit strings
 
-`Localize.Unit.parse/2` turns user input like "1kg" back into a unit. The number is parsed with the locale's number symbols and the name is matched case-insensitively against the locale's unit names (display names and the text of the long, short and narrow patterns), the canonical CLDR identifiers, and any custom units. Ambiguous names — "2w" matches watt and week via their narrow forms — resolve alphabetically unless `:only`/`:except` narrow the candidates by category or unit name. `parse_unit_name/2` resolves a bare name without a value:
+`Localize.Unit.parse/2` turns user input like "1kg" back into a unit. The number is parsed with the locale's number symbols and the name is matched case-insensitively against the locale's unit names (display names and the text of the long, short and narrow patterns), the canonical CLDR identifiers, and any custom units. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; `:only`/`:except` narrow the candidates by category or unit name first. `parse_unit_name/2` resolves a bare name without a value:
 
 ```elixir
 iex> Localize.Unit.parse("1kg")

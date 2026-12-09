@@ -304,7 +304,7 @@ defmodule Localize.Unit do
   @doc """
   Parses a string containing a number and a unit name into a unit.
 
-  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching is case-insensitive; when a name is ambiguous ("2 w" matches both watt and week via their narrow forms) the candidates are filtered by the `:only`/`:except` options and the first remaining unit in alphabetical order is chosen.
+  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; the `:only`/`:except` options filter the candidates first. A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count.
 
   ### Arguments
 
@@ -350,8 +350,8 @@ defmodule Localize.Unit do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, value, name_token} <- split_value_and_name(unit_string, language_tag),
-         {:ok, unit_name} <- resolve_unit_name(name_token, language_tag, options) do
+         {:ok, readings} <- value_and_name_readings(unit_string, language_tag),
+         {:ok, value, unit_name} <- resolve_reading(readings, language_tag, options) do
       new(value, unit_name)
     end
   end
@@ -474,17 +474,24 @@ defmodule Localize.Unit do
     end
   end
 
-  # The scan yields interleaved text and number tokens; a parseable
-  # unit string has exactly one number and one non-empty text token,
-  # in either order ("1kg", "kg 1").
-  defp split_value_and_name(unit_string, language_tag) do
+  # The scan yields interleaved text and number tokens. A string with
+  # one number and one text ("1kg", "kg 1") has one reading. Otherwise
+  # the value may sit inside the name (Korean "갤런당 2마일") and the name
+  # may hold a number of its own ("2 liters per 100 kilometers",
+  # Mongolian "100 километр тутамд 2 литр"), so the string is read with
+  # each number in turn as the value and the rest of the string, as
+  # written, as the name: the first number, then the last, then those
+  # between. Last, the whole string is read as a name that writes its
+  # count in words around a number of its own (Arabic "لتران لكل ١٠٠
+  # كيلومتر", two liters per 100 kilometers).
+  defp value_and_name_readings(unit_string, language_tag) do
     case Localize.Number.Parser.scan(unit_string, locale: language_tag) do
-      tokens when is_list(tokens) -> value_and_name(tokens, unit_string)
+      tokens when is_list(tokens) -> readings(tokens, unit_string)
       {:error, _reason} = error -> error
     end
   end
 
-  defp value_and_name(tokens, unit_string) do
+  defp readings(tokens, unit_string) do
     numbers = Enum.filter(tokens, &is_number/1)
 
     texts =
@@ -492,24 +499,177 @@ defmodule Localize.Unit do
 
     case {numbers, texts} do
       {[value], [name]} ->
-        {:ok, value, name}
+        {before, [_value | rest]} = Enum.split_while(tokens, &(not is_number(&1)))
+        {:ok, [{value, name, placement(before, rest)}]}
+
+      {[], [_text | _texts]} ->
+        {:ok, [{:implied, String.trim(unit_string)}]}
+
+      {[_number | _numbers], [_text | _texts]} ->
+        embedded_number_readings(tokens, unit_string)
 
       _other ->
-        {:error,
-         Localize.InvalidValueError.exception(
-           value: unit_string,
-           expected: "a string containing one number and one unit name"
-         )}
+        {:error, value_and_name_error(unit_string)}
     end
   end
 
-  defp resolve_unit_name(name_token, language_tag, options) do
+  defp embedded_number_readings(tokens, unit_string) do
+    case token_texts(tokens, unit_string, []) do
+      {:ok, pairs} ->
+        positions =
+          for {{token, _text}, index} <- Enum.with_index(pairs), is_number(token), do: index
+
+        readings = Enum.map(reading_order(positions), &reading_at(pairs, &1))
+        {:ok, readings ++ [{:implied, String.trim(unit_string)}]}
+
+      :error ->
+        {:error, value_and_name_error(unit_string)}
+    end
+  end
+
+  # Pairs each token with the text it was read from: a text token is
+  # its own text, and a number's text runs up to the next text token.
+  defp token_texts([], "", pairs) do
+    {:ok, Enum.reverse(pairs)}
+  end
+
+  defp token_texts([text | tokens], rest, pairs) when is_binary(text) do
+    if String.starts_with?(rest, text) do
+      size = byte_size(text)
+      remainder = binary_part(rest, size, byte_size(rest) - size)
+      token_texts(tokens, remainder, [{text, text} | pairs])
+    else
+      :error
+    end
+  end
+
+  defp token_texts([number | tokens], rest, pairs) when is_number(number) do
+    {number_text, remainder} = number_text(tokens, rest)
+    token_texts(tokens, remainder, [{number, number_text} | pairs])
+  end
+
+  defp token_texts(_tokens, _rest, _pairs) do
+    :error
+  end
+
+  defp number_text([next | _tokens], rest) when is_binary(next) and next != "" do
+    case :binary.match(rest, next) do
+      {position, _length} ->
+        {binary_part(rest, 0, position), binary_part(rest, position, byte_size(rest) - position)}
+
+      :nomatch ->
+        {rest, ""}
+    end
+  end
+
+  defp number_text(_tokens, rest) do
+    {rest, ""}
+  end
+
+  defp reading_order([first | rest]) do
+    case Enum.reverse(rest) do
+      [last | between] -> [first, last | Enum.reverse(between)]
+      [] -> [first]
+    end
+  end
+
+  defp reading_at(pairs, position) do
+    {before, [{value, _text} | rest]} = Enum.split(pairs, position)
+
+    name =
+      (before ++ rest)
+      |> Enum.map_join(fn {_token, text} -> text end)
+      |> String.trim()
+
+    texts = fn pieces -> Enum.map(pieces, fn {_token, text} -> text end) end
+    {value, name, placement(texts.(before), texts.(rest))}
+  end
+
+  # Where the value sits against the name, from the text on either side
+  # of it: the name's patterns are ranked by the same placement.
+  defp placement(before, rest) do
+    case {written_text?(before), written_text?(rest)} do
+      {false, _after} -> :before
+      {true, false} -> :after
+      {true, true} -> :inside
+    end
+  end
+
+  defp written_text?(tokens) do
+    Enum.any?(tokens, &(is_binary(&1) and String.trim(&1) != ""))
+  end
+
+  # The first reading whose name is a unit wins; when none is, the
+  # first reading's error is returned.
+  defp resolve_reading([{:implied, name}], language_tag, options) do
+    resolve_implied_value(name, language_tag, options)
+  end
+
+  defp resolve_reading([{value, name, placement} | readings], language_tag, options) do
+    case resolve_unit_name(name, language_tag, options, placement) do
+      {:ok, unit_name} ->
+        {:ok, value, unit_name}
+
+      {:error, _exception} = error ->
+        resolve_other_reading(readings, error, language_tag, options)
+    end
+  end
+
+  defp resolve_other_reading([], error, _language_tag, _options) do
+    error
+  end
+
+  defp resolve_other_reading([{:implied, name} | readings], error, language_tag, options) do
+    case resolve_implied_value(name, language_tag, options) do
+      {:ok, _value, _unit_name} = reading -> reading
+      {:error, _exception} -> resolve_other_reading(readings, error, language_tag, options)
+    end
+  end
+
+  defp resolve_other_reading([{value, name, placement} | readings], error, language_tag, options) do
+    case resolve_unit_name(name, language_tag, options, placement) do
+      {:ok, unit_name} -> {:ok, value, unit_name}
+      {:error, _exception} -> resolve_other_reading(readings, error, language_tag, options)
+    end
+  end
+
+  # Text with no digits is a unit and its count only when the locale
+  # writes that count in words, as in Arabic "ثانيتان" (two seconds).
+  defp resolve_implied_value(name, language_tag, options) do
+    with {:ok, locale_id} <- Localize.Locale.matched_locale_id_from(language_tag),
+         {:ok, only} <- unit_filter(options, :only),
+         {:ok, except} <- unit_filter(options, :except) do
+      candidates =
+        name
+        |> Localize.Unit.NameIndex.candidates(locale_id, measurement_system(language_tag), :none)
+        |> Enum.filter(&is_integer(&1.value))
+        |> apply_unit_filter(only, except)
+
+      case candidates do
+        [%{unit: unit, value: value} | _rest] -> {:ok, value, unit}
+        [] -> {:error, value_and_name_error(name)}
+      end
+    end
+  end
+
+  defp value_and_name_error(unit_string) do
+    Localize.InvalidValueError.exception(
+      value: unit_string,
+      expected: "a string containing one number and one unit name"
+    )
+  end
+
+  defp resolve_unit_name(name_token, language_tag, options, placement \\ nil) do
     with {:ok, locale_id} <- Localize.Locale.matched_locale_id_from(language_tag),
          {:ok, only} <- unit_filter(options, :only),
          {:ok, except} <- unit_filter(options, :except) do
       candidates =
         name_token
-        |> Localize.Unit.NameIndex.candidates(locale_id)
+        |> Localize.Unit.NameIndex.candidates(
+          locale_id,
+          measurement_system(language_tag),
+          placement
+        )
         |> apply_unit_filter(only, except)
 
       case candidates do
@@ -519,6 +679,14 @@ defmodule Localize.Unit do
         [] ->
           canonical_fallback(name_token, only, except)
       end
+    end
+  end
+
+  # The locale's measurement system ranks units that share a name.
+  defp measurement_system(language_tag) do
+    case measurement_system_from_locale(language_tag) do
+      {:ok, system} -> system
+      {:error, _exception} -> nil
     end
   end
 
@@ -2508,10 +2676,11 @@ defmodule Localize.Unit do
   def unit_category(%__MODULE__{name: name}), do: unit_category(name)
 
   def unit_category(name) when is_binary(name) do
-    btq = Localize.Unit.Data.base_unit_to_quantity()
+    base_unit_to_quantity = Localize.Unit.Data.base_unit_to_quantity()
+    base = conversion_base_unit(name)
 
-    case Map.get(btq, name) do
-      nil -> derived_unit_category(name, btq)
+    case Map.get(base_unit_to_quantity, base) do
+      nil -> derived_unit_category(name, base_unit_to_quantity)
       category -> {:ok, category}
     end
   end
@@ -2520,20 +2689,60 @@ defmodule Localize.Unit do
     {:error, Localize.Utils.Helpers.invalid_value(unit, "a Localize.Unit or a unit name string")}
   end
 
+  # A unit CLDR converts has its base unit in the conversion data, read
+  # as it stands: `lumen` is `candela-square-meter-per-square-meter`
+  # (luminous flux), which reduces to `candela` (luminous intensity).
+  defp conversion_base_unit(name) do
+    Localize.Unit.Data.Overlay.conversion(name) || name
+  end
+
+  # CLDR's category of a compound unit, as its unit test data gives it:
+  # the base unit with like units combined only within each side
+  # (`liter-per-100-kilometer` is `cubic-meter-per-meter`, consumption),
+  # then reduced to lowest terms (`kilowatt-hour` is energy), then the
+  # reciprocal of either with `-inverse` added (`mile-per-gallon` is
+  # `consumption-inverse`).
   defp derived_unit_category(name, base_unit_to_quantity) do
     with {:ok, parsed} <- Localize.Unit.Parser.parse(name),
-         {:ok, base} <- Localize.Unit.BaseUnit.base_unit(parsed) do
-      case Map.get(base_unit_to_quantity, base) do
-        nil ->
-          {:error,
-           Localize.InvalidValueError.exception(
-             value: name,
-             expected: "a unit with a known category"
-           )}
+         {:ok, unreduced} <- Localize.Unit.BaseUnit.unreduced_base_unit(parsed),
+         {:ok, reduced} <- Localize.Unit.BaseUnit.base_unit(parsed) do
+      category = find_category([unreduced, reduced], base_unit_to_quantity)
 
-        category ->
-          {:ok, category}
+      if is_nil(category) do
+        {:error,
+         Localize.InvalidValueError.exception(
+           value: name,
+           expected: "a unit with a known category"
+         )}
+      else
+        {:ok, category}
       end
+    end
+  end
+
+  defp find_category(base_units, base_unit_to_quantity) do
+    Enum.find_value(base_units, &Map.get(base_unit_to_quantity, &1)) ||
+      Enum.find_value(base_units, &inverse_category(&1, base_unit_to_quantity))
+  end
+
+  defp inverse_category(base_unit, base_unit_to_quantity) do
+    category = Map.get(base_unit_to_quantity, reciprocal_base_unit(base_unit))
+
+    if is_nil(category) do
+      nil
+    else
+      category <> "-inverse"
+    end
+  end
+
+  defp reciprocal_base_unit("per-" <> lower) do
+    lower
+  end
+
+  defp reciprocal_base_unit(base_unit) do
+    case String.split(base_unit, "-per-", parts: 2) do
+      [upper] -> "per-" <> upper
+      [upper, lower] -> lower <> "-per-" <> upper
     end
   end
 
@@ -2691,45 +2900,82 @@ defmodule Localize.Unit do
   @doc """
   Returns a list of all known unit categories.
 
+  A category is a CLDR unit quantity, the value `unit_category/1`
+  returns: `"length"`, `"voltage"`, `"year-duration"`,
+  `"consumption-inverse"` and so on. The list holds every quantity CLDR
+  defines and the category of every unit `known_units_by_category/0`
+  lists.
+
   ### Returns
 
-  * A list of category name strings.
+  * A sorted list of category name strings.
 
   ### Examples
 
-      iex> cats = Localize.Unit.known_categories()
-      iex> "length" in cats
+      iex> categories = Localize.Unit.known_categories()
+      iex> "length" in categories
+      true
+      iex> "voltage" in categories
       true
 
   """
   @spec known_categories() :: [String.t()]
   def known_categories do
-    Localize.Unit.Data.categories()
+    quantities = Map.values(Localize.Unit.Data.base_unit_to_quantity())
+
+    known_units_by_category()
+    |> Map.keys()
+    |> Enum.concat(quantities)
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   @doc """
   Returns a map of unit categories to their member units.
 
+  The units are those CLDR converts and those it gives display names to
+  (such as `"liter-per-100-kilometer"` and `"mile-per-gallon"`), each
+  under the category `unit_category/1` returns for it.
+
   ### Returns
 
-  * A map of `%{category_string => [unit_name_string]}`.
+  * A map of `%{category_string => [unit_name_string]}`, each list sorted.
 
   ### Examples
 
-      iex> by_cat = Localize.Unit.known_units_by_category()
-      iex> is_list(by_cat["length"])
+      iex> by_category = Localize.Unit.known_units_by_category()
+      iex> "meter" in by_category["length"]
+      true
+      iex> "mile-per-gallon" in by_category["consumption-inverse"]
       true
 
   """
   @spec known_units_by_category() :: %{String.t() => [String.t()]}
   def known_units_by_category do
-    btq = Localize.Unit.Data.base_unit_to_quantity()
-
     Localize.Unit.Data.conversions()
-    |> Enum.group_by(
-      fn {_unit, base} -> Map.get(btq, base, "unknown") end,
-      fn {unit, _base} -> unit end
-    )
+    |> Map.keys()
+    |> Enum.concat(display_units())
+    |> Enum.uniq()
+    |> Enum.flat_map(&categorized_unit/1)
+    |> Enum.group_by(fn {category, _unit} -> category end, fn {_category, unit} -> unit end)
+    |> Map.new(fn {category, units} -> {category, Enum.sort(units)} end)
+  end
+
+  # The units CLDR gives display names to, without the unit type that
+  # prefixes their long identifiers (`"consumption-mile-per-gallon"`).
+  defp display_units do
+    Enum.map(Localize.Unit.Data.valid_unit_identifiers(), fn identifier ->
+      identifier
+      |> String.split("-", parts: 2)
+      |> List.last()
+    end)
+  end
+
+  defp categorized_unit(unit) do
+    case unit_category(unit) do
+      {:ok, category} -> [{category, unit}]
+      {:error, _exception} -> []
+    end
   end
 
   @doc """

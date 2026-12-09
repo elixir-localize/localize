@@ -33,6 +33,7 @@ defmodule Localize.Unit.Data do
   @si_prefix_multipliers @data.si_prefix_multipliers
   @base_units @data.base_units
   @conversions @data.conversions
+  @unit_systems @data.unit_systems
   # @unit_quantities @data.unit_quantities
   @simple_base_units @data.simple_base_units
   @base_unit_order @data.base_unit_order
@@ -212,7 +213,14 @@ defmodule Localize.Unit.Data do
   def deprecated_unit_identifiers, do: @deprecated_unit_identifiers
 
   @doc """
-  Returns the list of known unit categories.
+  Returns CLDR's unit types, the prefixes of long unit identifiers
+  such as `"length"` in `"length-meter"` and `"concentr"` in
+  `"concentr-part"`.
+
+  A unit type groups units for display and is broader than a category:
+  `"electric"` covers the `"electric-current"`, `"voltage"` and
+  `"electric-resistance"` categories. The categories units have are
+  given by `Localize.Unit.known_categories/0`.
 
   ### Returns
 
@@ -251,6 +259,23 @@ defmodule Localize.Unit.Data do
   """
   @spec conversions() :: %{String.t() => String.t()}
   def conversions, do: @conversions
+
+  @doc """
+  Returns a map from unit name to the measurement systems CLDR lists
+  it in.
+
+  ### Returns
+
+  * A map such as `%{"fun" => ["jpsystem"], "day-person" => ["person_age"], ...}`.
+
+  ### Examples
+
+      iex> Localize.Unit.Data.unit_systems()["fun"]
+      ["jpsystem"]
+
+  """
+  @spec unit_systems() :: %{String.t() => [String.t()]}
+  def unit_systems, do: @unit_systems
 
   @doc """
   Returns the list of fundamental (simple) base units.

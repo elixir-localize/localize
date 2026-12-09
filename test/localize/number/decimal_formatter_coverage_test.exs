@@ -123,8 +123,8 @@ defmodule Localize.Number.DecimalFormatterCoverageTest do
 
     test "minimum and maximum significant digit options" do
       assert Number.to_string(1234.567,
-               minimum_significant_digits: 2,
-               maximum_significant_digits: 4
+               min_significant_digits: 2,
+               max_significant_digits: 4
              ) == {:ok, "1,235"}
     end
   end

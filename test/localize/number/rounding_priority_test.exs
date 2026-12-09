@@ -6,7 +6,7 @@ defmodule Localize.Number.RoundingPriorityTest do
   # (1.23456 with maximumFractionDigits 3 and
   # maximumSignificantDigits 2).
 
-  @bounds [max_fractional_digits: 3, maximum_significant_digits: 2]
+  @bounds [max_fractional_digits: 3, max_significant_digits: 2]
 
   describe ":rounding_priority" do
     test "the default lets significant digits win" do
@@ -17,7 +17,7 @@ defmodule Localize.Number.RoundingPriorityTest do
     end
 
     test "the default ignores a binding fraction bound when significant digits are set" do
-      bounds = [max_fractional_digits: 1, maximum_significant_digits: 3]
+      bounds = [max_fractional_digits: 1, max_significant_digits: 3]
 
       assert {:ok, "4.32"} = Localize.Number.to_string(4.321, bounds)
 
@@ -27,7 +27,7 @@ defmodule Localize.Number.RoundingPriorityTest do
       assert {:ok, "1.00"} =
                Localize.Number.to_string(1,
                  max_fractional_digits: 1,
-                 minimum_significant_digits: 3
+                 min_significant_digits: 3
                )
     end
 
@@ -42,7 +42,7 @@ defmodule Localize.Number.RoundingPriorityTest do
     end
 
     test "the winner depends on the value's magnitude" do
-      bounds = [max_fractional_digits: 2, maximum_significant_digits: 3]
+      bounds = [max_fractional_digits: 2, max_significant_digits: 3]
 
       assert {:ok, "12,345.68"} =
                Localize.Number.to_string(
