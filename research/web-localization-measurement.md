@@ -294,6 +294,34 @@ Stated plainly, because the denominator is the part of a study like this most ea
 * **`adidas.com` is genuinely unreachable** — a consistent block page across repeated warmed visits, unlike every other site in the population.
 * **One measurement, two days.** Runs are keyed and additive, so drift is measurable. The negotiation figures were reproduced across consecutive days and across two independent collectors; nothing else here establishes a trend.
 
+## Prior work
+
+Joel Sommers, [On the Characteristics of Language Tags on the Web](https://cs.colgate.edu/~jsommers/pubs/pam18.pdf) (PAM 2018), is the closest earlier measurement. It was found on 2026-11-16, after this study was run, so nothing here was designed to replicate it.
+
+Sommers requested the top-level page of every site in the Alexa Top 1 Million from six countries through a commercial VPN — Argentina, the United Kingdom, Japan, Kenya, Thailand and the United States — twice from each: once with `Accept-Language: *`, and once with a list of that country's languages in which English ranked last. That is 12 million requests, made by a Python HTTP client that ran no JavaScript. The code is at [jsommers/weblingo](https://github.com/jsommers/weblingo).
+
+The two studies overlap on three findings, and agree on each.
+
+| Finding | Sommers, 2018 | This study, 2026 |
+|---|---|---|
+| Location changes the language served | Apparent from four of six vantages | 48.6% of commercial sites |
+| The header changes it | Effect reported as unclear | 10.8% over HTTP, 11.4% in a browser |
+| `Vary: Accept-Language` is declared | 40 sites of the million | No commercial site |
+
+* **`Vary` is the strongest agreement.** Sommers counted 40 sites naming `Accept-Language` in `Vary`, and noted that this is far below the number of sites whose language differed between his two header settings. Eight years later, at a fraction of the scale, the count among commercial sites here is zero.
+
+* **Tag errors are of the same kind.** About 1% of the tags Sommers collected were malformed. The commonest fault, at 32% of those, was a country or region code used as a language; a language name written out came second at 17%. `es-SP`, `ar-DB` and `tc` above are the same mistakes.
+
+* **Sommers adds scale and a base rate.** About 8% of the top million, 80,000 sites, offered more than one language, and about a third carried no language tag at all. From the Kenyan vantage `KE` was the second most common region subtag, which he reads as sites geolocating the client and writing its country into the tag.
+
+* **This study adds separation.** Sommers reported aggregate shifts across vantages and header settings. He did not classify a site as honouring the header or as geolocating, had no controls, and reported shifts he could not explain, such as a rise in languages that were not in the requested list. [The two negotiation definitions](#the-two-negotiation-definitions) hold one axis fixed while the other varies, which is what turns "location seems to matter more" into a count of sites.
+
+* **His method has the limit found here.** An HTTP client that runs no JavaScript cannot reach bot-defended sites, which in 2026 excluded a fifth of this population. How much of the top million it excluded in 2018 is not known.
+
+One further figure is a lead, not a citation. A Chromium [`blink-dev` thread on the Accept-Language reduction experiment](https://groups.google.com/a/chromium.org/g/blink-dev/c/YTn8pqJDVBg/m/o8AAwSK3BgAJ) is reported to give 773 of 7,889 crawled top sites, 9.8%, as responding to the header. That was seen in a search summary only; read it at source before repeating it.
+
+Guidance and commentary on the same question — Google, the W3C, the RFCs, web frameworks and practitioners — is collected in [locale-selection-sources.md](locale-selection-sources.md).
+
 ## What this means for a localisation library
 
 * **The server usually does not know the user's locale.** If 11% of commercial sites consult `Accept-Language` and 49% route on IP, the locale arriving at the application layer is usually absent or wrong. Making locale resolution explicit, overridable and inspectable matters more than making it automatic.
