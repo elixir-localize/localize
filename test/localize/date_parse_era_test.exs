@@ -144,6 +144,31 @@ defmodule Localize.DateParseEraTest do
       end
     end
 
+    # A date is written with its month's place in the year, as Calendrical's
+    # Hebrew calendar and ICU write it, so a common year's Adar is written 6
+    # and its Elul 12, while their names are CLDR's months 7 and 13.
+    def written_date(year, month, day) do
+      {year, month, day}
+    end
+
+    def date_from_written_date(year, month, day) do
+      if valid_date?(year, month, day) do
+        {:ok, {year, month, day}}
+      else
+        {:error, :invalid_date}
+      end
+    end
+
+    # The place of the month a CLDR month names: Adar I, CLDR's month 6, is
+    # in a leap year only, and a plain 7 in a leap year is Adar II.
+    def written_month_from_cldr_month(year, cldr_month) do
+      cond do
+        leap_year?(year) or cldr_month < 6 -> cldr_month
+        cldr_month == 6 -> {:error, :invalid_month}
+        true -> cldr_month - 1
+      end
+    end
+
     defp if_valid(year, month, day, answer) do
       if valid_date?(year, month, day) do
         answer
@@ -402,13 +427,13 @@ defmodule Localize.DateParseEraTest do
     # months have not: each parse is given a Hebrew reference date.
     @hebrew_reference %{calendar: Hebrew, year: 5786, month: 10, day: 1}
 
-    test "is read in Elul of a common year, CLDR's month 13" do
+    test "is read in Elul of a common year, its twelfth month and CLDR's month 13" do
       elul = Date.new!(5786, 12, 7, Hebrew)
 
       assert Localize.Date.to_string(elul, format: :medium, locale: :de) ==
-               {:ok, "07.13.5786 AM"}
+               {:ok, "07.12.5786 AM"}
 
-      assert Localize.Date.parse("07.13.5786 AM",
+      assert Localize.Date.parse("07.12.5786 AM",
                locale: :de,
                calendar: Hebrew,
                reference_date: @hebrew_reference
@@ -437,6 +462,28 @@ defmodule Localize.DateParseEraTest do
                 reference_date: @hebrew_reference
               ),
             parsed != {:ok, date} do
+          {locale, format, date, text, parsed}
+        end
+
+      assert failures == [], inspect(Enum.take(failures, 5), pretty: true)
+    end
+
+    test "is read without its day in every month of a common year and of a leap year" do
+      failures =
+        for year <- [5786, 5787],
+            month <- 1..Hebrew.months_in_year(year),
+            locale <- [:de, :en],
+            format <- [:yM, :yMMM, :yMMMM],
+            date = Date.new!(year, month, 7, Hebrew),
+            {:ok, text} = Localize.Date.to_string(date, format: format, locale: locale),
+            parsed =
+              Localize.Date.parse(text,
+                locale: locale,
+                calendar: Hebrew,
+                reference_date: @hebrew_reference,
+                as: :map
+              ),
+            not match?({:ok, %{year: ^year, month: ^month}}, parsed) do
           {locale, format, date, text, parsed}
         end
 

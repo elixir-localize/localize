@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.1] — Unreleased
+
+### Fixed
+
+* `Localize.Date.parse/2` reads a month written as a number as the figure the calendar writes, so a Hebrew common year's "10.07.5786" is Nisan again. It read the figure as CLDR's month, one place late from Adar on, and refused Adar.
+
+* A date written without its day ("10/2025", "October 2025") is read back through its calendar, so a fiscal year begun in October gives month 1 of fiscal 2026. It kept the written Gregorian year.
+
 ## [1.14.0] — December 10th, 2026
 
 ### Added

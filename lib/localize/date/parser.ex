@@ -2470,10 +2470,14 @@ defmodule Localize.Date.Parser do
   end
 
   # The month the captures give: a number, a lunisolar month's traditional
-  # number (`2bis`, `闰2`) or a month name. Each is the CLDR month the
-  # formatter writes, `{:named, month}` until the year places it in its
-  # calendar (`named_month/3`), so a Hebrew common year's Adar, written 7,
-  # is its sixth month.
+  # number (`2bis`, `闰2`) or a month name. A number is the month the
+  # formatter writes, its calendar's `written_month/1`, `{:written, month}`
+  # until the calendar reads the written date back (`calendar_date/4`): a
+  # Hebrew common year's Adar is written 6, its place in the year, as ICU
+  # writes it. A name, and a number in the leap-month pattern, is a CLDR
+  # month, `{:named, month}` until the year places it in its calendar
+  # (`named_month/3`), so a Hebrew common year's Adar, named as CLDR's
+  # month 7, is its sixth month.
   defp extract_month(caps, prefix) do
     case {capture(caps, prefix <> "month"), capture(caps, prefix <> "traditional_month")} do
       {nil, nil} -> numeral_month(caps, prefix) || named_month_capture(caps, prefix)
@@ -2485,14 +2489,14 @@ defmodule Localize.Date.Parser do
   # The month an algorithmic numeral (`romanlow` "xii") gives.
   defp numeral_month(caps, prefix) do
     case named_capture_index(caps, prefix <> "__n") do
-      month when is_integer(month) -> {:named, month}
+      month when is_integer(month) -> {:written, month}
       nil -> nil
     end
   end
 
   defp month_number(raw) do
     case Integer.parse(raw) do
-      {month, ""} when month in 1..13 -> {:named, month}
+      {month, ""} when month in 1..13 -> {:written, month}
       _other -> :invalid
     end
   end
@@ -5843,6 +5847,11 @@ defmodule Localize.Date.Parser do
     cldr_month_number(month)
   end
 
+  # Without a year, a month written as a number is that number.
+  defp named_month({:written, month}, _year, _calendar_module) do
+    month
+  end
+
   defp named_month(month, _year, _calendar_module) do
     month
   end
@@ -5888,24 +5897,55 @@ defmodule Localize.Date.Parser do
   #
   # A leap month is written by its own name (`{month, :leap}`), which no
   # number the inversion takes holds, so it is placed by `named_month/3`.
-  # A month written as a number is the figure the calendar's
-  # `written_date/3` writes, read back by its `date_from_written_date/3`; a
-  # month written by name is the CLDR month the name is, read back through
-  # the month it is written with.
-  defp calendar_date(year, month, day, calendar_module) do
-    named = named_month_number(month)
-    written? = is_integer(year) and is_integer(named) and is_integer(day)
+  # A month written as a number (`{:written, month}`) is the figure the
+  # calendar's `written_date/3` writes, read back by its
+  # `date_from_written_date/3`; a month written by name is the CLDR month the
+  # name is, read back through the month it is written with. A date written
+  # without its day is read back from the month's first day.
+  defp calendar_date(year, month, day, calendar_module) when is_integer(year) do
+    case {month_reading(month), day} do
+      {{:written, written_month}, day} when is_integer(day) ->
+        read_written_date(Localize.Calendar.answering(calendar_module), year, written_month, day)
 
-    cond do
-      written? and not match?({:named, _month}, month) ->
-        read_written_date(Localize.Calendar.answering(calendar_module), year, month, day)
+      {{:named, cldr_month}, day} when is_integer(day) ->
+        date_of_cldr_month(calendar_module, year, cldr_month, day)
 
-      written? and not leap_month?(month) ->
-        date_of_cldr_month(calendar_module, year, named, day)
+      {{_reading, _month}, _no_day} ->
+        month_of_year(calendar_date(year, month, 1, calendar_module), day)
 
-      true ->
+      {:placed, _day} ->
         {year, named_month(month, year, calendar_module), day}
     end
+  end
+
+  defp calendar_date(year, month, day, calendar_module) do
+    {year, named_month(month, year, calendar_module), day}
+  end
+
+  # How a month is read back: as the figure the calendar writes, as the CLDR
+  # month a name is, or, for a leap month's name and a month that is no
+  # number, placed in its year by `named_month/3`.
+  defp month_reading({:written, month}) when is_integer(month) do
+    {:written, month}
+  end
+
+  defp month_reading({:named, month}) when is_integer(month) do
+    {:named, month}
+  end
+
+  defp month_reading(month) when is_integer(month) do
+    {:written, month}
+  end
+
+  defp month_reading(_month) do
+    :placed
+  end
+
+  # The year and month of a date written without its day, read back from the
+  # month's first day: a fiscal year begun in October writes its first month
+  # "October 2025", which is month 1 of fiscal 2026.
+  defp month_of_year({date_year, date_month, _first_day}, day) do
+    {date_year, date_month, day}
   end
 
   # The date written figures name. A month comes as the CLDR month its
@@ -5928,22 +5968,6 @@ defmodule Localize.Date.Parser do
       {:ok, {date_year, date_month, date_day}} -> {date_year, date_month, date_day}
       {:error, :invalid_date} -> {year, :invalid, day}
     end
-  end
-
-  defp named_month_number({:named, month}) do
-    cldr_month_number(month)
-  end
-
-  defp named_month_number(month) do
-    month
-  end
-
-  defp leap_month?({:named, {_month, :leap}}) do
-    true
-  end
-
-  defp leap_month?(_month) do
-    false
   end
 
   # The month of the year whose CLDR month, as its calendar answers, is
@@ -6171,12 +6195,13 @@ defmodule Localize.Date.Parser do
     Localize.Calendar.answering(calendar).valid_date?(year, 1, 1)
   end
 
-  # The date a candidate year is asked about. The month the input gave is
+  # The date a candidate year is asked about. A month the input names is
   # CLDR's number for it, and the calendar is asked about the month of the
   # candidate year it names so (`named_month/3`): a Hebrew common year has
-  # twelve months and its Elul is written 13, a month the calendar would say
-  # the year has not. Where the year has no such month, or the input gave
-  # none, the year alone is asked about.
+  # twelve months and its Elul is named as CLDR's month 13, a month the
+  # calendar would say the year has not. A month written as a number is read
+  # back as `calendar_date/4` reads it. Where the year has no such month, or
+  # the input gave none, the year alone is asked about.
   #
   # A calendar that inverts its written dates (`date_from_cardinal_date/3`)
   # is asked about the date the written year, month and day name, as
@@ -6199,14 +6224,14 @@ defmodule Localize.Date.Parser do
     end
   end
 
-  defp cardinal_probe(calendar_module, year, {:named, _month} = month, day) do
-    named = named_month_number(month)
+  defp cardinal_probe(calendar_module, year, {:named, cldr_month}, day)
+       when is_integer(cldr_month) do
+    cardinal_fields(date_of_cldr_month(calendar_module, year, cldr_month, era_day(day) || 1))
+  end
 
-    if is_integer(named) and not leap_month?(month) do
-      cardinal_fields(date_of_cldr_month(calendar_module, year, named, era_day(day) || 1))
-    else
-      :none
-    end
+  defp cardinal_probe(calendar_module, year, {:written, month}, day) do
+    answers = Localize.Calendar.answering(calendar_module)
+    cardinal_fields(read_written_date(answers, year, month, era_day(day) || 1))
   end
 
   defp cardinal_probe(_calendar_module, _year, _month, _day) do
@@ -6231,6 +6256,10 @@ defmodule Localize.Date.Parser do
   end
 
   defp era_month({:named, _month} = month) do
+    month
+  end
+
+  defp era_month({:written, _month} = month) do
     month
   end
 
