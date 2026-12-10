@@ -99,7 +99,9 @@ defmodule Localize.Number.Scanner do
   * `:max_number_bytes` is the longest run, in bytes, that is read as a
     number; a longer one is text. The default is no limit.
 
-  * `:max_decimal_exponent` bounds the exponent of a decimal read.
+  * `:max_decimal_exponent` bounds an exponent the text writes when a
+    decimal is read; plain digits are not bounded by it. The default is
+    no limit.
 
   ### Returns
 

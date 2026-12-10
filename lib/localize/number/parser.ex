@@ -29,7 +29,8 @@ defmodule Localize.Number.Parser do
   * `config :localize, :max_number_bytes, n` is the longest text, in
     bytes, that `parse/2` and the currency-amount parsers read. Longer
     text returns `{:error, %Localize.ParseError{reason: :input_too_large}}`.
-    The default is 1,024 bytes, which holds about 770 grouped integer
+    `scan/2` applies it to each run of the text, and returns a longer run
+    as text. The default is 1,024 bytes, which holds about 770 grouped integer
     digits in `en` and fewer where digits take more bytes: about 390 in
     `ar-EG` and 210 in `ff-Adlm`. `max_number_bytes/0` returns the limit
     in force.

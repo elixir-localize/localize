@@ -71,7 +71,7 @@ Add `localize` to your dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:localize, "~> 1.13"}
+    {:localize, "~> 1.14"}
   ]
 end
 ```
@@ -81,7 +81,7 @@ On OTP 26 only:
 ```elixir
 def deps do
   [
-    {:localize, "~> 1.13"},
+    {:localize, "~> 1.14"},
     {:json_polyfill, "~> 0.2 or ~> 1.0"}
   ]
 end
@@ -331,7 +331,7 @@ Localize ships a [Claude Code](https://claude.com/claude-code) skill that teache
 /plugin install localize@localize
 ```
 
-The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.13.1/skills/localize/SKILL.md).
+The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.14.0/skills/localize/SKILL.md).
 
 ## MCP server
 
@@ -397,4 +397,4 @@ If you are migrating from the `ex_cldr` family of libraries, see the [Migration 
 
 ## License
 
-Apache License 2.0, together with the Unicode License v3 for the CLDR and UCD data embedded in the package. See the [LICENSE](https://github.com/elixir-localize/localize/blob/v1.13.1/LICENSE.md) file for details, including which Unicode data is used and what it becomes.
+Apache License 2.0, together with the Unicode License v3 for the CLDR and UCD data embedded in the package. See the [LICENSE](https://github.com/elixir-localize/localize/blob/v1.14.0/LICENSE.md) file for details, including which Unicode data is used and what it becomes.

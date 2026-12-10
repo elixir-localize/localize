@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.13.1] — December 10th, 2026
+## [1.14.0] — December 10th, 2026
 
 ### Added
 
@@ -48,7 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A `-u-` or `-t-` key given more than once keeps its first value, as ICU reads it, so `en-u-ms-metric-ms-ussystem` is `en-u-ms-metric`; the last value was kept.
 
-* `Localize.Number.Parser.parse/2` and `scan/2` refuse a grouped number whose first group begins with a zero, so `de` "0.125" and `en` "0,125" are no longer read as 125.
+* `Localize.Number.Parser.parse/2` and `scan/2` refuse a grouped number whose first group begins with a zero, so `de` "0.125" and `en` "0,125" are no longer read as 125. With `root_separators: true`, `de` "0.125" is 0.125 where it was ambiguous.
 
 * `grouping: :sizes` checks groups against the pattern `Localize.Number.to_string/2` formats with, so a number system the locale has no patterns for takes the locale's own grouping: `en-IN-u-nu-deva` "१२,३४,५६७" parses, where groups of three were required.
 

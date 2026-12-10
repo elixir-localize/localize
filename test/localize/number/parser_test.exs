@@ -878,6 +878,15 @@ defmodule Localize.Number.ParserTest do
                Parser.parse("1e-99%", format: :percent, number: :decimal)
     end
 
+    test "an exponent past the limit is an error naming the text and the limit" do
+      for {text, options} <- [{"1e101", []}, {"1e103%", [format: :percent]}] do
+        assert {:error, %Localize.InvalidValueError{value: ^text} = error} =
+                 Parser.parse(text, [number: :decimal] ++ options)
+
+        assert Exception.message(error) =~ "within ±100"
+      end
+    end
+
     test "bounds only an exponent the text writes, never plain digits" do
       tiny = "0." <> String.duplicate("0", 100) <> "1"
 
@@ -981,10 +990,12 @@ defmodule Localize.Number.ParserTest do
       # the exponent guard fires. Anything above `max_decimal_exponent`
       # must be rejected so downstream multiplication or formatting
       # does not materialise huge mantissas.
-      assert {:error, %Localize.InvalidValueError{value: msg}} =
-               Parser.parse("1e#{max + 1}", number: :decimal)
+      text = "1e#{max + 1}"
 
-      assert msg =~ "exponent"
+      assert {:error, %Localize.InvalidValueError{value: ^text} = error} =
+               Parser.parse(text, number: :decimal)
+
+      assert Exception.message(error) =~ "exponent"
       assert {:ok, _} = Parser.parse("1e#{max}", number: :decimal)
     end
   end

@@ -174,11 +174,12 @@ defmodule Localize.Number.Grammar do
   # ── Readings ──────────────────────────────────────────────────
 
   # Text that is not a number of this reading is an error naming the text,
-  # not whichever rule refused it.
+  # not whichever rule refused it. An exponent past the limit names the
+  # text too, and states the limit.
   defp read_with(tokens, reading, lexicon, string, number_type, grouping, max_exponent) do
     case number_value(tokens, reading, lexicon, number_type, grouping, max_exponent) do
       {:ok, value} -> {:ok, value}
-      {:error, {:exponent, message}} -> {:error, parse_error(message)}
+      {:error, {:exponent, limit}} -> {:error, exponent_error(string, limit)}
       {:error, _rule} -> {:error, parse_error(string)}
     end
   end
@@ -817,8 +818,7 @@ defmodule Localize.Number.Grammar do
 
   defp within_exponent_limit({exponent, ""}, offset, max_exponent)
        when abs(exponent - offset) > max_exponent do
-    message = "Decimal exponent #{exponent - offset} exceeds limit of ±#{max_exponent}"
-    {:error, {:exponent, message}}
+    {:error, {:exponent, max_exponent}}
   end
 
   defp within_exponent_limit(_exponent, _offset, _max_exponent) do
@@ -937,6 +937,14 @@ defmodule Localize.Number.Grammar do
     Localize.InvalidValueError.exception(
       value: message,
       expected: "a parseable number string",
+      context: "Localize.Number.Parser"
+    )
+  end
+
+  defp exponent_error(string, max_exponent) do
+    Localize.InvalidValueError.exception(
+      value: string,
+      expected: "a number whose decimal exponent is within ±#{max_exponent}",
       context: "Localize.Number.Parser"
     )
   end

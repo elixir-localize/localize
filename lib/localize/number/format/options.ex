@@ -109,7 +109,7 @@ defmodule Localize.Number.Format.Options do
   @cached_format_fields @standard_formats ++ [:currency_spacing]
 
   # The struct keeps the fields the significant-digit options had before
-  # 1.13.1, so code that updates a validated struct by those names
+  # 1.14.0, so code that updates a validated struct by those names
   # (`%{options | maximum_significant_digits: 2}`) still compiles. They
   # are read until 2.0 (`migrate_deprecated_fields/1`).
   defstruct @options ++ Keyword.keys(@deprecated_options)
@@ -425,7 +425,7 @@ defmodule Localize.Number.Format.Options do
      )}
   end
 
-  # The names the significant-digit options had before 1.13.1, read until
+  # The names the significant-digit options had before 1.14.0, read until
   # 2.0 with a warning logged once for each. The new name wins when both
   # are given.
   defp deprecated_option_names(options) do
@@ -444,7 +444,7 @@ defmodule Localize.Number.Format.Options do
   end
 
   @doc false
-  # A validated struct a caller updated by a field's name before 1.13.1
+  # A validated struct a caller updated by a field's name before 1.14.0
   # (`%{options | maximum_significant_digits: 2}`) has the value moved to
   # the field's new name, with a warning logged once. The new name wins
   # when both are set.

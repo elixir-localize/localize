@@ -390,8 +390,13 @@ defmodule Localize.Number.Lexicon do
   def grouping_sizes(%Localize.LanguageTag{} = language_tag, number_system, pattern \\ :standard) do
     cached({:grouping_sizes, language_tag.matched_locale_id, number_system, pattern}, fn ->
       case Localize.Number.Format.formats_for(language_tag, number_system) do
-        {:ok, formats} -> formats |> Map.get(pattern) |> pattern_sizes()
-        {:error, _reason} -> @default_grouping_sizes
+        {:ok, formats} ->
+          formats
+          |> Map.get(pattern)
+          |> pattern_sizes()
+
+        {:error, _reason} ->
+          @default_grouping_sizes
       end
     end)
   end
