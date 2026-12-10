@@ -251,16 +251,21 @@ defmodule Localize.DateTimeParseFormatTest do
               "HH:mm:ss 'on' d MMMM y"
             ],
             {:ok, text} <- [Localize.DateTime.to_string(@naive, locale: locale, format: format)],
-            written =
-              if(format in [:short, :yMdHm, :yMdhm, :yMEdjm],
-                do: %{@naive | second: 0},
-                else: @naive
-              ),
+            written = written_datetime(format),
             Localize.DateTime.parse(text, locale: locale, format: format) != {:ok, written} do
           {locale, format, text}
         end
 
       assert failures == []
+    end
+  end
+
+  # The formats without seconds write the date-time with its seconds dropped.
+  defp written_datetime(format) do
+    if format in [:short, :yMdHm, :yMdhm, :yMEdjm] do
+      %{@naive | second: 0}
+    else
+      @naive
     end
   end
 end

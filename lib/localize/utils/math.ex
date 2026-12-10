@@ -500,10 +500,18 @@ defmodule Localize.Utils.Math do
   def amod(x, y) do
     case modulo = mod(x, y) do
       %Decimal{} = decimal_mod ->
-        if Localize.Utils.Decimal.compare(decimal_mod, @zero) == :eq, do: y, else: modulo
+        if Localize.Utils.Decimal.compare(decimal_mod, @zero) == :eq do
+          y
+        else
+          modulo
+        end
 
       _ ->
-        if modulo == 0, do: y, else: modulo
+        if modulo == 0 do
+          y
+        else
+          modulo
+        end
     end
   end
 
@@ -973,7 +981,11 @@ defmodule Localize.Utils.Math do
 
   # For integers and floats
   def power(number, n) when n == 0 do
-    if is_integer(number), do: 1, else: 1.0
+    if is_integer(number) do
+      1
+    else
+      1.0
+    end
   end
 
   def power(number, n) when n == 1 do

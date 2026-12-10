@@ -140,7 +140,11 @@ defmodule Localize.Inflection.Synthesizer.It do
   defp guess_gender_by_suffix(word) do
     cond do
       digit_start?(word) ->
-        if feminine_ordinal_suffix?(word), do: "feminine", else: "masculine"
+        if feminine_ordinal_suffix?(word) do
+          "feminine"
+        else
+          "masculine"
+        end
 
       String.ends_with?(word, ["zione", "sione", "gione", "si", "à", "ù", "trice", "tudine"]) ->
         "feminine"
@@ -206,12 +210,24 @@ defmodule Localize.Inflection.Synthesizer.It do
       if number >= 1000 and number < 2000 do
         false
       else
-        number = if number >= 1000, do: div(number, 1000), else: number
+        number =
+          if number >= 1000 do
+            div(number, 1000)
+          else
+            number
+          end
 
         if number >= 100 and number < 200 do
           false
         else
-          vowel_number?(if(number >= 100, do: div(number, 100), else: number), word)
+          vowel_number?(
+            if number >= 100 do
+              div(number, 100)
+            else
+              number
+            end,
+            word
+          )
         end
       end
     end
@@ -400,7 +416,9 @@ defmodule Localize.Inflection.Synthesizer.It do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   # ── Display function ─────────────────────────────────────────

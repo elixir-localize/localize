@@ -364,7 +364,9 @@ defmodule Localize.Data do
   def repository_ref do
     directory = cldr_repo_dir()
 
-    if File.dir?(directory), do: tagged_ref(directory)
+    if File.dir?(directory) do
+      tagged_ref(directory)
+    end
   end
 
   defp tagged_ref(directory) do
@@ -512,7 +514,10 @@ defmodule Localize.Data do
 
   defp repository_commit do
     directory = cldr_repo_dir()
-    if File.dir?(directory), do: head_commit(directory)
+
+    if File.dir?(directory) do
+      head_commit(directory)
+    end
   end
 
   defp head_commit(directory) do
@@ -1097,7 +1102,11 @@ defmodule Localize.Data do
   def patch_version do
     case read_patch_version() do
       {cldr_version, patch} ->
-        if cldr_version == cldr_version(), do: patch, else: "0"
+        if cldr_version == cldr_version() do
+          patch
+        else
+          "0"
+        end
 
       :not_found ->
         "0"

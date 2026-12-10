@@ -277,10 +277,23 @@ defmodule Localize.Inflection.Lexicon do
       |> Enum.reduce({[], [], <<>>, 0}, fn {{key, _value}, index}, acc ->
         {keys, blocks, previous, offset} = acc
         block_start? = rem(index, @block_size) == 0
-        prefix = if block_start?, do: 0, else: common_prefix_length(previous, key)
+
+        prefix =
+          if block_start? do
+            0
+          else
+            common_prefix_length(previous, key)
+          end
+
         suffix = binary_part(key, prefix, byte_size(key) - prefix)
         encoded = [varint(prefix), varint(byte_size(suffix)), suffix]
-        blocks = if block_start?, do: [<<offset::unsigned-big-32>> | blocks], else: blocks
+
+        blocks =
+          if block_start? do
+            [<<offset::unsigned-big-32>> | blocks]
+          else
+            blocks
+          end
 
         {[encoded | keys], blocks, key, offset + IO.iodata_length(encoded)}
       end)

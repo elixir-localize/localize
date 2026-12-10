@@ -1042,7 +1042,12 @@ defmodule Localize.DateTime.Parser do
     if String.starts_with?(input, prefix) and String.ends_with?(input, suffix) do
       body = binary_part(input, byte_size(prefix), byte_size(input) - byte_size(prefix))
       body = binary_part(body, 0, byte_size(body) - byte_size(suffix))
-      if body == "", do: [], else: [body]
+
+      if body == "" do
+        []
+      else
+        [body]
+      end
     else
       []
     end
@@ -1163,7 +1168,12 @@ defmodule Localize.DateTime.Parser do
   defp half_options(options, half) do
     format = Keyword.get(options, half)
     options = Keyword.drop(options, [:format, :date_format, :time_format, :glue])
-    if is_nil(format), do: options, else: Keyword.put(options, :format, format)
+
+    if is_nil(format) do
+      options
+    else
+      Keyword.put(options, :format, format)
+    end
   end
 
   defp half_error({:error, %error{}} = result) when error in @format_errors do
@@ -1278,7 +1288,11 @@ defmodule Localize.DateTime.Parser do
   # the wall time it was written with, as `parse/2` keeps it.
   @spec from_iso8601(String.t()) :: {:ok, DateTime.t() | NaiveDateTime.t()} | :error
   def from_iso8601(input) when is_binary(input) do
-    if String.valid?(input), do: iso_value(input), else: :error
+    if String.valid?(input) do
+      iso_value(input)
+    else
+      :error
+    end
   end
 
   defp iso_value(input) do
@@ -1303,7 +1317,11 @@ defmodule Localize.DateTime.Parser do
     # Shape `YYYY-MM-DD<sep>HH:MM:SS[…]` where <sep> is `T`
     # (RFC 3339 / ISO 8601) or a space (Elixir stdlib also
     # accepts; widely used by Postgres, SQLite, logs, etc.).
-    if iso_datetime_shape?(input), do: elixir_iso(input), else: :error
+    if iso_datetime_shape?(input) do
+      elixir_iso(input)
+    else
+      :error
+    end
   end
 
   defp elixir_iso(input) do
@@ -1472,7 +1490,12 @@ defmodule Localize.DateTime.Parser do
   defp extract_separator(pattern) when is_binary(pattern) do
     case Regex.run(~r/^(.*?)\{([01])\}(.*?)\{([01])\}(.*)$/su, pattern) do
       [_, prefix, first, sep, second, suffix] when sep != "" and first != second ->
-        order = if first == "1", do: :date_first, else: :time_first
+        order =
+          if first == "1" do
+            :date_first
+          else
+            :time_first
+          end
 
         [
           {unquote_cldr_literal(prefix), unquote_cldr_literal(sep), unquote_cldr_literal(suffix),

@@ -45,9 +45,11 @@ defmodule Localize.LocaleMatchingTest do
                            |> String.trim()
 
                          new_threshold =
-                           if value == "-1",
-                             do: @default_threshold,
-                             else: String.to_integer(value)
+                           if value == "-1" do
+                             @default_threshold
+                           else
+                             String.to_integer(value)
+                           end
 
                          {acc, new_threshold}
 

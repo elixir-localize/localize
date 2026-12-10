@@ -425,7 +425,11 @@ defmodule Localize.Collation.Tailoring do
         String.trim_trailing(before)
 
       nil ->
-        if String.starts_with?(line, "#"), do: "", else: line
+        if String.starts_with?(line, "#") do
+          ""
+        else
+          line
+        end
     end
   end
 

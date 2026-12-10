@@ -398,7 +398,11 @@ defmodule Localize.DateTime do
     time_format = Keyword.get(options, :time_format, format)
 
     wrapper_format =
-      if Keyword.has_key?(options, :date_format), do: date_format, else: format
+      if Keyword.has_key?(options, :date_format) do
+        date_format
+      else
+        format
+      end
 
     date_only = Map.drop(datetime, @partial_time_keys)
     time_only = Map.take(datetime, [:calendar | @partial_time_keys])
@@ -471,9 +475,11 @@ defmodule Localize.DateTime do
     # The wrapper style should match the date format level
     # (e.g., full date + short time → use full wrapper)
     wrapper_format =
-      if Keyword.has_key?(options, :date_format),
-        do: date_format,
-        else: format
+      if Keyword.has_key?(options, :date_format) do
+        date_format
+      else
+        format
+      end
 
     options_map =
       options

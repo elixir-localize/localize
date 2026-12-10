@@ -163,7 +163,7 @@ defmodule Localize.Number do
   def to_string(number, options \\ [])
 
   def to_string(number, %Options{} = validated_options) do
-    dispatch_format(number, validated_options)
+    dispatch_format(number, Options.migrate_deprecated_fields(validated_options))
   end
 
   def to_string(number, options) do

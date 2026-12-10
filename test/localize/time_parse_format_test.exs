@@ -64,7 +64,7 @@ defmodule Localize.TimeParseFormatTest do
             format <- [:short, :medium, :long, :full, :Hm, :hm, :Hms, :hms],
             time <- [~T[22:05:09], ~T[00:30:00]],
             {:ok, text} <- [Localize.Time.to_string(time, locale: locale, format: format)],
-            written = if(format in [:short, :Hm, :hm], do: %{time | second: 0}, else: time),
+            written = written_time(format, time),
             Localize.Time.parse(text, locale: locale, format: format) != {:ok, written} do
           {locale, format, time, text}
         end
@@ -152,6 +152,15 @@ defmodule Localize.TimeParseFormatTest do
         assert {:error, %Localize.TimeParseError{}} =
                  Localize.Time.parse("22:30", locale: :en, format: format)
       end
+    end
+  end
+
+  # The formats without seconds write a time with its seconds dropped.
+  defp written_time(format, time) do
+    if format in [:short, :Hm, :hm] do
+      %{time | second: 0}
+    else
+      time
     end
   end
 end

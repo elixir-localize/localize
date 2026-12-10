@@ -246,4 +246,29 @@ defmodule Localize.Number.SignificantDigitsTest do
       end)
     end
   end
+
+  describe "a validated struct updated by the deprecated field names" do
+    setup do
+      {:ok, options} = Localize.Number.Format.Options.validate_options(1234.5678, locale: :en)
+      %{options: options}
+    end
+
+    test "formats as the new field names do", %{options: options} do
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, "1,200"} =
+                 Localize.Number.to_string(1234.5678, %{options | maximum_significant_digits: 2})
+
+        assert {:ok, "1.500"} =
+                 Localize.Number.to_string(1.5, %{options | minimum_significant_digits: 4})
+      end)
+    end
+
+    test "the new field name wins when both are set", %{options: options} do
+      updated = %{options | max_significant_digits: 3, maximum_significant_digits: 2}
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, "1,230"} = Localize.Number.to_string(1234.5678, updated)
+      end)
+    end
+  end
 end

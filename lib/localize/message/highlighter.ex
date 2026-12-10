@@ -408,7 +408,13 @@ defmodule Localize.Message.Highlighter do
   end
 
   defp split_text_chars([c | rest], buf, acc) when c in [?\\, ?{, ?}] do
-    acc = if buf == [], do: acc, else: [flush(:text, buf) | acc]
+    acc =
+      if buf == [] do
+        acc
+      else
+        [flush(:text, buf) | acc]
+      end
+
     escape = tok(:string_escape, <<?\\, c>>)
     split_text_chars(rest, [], [escape | acc])
   end
@@ -438,7 +444,13 @@ defmodule Localize.Message.Highlighter do
   end
 
   defp split_quoted_chars([c | rest], buf, acc) when c in [?\\, ?|] do
-    acc = if buf == [], do: acc, else: [flush(:string, buf) | acc]
+    acc =
+      if buf == [] do
+        acc
+      else
+        [flush(:string, buf) | acc]
+      end
+
     escape = tok(:string_escape, <<?\\, c>>)
     split_quoted_chars(rest, [], [escape | acc])
   end

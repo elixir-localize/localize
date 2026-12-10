@@ -692,7 +692,13 @@ defmodule Localize.Nif do
       end
 
     style = Keyword.get(options, :style, "long")
-    style_str = if is_atom(style), do: Atom.to_string(style), else: style
+
+    style_str =
+      if is_atom(style) do
+        Atom.to_string(style)
+      else
+        style
+      end
 
     # Convert Localize unit name to ICU format (underscores to hyphens)
     icu_unit = String.replace(unit, "_", "-")

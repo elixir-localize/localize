@@ -101,9 +101,11 @@ defmodule Localize.DateTime.TimezoneCalendarTest do
       {year, month, day, hour, minute, second, microsecond} =
         Calendar.ISO.naive_datetime_from_iso_days(iso_days)
 
-      if month >= 10,
-        do: {year + 1, month - 9, day, hour, minute, second, microsecond},
-        else: {year, month + 3, day, hour, minute, second, microsecond}
+      if month >= 10 do
+        {year + 1, month - 9, day, hour, minute, second, microsecond}
+      else
+        {year, month + 3, day, hour, minute, second, microsecond}
+      end
     end
 
     defp iso_month(month) when month <= 3 do

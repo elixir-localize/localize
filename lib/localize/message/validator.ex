@@ -246,7 +246,11 @@ defmodule Localize.Message.Validator do
          {:local, {:variable, name}, {:expression, {:variable, source}, nil, _attrs}},
          annotated
        ) do
-    if MapSet.member?(annotated, source), do: MapSet.put(annotated, name), else: annotated
+    if MapSet.member?(annotated, source) do
+      MapSet.put(annotated, name)
+    else
+      annotated
+    end
   end
 
   defp annotated_name(_unannotated, annotated) do

@@ -566,7 +566,11 @@ defmodule Localize.DateTime.SemanticSkeleton do
   # Each quote opens or closes quoted text, and a doubled quote is a literal
   # quote that leaves the state as it was.
   defp quoted_after(quotes, quoted) do
-    if rem(length(quotes), 2) == 1, do: not quoted, else: quoted
+    if rem(length(quotes), 2) == 1 do
+      not quoted
+    else
+      quoted
+    end
   end
 
   # ── Date widths ─────────────────────────────────────────────
@@ -689,7 +693,12 @@ defmodule Localize.DateTime.SemanticSkeleton do
 
   defp year_pattern(year, :with_era) do
     year = String.replace(year, "yy", "y")
-    if String.contains?(year, "G"), do: year, else: "G" <> year
+
+    if String.contains?(year, "G") do
+      year
+    else
+      "G" <> year
+    end
   end
 
   # `j` asks for the locale's own hour cycle, which is what a semantic

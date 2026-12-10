@@ -143,7 +143,13 @@ defmodule Localize.CalendarISOTest do
         assert iso(ISO.named_month(year, 13)) == []
         assert iso(ISO.named_month(year, 0)) == []
 
-        last = if Calendar.ISO.leap_year?(year), do: 366, else: 365
+        last =
+          if Calendar.ISO.leap_year?(year) do
+            366
+          else
+            365
+          end
+
         assert iso(ISO.date_from_day_of_year(year, 1)) == Date.new!(year, 1, 1)
         assert iso(ISO.date_from_day_of_year(year, 60)) == Date.add(Date.new!(year, 1, 1), 59)
         assert iso(ISO.date_from_day_of_year(year, last)) == Date.new!(year, 12, 31)
@@ -251,7 +257,15 @@ defmodule Localize.CalendarISOTest do
     test "its days, months and periods are Calendar.ISO's" do
       for year <- @years do
         assert ISO.days_in_year(year) == Enum.count(ISO.year(year))
-        assert ISO.days_in_year(year) == if(Calendar.ISO.leap_year?(year), do: 366, else: 365)
+
+        days =
+          if Calendar.ISO.leap_year?(year) do
+            366
+          else
+            365
+          end
+
+        assert ISO.days_in_year(year) == days
         assert ISO.periods_in_year(year) == Calendar.ISO.months_in_year(year)
       end
 
@@ -378,7 +392,13 @@ defmodule Localize.CalendarISOTest do
             800
           ] do
         to = Date.add(from, gap)
-        {earlier, later, sign} = if gap < 0, do: {to, from, -1}, else: {from, to, 1}
+
+        {earlier, later, sign} =
+          if gap < 0 do
+            {to, from, -1}
+          else
+            {from, to, 1}
+          end
 
         for {date_part, unit, step} <- [
               {:months, :month, 1},

@@ -158,7 +158,9 @@ defmodule Localize.Inflection.Synthesizer.Pt do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   @impl true
@@ -211,7 +213,11 @@ defmodule Localize.Inflection.Synthesizer.Pt do
 
         case inflect_significant_words(words, constraints, guess?) do
           :error ->
-            if guess?, do: {:ok, display_string}, else: :error
+            if guess? do
+              {:ok, display_string}
+            else
+              :error
+            end
 
           {:ok, inflected_words} ->
             {:ok, rebuild(display_string, tokens, inflected_words)}

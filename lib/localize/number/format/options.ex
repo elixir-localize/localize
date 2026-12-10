@@ -108,7 +108,11 @@ defmodule Localize.Number.Format.Options do
   # the entry, and the compact formatters read them from the locale.
   @cached_format_fields @standard_formats ++ [:currency_spacing]
 
-  defstruct @options
+  # The struct keeps the fields the significant-digit options had before
+  # 1.13.1, so code that updates a validated struct by those names
+  # (`%{options | maximum_significant_digits: 2}`) still compiles. They
+  # are read until 2.0 (`migrate_deprecated_fields/1`).
+  defstruct @options ++ Keyword.keys(@deprecated_options)
 
   @type t :: %__MODULE__{}
 
@@ -235,7 +239,14 @@ defmodule Localize.Number.Format.Options do
          {:ok, resolved_format, formats} <- resolve_format(format, locale_data) do
       currency_symbol = resolve_currency_symbol(currency_struct, options[:currency_symbol])
       currency_spacing = resolve_currency_spacing(currency_struct, formats)
-      pattern = if negative?(number), do: :negative, else: :positive
+
+      pattern =
+        if negative?(number) do
+          :negative
+        else
+          :positive
+        end
+
       currency_digits = Keyword.get(options, :currency_digits, :accounting)
 
       # For standard currency formats (not custom pattern strings), the
@@ -427,14 +438,47 @@ defmodule Localize.Number.Format.Options do
     if is_nil(value) do
       options
     else
-      warn_once(
-        deprecated,
-        "The #{inspect(deprecated)} option is deprecated and will be removed in " <>
-          "Localize 2.0. Use #{inspect(current)}."
-      )
-
+      warn_deprecated(deprecated, current)
       Keyword.put_new(options, current, value)
     end
+  end
+
+  @doc false
+  # A validated struct a caller updated by a field's name before 1.13.1
+  # (`%{options | maximum_significant_digits: 2}`) has the value moved to
+  # the field's new name, with a warning logged once. The new name wins
+  # when both are set.
+  @spec migrate_deprecated_fields(t()) :: t()
+  def migrate_deprecated_fields(
+        %__MODULE__{minimum_significant_digits: nil, maximum_significant_digits: nil} = options
+      ) do
+    options
+  end
+
+  def migrate_deprecated_fields(%__MODULE__{} = options) do
+    Enum.reduce(@deprecated_options, options, &migrate_deprecated_field/2)
+  end
+
+  defp migrate_deprecated_field({deprecated, current}, options) do
+    value = Map.get(options, deprecated)
+
+    if is_nil(value) do
+      options
+    else
+      warn_deprecated(deprecated, current)
+
+      options
+      |> Map.put(deprecated, nil)
+      |> Map.update!(current, &(&1 || value))
+    end
+  end
+
+  defp warn_deprecated(deprecated, current) do
+    warn_once(
+      deprecated,
+      "The #{inspect(deprecated)} option is deprecated and will be removed in " <>
+        "Localize 2.0. Use #{inspect(current)}."
+    )
   end
 
   # ── Significant-digit validation ────────────────────────────
@@ -804,7 +848,9 @@ defmodule Localize.Number.Format.Options do
 
   defp default_currency_fractional_digits(format, %Localize.Currency{} = currency, digits)
        when is_binary(format) do
-    if currency_pattern?(format), do: currency_fraction_digits(currency, digits)
+    if currency_pattern?(format) do
+      currency_fraction_digits(currency, digits)
+    end
   end
 
   defp default_currency_fractional_digits(_format, _currency, _currency_digits) do

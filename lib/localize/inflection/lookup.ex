@@ -137,7 +137,9 @@ defmodule Localize.Inflection.Lookup do
           end)
 
         Enum.find_value(buckets, "", fn bucket ->
-          if bucket != 0, do: masked_name(locale, bucket &&& mask)
+          if bucket != 0 do
+            masked_name(locale, bucket &&& mask)
+          end
         end)
     end
   end

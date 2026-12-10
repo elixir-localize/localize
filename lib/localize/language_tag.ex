@@ -2665,7 +2665,11 @@ defmodule Localize.LanguageTag do
   end
 
   defp offered(likely, replacements) do
-    if likely in replacements, do: {:ok, likely}, else: :none
+    if likely in replacements do
+      {:ok, likely}
+    else
+      :none
+    end
   end
 
   defp likely_territory_entry(language, script) do
@@ -2736,7 +2740,12 @@ defmodule Localize.LanguageTag do
 
   defp format_extension({singleton, extension}) when is_struct(extension) do
     str = Localize.LanguageTag.Chars.to_string(extension)
-    if str == "", do: nil, else: "#{singleton}-#{str}"
+
+    if str == "" do
+      nil
+    else
+      "#{singleton}-#{str}"
+    end
   end
 
   defp format_extension({singleton, extension}) when is_map(extension) do
@@ -2765,7 +2774,11 @@ defmodule Localize.LanguageTag do
           parts
         end
 
-      if parts == [], do: nil, else: "#{singleton}-#{Enum.join(parts, "-")}"
+      if parts == [] do
+        nil
+      else
+        "#{singleton}-#{Enum.join(parts, "-")}"
+      end
     end
   end
 

@@ -1102,7 +1102,13 @@ defmodule Localize.Calendar do
   defp localize_part(datetime, :era, options) do
     with :ok <- holds_part(datetime, :era),
          {:ok, era} <- era_of(datetime) do
-      era_key = if options[:era] == :variant, do: -era - 1, else: era
+      era_key =
+        if options[:era] == :variant do
+          -era - 1
+        else
+          era
+        end
+
       era_name(datetime, era, era_key, options)
     end
   end
@@ -1145,7 +1151,12 @@ defmodule Localize.Calendar do
   end
 
   defp localize_part(%{hour: hour} = datetime, :day_period, options) when is_integer(hour) do
-    am_pm = if hour < 12 or rem(hour, 24) < 12, do: :am, else: :pm
+    am_pm =
+      if hour < 12 or rem(hour, 24) < 12 do
+        :am
+      else
+        :pm
+      end
 
     display_name(:day_period, am_pm, localize_options(datetime, options))
   end
@@ -1931,9 +1942,11 @@ defmodule Localize.Calendar do
     with {:ok, {first, last, unsettled}} <- date_span(date, calendar, year),
          {:ok, first_answer} <- answer.(calendar, first),
          {:ok, last_answer} <- answer.(calendar, last) do
-      if last_answer == first_answer,
-        do: {:ok, first_answer},
-        else: {:error, unsettled}
+      if last_answer == first_answer do
+        {:ok, first_answer}
+      else
+        {:error, unsettled}
+      end
     end
   end
 
@@ -1975,9 +1988,11 @@ defmodule Localize.Calendar do
   end
 
   defp last_day_of(measure, year, month, day) when is_integer(day) and day > 1 do
-    if measure.valid_date?(year, month, day),
-      do: day,
-      else: last_day_of(measure, year, month, day - 1)
+    if measure.valid_date?(year, month, day) do
+      day
+    else
+      last_day_of(measure, year, month, day - 1)
+    end
   end
 
   defp last_day_of(_measure, _year, _month, _day) do
@@ -2083,8 +2098,20 @@ defmodule Localize.Calendar do
     answers = date |> Map.get(:calendar, Calendar.ISO) |> answering()
     month = Map.get(date, :month)
     day = Map.get(date, :day)
-    month = if is_integer(month), do: month, else: 1
-    day = if is_integer(day), do: day, else: 1
+
+    month =
+      if is_integer(month) do
+        month
+      else
+        1
+      end
+
+    day =
+      if is_integer(day) do
+        day
+      else
+        1
+      end
 
     case answers.cldr_calendar_type(year, month, day) do
       type when is_atom(type) and type not in [nil, true, false] -> type
@@ -2845,7 +2872,14 @@ defmodule Localize.Calendar do
     case date do
       %{year: year} when is_integer(year) ->
         day = Map.get(date, :day)
-        day = if is_integer(day), do: day, else: 1
+
+        day =
+          if is_integer(day) do
+            day
+          else
+            1
+          end
+
         {_written_year, written_month, _written_day} = answers.written_date(year, month, day)
         a_month(written_month, calendar)
 
@@ -2915,7 +2949,13 @@ defmodule Localize.Calendar do
   def quarter_of_year(%{year: year, month: month} = date)
       when is_integer(year) and is_integer(month) do
     day = Map.get(date, :day)
-    day = if is_integer(day), do: day, else: 1
+
+    day =
+      if is_integer(day) do
+        day
+      else
+        1
+      end
 
     ask(
       Map.get(date, :calendar, Calendar.ISO),
@@ -2938,9 +2978,11 @@ defmodule Localize.Calendar do
   @type week_data :: {1..7, 1..7}
 
   defp week_question(calendar, arguments, week_data) do
-    if answering(calendar) == Localize.Calendar.ISO,
-      do: arguments ++ [week_data],
-      else: arguments
+    if answering(calendar) == Localize.Calendar.ISO do
+      arguments ++ [week_data]
+    else
+      arguments
+    end
   end
 
   @doc false
@@ -2977,7 +3019,11 @@ defmodule Localize.Calendar do
     with {:ok, {first, last, unsettled}} <- date_span(date, calendar, year),
          {:ok, first_week} <- week_of_year(on_day(date, first), week_data),
          {:ok, last_week} <- week_of_year(on_day(date, last), week_data) do
-      if first_week == last_week, do: {:ok, first_week}, else: {:error, unsettled}
+      if first_week == last_week do
+        {:ok, first_week}
+      else
+        {:error, unsettled}
+      end
     end
   end
 

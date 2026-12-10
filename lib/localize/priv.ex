@@ -193,12 +193,21 @@ defmodule Localize.Priv do
   end
 
   defp key_of_shape(key) do
-    if key =~ ~r/\A[0-9a-f]{32}\z/, do: {:ok, key}, else: :none
+    if key =~ ~r/\A[0-9a-f]{32}\z/ do
+      {:ok, key}
+    else
+      :none
+    end
   end
 
   defp extracted_data_dir(cache_root, key) do
     data = data_dir(cache_root, key)
-    if File.dir?(data), do: {:ok, data}, else: :none
+
+    if File.dir?(data) do
+      {:ok, data}
+    else
+      :none
+    end
   end
 
   defp extract_data(escript, cache_root, record, build) do
@@ -268,9 +277,11 @@ defmodule Localize.Priv do
   defp relative(name) do
     case :unicode.characters_to_binary(Enum.drop(name, length(@priv_prefix))) do
       relative when is_binary(relative) and relative != "" ->
-        if Path.type(relative) == :relative and ".." not in Path.split(relative),
-          do: {:ok, relative},
-          else: :error
+        if Path.type(relative) == :relative and ".." not in Path.split(relative) do
+          {:ok, relative}
+        else
+          :error
+        end
 
       _other ->
         :error
@@ -337,9 +348,11 @@ defmodule Localize.Priv do
         :ok
 
       {:error, _reason} ->
-        if File.dir?(data),
-          do: :ok,
-          else: {:error, "Cannot write Localize's data into #{data}"}
+        if File.dir?(data) do
+          :ok
+        else
+          {:error, "Cannot write Localize's data into #{data}"}
+        end
     end
   end
 

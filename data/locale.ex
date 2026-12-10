@@ -150,7 +150,12 @@ defmodule Localize.Data.Locale do
 
   defp decode_locale_file(path) do
     content = File.read!(path)
-    if content == "", do: %{}, else: :json.decode(content)
+
+    if content == "" do
+      %{}
+    else
+      :json.decode(content)
+    end
   end
 
   defp merge_maps([]) do

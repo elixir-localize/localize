@@ -79,7 +79,11 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     display_string = display_value.display_string
 
     suffix =
-      if vowel_group(last_word(display_string)) in [0, 1], do: " de", else: " da"
+      if vowel_group(last_word(display_string)) in [0, 1] do
+        " de"
+      else
+        " da"
+      end
 
     display_string <> suffix
   end
@@ -176,7 +180,9 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   end
 
   defp parse(value, allowed) when is_binary(value) do
-    if value in allowed, do: value
+    if value in allowed do
+      value
+    end
   end
 
   defp parse(_value, _allowed) do
@@ -220,9 +226,19 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     if number == "plural" do
       {plural, group} =
         if group in [2, 3] do
-          {"lar" <> if(possessive_compound?, do: "ı", else: ""), 2}
+          {"lar" <>
+             if possessive_compound? do
+               "ı"
+             else
+               ""
+             end, 2}
         else
-          {"ler" <> if(possessive_compound?, do: "i", else: ""), 0}
+          {"ler" <>
+             if possessive_compound? do
+               "i"
+             else
+               ""
+             end, 0}
         end
 
       {plural, group, plural, possessive_compound?}
@@ -245,7 +261,13 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   defp possessive_suffixes(number, person, pronoun, compound?, group, last_part) do
     cond do
       person == "third" and pronoun == "singular" ->
-        buffer = if tail_ends_with_vowel?(last_part), do: "s", else: ""
+        buffer =
+          if tail_ends_with_vowel?(last_part) do
+            "s"
+          else
+            ""
+          end
+
         {buffer <> elem(@affix, group), group}
 
       person == "third" and pronoun == "plural" ->
@@ -253,16 +275,42 @@ defmodule Localize.Inflection.Synthesizer.Tr do
           if compound? do
             {"", group}
           else
-            if group == 2, do: {"ı", 2}, else: {"i", 0}
+            if group == 2 do
+              {"ı", 2}
+            else
+              {"i", 0}
+            end
           end
         else
-          if group in [2, 3], do: {"ları", 2}, else: {"leri", 0}
+          if group in [2, 3] do
+            {"ları", 2}
+          else
+            {"leri", 0}
+          end
         end
 
       true ->
-        buffer = if tail_ends_with_vowel?(last_part), do: "", else: elem(@affix, group)
-        personal = if person == "first", do: "m", else: "n"
-        plural_part = if pronoun == "plural", do: elem(@affix, group) <> "z", else: ""
+        buffer =
+          if tail_ends_with_vowel?(last_part) do
+            ""
+          else
+            elem(@affix, group)
+          end
+
+        personal =
+          if person == "first" do
+            "m"
+          else
+            "n"
+          end
+
+        plural_part =
+          if pronoun == "plural" do
+            elem(@affix, group) <> "z"
+          else
+            ""
+          end
+
         {buffer <> personal <> plural_part, group}
     end
   end
@@ -274,7 +322,15 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   defp case_suffixes(case_value, possessive?, group, last_part) do
     buffer =
       if tail_ends_with_vowel?(last_part) do
-        @case_buffer |> elem(case_value) |> elem(if possessive?, do: 0, else: 1)
+        @case_buffer
+        |> elem(case_value)
+        |> elem(
+          if possessive? do
+            0
+          else
+            1
+          end
+        )
       else
         ""
       end
@@ -283,12 +339,32 @@ defmodule Localize.Inflection.Synthesizer.Tr do
 
     {vowel, group} =
       cond do
-        case_value in [2, 4] -> {elem(@affix, group), group}
-        case_value in [1, 3, 5, 6] -> {"", if(front?, do: 0, else: 2)}
-        true -> {"", group}
+        case_value in [2, 4] ->
+          {elem(@affix, group), group}
+
+        case_value in [1, 3, 5, 6] ->
+          {"",
+           if front? do
+             0
+           else
+             2
+           end}
+
+        true ->
+          {"", group}
       end
 
-    ending = @case_ending |> elem(case_value) |> elem(if front?, do: 0, else: 1)
+    ending =
+      @case_ending
+      |> elem(case_value)
+      |> elem(
+        if front? do
+          0
+        else
+          1
+        end
+      )
+
     {buffer <> vowel <> ending, group}
   end
 
@@ -299,7 +375,13 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   defp copula_suffixes(copula, tense, group, base) do
     copula = copula || "third"
     tense = tense || "present"
-    tense_index = if tense == "past", do: 2, else: 1
+
+    tense_index =
+      if tense == "past" do
+        2
+      else
+        1
+      end
 
     copula_index =
       case copula do
@@ -582,12 +664,31 @@ defmodule Localize.Inflection.Synthesizer.Tr do
 
     replacement =
       case last do
-        "ç" -> "c"
-        "k" -> if one_word?, do: "g", else: "ğ"
-        "g" -> if one_word?, do: "g", else: "ğ"
-        "p" -> "b"
-        "t" -> "d"
-        other -> other
+        "ç" ->
+          "c"
+
+        "k" ->
+          if one_word? do
+            "g"
+          else
+            "ğ"
+          end
+
+        "g" ->
+          if one_word? do
+            "g"
+          else
+            "ğ"
+          end
+
+        "p" ->
+          "b"
+
+        "t" ->
+          "d"
+
+        other ->
+          other
       end
 
     head <> replacement
@@ -641,7 +742,10 @@ defmodule Localize.Inflection.Synthesizer.Tr do
             [{"front-round", 1}, {"front-unround", 0}, {"back-round", 3}, {"back-unround", 2}],
             fn {property, group} ->
               mask = Dictionary.binary_properties(@locale, [property]) || 0
-              if mask != 0 and (properties &&& mask) == mask, do: group
+
+              if mask != 0 and (properties &&& mask) == mask do
+                group
+              end
             end
           )
       end

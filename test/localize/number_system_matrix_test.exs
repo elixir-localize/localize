@@ -57,7 +57,11 @@ defmodule Localize.Number.SystemMatrixTest do
     [base, system] = String.split(tag, "-u-nu-")
 
     number =
-      if String.contains?(value, "."), do: String.to_float(value), else: String.to_integer(value)
+      if String.contains?(value, ".") do
+        String.to_float(value)
+      else
+        String.to_integer(value)
+      end
 
     format = Map.fetch!(@formats, style)
 

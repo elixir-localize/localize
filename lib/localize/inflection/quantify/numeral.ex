@@ -208,7 +208,11 @@ defmodule Localize.Inflection.Quantify.Numeral do
   # its own: Polish `personal` for a human noun, `animate` for another.
   defp slavic_grammar(:pl, concept, gender, grammatical_case) do
     animacy =
-      if gender == "masculine", do: Quantify.feature_print(concept, "animacy"), else: ""
+      if gender == "masculine" do
+        Quantify.feature_print(concept, "animacy")
+      else
+        ""
+      end
 
     cond do
       animacy == "human" and grammatical_case in ["", "nominative", "accusative"] ->

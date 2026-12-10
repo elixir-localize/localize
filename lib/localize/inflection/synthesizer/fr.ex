@@ -152,11 +152,22 @@ defmodule Localize.Inflection.Synthesizer.Fr do
             token -> token.value
           end
 
-        with :none <- if(first != phrase, do: determine_count_word(first), else: :none) do
+        count_word =
+          if first != phrase do
+            determine_count_word(first)
+          else
+            :none
+          end
+
+        with :none <- count_word do
           noun = Dictionary.binary_properties(@locale, ["noun"]) || 0
 
           if noun != 0 and Dictionary.has_all_properties?(@locale, first, noun) do
-            if String.ends_with?(first, ["s", "x"]), do: {:ok, "plural"}, else: {:ok, "singular"}
+            if String.ends_with?(first, ["s", "x"]) do
+              {:ok, "plural"}
+            else
+              {:ok, "singular"}
+            end
           else
             {:ok, ""}
           end
@@ -209,7 +220,12 @@ defmodule Localize.Inflection.Synthesizer.Fr do
     {insert_space?, contraction?, both_genders?, derived, default, default_vowel, sg_m, sg_f,
      sg_vowel, plural} = Map.fetch!(@articles, feature)
 
-    insert_space? = if is_nil(space_override), do: insert_space?, else: space_override
+    insert_space? =
+      if is_nil(space_override) do
+        insert_space?
+      else
+        space_override
+      end
 
     derived_value = derived && Map.get(display_value.constraints, derived)
 
@@ -279,7 +295,13 @@ defmodule Localize.Inflection.Synthesizer.Fr do
   defp contracted(display_string, sg_m, plural) do
     case Tokenizer.first_word(@locale, display_string) do
       %{clean: clean, stop: stop} when clean in ["le", "les"] ->
-        article = if clean == "le", do: sg_m, else: plural
+        article =
+          if clean == "le" do
+            sg_m
+          else
+            plural
+          end
+
         String.trim(article <> after_article(display_string, stop))
 
       _no_definite_article ->
@@ -300,7 +322,9 @@ defmodule Localize.Inflection.Synthesizer.Fr do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   @impl true

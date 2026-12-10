@@ -336,7 +336,11 @@ defmodule Localize.Data.Supplemental do
     |> LMap.deep_map(
       fn
         {k, v} when is_binary(v) ->
-          if String.length(v) == 2, do: {k, String.to_atom(v)}, else: {k, v}
+          if String.length(v) == 2 do
+            {k, String.to_atom(v)}
+          else
+            {k, v}
+          end
 
         other ->
           other
@@ -526,7 +530,12 @@ defmodule Localize.Data.Supplemental do
 
   defp metazone_offset(sign, hours, minutes) do
     seconds = String.to_integer(hours) * 3600 + String.to_integer(minutes) * 60
-    if sign == ?-, do: -seconds, else: seconds
+
+    if sign == ?- do
+      -seconds
+    else
+      seconds
+    end
   end
 
   defp metazone_atom(name) do

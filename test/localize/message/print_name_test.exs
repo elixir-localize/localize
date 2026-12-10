@@ -52,7 +52,13 @@ defmodule Localize.Message.PrintNameTest do
       assert {:ok, ast} = Localize.Message.Parser.parse(source)
 
       printed = Localize.Message.Print.to_string(ast)
-      expected = if quoted?, do: source, else: "{$x :f option=" <> value <> "}"
+
+      expected =
+        if quoted? do
+          source
+        else
+          "{$x :f option=" <> value <> "}"
+        end
 
       assert {value, printed} == {value, expected}
       assert {value, Localize.Message.Parser.parse(printed)} == {value, {:ok, ast}}

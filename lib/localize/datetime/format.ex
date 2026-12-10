@@ -237,9 +237,11 @@ defmodule Localize.DateTime.Format do
     later = Enum.find_index(fallback, &(&1 == 1))
     earlier = Enum.find_index(fallback, &(&1 == 0))
 
-    if is_integer(later) and is_integer(earlier) and later < earlier,
-      do: :latest_first,
-      else: :earliest_first
+    if is_integer(later) and is_integer(earlier) and later < earlier do
+      :latest_first
+    else
+      :earliest_first
+    end
   end
 
   def interval_order(_formats) do

@@ -285,11 +285,19 @@ defmodule Localize.DateParseLunisolarTest do
     end
 
     def days_in_month(year, 12) do
-      if(Integer.mod(14 + 11 * year, 30) < 11, do: 30, else: 29)
+      if Integer.mod(14 + 11 * year, 30) < 11 do
+        30
+      else
+        29
+      end
     end
 
     def days_in_month(_year, month) do
-      if(rem(month, 2) == 1, do: 30, else: 29)
+      if rem(month, 2) == 1 do
+        30
+      else
+        29
+      end
     end
 
     def valid_date?(year, month, day) do
@@ -322,7 +330,12 @@ defmodule Localize.DateParseLunisolarTest do
 
     defp month_and_day(year, day, month) do
       days = days_in_month(year, month)
-      if day <= days, do: {month, day}, else: month_and_day(year, day - days, month + 1)
+
+      if day <= days do
+        {month, day}
+      else
+        month_and_day(year, day - days, month + 1)
+      end
     end
   end
 
@@ -426,7 +439,11 @@ defmodule Localize.DateParseLunisolarTest do
     end
 
     def days_in_month(year, 13) do
-      if(Integer.mod(year, 4) == 3, do: 6, else: 5)
+      if Integer.mod(year, 4) == 3 do
+        6
+      else
+        5
+      end
     end
 
     def days_in_month(_year, _month) do
@@ -494,9 +511,11 @@ defmodule Localize.DateParseLunisolarTest do
     def year_of_era(year, month, day) do
       gregorian = {year - @offset, month, day}
 
-      if gregorian >= {2019, 5, 1},
-        do: {year - @offset - 2018, 236},
-        else: {year - @offset - 1988, 235}
+      if gregorian >= {2019, 5, 1} do
+        {year - @offset - 2018, 236}
+      else
+        {year - @offset - 1988, 235}
+      end
     end
 
     def calendar_year(year, month, day) do
@@ -569,9 +588,11 @@ defmodule Localize.DateParseLunisolarTest do
 
     # Reiwa began on 2019-05-01 and Heisei on 1989-01-08.
     def year_of_era(year, month, day) do
-      if {year, month, day} >= {2019, 5, 1},
-        do: {year - 2018, 236},
-        else: {year - 1988, 235}
+      if {year, month, day} >= {2019, 5, 1} do
+        {year - 2018, 236}
+      else
+        {year - 1988, 235}
+      end
     end
 
     def calendar_year(year, month, day) do
@@ -1649,7 +1670,12 @@ defmodule Localize.DateParseLunisolarTest do
 
         for reference <- [islamic(1448, 1, 1), islamic(1111, 1, 1), islamic(700, 1, 1)],
             format <- ["G r-M-d", "r-M-d"] do
-          text = if format == "r-M-d", do: String.replace_prefix(text, "AH ", ""), else: text
+          text =
+            if format == "r-M-d" do
+              String.replace_prefix(text, "AH ", "")
+            else
+              text
+            end
 
           assert Localize.Date.parse(text,
                    locale: :en,

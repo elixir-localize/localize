@@ -37,9 +37,11 @@ defmodule Localize.Test.FiscalCalendar do
   end
 
   def date_from_cardinal_date(year, month, day) do
-    if Calendar.ISO.valid_date?(year, month, day),
-      do: fiscal_date(year, month, day),
-      else: {:error, :invalid_date}
+    if Calendar.ISO.valid_date?(year, month, day) do
+      fiscal_date(year, month, day)
+    else
+      {:error, :invalid_date}
+    end
   end
 
   def days_in_month(year, month) when month in 1..12 do

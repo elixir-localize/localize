@@ -122,7 +122,13 @@ defmodule Localize.Inflection.Synthesizer.Sv do
           parse(determine_gender(display_string), ["common", "neuter"]) ||
           "common"
 
-      article = if gender == "neuter", do: sg_neuter, else: sg_common
+      article =
+        if gender == "neuter" do
+          sg_neuter
+        else
+          sg_common
+        end
+
       Articles.create_preposition(display_value, article, include?)
     end
   end
@@ -132,7 +138,9 @@ defmodule Localize.Inflection.Synthesizer.Sv do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   @impl true
@@ -198,7 +206,11 @@ defmodule Localize.Inflection.Synthesizer.Sv do
                (second_type &&& noun) != 0)
 
         first =
-          if attribute?, do: inflect_word_full(constraints, first, second, false), else: first
+          if attribute? do
+            inflect_word_full(constraints, first, second, false)
+          else
+            first
+          end
 
         [first, inflect_word(constraints, second, true)]
 
@@ -249,7 +261,12 @@ defmodule Localize.Inflection.Synthesizer.Sv do
         gender -> gender
       end
 
-    effective_case = if target_noun?, do: case_, else: ""
+    effective_case =
+      if target_noun? do
+        case_
+      else
+        ""
+      end
 
     inflected =
       inflect_string(attr_string, count, definiteness, effective_case, gender, target_noun?)
@@ -265,9 +282,21 @@ defmodule Localize.Inflection.Synthesizer.Sv do
   defp inflect_string(lemma, count, definiteness, case_, gender, noun?) do
     constraint_values =
       [count] ++
-        if(definiteness != "" and (noun? or count == "singular"), do: [definiteness], else: []) ++
-        if(case_ != "" and case_ != "nominative", do: [case_], else: []) ++
-        if(gender != "", do: [gender], else: [])
+        if definiteness != "" and (noun? or count == "singular") do
+          [definiteness]
+        else
+          []
+        end ++
+        if case_ != "" and case_ != "nominative" do
+          [case_]
+        else
+          []
+        end ++
+        if gender != "" do
+          [gender]
+        else
+          []
+        end
 
     constraint_values = Enum.reject(constraint_values, &(&1 == ""))
     word_grammemes = Dictionary.combined_grammemes(@locale, lemma) || 0

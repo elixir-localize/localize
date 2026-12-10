@@ -17,7 +17,13 @@ defmodule Localize.BackendTest do
     end
 
     test ":nif resolves to :nif only when the NIF is available" do
-      expected = if Localize.Nif.available?(), do: :nif, else: :elixir
+      expected =
+        if Localize.Nif.available?() do
+          :nif
+        else
+          :elixir
+        end
+
       assert Backend.resolve(backend: :nif) == expected
     end
   end
@@ -36,7 +42,13 @@ defmodule Localize.BackendTest do
     end
 
     test ":nif resolves to :nif only when the NIF is available" do
-      expected = if Localize.Nif.available?(), do: :nif, else: :elixir
+      expected =
+        if Localize.Nif.available?() do
+          :nif
+        else
+          :elixir
+        end
+
       assert Backend.resolve(%{backend: :nif}) == expected
     end
   end

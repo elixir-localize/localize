@@ -81,7 +81,14 @@ defmodule Localize.Inflection.Quantify.Slavic do
 
         :paucal_governed ->
           animacy = Quantify.feature_print(concept, "animacy")
-          number = if direct_case?(base_case, animacy), do: "singular", else: "plural"
+
+          number =
+            if direct_case?(base_case, animacy) do
+              "singular"
+            else
+              "plural"
+            end
+
           {number, gated_genitive(base_case, mode, config)}
 
         :paucal_plural ->
@@ -96,7 +103,11 @@ defmodule Localize.Inflection.Quantify.Slavic do
 
     constraints =
       [{"number", number_constraint}] ++
-        if(case_constraint, do: [{"case", case_constraint}], else: [])
+        if case_constraint do
+          [{"case", case_constraint}]
+        else
+          []
+        end
 
     noun =
       Quantify.constrained_render(concept, constraints) ||

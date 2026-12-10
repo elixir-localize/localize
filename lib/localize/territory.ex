@@ -1323,9 +1323,11 @@ defmodule Localize.Territory do
   # A binary that is not UTF-8 names no territory, and case folding raises on
   # it.
   defp validate_name(name) do
-    if String.valid?(name),
-      do: :ok,
-      else: {:error, Localize.Utils.Helpers.invalid_value(name, "a UTF-8 territory name string")}
+    if String.valid?(name) do
+      :ok
+    else
+      {:error, Localize.Utils.Helpers.invalid_value(name, "a UTF-8 territory name string")}
+    end
   end
 
   # ── Private helpers ─────────────────────────────────────────

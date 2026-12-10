@@ -110,7 +110,9 @@ defmodule Localize.Inflection.Synthesizer.Nb do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   @impl true
@@ -251,9 +253,21 @@ defmodule Localize.Inflection.Synthesizer.Nb do
 
   defp inflect_noun(word, grammemes, count, definiteness, gender) do
     constraint_values =
-      if(count != "", do: [count], else: []) ++
-        if(definiteness != "", do: [definiteness], else: []) ++
-        if(count != "plural" and gender != "", do: [gender], else: [])
+      if count != "" do
+        [count]
+      else
+        []
+      end ++
+        if definiteness != "" do
+          [definiteness]
+        else
+          []
+        end ++
+        if count != "plural" and gender != "" do
+          [gender]
+        else
+          []
+        end
 
     case Inflector.inflect(@locale, word, grammemes, constraint_values, priorities: @priorities) do
       {:ok, inflected} -> inflected
@@ -283,14 +297,27 @@ defmodule Localize.Inflection.Synthesizer.Nb do
 
         constraint_values =
           if (grammemes &&& comparison) != 0 do
-            if definiteness != "", do: [definiteness], else: []
+            if definiteness != "" do
+              [definiteness]
+            else
+              []
+            end
           else
-            if(count != "", do: [count], else: []) ++
-              if(count != "plural" and definiteness != "", do: [definiteness], else: []) ++
-              if(count != "plural" and definiteness != "definite" and gender != "",
-                do: [gender],
-                else: []
-              )
+            if count != "" do
+              [count]
+            else
+              []
+            end ++
+              if count != "plural" and definiteness != "" do
+                [definiteness]
+              else
+                []
+              end ++
+              if count != "plural" and definiteness != "definite" and gender != "" do
+                [gender]
+              else
+                []
+              end
           end
 
         case Inflector.inflect(@locale, lemma, grammemes, constraint_values,
@@ -329,9 +356,20 @@ defmodule Localize.Inflection.Synthesizer.Nb do
 
   # Plural/definite adjective form with syncope (vakker → vakre).
   defp declined_form(lemma, length, c1, ends_consonant?) do
-    c2 = if length > 1, do: String.at(lemma, length - 2)
-    c3 = if length > 2, do: String.at(lemma, length - 3)
-    c4 = if length > 3, do: String.at(lemma, length - 4)
+    c2 =
+      if length > 1 do
+        String.at(lemma, length - 2)
+      end
+
+    c3 =
+      if length > 2 do
+        String.at(lemma, length - 3)
+      end
+
+    c4 =
+      if length > 3 do
+        String.at(lemma, length - 4)
+      end
 
     cond do
       length > 3 and c2 == "e" and c1 in ["n", "l", "r"] and c3 == c4 and

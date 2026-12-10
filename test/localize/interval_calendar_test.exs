@@ -39,9 +39,11 @@ defmodule Localize.IntervalCalendarTest do
 
     # Reiwa began on 2019-05-01 and Heisei on 1989-01-08.
     def year_of_era(year, month, day) do
-      if {year, month, day} >= {2019, 5, 1},
-        do: {year - 2018, 236},
-        else: {year - 1988, 235}
+      if {year, month, day} >= {2019, 5, 1} do
+        {year - 2018, 236}
+      else
+        {year - 1988, 235}
+      end
     end
 
     def calendar_year(year, month, day) do

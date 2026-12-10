@@ -54,9 +54,11 @@ defmodule Localize.Test.ScriptedHttpServer do
       {:ok, data} ->
         received = received <> data
 
-        if String.contains?(received, "\r\n\r\n"),
-          do: {:ok, received},
-          else: read_request(socket, received)
+        if String.contains?(received, "\r\n\r\n") do
+          {:ok, received}
+        else
+          read_request(socket, received)
+        end
 
       error ->
         error

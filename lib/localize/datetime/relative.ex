@@ -347,7 +347,13 @@ defmodule Localize.DateTime.Relative do
   # pattern ("in 0 days"), as ECMA-402 has it; TR35 does not say which
   # pattern zero takes (user, 2026-10-06, `plans/tr35-audit.md`).
   defp pattern_parts(relative, unit, unit_data, locale) do
-    direction = if negative?(relative), do: :relative_past, else: :relative_future
+    direction =
+      if negative?(relative) do
+        :relative_past
+      else
+        :relative_future
+      end
+
     magnitude = magnitude(relative)
 
     case direction_pattern_parts(magnitude, unit, unit_data, direction, locale) do
@@ -423,7 +429,13 @@ defmodule Localize.DateTime.Relative do
       end)
 
     count = div(2 * abs(seconds) + length, 2 * length)
-    {:ok, {if(seconds < 0, do: -count, else: count), unit}}
+
+    {:ok,
+     {if seconds < 0 do
+        -count
+      else
+        count
+      end, unit}}
   end
 
   # A difference between two dates or times is counted with the calendar's
@@ -735,9 +747,19 @@ defmodule Localize.DateTime.Relative do
   # is read from the clock, as the wall clock can repeat an hour.
   defp whole_unit(moment, baseline) do
     {earlier, later} =
-      if later?(moment.clock, baseline.clock), do: {baseline, moment}, else: {moment, baseline}
+      if later?(moment.clock, baseline.clock) do
+        {baseline, moment}
+      else
+        {moment, baseline}
+      end
 
-    finest = if is_nil(moment.time), do: :day, else: :second
+    finest =
+      if is_nil(moment.time) do
+        :day
+      else
+        :second
+      end
+
     Enum.find([:year, :month, :week, :day, :hour, :minute], finest, &whole?(earlier, later, &1))
   end
 

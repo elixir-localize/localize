@@ -64,7 +64,11 @@ defmodule Localize.Inflection.GrammemeLookup do
 
     out = out_or_suffix(out, tokens, Keyword.get(options, :suffix_function))
 
-    if out == "", do: Keyword.get(options, :default, ""), else: out
+    if out == "" do
+      Keyword.get(options, :default, "")
+    else
+      out
+    end
   end
 
   # Where the words determine nothing, a locale may name a suffix function

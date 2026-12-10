@@ -112,7 +112,11 @@ defmodule Localize.DateParseEraTest do
     end
 
     def months_in_year(year) do
-      if(leap_year?(year), do: 13, else: 12)
+      if leap_year?(year) do
+        13
+      else
+        12
+      end
     end
 
     def days_in_month(_year, _month) do
@@ -141,7 +145,11 @@ defmodule Localize.DateParseEraTest do
     end
 
     defp if_valid(year, month, day, answer) do
-      if(valid_date?(year, month, day), do: answer, else: {:error, :invalid_date})
+      if valid_date?(year, month, day) do
+        answer
+      else
+        {:error, :invalid_date}
+      end
     end
 
     defdelegate date_to_string(year, month, day), to: Calendar.ISO
@@ -325,7 +333,13 @@ defmodule Localize.DateParseEraTest do
       {year, month, day, hour, minute, second, microsecond} =
         Calendar.ISO.naive_datetime_from_iso_days(iso_days)
 
-      own_year = if year >= @reform, do: year, else: year - @offset
+      own_year =
+        if year >= @reform do
+          year
+        else
+          year - @offset
+        end
+
       {own_year, month, day, hour, minute, second, microsecond}
     end
 

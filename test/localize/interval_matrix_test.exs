@@ -83,7 +83,13 @@ defmodule Localize.IntervalMatrixTest do
       {:ok, first} = Localize.Interval.to_string(from, from, options)
       {:ok, second} = Localize.Interval.to_string(to, to, options)
       separator = Map.fetch!(@fallback_separators, locale)
-      expected = if first == second, do: first, else: first <> separator <> second
+
+      expected =
+        if first == second do
+          first
+        else
+          first <> separator <> second
+        end
 
       assert Localize.Interval.to_string(from, to, options) == {:ok, expected},
              "#{locale} #{kind} #{format} #{from}..#{to}"
@@ -326,7 +332,11 @@ defmodule Localize.IntervalMatrixTest do
 
     case {string, parts} do
       {{:ok, value}, {:ok, parts}} ->
-        if Enum.map_join(parts, & &1.value) == value, do: nil, else: {:parts_do_not_join, value}
+        if Enum.map_join(parts, & &1.value) == value do
+          nil
+        else
+          {:parts_do_not_join, value}
+        end
 
       {{:ok, _value}, {:error, _exception}} when is_nil(from) or is_nil(to) ->
         nil

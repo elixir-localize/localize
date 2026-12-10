@@ -650,7 +650,12 @@ defmodule Localize.Locale.LocaleDisplay do
 
   defp subtag_value_display(display_names, subtag, value) do
     display = get_in(display_names, [subtag, value]) || value
-    if display == "FONIPA", do: "fonipa", else: display
+
+    if display == "FONIPA" do
+      "fonipa"
+    else
+      display
+    end
   end
 
   # ── Extension Display Names ──────────────────────────────────
@@ -671,7 +676,11 @@ defmodule Localize.Locale.LocaleDisplay do
             options
           )
 
-        if empty?(name), do: results, else: results ++ [name]
+        if empty?(name) do
+          results
+        else
+          results ++ [name]
+        end
       else
         results
       end
@@ -689,7 +698,11 @@ defmodule Localize.Locale.LocaleDisplay do
             options
           )
 
-        if empty?(name), do: results, else: results ++ [name]
+        if empty?(name) do
+          results
+        else
+          results ++ [name]
+        end
       else
         results
       end
@@ -706,7 +719,11 @@ defmodule Localize.Locale.LocaleDisplay do
             display_names
           )
 
-        if empty?(name), do: results, else: results ++ [name]
+        if empty?(name) do
+          results
+        else
+          results ++ [name]
+        end
       else
         results
       end

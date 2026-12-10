@@ -339,9 +339,11 @@ defmodule Localize.LintTest do
     end
 
     defp reachable([name | names], functions, seen) do
-      if name in seen,
-        do: reachable(names, functions, seen),
-        else: reachable(local_calls(name, functions) ++ names, functions, [name | seen])
+      if name in seen do
+        reachable(names, functions, seen)
+      else
+        reachable(local_calls(name, functions) ++ names, functions, [name | seen])
+      end
     end
 
     # The functions of the module that its function `name` calls.

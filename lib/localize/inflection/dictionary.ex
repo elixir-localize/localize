@@ -98,7 +98,11 @@ defmodule Localize.Inflection.Dictionary do
         end
       end)
 
-    if mask == 0, do: nil, else: mask
+    if mask == 0 do
+      nil
+    else
+      mask
+    end
   end
 
   @doc """
@@ -127,7 +131,9 @@ defmodule Localize.Inflection.Dictionary do
   end
 
   def property_name(locale, mask) when is_integer(mask) and mask > 0 do
-    if single_bit?(mask), do: named_grammeme(locale, mask)
+    if single_bit?(mask) do
+      named_grammeme(locale, mask)
+    end
   end
 
   def property_name(_locale, _mask) do
@@ -309,7 +315,11 @@ defmodule Localize.Inflection.Dictionary do
             end
           end)
 
-        if sets == [], do: [combined], else: sets
+        if sets == [] do
+          [combined]
+        else
+          sets
+        end
     end
   end
 

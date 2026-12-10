@@ -39,9 +39,11 @@ defmodule Localize.DateTime.WallClock do
   @spec at_place_of(DateTime.t(), DateTime.t()) :: NaiveDateTime.t()
   def at_place_of(%DateTime{} = datetime, %DateTime{} = place) do
     shifted =
-      if fixed_offset?(place),
-        do: :fixed_offset,
-        else: DateTime.shift_zone(datetime, place.time_zone, Calendar.get_time_zone_database())
+      if fixed_offset?(place) do
+        :fixed_offset
+      else
+        DateTime.shift_zone(datetime, place.time_zone, Calendar.get_time_zone_database())
+      end
 
     case shifted do
       {:ok, there} -> DateTime.to_naive(there)
@@ -84,9 +86,11 @@ defmodule Localize.DateTime.WallClock do
   # time is at that offset.
   @spec zone(DateTime.t()) :: zone()
   def zone(%DateTime{} = datetime) do
-    if fixed_offset?(datetime),
-      do: nil,
-      else: {datetime.time_zone, offset(datetime), Calendar.get_time_zone_database()}
+    if fixed_offset?(datetime) do
+      nil
+    else
+      {datetime.time_zone, offset(datetime), Calendar.get_time_zone_database()}
+    end
   end
 
   @doc false

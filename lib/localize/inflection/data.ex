@@ -113,7 +113,10 @@ defmodule Localize.Inflection.Data do
     case Lexicon.lookup(lexicon, word) do
       nil ->
         lowercased = String.downcase(word)
-        if lowercased != word, do: Lexicon.lookup(lexicon, lowercased)
+
+        if lowercased != word do
+          Lexicon.lookup(lexicon, lowercased)
+        end
 
       value ->
         value

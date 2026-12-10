@@ -405,7 +405,13 @@ defmodule Localize.Number.Formatter.Decimal do
     group_symbol = parts_symbol(options, :group, @group_separator)
     decimal_symbol = parts_symbol(options, :decimal, @decimal_separator)
 
-    integer = if integer == [], do: [?0], else: integer
+    integer =
+      if integer == [] do
+        [?0]
+      else
+        integer
+      end
+
     integer_parts = split_grouped_digits(integer, :integer, group_symbol, digit_map)
 
     fraction_parts =
@@ -1188,10 +1194,24 @@ defmodule Localize.Number.Formatter.Decimal do
 
   defp output_to_tuple({coef, exponent}) do
     {integer, fraction, sign} = Digits.to_tuple(coef)
-    exponent_sign = if exponent >= 0, do: 1, else: -1
+
+    exponent_sign =
+      if exponent >= 0 do
+        1
+      else
+        -1
+      end
+
     integer = Enum.map(integer, &Kernel.+(&1, ?0))
     fraction = Enum.map(fraction, &Kernel.+(&1, ?0))
-    exponent = if exponent == 0, do: [?0], else: Integer.to_charlist(abs(exponent))
+
+    exponent =
+      if exponent == 0 do
+        [?0]
+      else
+        Integer.to_charlist(abs(exponent))
+      end
+
     {sign, integer, fraction, exponent_sign, exponent}
   end
 
@@ -1229,7 +1249,11 @@ defmodule Localize.Number.Formatter.Decimal do
     count = fraction_digits[:min] - length(fraction)
 
     fraction =
-      if count > 0, do: fraction ++ :lists.duplicate(count, ?0), else: fraction
+      if count > 0 do
+        fraction ++ :lists.duplicate(count, ?0)
+      else
+        fraction
+      end
 
     {sign, integer, fraction, exp_sign, exponent}
   end
@@ -1379,7 +1403,14 @@ defmodule Localize.Number.Formatter.Decimal do
     {_, [_ | rest]} =
       Enum.reduce(group, {1, []}, fn elem, {counter, list} ->
         list = [elem | list]
-        list = if rem(counter, every) == 0, do: [separator | list], else: list
+
+        list =
+          if rem(counter, every) == 0 do
+            [separator | list]
+          else
+            list
+          end
+
         {counter + 1, list}
       end)
 
@@ -1407,8 +1438,19 @@ defmodule Localize.Number.Formatter.Decimal do
          meta,
          options
        ) do
-    integer = if integer == [], do: [~c"0"], else: integer
-    fraction = if fraction == [], do: fraction, else: [@decimal_separator, fraction]
+    integer =
+      if integer == [] do
+        [~c"0"]
+      else
+        integer
+      end
+
+    fraction =
+      if fraction == [] do
+        fraction
+      else
+        [@decimal_separator, fraction]
+      end
 
     exponent_part =
       if meta.exponent_digits > 0 do

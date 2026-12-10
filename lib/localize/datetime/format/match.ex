@@ -452,7 +452,11 @@ defmodule Localize.DateTime.Format.Match do
 
   defp strip_day_period(piece) do
     Regex.replace(~r/(\s*)[abB]+(\s*)/u, piece, fn _match, before, after_period ->
-      if before != "" and after_period != "", do: before, else: ""
+      if before != "" and after_period != "" do
+        before
+      else
+        ""
+      end
     end)
   end
 
@@ -508,8 +512,15 @@ defmodule Localize.DateTime.Format.Match do
   # with no `S` has no fraction, and one with no `s` writes none either.
   defp fraction_run(skeleton_string) do
     case Regex.run(~r/S+/, skeleton_string) do
-      [s_run] -> if String.contains?(skeleton_string, "s"), do: {:ok, s_run}, else: :none
-      _no_fraction -> :none
+      [s_run] ->
+        if String.contains?(skeleton_string, "s") do
+          {:ok, s_run}
+        else
+          :none
+        end
+
+      _no_fraction ->
+        :none
     end
   end
 
@@ -838,9 +849,11 @@ defmodule Localize.DateTime.Format.Match do
       Enum.zip_reduce(sort_tokens(tokens), skeleton, 0, fn
         # Same symbol: of one kind, or a number against a name
         {symbol, count_a}, {symbol, count_b}, distance ->
-          if text_field?(symbol, count_a) == text_field?(symbol, count_b),
-            do: distance + width_distance(symbol, count_a, symbol, count_b),
-            else: distance + mixed_width_distance(symbol, count_a, count_b) + 10
+          if text_field?(symbol, count_a) == text_field?(symbol, count_b) do
+            distance + width_distance(symbol, count_a, symbol, count_b)
+          else
+            distance + mixed_width_distance(symbol, count_a, count_b) + 10
+          end
 
         # a, b and B are one field to TR35, "a small distance from each
         # other", and `b` is nearer `a` than `B`: "if there is no skeleton
@@ -866,9 +879,11 @@ defmodule Localize.DateTime.Format.Match do
                (sym_a in @hour_12 and sym_b in @hour_12) or
                (sym_a in @hour_24 and sym_b in @hour_24) or
                (sym_a in @time_zone and sym_b in @time_zone) ->
-          if text_field?(sym_a, count_a) == text_field?(sym_b, count_b),
-            do: distance + width_distance(sym_a, count_a, sym_b, count_b) + 10,
-            else: distance + mixed_width_distance(sym_a, count_a, count_b) + 20
+          if text_field?(sym_a, count_a) == text_field?(sym_b, count_b) do
+            distance + width_distance(sym_a, count_a, sym_b, count_b) + 10
+          else
+            distance + mixed_width_distance(sym_a, count_a, count_b) + 20
+          end
 
         _other_a, _other_b, distance ->
           distance + 30
@@ -920,9 +935,11 @@ defmodule Localize.DateTime.Format.Match do
   end
 
   defp mixed_width_distance(candidate_symbol, candidate_count, requested_count) do
-    if text_field?(candidate_symbol, candidate_count),
-      do: abs(text_width_rank(candidate_count) - text_width_rank(@abbreviated)),
-      else: abs(candidate_count - requested_count)
+    if text_field?(candidate_symbol, candidate_count) do
+      abs(text_width_rank(candidate_count) - text_width_rank(@abbreviated))
+    else
+      abs(candidate_count - requested_count)
+    end
   end
 
   defp text_width_rank(count) when count <= 3 do
@@ -1049,7 +1066,13 @@ defmodule Localize.DateTime.Format.Match do
   # no other half, which `separate_date_and_time/1` answers `nil` for.
   @spec only_fields?(atom() | String.t(), :date | :time) :: boolean()
   def only_fields?(skeleton, kind) do
-    symbols = if kind == :date, do: @date_symbols, else: @time_symbols
+    symbols =
+      if kind == :date do
+        @date_symbols
+      else
+        @time_symbols
+      end
+
     letters = skeleton |> Kernel.to_string() |> String.graphemes()
     letters != [] and Enum.all?(letters, &(&1 in symbols))
   end
@@ -1105,9 +1128,11 @@ defmodule Localize.DateTime.Format.Match do
       # TR35 rule 2: the format's own skeleton already asks for this width,
       # so the pattern's width is the locale's answer to it.
       {symbol, count} when stated != nil ->
-        if same_width?(stated, {symbol, count}),
-          do: [field | acc],
-          else: [adjusted_field(field, symbol, count) | acc]
+        if same_width?(stated, {symbol, count}) do
+          [field | acc]
+        else
+          [adjusted_field(field, symbol, count) | acc]
+        end
 
       {symbol, count} ->
         [adjusted_field(field, symbol, count) | acc]
@@ -1127,7 +1152,13 @@ defmodule Localize.DateTime.Format.Match do
         [field | acc]
 
       {symbol, count} ->
-        width = if match?({_key, ^count}, stated), do: length(field), else: count
+        width =
+          if match?({_key, ^count}, stated) do
+            length(field)
+          else
+            count
+          end
+
         [List.duplicate(symbol, width) | acc]
     end
   end
@@ -1177,9 +1208,21 @@ defmodule Localize.DateTime.Format.Match do
         [field | acc]
 
       {symbol, count} ->
-        output_symbol = if symbol == "y", do: char, else: symbol
+        output_symbol =
+          if symbol == "y" do
+            char
+          else
+            symbol
+          end
+
         # TR35 rule 2, as for every other field.
-        width = if match?({_key, ^count}, stated), do: length(field), else: count
+        width =
+          if match?({_key, ^count}, stated) do
+            length(field)
+          else
+            count
+          end
+
         [List.duplicate(output_symbol, width) | acc]
 
       nil ->
@@ -1191,9 +1234,11 @@ defmodule Localize.DateTime.Format.Match do
     field_length = length(field)
 
     requested_length =
-      if locale_states_width?(id_tokens, char, skeleton_tokens),
-        do: field_length,
-        else: :proplists.get_value(char, skeleton_tokens, field_length)
+      if locale_states_width?(id_tokens, char, skeleton_tokens) do
+        field_length
+      else
+        :proplists.get_value(char, skeleton_tokens, field_length)
+      end
 
     if field_length == requested_length do
       [field | acc]
@@ -1279,9 +1324,11 @@ defmodule Localize.DateTime.Format.Match do
   defp allowed_hour(prefs, skeleton) do
     allowed = hd(prefs.allowed)
 
-    if String.contains?(skeleton, @day_period),
-      do: String.replace(allowed, @day_period, ""),
-      else: allowed
+    if String.contains?(skeleton, @day_period) do
+      String.replace(allowed, @day_period, "")
+    else
+      allowed
+    end
   end
 
   @doc false
@@ -1301,7 +1348,12 @@ defmodule Localize.DateTime.Format.Match do
     |> Enum.chunk_by(&(&1 in kept))
     |> Enum.map_join(fn [first | _rest] = chunk ->
       piece = Enum.join(chunk)
-      if first in kept, do: piece, else: do_replace_time_symbols(piece, preferred, preferred)
+
+      if first in kept do
+        piece
+      else
+        do_replace_time_symbols(piece, preferred, preferred)
+      end
     end)
   end
 

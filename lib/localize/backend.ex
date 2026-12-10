@@ -12,16 +12,30 @@ defmodule Localize.Backend do
   @spec resolve(Keyword.t()) :: :nif | :elixir
   def resolve(options) when is_list(options) do
     case Keyword.get(options, :backend) do
-      :nif -> if nif_available?(), do: :nif, else: :elixir
-      _ -> :elixir
+      :nif ->
+        if nif_available?() do
+          :nif
+        else
+          :elixir
+        end
+
+      _ ->
+        :elixir
     end
   end
 
   @spec resolve(map()) :: :nif | :elixir
   def resolve(options) when is_map(options) do
     case Map.get(options, :backend) do
-      :nif -> if nif_available?(), do: :nif, else: :elixir
-      _ -> :elixir
+      :nif ->
+        if nif_available?() do
+          :nif
+        else
+          :elixir
+        end
+
+      _ ->
+        :elixir
     end
   end
 

@@ -385,7 +385,7 @@ The `:display` map plays the role of the `unit_localization/4` callbacks (locale
 
 ### Parsing unit strings (`Cldr.Unit.parse/2`)
 
-`Localize.Unit.parse/2` and `parse_unit_name/2` are the direct equivalents of `Cldr.Unit.parse/2` and `Cldr.Unit.parse_unit_name/2`, with the same `:only`/`:except` disambiguation. The number is parsed with the locale's number symbols and the unit name is matched case-insensitively against the locale's unit names, the canonical CLDR identifiers, and any custom units registered with `define_unit/2`; ambiguous names resolve to the candidate whose case matches, then the one whose pattern puts the number where the text has it, then one the locale itself names, then the one with that name in more of its forms, then one in the locale's measurement system, then one in more CLDR measurement systems, then a unit before its variants, unless the filters narrow them:
+`Localize.Unit.parse/2` and `parse_unit_name/2` are the direct equivalents of `Cldr.Unit.parse/2` and `Cldr.Unit.parse_unit_name/2`, with the same `:only`/`:except` disambiguation. The number is parsed with the locale's number symbols and the unit name is matched case-insensitively against the locale's unit names, the canonical CLDR identifiers, and any custom units registered with `define_unit/2`; ambiguous names resolve as the [Unit Formatting guide](unit_formatting.html) describes, unless the filters narrow them:
 
 ```elixir
 # ex_cldr

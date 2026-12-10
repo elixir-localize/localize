@@ -95,7 +95,11 @@ defmodule Localize.Inflection.Synthesizer.Pl do
                String.starts_with?(lowercased, prefixes) or
                String.starts_with?(lowercased, words))
 
-        if vocalise?, do: preposition <> "e", else: preposition
+        if vocalise? do
+          preposition <> "e"
+        else
+          preposition
+        end
     end
   end
 
@@ -341,7 +345,11 @@ defmodule Localize.Inflection.Synthesizer.Pl do
     # Plural agreement is virile vs non-virile.
     animacy =
       if number == "plural" do
-        if animacy == "human", do: "human", else: "nonhuman"
+        if animacy == "human" do
+          "human"
+        else
+          "nonhuman"
+        end
       else
         animacy
       end
@@ -380,7 +388,12 @@ defmodule Localize.Inflection.Synthesizer.Pl do
             inflected =
               if (word_grammemes &&& adposition) != 0 do
                 next = Enum.at(tokens, index + 1)
-                if next, do: preposition(token.clean, next.clean), else: token.value
+
+                if next do
+                  preposition(token.clean, next.clean)
+                else
+                  token.value
+                end
               else
                 inflect_modifier(
                   token.value,
@@ -419,21 +432,22 @@ defmodule Localize.Inflection.Synthesizer.Pl do
          guess?
        ) do
     inflect_word(word, word_grammemes, constraint_values, ["adjective"], guess?) ||
-      if(agreement.animacy != "",
-        do: inflect_word(word, word_grammemes, without_animacy, ["adjective"], guess?)
-      ) ||
-      if((word_grammemes &&& pronoun) != 0, do: word) ||
+      if agreement.animacy != "" do
+        inflect_word(word, word_grammemes, without_animacy, ["adjective"], guess?)
+      end ||
+      if (word_grammemes &&& pronoun) != 0 do
+        word
+      end ||
       known_uninflectable(word, word_grammemes) ||
-      if(agreement.animacy == "human",
-        do:
-          inflect_word(
-            word,
-            word_grammemes,
-            without_animacy ++ ["animate"],
-            ["adjective"],
-            guess?
-          )
-      )
+      if agreement.animacy == "human" do
+        inflect_word(
+          word,
+          word_grammemes,
+          without_animacy ++ ["animate"],
+          ["adjective"],
+          guess?
+        )
+      end
   end
 
   defp known_uninflectable(word, word_grammemes) do

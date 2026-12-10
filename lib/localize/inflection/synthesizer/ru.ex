@@ -155,7 +155,11 @@ defmodule Localize.Inflection.Synthesizer.Ru do
   end
 
   defp to_preposition(display_value) do
-    if String.downcase(display_value.display_string) in @to_words, do: "ко", else: "к"
+    if String.downcase(display_value.display_string) in @to_words do
+      "ко"
+    else
+      "к"
+    end
   end
 
   defp starts_with_two_consonants?(word, first_letters) do
@@ -326,7 +330,12 @@ defmodule Localize.Inflection.Synthesizer.Ru do
 
       true ->
         options = [
-          disambiguation: if(pos == "", do: [], else: [pos]),
+          disambiguation:
+            if pos == "" do
+              []
+            else
+              [pos]
+            end,
           priorities: @priorities,
           ignore: @ignore_sets
         ]
@@ -488,7 +497,13 @@ defmodule Localize.Inflection.Synthesizer.Ru do
         :error
 
       value ->
-        entries = if joined?, do: [{:joined, value}], else: [{:single, value}]
+        entries =
+          if joined? do
+            [{:joined, value}]
+          else
+            [{:single, value}]
+          end
+
         do_inflect_phrase(rest, body, entries ++ acc, constraint_values, guess?)
     end
   end
@@ -517,8 +532,20 @@ defmodule Localize.Inflection.Synthesizer.Ru do
             {count, gender}
 
           grammemes ->
-            count = if count == "", do: single_of(grammemes, @numbers), else: count
-            gender = if gender == "", do: single_of(grammemes, @genders), else: gender
+            count =
+              if count == "" do
+                single_of(grammemes, @numbers)
+              else
+                count
+              end
+
+            gender =
+              if gender == "" do
+                single_of(grammemes, @genders)
+              else
+                gender
+              end
+
             {count, gender}
         end
       else

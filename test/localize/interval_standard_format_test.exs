@@ -24,7 +24,13 @@ defmodule Localize.IntervalStandardFormatTest do
   @year ~D[2024-05-10]
 
   defp single(value, locale, format) do
-    module = if is_struct(value, Date), do: Localize.Date, else: Localize.Time
+    module =
+      if is_struct(value, Date) do
+        Localize.Date
+      else
+        Localize.Time
+      end
+
     module.to_string(value, locale: locale, format: format)
   end
 

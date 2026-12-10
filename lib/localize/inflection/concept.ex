@@ -131,9 +131,11 @@ defmodule Localize.Inflection.Concept do
   end
 
   defp validate_value(value) do
-    if String.valid?(value),
-      do: :ok,
-      else: {:error, Localize.Utils.Helpers.invalid_value(value, "a UTF-8 word or phrase")}
+    if String.valid?(value) do
+      :ok
+    else
+      {:error, Localize.Utils.Helpers.invalid_value(value, "a UTF-8 word or phrase")}
+    end
   end
 
   defp validate(concept, values, field) do
@@ -294,7 +296,9 @@ defmodule Localize.Inflection.Concept do
   defp derived_feature_value(concept, name) do
     with %DisplayValue{} = display_value <- display_value(concept, true) do
       own_value =
-        if concept.display_data != [], do: DisplayValue.feature_value(display_value, name)
+        if concept.display_data != [] do
+          DisplayValue.feature_value(display_value, name)
+        end
 
       own_value || synthesized_feature_value(concept, name, display_value)
     end

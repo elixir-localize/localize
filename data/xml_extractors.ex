@@ -107,12 +107,24 @@ defmodule Localize.Data.XmlExtractors do
 
     Enum.map(timezones, fn
       %{alias: aliases, name: "ut" <> _rest = name, preferred: preferred} ->
-        preferred = if preferred == "", do: nil, else: preferred
+        preferred =
+          if preferred == "" do
+            nil
+          else
+            preferred
+          end
+
         {name, %{aliases: String.split(aliases, " "), territory: nil, preferred: preferred}}
 
       %{alias: aliases, name: name, preferred: preferred}
       when name in @zones_with_no_territory ->
-        preferred = if preferred == "", do: nil, else: preferred
+        preferred =
+          if preferred == "" do
+            nil
+          else
+            preferred
+          end
+
         {name, %{aliases: String.split(aliases, " "), territory: nil, preferred: preferred}}
 
       %{alias: aliases, name: name, region: "", preferred: ""} ->
@@ -334,9 +346,11 @@ defmodule Localize.Data.XmlExtractors do
           end
 
         offset_value =
-          if offset == "",
-            do: 0.0,
-            else: Expression.evaluate_expression(offset, unit_constants)
+          if offset == "" do
+            0.0
+          else
+            Expression.evaluate_expression(offset, unit_constants)
+          end
 
         {source, %{factor: factor_value, offset: offset_value}}
       end)
@@ -707,7 +721,13 @@ defmodule Localize.Data.XmlExtractors do
   end
 
   defp matching_parent({child, parent}, territory) do
-    child_string = if is_atom(child), do: Atom.to_string(child), else: child
+    child_string =
+      if is_atom(child) do
+        Atom.to_string(child)
+      else
+        child
+      end
+
     territory_string = Atom.to_string(territory)
 
     if child_string == territory_string do

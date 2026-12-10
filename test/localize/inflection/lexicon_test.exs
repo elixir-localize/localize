@@ -33,7 +33,12 @@ defmodule Localize.Inflection.LexiconTest do
       Enum.reduce(keys, [], fn key, acc ->
         expected = Map.get(map, key)
         actual = Lexicon.lookup(packed, key)
-        if actual == expected, do: acc, else: [{key, expected, actual} | acc]
+
+        if actual == expected do
+          acc
+        else
+          [{key, expected, actual} | acc]
+        end
       end)
 
     assert mismatches == [], "packed lookup diverged: #{inspect(Enum.take(mismatches, 5))}"

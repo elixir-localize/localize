@@ -319,9 +319,11 @@ defmodule Localize.Number.Formatter.Ratio do
          {:ok, fraction_string} <-
            format_fraction(abs(fraction), formats, prefer, ratio_options, number_options) do
       pattern =
-        if :super_sub in prefer,
-          do: formats.integer_and_rational_pattern.super_sub,
-          else: formats.integer_and_rational_pattern.default
+        if :super_sub in prefer do
+          formats.integer_and_rational_pattern.super_sub
+        else
+          formats.integer_and_rational_pattern.default
+        end
 
       result = Substitution.substitute([integer_string, fraction_string], pattern)
       {:ok, IO.iodata_to_binary(result)}

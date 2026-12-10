@@ -149,22 +149,6 @@ defmodule Localize.Date.Parser do
   # one space (`normalise_input/1`).
   @ascii_white_space ~r/[ \t\n\x0B\f\r]{2,}|[\t\n\x0B\f\r]/
 
-  # Every decimal digit, Unicode's `Nd`, of CLDR's numeric number systems
-  # but the Latin one, with the Latin digit of its value, which the text is
-  # read with (`latin_decimal_digits/1`). CLDR's systems cover every `Nd`
-  # character. The table is built when the module compiles, and each digit
-  # becomes a clause that matches its bytes, so reading the text builds no
-  # table and walks no graphemes.
-  @latin_decimal_digits (for {_system, %{digits: digits}} <-
-                               Localize.Number.System.numeric_systems(),
-                             {<<codepoint::utf8>> = digit, value} <-
-                               Enum.with_index(String.graphemes(digits)),
-                             codepoint > 0x7F,
-                             Localize.Number.Lexer.Categories.digit?(codepoint),
-                             into: %{} do
-                           {digit, ?0 + value}
-                         end)
-
   # The numeric number systems whose digits are not decimal digits, with
   # their digits: `hanidec`, whose digits are ideographs. They are read as
   # numbers only for a locale that writes its numbers in them
@@ -419,11 +403,11 @@ defmodule Localize.Date.Parser do
            Localize.DateTime.Formatter.format(whole_date, format, language_tag, %{
              locale: language_tag
            }) do
-      if String.contains?(written, "�"),
-        do:
-          {:error,
-           Localize.DateTimeFormatError.exception(format: format, reason: :invalid_format)},
-        else: {:ok, format}
+      if String.contains?(written, "�") do
+        {:error, Localize.DateTimeFormatError.exception(format: format, reason: :invalid_format)}
+      else
+        {:ok, format}
+      end
     end
   end
 
@@ -433,7 +417,11 @@ defmodule Localize.Date.Parser do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, pattern, numbers} <-
            Localize.Date.resolve_pattern_and_numbers(whole_date, format, language_tag, options) do
-      if map_size(numbers) == 0, do: {:ok, pattern}, else: {:ok, {pattern, numbers}}
+      if map_size(numbers) == 0 do
+        {:ok, pattern}
+      else
+        {:ok, {pattern, numbers}}
+      end
     end
   end
 
@@ -638,47 +626,7 @@ defmodule Localize.Date.Parser do
     input
     |> String.trim()
     |> String.replace(@ascii_white_space, " ")
-    |> latin_decimal_digits()
-  end
-
-  # The text with each decimal digit of another number system as the Latin
-  # digit of its value. Text that is all ASCII holds none and is returned
-  # as it is, without being copied.
-  defp latin_decimal_digits(text) do
-    if ascii?(text) do
-      text
-    else
-      latin_decimal_digits(text, <<>>)
-    end
-  end
-
-  defp ascii?(<<byte, rest::binary>>) when byte < 0x80 do
-    ascii?(rest)
-  end
-
-  defp ascii?(<<>>) do
-    true
-  end
-
-  defp ascii?(_text) do
-    false
-  end
-
-  # One clause for each digit, matching its bytes at the head of the text.
-  # UTF-8 is self-synchronizing, so a digit's bytes are found only where a
-  # character begins, and every other byte is copied as it is.
-  for {digit, latin} <- @latin_decimal_digits do
-    defp latin_decimal_digits(<<unquote(digit), rest::binary>>, acc) do
-      latin_decimal_digits(rest, <<acc::binary, unquote(latin)>>)
-    end
-  end
-
-  defp latin_decimal_digits(<<byte, rest::binary>>, acc) do
-    latin_decimal_digits(rest, <<acc::binary, byte>>)
-  end
-
-  defp latin_decimal_digits(<<>>, acc) do
-    acc
+    |> Localize.Number.LatinDigits.latin_decimal_digits()
   end
 
   # Two-stage locale-aware preprocessing.
@@ -746,7 +694,12 @@ defmodule Localize.Date.Parser do
 
   defp weekday_name_variants(name) do
     trimmed = String.trim_trailing(name, ".")
-    if trimmed != name and trimmed != "", do: [name, trimmed], else: [name]
+
+    if trimmed != name and trimmed != "" do
+      [name, trimmed]
+    else
+      [name]
+    end
   end
 
   # Ordinal stripping is RBNF-driven: we probe `digits-ordinal`
@@ -894,8 +847,15 @@ defmodule Localize.Date.Parser do
 
   defp normalise_ordinal_suffix(suffix) do
     case String.trim_leading(suffix, ".") do
-      "" -> nil
-      other -> if separator_only?(other), do: nil, else: other
+      "" ->
+        nil
+
+      other ->
+        if separator_only?(other) do
+          nil
+        else
+          other
+        end
     end
   end
 
@@ -1335,8 +1295,19 @@ defmodule Localize.Date.Parser do
   end
 
   defp year_readings(tokens, %{related: related?, truncated: truncated?}) do
-    related = if related?, do: [related_year_tokens(tokens)], else: []
-    truncated = if truncated?, do: [with_year(tokens, fn _count -> {:y, 2} end)], else: []
+    related =
+      if related? do
+        [related_year_tokens(tokens)]
+      else
+        []
+      end
+
+    truncated =
+      if truncated? do
+        [with_year(tokens, fn _count -> {:y, 2} end)]
+      else
+        []
+      end
 
     Enum.uniq([tokens | related ++ truncated])
   end
@@ -1486,8 +1457,15 @@ defmodule Localize.Date.Parser do
   # read as the text between the dates is.
   defp spaced_dashes(tokens) do
     Enum.map(tokens, fn
-      {:lit, text} = literal -> if spaced_dash?(text), do: {:join, text}, else: literal
-      token -> token
+      {:lit, text} = literal ->
+        if spaced_dash?(text) do
+          {:join, text}
+        else
+          literal
+        end
+
+      token ->
+        token
     end)
   end
 
@@ -1503,10 +1481,20 @@ defmodule Localize.Date.Parser do
 
   defp interval_endpoints_for(:struct, left, right, ctx) do
     latest_first? = ctx.interval_order == :latest_first
-    {earlier, later} = if latest_first?, do: {right, left}, else: {left, right}
+
+    {earlier, later} =
+      if latest_first? do
+        {right, left}
+      else
+        {left, right}
+      end
 
     with {:ok, earlier_date, later_date} <- endpoints_in_their_years(earlier, later, ctx) do
-      if latest_first?, do: {:ok, later_date, earlier_date}, else: {:ok, earlier_date, later_date}
+      if latest_first? do
+        {:ok, later_date, earlier_date}
+      else
+        {:ok, earlier_date, later_date}
+      end
     end
   end
 
@@ -1580,7 +1568,13 @@ defmodule Localize.Date.Parser do
   # placed by its first: "Dec – Jan 2027" begins in December 2026.
   defp sharing_a_written_year(left, right, ctx) do
     latest_first? = ctx.interval_order == :latest_first
-    {earlier, later} = if latest_first?, do: {right, left}, else: {left, right}
+
+    {earlier, later} =
+      if latest_first? do
+        {right, left}
+      else
+        {left, right}
+      end
 
     {earlier, later} =
       case {earlier, later} do
@@ -1590,7 +1584,11 @@ defmodule Localize.Date.Parser do
         _both_dated -> {earlier, later}
       end
 
-    if latest_first?, do: {later, earlier}, else: {earlier, later}
+    if latest_first? do
+      {later, earlier}
+    else
+      {earlier, later}
+    end
   end
 
   defp with_year_beside(partial, anchor_partial, side, ctx) do
@@ -1703,7 +1701,12 @@ defmodule Localize.Date.Parser do
     anchor_month = Map.get(anchor_fields, :month)
     same_month? = is_nil(month) or is_nil(anchor_month) or month == anchor_month
 
-    same_month? and if(side == :after, do: day < anchor_day, else: day > anchor_day)
+    same_month? and
+      if side == :after do
+        day < anchor_day
+      else
+        day > anchor_day
+      end
   end
 
   defp backwards_in_a_month?(_fields, _anchor_fields, _side) do
@@ -1713,7 +1716,12 @@ defmodule Localize.Date.Parser do
   # The same day of the year after a date's, or of the year before it, as
   # its calendar counts: a calendar need not number its years one apart.
   defp a_year_away(%Date{year: year, month: month, day: day, calendar: calendar}, side) do
-    years = if side == :after, do: 1, else: -1
+    years =
+      if side == :after do
+        1
+      else
+        -1
+      end
 
     case shifted_day(calendar, {year, month, day}, years) do
       {:ok, _date} = ok -> ok
@@ -1778,7 +1786,12 @@ defmodule Localize.Date.Parser do
   # so the order never depends on the order the patterns arrived in.
   defp pattern_specificity(pattern) do
     text = pattern_text(pattern)
-    {if(pattern_has_day?(text), do: 0, else: 1), -String.length(text), pattern}
+
+    {if pattern_has_day?(text) do
+       0
+     else
+       1
+     end, -String.length(text), pattern}
   end
 
   # A pattern is its text, or its text and the numbering it writes its
@@ -2165,7 +2178,11 @@ defmodule Localize.Date.Parser do
   # year that began in 2023. A greater number is no place in the cycle, and
   # is the year as the calendar numbers it.
   defp numbered_year(year, _raw, _era_index, %{cyclic_year_written: true}, _month_day) do
-    if year in 1..60, do: {:ok, nil, year}, else: {:ok, year, nil}
+    if year in 1..60 do
+      {:ok, nil, year}
+    else
+      {:ok, year, nil}
+    end
   end
 
   defp numbered_year(year, raw, era_index, ctx, month_day) do
@@ -2239,9 +2256,11 @@ defmodule Localize.Date.Parser do
   defp maybe_pivot_two_digit_year(year, raw, era_index, ctx) do
     truncated? = ctx.two_digit_year and is_nil(ctx.implied_era)
 
-    if two_digits?(raw) and (truncated? or is_nil(era_index)),
-      do: pivot_year(year, ctx.reference_year),
-      else: year
+    if two_digits?(raw) and (truncated? or is_nil(era_index)) do
+      pivot_year(year, ctx.reference_year)
+    else
+      year
+    end
   end
 
   # Two unsigned digits: "-4" is two characters, but a signed year is
@@ -2285,9 +2304,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp year_with_related(year, related, ctx) do
-    if related_year_of(year, ctx.calendar_module) == {:ok, related},
-      do: {:ok, year},
-      else: :error
+    if related_year_of(year, ctx.calendar_module) == {:ok, related} do
+      {:ok, year}
+    else
+      :error
+    end
   end
 
   defp estimated_year(related, reference_year, calendar_module) do
@@ -2331,9 +2352,11 @@ defmodule Localize.Date.Parser do
   # A year the calendar does not hold is not asked about: a calendar may
   # raise for a year outside the range it computes.
   defp held_related_year(year, calendar_module) do
-    if calendar_holds?(%{calendar: calendar_module, year: year}),
-      do: related_year_of(year, calendar_module),
-      else: :error
+    if calendar_holds?(%{calendar: calendar_module, year: year}) do
+      related_year_of(year, calendar_module)
+    else
+      :error
+    end
   end
 
   # A calendar year's related Gregorian year, as the formatter writes `r`.
@@ -2363,7 +2386,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp with_cyclic_year(year, position, ctx) do
-    if cyclic_position(year, ctx.calendar_module) == position, do: {:ok, year}, else: :error
+    if cyclic_position(year, ctx.calendar_module) == position do
+      {:ok, year}
+    else
+      :error
+    end
   end
 
   # A year named by its place in the cycle beside an era is the year of
@@ -2668,9 +2695,11 @@ defmodule Localize.Date.Parser do
   # "June to August 2031".
   defp range_pair(from_string, to_string, _as, options) do
     with {:ok, %{} = from, %{} = to} <- each_alone(from_string, to_string, options) do
-      if year_written?(from) == year_written?(to),
-        do: {:ok, from, to},
-        else: sharing_a_year(from, to, {from_string, to_string}, options)
+      if year_written?(from) == year_written?(to) do
+        {:ok, from, to}
+      else
+        sharing_a_year(from, to, {from_string, to_string}, options)
+      end
     end
   end
 
@@ -2699,7 +2728,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp put_year(fields, year) do
-    if is_nil(year) or year_written?(fields), do: fields, else: Map.put(fields, :year, year)
+    if is_nil(year) or year_written?(fields) do
+      fields
+    else
+      Map.put(fields, :year, year)
+    end
   end
 
   # An end written with its year, which its text was read for once already
@@ -2733,7 +2766,12 @@ defmodule Localize.Date.Parser do
   # 2021. A weekday and an earlier one of one week are an inverted range, as
   # a day and an earlier day of one month are.
   defp string_beside({string, fields}, {anchor, anchor_fields}, side, options) do
-    reason = if side == :after, do: :to_parse_failed, else: :from_parse_failed
+    reason =
+      if side == :after do
+        :to_parse_failed
+      else
+        :from_parse_failed
+      end
 
     read = fn
       ^anchor -> parse_or_wrap(string, Keyword.put(options, :reference_date, anchor), reason)
@@ -2992,7 +3030,11 @@ defmodule Localize.Date.Parser do
           left = String.trim(left),
           right = String.trim(right),
           left != "" and right != "" do
-        if order == :earliest_first, do: {left, right}, else: {right, left}
+        if order == :earliest_first do
+          {left, right}
+        else
+          {right, left}
+        end
       end
 
     Enum.uniq(cuts)
@@ -3003,9 +3045,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp after_join_start(input, before) do
-    if String.starts_with?(input, before),
-      do: {:ok, String.replace_prefix(input, before, "")},
-      else: :error
+    if String.starts_with?(input, before) do
+      {:ok, String.replace_prefix(input, before, "")}
+    else
+      :error
+    end
   end
 
   # The text on each side of each place the separator is found.
@@ -3027,7 +3071,11 @@ defmodule Localize.Date.Parser do
   # MessageFormat 2 its date literals.
   @spec from_iso8601(String.t()) :: {:ok, Date.t()} | :error
   def from_iso8601(input) when is_binary(input) do
-    if String.valid?(input), do: iso_forms(input), else: :error
+    if String.valid?(input) do
+      iso_forms(input)
+    else
+      :error
+    end
   end
 
   # An ISO 8601 date is read in `Calendar.ISO` and returned in the
@@ -3734,14 +3782,18 @@ defmodule Localize.Date.Parser do
   defp years_and_quarters(:map, options, parsing, parse, calendar_module) do
     case parse.(Keyword.put(options, :as, :map), parsing) do
       {:ok, {%{} = from, %{} = to}} ->
-        if year_and_quarter?(from, calendar_module) and year_and_quarter?(to, calendar_module),
-          do: {:ok, {%{from | calendar: calendar_module}, %{to | calendar: calendar_module}}},
-          else: :no_fields_of_its_own
+        if year_and_quarter?(from, calendar_module) and year_and_quarter?(to, calendar_module) do
+          {:ok, {%{from | calendar: calendar_module}, %{to | calendar: calendar_module}}}
+        else
+          :no_fields_of_its_own
+        end
 
       {:ok, %{} = fields} ->
-        if year_and_quarter?(fields, calendar_module),
-          do: {:ok, %{fields | calendar: calendar_module}},
-          else: :no_fields_of_its_own
+        if year_and_quarter?(fields, calendar_module) do
+          {:ok, %{fields | calendar: calendar_module}}
+        else
+          :no_fields_of_its_own
+        end
 
       _unread ->
         :no_fields_of_its_own
@@ -3808,7 +3860,12 @@ defmodule Localize.Date.Parser do
   end
 
   defp inverted_error(error, from, to) do
-    input = if error.input == {error.from, error.to}, do: {from, to}, else: error.input
+    input =
+      if error.input == {error.from, error.to} do
+        {from, to}
+      else
+        error.input
+      end
 
     %{error | from: from, to: to, input: input}
   end
@@ -3949,7 +4006,7 @@ defmodule Localize.Date.Parser do
   end
 
   defp holds_decimal_digit?(text) when is_binary(text) do
-    latin_decimal_digits(text) != text
+    Localize.Number.LatinDigits.latin_decimal_digits(text) != text
   end
 
   defp holds_decimal_digit?(%{} = data) do
@@ -3963,7 +4020,7 @@ defmodule Localize.Date.Parser do
   defp latin_names(name, digits) when is_binary(name) do
     name
     |> own_digit_translate(digits)
-    |> latin_decimal_digits()
+    |> Localize.Number.LatinDigits.latin_decimal_digits()
   end
 
   defp latin_names(%{} = data, digits) do
@@ -4257,9 +4314,11 @@ defmodule Localize.Date.Parser do
         decommaed = strip_commas_in_literals(swapped)
 
         base =
-          if decommaed != swapped,
-            do: [swapped, decommaed],
-            else: [swapped]
+          if decommaed != swapped do
+            [swapped, decommaed]
+          else
+            [swapped]
+          end
 
         separator_variants =
           for sep <- ["-", "/", "."],
@@ -4416,13 +4475,26 @@ defmodule Localize.Date.Parser do
   # week of the year is "w 'ġimgħa' 'ta''' Y", whose "ta'" was read as "ta"
   # and its text, "25 ġimgħa ta' 2026", as nothing.
   defp tokenize(["'", "'" | rest], acc, current) do
-    acc = if current, do: [field_token(current) | acc], else: acc
+    acc =
+      if current do
+        [field_token(current) | acc]
+      else
+        acc
+      end
+
     tokenize(rest, prepend_literal(acc, "'"), nil)
   end
 
   defp tokenize(["'" | rest], acc, current) do
     {literal, rest} = take_quoted(rest, [])
-    acc = if current, do: [field_token(current) | acc], else: acc
+
+    acc =
+      if current do
+        [field_token(current) | acc]
+      else
+        acc
+      end
+
     tokenize(rest, [{:lit, literal} | acc], nil)
   end
 
@@ -4434,7 +4506,13 @@ defmodule Localize.Date.Parser do
         other -> tokenize(rest, [field_token(other) | acc], {char, 1})
       end
     else
-      acc = if current, do: [field_token(current) | acc], else: acc
+      acc =
+        if current do
+          [field_token(current) | acc]
+        else
+          acc
+        end
+
       tokenize(rest, prepend_literal(acc, char), nil)
     end
   end
@@ -4718,7 +4796,14 @@ defmodule Localize.Date.Parser do
   defp field_regex({letter, count}, _months, _eras, _lenient, ctx)
        when letter in [:Q, :q] and count in 3..5 do
     quarters_data = Map.get(ctx, :quarters)
-    context = if letter == :Q, do: :format, else: :stand_alone
+
+    context =
+      if letter == :Q do
+        :format
+      else
+        :stand_alone
+      end
+
     quarter_name_field(quarters_data, quarter_name_width(count), context)
   end
 
@@ -4750,9 +4835,11 @@ defmodule Localize.Date.Parser do
   # calendar, as every regex kept for the two must be: the reference date
   # has no part in it.
   defp unnamed_era_field(ctx) do
-    if cyclic_names?(Map.get(ctx, :cyclic_years)),
-      do: {:capture, :cycle, "(?P<cycle>[-−]?#{digit_class(ctx, "G")}{1,3})"},
-      else: {:plain, "[\\p{L}\\.]+"}
+    if cyclic_names?(Map.get(ctx, :cyclic_years)) do
+      {:capture, :cycle, "(?P<cycle>[-−]?#{digit_class(ctx, "G")}{1,3})"}
+    else
+      {:plain, "[\\p{L}\\.]+"}
+    end
   end
 
   defp cyclic_names?(%{years: %{format: %{} = names}}) do
@@ -5043,9 +5130,11 @@ defmodule Localize.Date.Parser do
     |> Enum.concat([nil])
     |> Enum.chunk_every(3, 1, :discard)
     |> Enum.map_join(fn [before, run, later] ->
-      if beside_a_dash?(before, run, later),
-        do: "",
-        else: Enum.map_join(run, &expand_join_char(&1, lenient, optional_comma?))
+      if beside_a_dash?(before, run, later) do
+        ""
+      else
+        Enum.map_join(run, &expand_join_char(&1, lenient, optional_comma?))
+      end
     end)
   end
 
@@ -5057,9 +5146,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp expand_join_char(char, lenient, optional_comma?) do
-    if char in @dash_chars,
-      do: @space_class <> expand_char(char, lenient, optional_comma?) <> @space_class,
-      else: expand_char(char, lenient, optional_comma?)
+    if char in @dash_chars do
+      @space_class <> expand_char(char, lenient, optional_comma?) <> @space_class
+    else
+      expand_char(char, lenient, optional_comma?)
+    end
   end
 
   defp expand_char(char, lenient, optional_comma?) do
@@ -5175,9 +5266,11 @@ defmodule Localize.Date.Parser do
   # Roman numerals in the Gregorian calendar, "2026 VI", and digits in the
   # others.
   defp month_name_widths(months_data, :narrow) do
-    if distinct_narrow_months?(months_data),
-      do: [:wide, :abbreviated, :narrow],
-      else: [:wide, :abbreviated]
+    if distinct_narrow_months?(months_data) do
+      [:wide, :abbreviated, :narrow]
+    else
+      [:wide, :abbreviated]
+    end
   end
 
   defp month_name_widths(_months_data, _declared_width) do
@@ -5575,9 +5668,11 @@ defmodule Localize.Date.Parser do
   # A lax match builds no date, so its fields are checked against the
   # calendar instead: an impossible partial date does not match.
   defp match_result_for({:map, :lax}, fields, _caps, ctx) do
-    if possible?(fields, ctx.reference_year),
-      do: {:ok, fields_to_map(fields, ctx.calendar_module)},
-      else: :error
+    if possible?(fields, ctx.reference_year) do
+      {:ok, fields_to_map(fields, ctx.calendar_module)}
+    else
+      :error
+    end
   end
 
   # Strict-pass map output: drop `:year` when it was supplied
@@ -5680,9 +5775,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp year_of_week(caps, calendar_year, ctx) do
-    if non_empty?(caps, "week_of_year") and not year_captured?(caps),
-      do: reference_week_year(ctx, calendar_year),
-      else: calendar_year
+    if non_empty?(caps, "week_of_year") and not year_captured?(caps) do
+      reference_week_year(ctx, calendar_year)
+    else
+      calendar_year
+    end
   end
 
   # The reference date's week-based year in the weeks a week is read in:
@@ -5711,15 +5808,22 @@ defmodule Localize.Date.Parser do
   # `:invalid`, not absent: the pattern does not match, rather than read
   # the input as if the field were missing.
   defp reject_invalid(fields) do
-    if Enum.any?(fields, fn {_field, value} -> value == :invalid end),
-      do: :error,
-      else: {:ok, fields}
+    if Enum.any?(fields, fn {_field, value} -> value == :invalid end) do
+      :error
+    else
+      {:ok, fields}
+    end
   end
 
   defp pivot_year(two_digit, reference_year) do
     century_base = div(reference_year - 80, 100) * 100
     candidate = century_base + two_digit
-    if candidate < reference_year - 80, do: candidate + 100, else: candidate
+
+    if candidate < reference_year - 80 do
+      candidate + 100
+    else
+      candidate
+    end
   end
 
   # A month name gives CLDR's number for the month. It is the month of the
@@ -6098,9 +6202,11 @@ defmodule Localize.Date.Parser do
   defp cardinal_probe(calendar_module, year, {:named, _month} = month, day) do
     named = named_month_number(month)
 
-    if is_integer(named) and not leap_month?(month),
-      do: cardinal_fields(date_of_cldr_month(calendar_module, year, named, era_day(day) || 1)),
-      else: :none
+    if is_integer(named) and not leap_month?(month) do
+      cardinal_fields(date_of_cldr_month(calendar_module, year, named, era_day(day) || 1))
+    else
+      :none
+    end
   end
 
   defp cardinal_probe(_calendar_module, _year, _month, _day) do
@@ -6324,11 +6430,19 @@ defmodule Localize.Date.Parser do
 
   defp validate_weekday(date, %{day_of_week: nil, weekday_name_index: idx})
        when is_integer(idx) do
-    if Date.day_of_week(date, :monday) == idx, do: {:ok, date}, else: :error
+    if Date.day_of_week(date, :monday) == idx do
+      {:ok, date}
+    else
+      :error
+    end
   end
 
   defp validate_weekday(date, %{day_of_week: dow}) when is_integer(dow) do
-    if Date.day_of_week(date, :monday) == dow, do: {:ok, date}, else: :error
+    if Date.day_of_week(date, :monday) == dow do
+      {:ok, date}
+    else
+      :error
+    end
   end
 
   # Build a date from a week-based year, a week and a day of the week in
@@ -6415,7 +6529,13 @@ defmodule Localize.Date.Parser do
   # 1229 to 1872, which its reform passed over.
   defp possible_in_year?(fields, year) do
     months_in_year = 1..fields.calendar_module.months_in_year(year)//1
-    months = if fields.month, do: [fields.month], else: Enum.to_list(months_in_year)
+
+    months =
+      if fields.month do
+        [fields.month]
+      else
+        Enum.to_list(months_in_year)
+      end
 
     (is_nil(fields.month) or fields.month in months_in_year) and
       possible_day?(fields, year, months) and
@@ -6502,7 +6622,13 @@ defmodule Localize.Date.Parser do
   end
 
   defp possible_weekday_in_month?(fields, year, months) do
-    weekdays = if fields.day_of_week, do: [fields.day_of_week], else: Enum.to_list(1..7)
+    weekdays =
+      if fields.day_of_week do
+        [fields.day_of_week]
+      else
+        Enum.to_list(1..7)
+      end
+
     n = fields.day_of_week_in_month
 
     Enum.any?(for(month <- months, weekday <- weekdays, do: {month, weekday}), fn {month, weekday} ->

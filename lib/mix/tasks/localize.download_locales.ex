@@ -360,7 +360,13 @@ defmodule Mix.Tasks.Localize.DownloadLocales do
         rendered
 
       {:error, _exception} ->
-        noun = if count == 1, do: "locale", else: "locales"
+        noun =
+          if count == 1 do
+            "locale"
+          else
+            "locales"
+          end
+
         "Downloading #{count} #{noun} to #{cache_dir}"
     end
   end

@@ -162,7 +162,11 @@ defmodule Localize.DateTime.Format.AppendItems do
   end
 
   def format_calendars(skeleton, calendar_type) when calendar_type in @own_date_formats_alone do
-    if Match.only_fields?(skeleton, :time), do: [calendar_type, :gregorian], else: [calendar_type]
+    if Match.only_fields?(skeleton, :time) do
+      [calendar_type, :gregorian]
+    else
+      [calendar_type]
+    end
   end
 
   def format_calendars(_skeleton, calendar_type) do
@@ -218,11 +222,19 @@ defmodule Localize.DateTime.Format.AppendItems do
   end
 
   defp every_token_appendable(tokens) do
-    if Enum.all?(tokens, &appendable?/1), do: :ok, else: :error
+    if Enum.all?(tokens, &appendable?/1) do
+      :ok
+    else
+      :error
+    end
   end
 
   defp more_than_a_zone(skeleton) do
-    if Match.zone_only_skeleton?(skeleton), do: :error, else: :ok
+    if Match.zone_only_skeleton?(skeleton) do
+      :error
+    else
+      :ok
+    end
   end
 
   defp canonical_index({symbol, _count}) do

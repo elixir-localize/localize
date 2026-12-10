@@ -435,17 +435,30 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
     # are scales built from one, and carry no zero point. A power keeps it —
     # "square-celsius" converts like "celsius" — which is how CLDR reads them.
     defp offset(offset, [{:single_unit, keyword}], []) do
-      if Keyword.get(keyword, :prefix), do: 0.0, else: offset
+      if Keyword.get(keyword, :prefix) do
+        0.0
+      else
+        offset
+      end
     end
 
     defp offset(_offset, _numerator, _denominator) do
       0.0
     end
 
+    # A unit's own offset replaces the one carried so far; a scale has none.
+    defp unit_offset(unit_offset, offset) do
+      if unit_offset != 0.0 do
+        unit_offset
+      else
+        offset
+      end
+    end
+
     defp scale_list(units) do
       Enum.reduce_while(units, {:ok, 1.0, 0.0}, fn unit, {:ok, factor, offset} ->
         case scale_single(unit) do
-          {:ok, f, o} -> {:cont, {:ok, factor * f, if(o != 0.0, do: o, else: offset)}}
+          {:ok, f, o} -> {:cont, {:ok, factor * f, unit_offset(o, offset)}}
           error -> {:halt, error}
         end
       end)
@@ -532,7 +545,14 @@ defmodule Mix.Tasks.Localize.Unit.GenConversions do
   end
 
   defp retirement_message(retired) do
-    "#{Enum.join(retired, " and ")} #{if match?([_], retired), do: "is", else: "are"} no longer " <>
+    verb =
+      if match?([_], retired) do
+        "is"
+      else
+        "are"
+      end
+
+    "#{Enum.join(retired, " and ")} #{verb} no longer " <>
       "needed. The generated module accepts every unit Localize.Unit accepts — defined, " <>
       "prefixed, powered and compound — so there is nothing to select. Run the task with no " <>
       "arguments, or with --module to name the module."

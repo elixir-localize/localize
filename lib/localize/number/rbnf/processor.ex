@@ -72,7 +72,12 @@ defmodule Localize.Number.Rbnf.Processor do
     need_minus =
       number < 0 and special_base_other_than_minus_x?(rule_struct.base_value)
 
-    effective_number = if need_minus, do: abs(number), else: number
+    effective_number =
+      if need_minus do
+        abs(number)
+      else
+        number
+      end
 
     case Rule.parse(rule_struct.definition) do
       {:ok, parsed} ->
@@ -181,7 +186,12 @@ defmodule Localize.Number.Rbnf.Processor do
   # whichever appeared first in the rule list meant `ca`, `es` and every
   # other comma locale that ships both was spelled with the point form.
   defp decimal_separator_rule(rules, context) do
-    preferred = if decimal_separator(context.locale) == ",", do: "x,x", else: "x.x"
+    preferred =
+      if decimal_separator(context.locale) == "," do
+        "x,x"
+      else
+        "x.x"
+      end
 
     Enum.find(rules, &(get_base_value(&1) == preferred)) ||
       Enum.find(rules, &(get_base_value(&1) in ["x.x", "x,x"]))
@@ -635,7 +645,13 @@ defmodule Localize.Number.Rbnf.Processor do
        )
        when is_integer(number) do
     mod = number - div(number, rule.divisor) * rule.divisor
-    branch = if mod > 0, do: present, else: absent
+
+    branch =
+      if mod > 0 do
+        present
+      else
+        absent
+      end
 
     # Both branches are evaluated against the original number, not the
     # remainder. A branch may carry a quotient substitution as well as a

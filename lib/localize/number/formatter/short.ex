@@ -307,7 +307,11 @@ defmodule Localize.Number.Formatter.Short do
   end
 
   defp magnitude(mantissa) when is_number(mantissa) do
-    if mantissa == 0, do: nil, else: mantissa |> abs() |> float_magnitude()
+    if mantissa == 0 do
+      nil
+    else
+      mantissa |> abs() |> float_magnitude()
+    end
   end
 
   defp float_magnitude(absolute) do
@@ -429,7 +433,11 @@ defmodule Localize.Number.Formatter.Short do
   end
 
   defp standard_or_currency(options) do
-    if options.currency, do: :currency, else: :standard
+    if options.currency do
+      :currency
+    else
+      :standard
+    end
   end
 
   # ── Number normalisation ────────────────────────────────────

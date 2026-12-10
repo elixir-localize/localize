@@ -130,7 +130,14 @@ defmodule Localize.Inflection.Synthesizer.Nl do
       plural = Dictionary.binary_properties(@locale, ["plural"]) || 0
       gender_mask = Dictionary.binary_properties(@locale, @genders) || 0
 
-      count = count || if((phrase_type &&& plural) != 0, do: "plural", else: "singular")
+      count =
+        count ||
+          if (phrase_type &&& plural) != 0 do
+            "plural"
+          else
+            "singular"
+          end
+
       gender = gender || Dictionary.property_name(@locale, phrase_type &&& gender_mask)
       diminutive? = diminutive? or diminutive_word?(display_string, phrase_type)
       {count, gender, diminutive?}
@@ -206,7 +213,10 @@ defmodule Localize.Inflection.Synthesizer.Nl do
 
     Enum.find_value(1..max(length - 3, 1), word, fn start ->
       suffix = String.slice(word, start, length - start)
-      if Dictionary.combined_grammemes(@locale, suffix) != nil, do: suffix
+
+      if Dictionary.combined_grammemes(@locale, suffix) != nil do
+        suffix
+      end
     end)
   end
 
@@ -395,7 +405,12 @@ defmodule Localize.Inflection.Synthesizer.Nl do
 
         cond do
           combined_vowel?(c3, c2) and not simple_vowel?(c1) ->
-            c1 = if c1 == "s", do: "z", else: c1
+            c1 =
+              if c1 == "s" do
+                "z"
+              else
+                c1
+              end
 
             if c2 == c3 do
               String.slice(lemma, 0, length - 2) <> c1 <> "e"
@@ -581,7 +596,11 @@ defmodule Localize.Inflection.Synthesizer.Nl do
             end
           ])
 
-        if inflected == "", do: display_string, else: inflected
+        if inflected == "" do
+          display_string
+        else
+          inflected
+        end
       else
         display_string
       end
@@ -663,7 +682,13 @@ defmodule Localize.Inflection.Synthesizer.Nl do
     head_grammemes = Dictionary.combined_grammemes(@locale, head_token.value) || 0
 
     head_inflection = noun_inflect(head_token.value, head_grammemes, constraints)
-    head = if head_inflection == "", do: head_token.value, else: head_inflection
+
+    head =
+      if head_inflection == "" do
+        head_token.value
+      else
+        head_inflection
+      end
 
     count = parse(Map.get(constraints, "number"), @numbers)
     gender_mask = Dictionary.binary_properties(@locale, @genders) || 0
@@ -737,7 +762,9 @@ defmodule Localize.Inflection.Synthesizer.Nl do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   defp empty_to_nil("") do

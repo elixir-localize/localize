@@ -497,7 +497,13 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   defp time_value("h", width, time, locale) do
     time.hour
     |> rem(12)
-    |> then(&if(&1 == 0, do: 12, else: &1))
+    |> then(
+      &if &1 == 0 do
+        12
+      else
+        &1
+      end
+    )
     |> pad(width)
     |> native_digits(locale)
   end
@@ -511,7 +517,13 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   end
 
   defp time_value("k", width, time, locale) do
-    if(time.hour == 0, do: 24, else: time.hour) |> pad(width) |> native_digits(locale)
+    if time.hour == 0 do
+      24
+    else
+      time.hour
+    end
+    |> pad(width)
+    |> native_digits(locale)
   end
 
   defp time_value("m", width, time, locale) do
@@ -660,7 +672,11 @@ defmodule Localize.DateTime.SymbolMatrixTest do
     offset = Integer.mod(Date.day_of_week(first_of_period) - first_day, 7)
     week_start = Date.add(first_of_period, -offset)
 
-    if 7 - offset >= min_days, do: week_start, else: Date.add(week_start, 7)
+    if 7 - offset >= min_days do
+      week_start
+    else
+      Date.add(week_start, 7)
+    end
   end
 
   # `Calendar.ISO` has no weeks of its own, so `Y` and `w` number the
@@ -720,10 +736,14 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   defp range_period(locale, minutes) do
     Enum.find_value(day_period_rules(locale), fn
       {period, %{from: from, before: before}} when from <= before ->
-        if minutes >= from and minutes < before, do: period
+        if minutes >= from and minutes < before do
+          period
+        end
 
       {period, %{from: from, before: before}} ->
-        if minutes >= from or minutes < before, do: period
+        if minutes >= from or minutes < before do
+          period
+        end
 
       _other ->
         nil
@@ -736,7 +756,13 @@ defmodule Localize.DateTime.SymbolMatrixTest do
   end
 
   defp am_pm(time, locale, width) do
-    key = if time.hour < 12, do: :am, else: :pm
+    key =
+      if time.hour < 12 do
+        :am
+      else
+        :pm
+      end
+
     locale |> day_period_names(width) |> Map.fetch!(key) |> default_form()
   end
 

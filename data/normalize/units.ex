@@ -251,7 +251,13 @@ defmodule Localize.Data.Normalize.Units do
 
   defp deep_atomize_unit_keys(map) when is_map(map) do
     Enum.map(map, fn {k, v} ->
-      key = if is_binary(k), do: String.to_atom(k), else: k
+      key =
+        if is_binary(k) do
+          String.to_atom(k)
+        else
+          k
+        end
+
       {key, deep_atomize_unit_keys(v)}
     end)
     |> Map.new()

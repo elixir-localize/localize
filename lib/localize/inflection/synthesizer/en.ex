@@ -70,7 +70,9 @@ defmodule Localize.Inflection.Synthesizer.En do
         (String.ends_with?(normalized, "'s") or String.ends_with?(normalized, "s'") or
            normalized == "its") and not MapSet.member?(contractions(), normalized)
 
-      if genitive?, do: "genitive"
+      if genitive? do
+        "genitive"
+      end
     end
   end
 
@@ -320,7 +322,11 @@ defmodule Localize.Inflection.Synthesizer.En do
         end
 
       _nil_or_unknown ->
-        if guess?, do: {:ok, phrase}, else: :error
+        if guess? do
+          {:ok, phrase}
+        else
+          :error
+        end
     end
   end
 

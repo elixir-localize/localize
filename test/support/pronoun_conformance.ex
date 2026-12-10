@@ -175,25 +175,32 @@ defmodule Localize.Inflection.PronounConformance do
     has_possessee? = Enum.any?(constraints, fn {name, _value} -> String.contains?(name, "=") end)
 
     with {:ok, possessee} <- Concept.new(concept.locale, possessee_string) do
-      Enum.reduce_while(constraints, {:ok, concept, if(has_possessee?, do: possessee)}, fn
-        {name, value}, {:ok, concept, possessee} ->
-          case String.split(name, "=", parts: 2) do
-            [_plain] ->
-              case PronounConcept.put_constraint(concept, name, value) do
-                {:ok, concept} -> {:cont, {:ok, concept, possessee}}
-                {:error, _reason} = error -> {:halt, error}
-              end
+      Enum.reduce_while(
+        constraints,
+        {:ok, concept,
+         if has_possessee? do
+           possessee
+         end},
+        fn
+          {name, value}, {:ok, concept, possessee} ->
+            case String.split(name, "=", parts: 2) do
+              [_plain] ->
+                case PronounConcept.put_constraint(concept, name, value) do
+                  {:ok, concept} -> {:cont, {:ok, concept, possessee}}
+                  {:error, _reason} = error -> {:halt, error}
+                end
 
-            [_dependency, feature_name] when name != @dependency_sound ->
-              case Concept.put_constraint(possessee, feature_name, value) do
-                {:ok, possessee} -> {:cont, {:ok, concept, possessee}}
-                {:error, _reason} = error -> {:halt, error}
-              end
+              [_dependency, feature_name] when name != @dependency_sound ->
+                case Concept.put_constraint(possessee, feature_name, value) do
+                  {:ok, possessee} -> {:cont, {:ok, concept, possessee}}
+                  {:error, _reason} = error -> {:halt, error}
+                end
 
-            _sound ->
-              {:cont, {:ok, concept, possessee}}
-          end
-      end)
+              _sound ->
+                {:cont, {:ok, concept, possessee}}
+            end
+        end
+      )
     end
   end
 

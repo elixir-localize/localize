@@ -160,9 +160,11 @@ defmodule Localize.Calendar.ISO do
   @spec date_from_written_date(Calendar.year(), Calendar.month(), Calendar.day()) ::
           {:ok, {Calendar.year(), Calendar.month(), Calendar.day()}} | {:error, :invalid_date}
   def date_from_written_date(year, month, day) do
-    if Calendar.ISO.valid_date?(year, month, day),
-      do: {:ok, {year, month, day}},
-      else: {:error, :invalid_date}
+    if Calendar.ISO.valid_date?(year, month, day) do
+      {:ok, {year, month, day}}
+    else
+      {:error, :invalid_date}
+    end
   end
 
   @doc false
@@ -475,9 +477,11 @@ defmodule Localize.Calendar.ISO do
           {Calendar.year(), Calendar.month(), Calendar.day()} | {:error, :invalid_date}
   def date_from_cardinal_date(year, month, day)
       when is_integer(year) and is_integer(month) and is_integer(day) do
-    if Calendar.ISO.valid_date?(year, month, day),
-      do: {year, month, day},
-      else: {:error, :invalid_date}
+    if Calendar.ISO.valid_date?(year, month, day) do
+      {year, month, day}
+    else
+      {:error, :invalid_date}
+    end
   end
 
   def date_from_cardinal_date(_year, _month, _day) do
@@ -487,7 +491,11 @@ defmodule Localize.Calendar.ISO do
   @doc false
   @spec days_in_year(Calendar.year()) :: 365 | 366 | {:error, :invalid_date}
   def days_in_year(year) when is_integer(year) do
-    if(Calendar.ISO.leap_year?(year), do: 366, else: 365)
+    if Calendar.ISO.leap_year?(year) do
+      366
+    else
+      365
+    end
   end
 
   def days_in_year(_year) do
@@ -684,9 +692,11 @@ defmodule Localize.Calendar.ISO do
   end
 
   defp in_month(year, month, day, options) do
-    if Keyword.get(options, :clamp, true),
-      do: {year, month, min(day, Calendar.ISO.days_in_month(year, month))},
-      else: {year, month, day}
+    if Keyword.get(options, :clamp, true) do
+      {year, month, min(day, Calendar.ISO.days_in_month(year, month))}
+    else
+      {year, month, day}
+    end
   end
 
   defp days_on({year, month, day}, days) do
@@ -715,9 +725,11 @@ defmodule Localize.Calendar.ISO do
          {:ok, to_date} <- Date.new(to_year, to_month, to_day) do
       days = Date.diff(to_date, from_date)
 
-      if days < 0,
-        do: -count(to, from, -days, date_part),
-        else: count(from, to, days, date_part)
+      if days < 0 do
+        -count(to, from, -days, date_part)
+      else
+        count(from, to, days, date_part)
+      end
     end
   end
 
@@ -745,13 +757,25 @@ defmodule Localize.Calendar.ISO do
        when is_integer(year) and is_integer(month) and is_integer(later_year) and
               is_integer(later_month) do
     reached = min(day, Calendar.ISO.days_in_month(later_year, later_month))
-    (later_year - year) * 12 + later_month - month - if(reached > later_day, do: 1, else: 0)
+
+    (later_year - year) * 12 + later_month - month -
+      if reached > later_day do
+        1
+      else
+        0
+      end
   end
 
   defp count({year, month, day}, {later_year, later_month, later_day}, _days, :years)
        when is_integer(year) and is_integer(later_year) do
     reached = {month, min(day, Calendar.ISO.days_in_month(later_year, month))}
-    later_year - year - if(reached > {later_month, later_day}, do: 1, else: 0)
+
+    later_year - year -
+      if reached > {later_month, later_day} do
+        1
+      else
+        0
+      end
   end
 
   # ── Weeks ──────────────────────────────────────────────────
@@ -924,7 +948,13 @@ defmodule Localize.Calendar.ISO do
   end
 
   defp week_of_month_before(first, year, month, days, week_data) do
-    {year_before, month_before} = if month == 1, do: {year - 1, 12}, else: {year, month - 1}
+    {year_before, month_before} =
+      if month == 1 do
+        {year - 1, 12}
+      else
+        {year, month - 1}
+      end
+
     first_before = first - Calendar.ISO.days_in_month(year_before, month_before)
     {month_before, week_from(week_one(first_before, week_data), days)}
   end
@@ -1011,7 +1041,12 @@ defmodule Localize.Calendar.ISO do
   # counted from 0000-01-01, a Saturday.
   defp week_one(first, {first_day, min_days}) do
     before = Integer.mod(weekday(first) - first_day, 7)
-    if 7 - before >= min_days, do: first - before, else: first - before + 7
+
+    if 7 - before >= min_days do
+      first - before
+    else
+      first - before + 7
+    end
   end
 
   defp week_from(week_one, days) do

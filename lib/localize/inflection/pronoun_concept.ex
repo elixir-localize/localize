@@ -774,7 +774,11 @@ defmodule Localize.Inflection.PronounConcept do
   defp better_of({_entry, generics, unmatched} = candidate, best) do
     {_best, best_generics, best_unmatched} = best
 
-    if generics == best_generics and unmatched < best_unmatched, do: candidate, else: best
+    if generics == best_generics and unmatched < best_unmatched do
+      candidate
+    else
+      best
+    end
   end
 
   defp halt_or_continue({_entry, 0, 0} = best) do

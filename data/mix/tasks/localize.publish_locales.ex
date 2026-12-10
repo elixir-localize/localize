@@ -150,7 +150,11 @@ defmodule Mix.Tasks.Localize.PublishLocales do
 
     case File.read(path) do
       {:ok, bytes} ->
-        if :crypto.hash(:sha256, bytes) == hash, do: {:ok, {name, path}}, else: {:mismatch, name}
+        if :crypto.hash(:sha256, bytes) == hash do
+          {:ok, {name, path}}
+        else
+          {:mismatch, name}
+        end
 
       {:error, _absent} ->
         {:mismatch, name}
@@ -225,12 +229,19 @@ defmodule Mix.Tasks.Localize.PublishLocales do
   defp report(plan, options) do
     bytes = plan.files |> Enum.map(fn {_name, path} -> File.stat!(path).size end) |> Enum.sum()
 
+    purge =
+      if options[:skip_purge] do
+        "The Cloudflare cache would not be purged."
+      else
+        "Their URLs would be purged from the Cloudflare cache."
+      end
+
     Mix.shell().info("""
     Dry run: nothing was published.
 
       #{length(plan.files)} locale files (#{Float.round(bytes / 1_048_576, 1)} MB) match #{@manifest_file}
       and would be uploaded to #{plan.bucket}/#{prefix(plan)}/, skipping any R2 already holds.
-      #{if options[:skip_purge], do: "The Cloudflare cache would not be purged.", else: "Their URLs would be purged from the Cloudflare cache."}
+      #{purge}
       The manifest would be recorded at #{plan.bucket}/#{prefix(plan)}/#{@manifest_record}.
 
       R2 credentials: #{credentials_status(R2.config())}
@@ -383,7 +394,11 @@ defmodule Mix.Tasks.Localize.PublishLocales do
   end
 
   defp purge_config(options) do
-    if options[:skip_purge], do: {:ok, nil}, else: purge_credentials()
+    if options[:skip_purge] do
+      {:ok, nil}
+    else
+      purge_credentials()
+    end
   end
 
   defp purge_credentials do
@@ -425,9 +440,11 @@ defmodule Mix.Tasks.Localize.PublishLocales do
            body_format: :binary
          ) do
       {:ok, {{_http, 200, _reason}, _headers, response}} ->
-        if Regex.match?(~r/"success"\s*:\s*true/, response),
-          do: :ok,
-          else: {:error, "The Cloudflare cache purge failed: #{response}"}
+        if Regex.match?(~r/"success"\s*:\s*true/, response) do
+          :ok
+        else
+          {:error, "The Cloudflare cache purge failed: #{response}"}
+        end
 
       {:ok, {{_http, status, reason}, _headers, response}} ->
         {:error, "The Cloudflare cache purge failed: HTTP #{status} #{reason} #{response}"}

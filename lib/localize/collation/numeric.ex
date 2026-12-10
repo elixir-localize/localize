@@ -61,7 +61,13 @@ defmodule Localize.Collation.Numeric do
         end
       end)
 
-    result = if current, do: [current | groups], else: groups
+    result =
+      if current do
+        [current | groups]
+      else
+        groups
+      end
+
     Enum.reverse(result)
   end
 

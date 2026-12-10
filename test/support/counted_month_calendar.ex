@@ -74,9 +74,11 @@ defmodule Localize.Test.CountedMonthCalendar do
   def date_from_written_date(year, month, day) do
     {_julian_year, counted_month, counted_day} = date_from_julian_date(year, month, day)
 
-    if valid_date?(year, counted_month, counted_day),
-      do: {:ok, {year, counted_month, counted_day}},
-      else: {:error, :invalid_date}
+    if valid_date?(year, counted_month, counted_day) do
+      {:ok, {year, counted_month, counted_day}}
+    else
+      {:error, :invalid_date}
+    end
   end
 
   def date_from_julian_date(year, 3, day) when day >= 25 do

@@ -84,7 +84,11 @@ defmodule Localize.Collation.SortKey do
     key =
       if options.strength == :identical do
         nfd =
-          if original_string, do: :unicode.characters_to_nfd_binary(original_string), else: <<>>
+          if original_string do
+            :unicode.characters_to_nfd_binary(original_string)
+          else
+            <<>>
+          end
 
         key <> @level_separator <> nfd
       else

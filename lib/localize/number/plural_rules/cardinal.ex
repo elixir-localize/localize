@@ -210,7 +210,12 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   defp exact_key(number) do
     truncated = trunc(number)
-    if truncated == number, do: truncated, else: number
+
+    if truncated == number do
+      truncated
+    else
+      number
+    end
   end
 
   @doc """

@@ -417,7 +417,13 @@ defmodule Localize.Utils.Digits do
   # tie: 1000000000000000.2, whose value is ...0.25, is ".2" as ICU and
   # ECMA-402 have it.
   def to_digits(float) when is_float(float) do
-    sign = if float < 0, do: -1, else: 1
+    sign =
+      if float < 0 do
+        -1
+      else
+        1
+      end
+
     short = :erlang.float_to_binary(abs(float), [:short])
     {reversed, point, exponent} = short_digits(short, [], 0, 0)
     {digits, place} = drop_leading_zeros(drop_trailing_zeros(reversed), point + exponent)
@@ -475,7 +481,13 @@ defmodule Localize.Utils.Digits do
   """
   @spec to_tuple(Decimal.t() | number) :: {list(), list(), integer}
   def to_tuple(%Decimal{sign: sign, coef: coef, exp: exp}) do
-    sign_val = if sign == 1, do: 1, else: -1
+    sign_val =
+      if sign == 1 do
+        1
+      else
+        -1
+      end
+
     all_digits = integer_digits(coef)
 
     cond do

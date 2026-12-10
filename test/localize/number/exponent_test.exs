@@ -91,7 +91,11 @@ defmodule Localize.Number.ExponentTest do
     test "Decimal and float produce identical engineering output" do
       for value <- [12_345, 123_456, 1_234_567, 0.000123] do
         decimal_value =
-          if is_float(value), do: Decimal.from_float(value), else: Decimal.new(value)
+          if is_float(value) do
+            Decimal.from_float(value)
+          else
+            Decimal.new(value)
+          end
 
         assert Localize.Number.to_string(value, format: "##0.#####E0") ==
                  Localize.Number.to_string(decimal_value, format: "##0.#####E0")

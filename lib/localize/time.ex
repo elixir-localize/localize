@@ -411,7 +411,11 @@ defmodule Localize.Time do
       |> Enum.map(&String.first/1)
       |> Enum.find(&(&1 in [symbol, other_symbol]))
 
-    if first == symbol, do: cycle, else: other_cycle
+    if first == symbol do
+      cycle
+    else
+      other_cycle
+    end
   end
 
   defp hour_cycle_from_symbol("h") do
@@ -501,7 +505,13 @@ defmodule Localize.Time do
 
   defp hour_cycle_skeleton_atom(format, hc) do
     string = Atom.to_string(format)
-    symbols = if hc in [:h23, :h24], do: ["j", "J"], else: ["j"]
+
+    symbols =
+      if hc in [:h23, :h24] do
+        ["j", "J"]
+      else
+        ["j"]
+      end
 
     if String.contains?(string, symbols) do
       preferred = preferred_symbol_for_cycle(hc)
@@ -533,16 +543,22 @@ defmodule Localize.Time do
         skeleton
 
       hour_cycle ->
-        symbols = if hour_cycle in [:h23, :h24], do: ["j", "J"], else: ["j"]
+        symbols =
+          if hour_cycle in [:h23, :h24] do
+            ["j", "J"]
+          else
+            ["j"]
+          end
 
-        if String.contains?(skeleton, symbols),
-          do:
-            Localize.DateTime.Format.Match.apply_hc_substitution(
-              skeleton,
-              preferred_symbol_for_cycle(hour_cycle),
-              symbols
-            ),
-          else: skeleton
+        if String.contains?(skeleton, symbols) do
+          Localize.DateTime.Format.Match.apply_hc_substitution(
+            skeleton,
+            preferred_symbol_for_cycle(hour_cycle),
+            symbols
+          )
+        else
+          skeleton
+        end
     end
   end
 
@@ -608,9 +624,11 @@ defmodule Localize.Time do
   # even-numbered pieces are pattern.
   defp replace_hour_symbol(pattern, preferred, skeleton) do
     replaced =
-      if hour_without_day_period?(skeleton),
-        do: ["h", "H", "K", "k"],
-        else: [Map.fetch!(@same_cycle_hour, preferred)]
+      if hour_without_day_period?(skeleton) do
+        ["h", "H", "K", "k"]
+      else
+        [Map.fetch!(@same_cycle_hour, preferred)]
+      end
 
     pattern
     |> String.split("'")

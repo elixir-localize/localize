@@ -218,9 +218,13 @@ defmodule Localize.Inflection.Synthesizer.Hi do
       Enum.reject(
         [
           number,
-          if((grammemes &&& gender_mask) != 0 and not make_oblique?, do: gender),
+          if (grammemes &&& gender_mask) != 0 and not make_oblique? do
+            gender
+          end,
           case_constraint,
-          if(case_constraint in [nil, ""] and make_oblique?, do: "oblique")
+          if case_constraint in [nil, ""] and make_oblique? do
+            "oblique"
+          end
         ],
         &(&1 in [nil, ""])
       )
@@ -298,12 +302,20 @@ defmodule Localize.Inflection.Synthesizer.Hi do
 
   # लड़की -> लड़का
   defp guess_masculine(word) do
-    if String.ends_with?(word, "ी"), do: drop_last(word) <> "ा", else: word
+    if String.ends_with?(word, "ी") do
+      drop_last(word) <> "ा"
+    else
+      word
+    end
   end
 
   # लड़का -> लड़की
   defp guess_feminine(word) do
-    if String.ends_with?(word, "ा"), do: drop_last(word) <> "ी", else: word
+    if String.ends_with?(word, "ा") do
+      drop_last(word) <> "ी"
+    else
+      word
+    end
   end
 
   # Drops the final codepoint (all relevant Devanagari characters

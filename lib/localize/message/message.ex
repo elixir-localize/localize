@@ -170,7 +170,11 @@ defmodule Localize.Message do
   # `is_bindings/1` reads only a list's head, so an improper list such as
   # `[{:a, 1} | :b]` passes it but cannot be walked.
   defp validate_bindings(bindings) when is_list(bindings) do
-    if List.improper?(bindings), do: invalid_bindings(bindings), else: :ok
+    if List.improper?(bindings) do
+      invalid_bindings(bindings)
+    else
+      :ok
+    end
   end
 
   defp validate_bindings(_bindings) do
@@ -186,9 +190,11 @@ defmodule Localize.Message do
 
   # The ICU NIF has neither the `:i:` functions nor SSML output.
   defp backend(options) do
-    if Keyword.get(options, :output) == :ssml,
-      do: :elixir,
-      else: Localize.Backend.resolve(options)
+    if Keyword.get(options, :output) == :ssml do
+      :elixir
+    else
+      Localize.Backend.resolve(options)
+    end
   end
 
   defp invalid_bindings(bindings) do

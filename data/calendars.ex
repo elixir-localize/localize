@@ -69,17 +69,21 @@ defmodule Localize.Data.Calendars do
     # 白鳳 is a 私年号 — a folk era never proclaimed by the imperial court —
     # so it is flagged rather than silently mixed in with the official ones.
     attributes =
-      if Map.get(era, "private_era"),
-        do: Map.put(attributes, :private_era, true),
-        else: attributes
+      if Map.get(era, "private_era") do
+        Map.put(attributes, :private_era, true)
+      else
+        attributes
+      end
 
     # Four entries have no primary-source attestation yet. They are still
     # published — dropping them would break the index space consumers hold —
     # but flagged so a caller that needs attested data can filter them.
     attributes =
-      if Map.get(era, "status") == "needs_research",
-        do: Map.put(attributes, :unverified, true),
-        else: attributes
+      if Map.get(era, "status") == "needs_research" do
+        Map.put(attributes, :unverified, true)
+      else
+        attributes
+      end
 
     [index, attributes]
   end

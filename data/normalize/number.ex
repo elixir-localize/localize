@@ -236,7 +236,11 @@ defmodule Localize.Data.Normalize.Number do
       end)
       |> Map.new()
 
-    if patterns == %{}, do: nil, else: patterns
+    if patterns == %{} do
+      nil
+    else
+      patterns
+    end
   end
 
   # The zero count fixes the compact divisor: `0` divides by the rule's range,

@@ -115,7 +115,13 @@ defmodule Mix.Tasks.Localize.FetchSources do
   # just as a full clone would; a commit is fetched by its hash.
   defp sparse_checkout(ref, directory) do
     validate!(ref, ~r/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/, "CLDR repository ref")
-    refspec = if commit?(ref), do: ref, else: "refs/tags/#{ref}:refs/tags/#{ref}"
+
+    refspec =
+      if commit?(ref) do
+        ref
+      else
+        "refs/tags/#{ref}:refs/tags/#{ref}"
+      end
 
     Mix.shell().info("Fetching #{ref} from #{@cldr_repository}")
     File.mkdir_p!(directory)

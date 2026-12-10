@@ -116,7 +116,14 @@ defmodule Localize.Locale.LocaleDisplay.U do
   defp get_field(map, field) when is_map(map) do
     # Try the atom field name first, then the string key
     inverse = Localize.Validity.U.field_mapping()
-    key = Enum.find_value(inverse, fn {k, v} -> if v == field, do: k end)
+
+    key =
+      Enum.find_value(inverse, fn {k, v} ->
+        if v == field do
+          k
+        end
+      end)
+
     value = Map.get(map, key) || Map.get(map, to_string(field))
 
     # BCP47 U extension values can be multi-part lists (e.g., ["islamic", "civil"])
@@ -188,7 +195,9 @@ defmodule Localize.Locale.LocaleDisplay.U do
   defp canonicalize_value(field, value) when is_binary(value) do
     bcp47_key =
       Enum.find_value(Localize.Validity.U.field_mapping(), fn {k, v} ->
-        if v == field, do: k
+        if v == field do
+          k
+        end
       end)
 
     canonical = canonical_validity_value(bcp47_key, value)
@@ -331,7 +340,10 @@ defmodule Localize.Locale.LocaleDisplay.U do
 
   defp get_territory(territory, display_names) when is_binary(territory) do
     atom_territory = Localize.Utils.Helpers.existing_atom(String.upcase(territory))
-    if atom_territory, do: get_in(display_names, [:territory, atom_territory])
+
+    if atom_territory do
+      get_in(display_names, [:territory, atom_territory])
+    end
   end
 
   defp get_script(script, display_names) do
@@ -350,7 +362,9 @@ defmodule Localize.Locale.LocaleDisplay.U do
         subdivision
       end
 
-    if sub_atom, do: get_in(display_names, [:subdivisions, sub_atom])
+    if sub_atom do
+      get_in(display_names, [:subdivisions, sub_atom])
+    end
   end
 
   defp get_currency(currency, locale_id) when is_atom(currency) do

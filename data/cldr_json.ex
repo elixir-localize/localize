@@ -255,7 +255,11 @@ defmodule Localize.Data.CldrJson do
   end
 
   defp quote_argument(argument) do
-    if String.match?(argument, ~r/\s/), do: ~s("#{argument}"), else: argument
+    if String.match?(argument, ~r/\s/) do
+      ~s("#{argument}")
+    else
+      argument
+    end
   end
 
   defp maven(repository, arguments) do

@@ -415,7 +415,9 @@ defmodule Localize.Inflection.Synthesizer.De do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   @impl true
@@ -551,7 +553,11 @@ defmodule Localize.Inflection.Synthesizer.De do
       case_ = parse(Map.get(constraints, "case"), @cases)
       suffix = declension_suffix(declension, count, gender, case_)
 
-      if suffix, do: lemma <> suffix, else: lemma
+      if suffix do
+        lemma <> suffix
+      else
+        lemma
+      end
     end
   end
 
@@ -1244,7 +1250,12 @@ defmodule Localize.Inflection.Synthesizer.De do
         {noun_gender(constraints, inflected_noun), "singular"}
       end
 
-    declension = if declension == "", do: "strong", else: declension
+    declension =
+      if declension == "" do
+        "strong"
+      else
+        declension
+      end
 
     constraint_values = Enum.reject([case_, count, gender, declension], &(&1 == ""))
     disambiguation = for value <- [Map.get(constraints, "pos")], value not in [nil, ""], do: value

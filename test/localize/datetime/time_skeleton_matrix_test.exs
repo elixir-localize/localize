@@ -175,9 +175,11 @@ defmodule Localize.DateTime.TimeSkeletonMatrixTest do
     parts = joined(Localize.DateTime.to_parts(datetime, format: skeleton, locale: row.locale))
     time = Localize.Time.to_string(row.time, format: skeleton, locale: row.locale)
 
-    if {string, parts, time} == {expected, expected, expected},
-      do: nil,
-      else: {row.locale, row.skeleton, row.time, row.expected, string, parts, time}
+    if {string, parts, time} == {expected, expected, expected} do
+      nil
+    else
+      {row.locale, row.skeleton, row.time, row.expected, string, parts, time}
+    end
   end
 
   defp format(skeleton, time, locale) do

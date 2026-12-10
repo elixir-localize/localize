@@ -83,7 +83,12 @@ defmodule Localize.TimeParseIso8601Test do
         assert Localize.Time.parse(input, locale: :en) == {:ok, time}, input
 
         zone = %{
-          time_zone: if(offset == 0, do: "Etc/UTC", else: abbreviation),
+          time_zone:
+            if offset == 0 do
+              "Etc/UTC"
+            else
+              abbreviation
+            end,
           utc_offset: offset,
           std_offset: 0,
           zone_abbr: abbreviation

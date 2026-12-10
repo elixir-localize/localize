@@ -59,7 +59,13 @@ defmodule Localize.Inflection.Articles do
 
       values
       |> Enum.reject(&(&1 == "" or &1 in excluded))
-      |> Enum.map(&if trailing_space?, do: &1, else: &1 <> " ")
+      |> Enum.map(
+        &if trailing_space? do
+          &1
+        else
+          &1 <> " "
+        end
+      )
     end)
   end
 

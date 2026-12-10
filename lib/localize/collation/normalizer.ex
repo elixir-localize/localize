@@ -90,7 +90,13 @@ defmodule Localize.Collation.Normalizer do
   @spec normalize_to_codepoints(String.t(), boolean()) :: [non_neg_integer()]
   def normalize_to_codepoints(string, normalize? \\ false) do
     string
-    |> then(fn s -> if normalize?, do: nfd(s), else: s end)
+    |> then(fn s ->
+      if normalize? do
+        nfd(s)
+      else
+        s
+      end
+    end)
     |> to_codepoints()
   end
 

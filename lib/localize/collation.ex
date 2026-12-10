@@ -552,9 +552,11 @@ defmodule Localize.Collation do
   # A binary that is not UTF-8 has no code points to weigh, and normalizing
   # it raises.
   defp validate_utf8(string) do
-    if String.valid?(string),
-      do: :ok,
-      else: {:error, Localize.Utils.Helpers.invalid_value(string, "a UTF-8 string")}
+    if String.valid?(string) do
+      :ok
+    else
+      {:error, Localize.Utils.Helpers.invalid_value(string, "a UTF-8 string")}
+    end
   end
 
   @doc """

@@ -802,9 +802,11 @@ defmodule Localize.Interval do
       field_options = Keyword.put_new(options, :locale, locale)
       difference = calendar_difference(from, to)
 
-      if date_difference_visible?(format, difference, {from, to}, locale_id, field_options),
-        do: format_in_full(output, Localize.Date, {from, to}, format, formats, options),
-        else: format_single(output, Localize.Date, from, Keyword.put(options, :format, format))
+      if date_difference_visible?(format, difference, {from, to}, locale_id, field_options) do
+        format_in_full(output, Localize.Date, {from, to}, format, formats, options)
+      else
+        format_single(output, Localize.Date, from, Keyword.put(options, :format, format))
+      end
     end
   end
 
@@ -1886,7 +1888,11 @@ defmodule Localize.Interval do
   # 2027 as "20/8/2027 – 16/6/2026", as its fallback pattern joins two
   # dates and as ICU4C writes an interval for such a locale.
   defp in_written_order({earlier, later}, value, locale_id) do
-    if latest_first?(locale_id, value), do: {later, earlier}, else: {earlier, later}
+    if latest_first?(locale_id, value) do
+      {later, earlier}
+    else
+      {earlier, later}
+    end
   end
 
   defp latest_first?(locale_id, value) do

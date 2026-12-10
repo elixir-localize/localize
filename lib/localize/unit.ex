@@ -307,11 +307,11 @@ defmodule Localize.Unit do
   @doc """
   Parses a string containing a number and a unit name into a unit.
 
-  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. Then the unit whose pattern puts the number where the text has it comes first ("B 5" is Beaufort and "5 B" bytes in Akan), then a unit the locale itself gives the name before one known by that name only as an identifier ("1 gallon" is imperial in `en-001`). When units still share a name, the unit with that name in more of its forms wins ("5 m" is meters), then one in the locale's measurement system ("5 gallons" is imperial in `en-GB`), then one CLDR lists in more measurement systems (Japanese "5 分" is minutes, not the mass unit `fun`), then a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`), then identifier order; the `:only`/`:except` options filter the candidates first. A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count.
+  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. Then come, in order: a unit whose pattern puts the number where the text has it (in Akan "B 5" is Beaufort and "5 B" bytes); a unit the locale itself gives the name, before one known by it only as an identifier ("1 gallon" is imperial in `en-001`); of units of one category, one in the locale's measurement system ("5 gallons" is imperial in `en-GB`); a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`); the unit with that name in more of its forms ("5 m" is meters in English); a unit of the SI ("5 m" is meters where a locale gives months the same name); a unit CLDR lists in more systems (Japanese "5 分" is minutes, not the mass unit `fun`); and identifier order. Spaces of any kind and the decimal digits of any number system are read alike, so an Arabic name written with "١٠٠" matches the same name typed with "100". A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count; a name whose plural form covers more than one number, such as Danish "mil pr. gallon" (1 or 1.5 miles per gallon), needs a number. The `:only` and `:except` options filter the candidates first.
 
   ### Arguments
 
-  * `unit_string` is a string containing a number and a unit name, in either order (e.g., `"1kg"`, `"1 kilogram"`, `"2,5 kg"` in a locale with comma decimals).
+  * `unit_string` is a string containing a number and a unit name: the number before or after the name (`"1kg"`, `"1 kilogram"`, `"2,5 kg"` in a locale with comma decimals), inside a name that holds a number of its own (`"2 liters per 100 kilometers"`), or written in words by the name itself (Arabic `"ثانيتان"`).
 
   * `options` is a keyword list of options.
 
@@ -319,7 +319,7 @@ defmodule Localize.Unit do
 
   * `:locale` is a locale identifier atom, string, or a `t:Localize.LanguageTag.t/0`. The default is `Localize.get_locale()`. Both the number symbols and the unit names follow this locale.
 
-  * `:only` is a category, a unit name, or a list of either (atoms or strings). Only matching candidates are considered: `only: :duration` resolves `"2w"` to weeks rather than watts.
+  * `:only` is a unit name, a category from `known_categories/0`, a CLDR unit type such as `:electric`, or a list of them (atoms or strings). Only matching candidates are considered: `only: :duration` resolves `"2w"` to weeks rather than watts.
 
   * `:except` is the complement of `:only`: matching candidates are excluded.
 
@@ -327,7 +327,7 @@ defmodule Localize.Unit do
 
   * `{:ok, unit}` where `unit` is a `t:t/0` with the parsed value.
 
-  * `{:error, exception}` if no number is found, the unit name is unknown, or the filters exclude every candidate.
+  * `{:error, exception}` if the string holds no number and no name that writes its count, the unit name is unknown, or the filters exclude every candidate.
 
   ### Examples
 
@@ -491,13 +491,35 @@ defmodule Localize.Unit do
   # count in words around a number of its own (Arabic "لتران لكل ١٠٠
   # كيلومتر", two liters per 100 kilometers).
   defp value_and_name_readings(unit_string, language_tag) do
+    unit_string = latin_digits_for(unit_string, language_tag)
+
     case Localize.Number.Parser.scan(unit_string, locale: language_tag) do
-      tokens when is_list(tokens) -> readings(tokens, unit_string)
+      tokens when is_list(tokens) -> readings(tokens, unit_string, language_tag)
       {:error, _reason} = error -> error
     end
   end
 
-  defp readings(tokens, unit_string) do
+  # A locale that writes Latin digits reads the decimal digits of any
+  # other system as Latin ones: Localize writes an Arabic unit name with
+  # its own digits ("١٠٠" in liters per 100 kilometers) beside a Latin
+  # value, and a user may type full-width digits. A locale that writes
+  # its own digits reads Latin ones already.
+  defp latin_digits_for(unit_string, language_tag) do
+    if latin_digits?(language_tag) do
+      Localize.Number.LatinDigits.latin_decimal_digits(unit_string)
+    else
+      unit_string
+    end
+  end
+
+  defp latin_digits?(language_tag) do
+    case Localize.Number.System.number_system_from_locale(language_tag) do
+      {:ok, system} -> Localize.Number.System.number_system_digits(system) == {:ok, "0123456789"}
+      {:error, _exception} -> false
+    end
+  end
+
+  defp readings(tokens, unit_string, language_tag) do
     numbers = Enum.filter(tokens, &is_number/1)
 
     texts =
@@ -512,21 +534,34 @@ defmodule Localize.Unit do
         {:ok, [{:implied, String.trim(unit_string)}]}
 
       {[_number | _numbers], [_text | _texts]} ->
-        embedded_number_readings(tokens, unit_string)
+        embedded_number_readings(tokens, unit_string, language_tag)
 
       _other ->
         {:error, value_and_name_error(unit_string)}
     end
   end
 
-  defp embedded_number_readings(tokens, unit_string) do
+  # The first reading is the whole text as a name that writes its count
+  # in words, its numbers part of the name: Arabic "لتران لكل ١٠٠
+  # كيلومتر" is two liters per 100 kilometers, not 100 of something.
+  # Each other reading takes one number as the value and the rest of the
+  # text as the name. A name longer than any the locale or a custom unit
+  # has names no unit, so it is passed over before it is put together,
+  # which keeps text with many numbers linear.
+  defp embedded_number_readings(tokens, unit_string, language_tag) do
     case token_texts(tokens, unit_string, []) do
       {:ok, pairs} ->
+        limit = longest_reading_name(language_tag)
+        total = byte_size(unit_string)
+
         positions =
-          for {{token, _text}, index} <- Enum.with_index(pairs), is_number(token), do: index
+          for {{token, text}, index} <- Enum.with_index(pairs),
+              is_number(token),
+              total - byte_size(text) <= limit,
+              do: index
 
         readings = Enum.map(reading_order(positions), &reading_at(pairs, &1))
-        {:ok, readings ++ [{:implied, String.trim(unit_string)}]}
+        {:ok, [{:implied, String.trim(unit_string)} | readings]}
 
       :error ->
         {:error, value_and_name_error(unit_string)}
@@ -535,6 +570,15 @@ defmodule Localize.Unit do
 
   # Pairs each token with the text it was read from: a text token is
   # its own text, and a number's text runs up to the next text token.
+  # Twice the longest name, for a compound identifier such as
+  # "liter-per-100-kilometer" written beside a value.
+  defp longest_reading_name(language_tag) do
+    case Localize.Locale.matched_locale_id_from(language_tag) do
+      {:ok, locale_id} -> 2 * Localize.Unit.NameIndex.longest_name(locale_id)
+      {:error, _exception} -> 0
+    end
+  end
+
   defp token_texts([], "", pairs) do
     {:ok, Enum.reverse(pairs)}
   end
@@ -572,6 +616,10 @@ defmodule Localize.Unit do
     {rest, ""}
   end
 
+  defp reading_order([]) do
+    []
+  end
+
   defp reading_order([first | rest]) do
     case Enum.reverse(rest) do
       [last | between] -> [first, last | Enum.reverse(between)]
@@ -606,9 +654,16 @@ defmodule Localize.Unit do
   end
 
   # The first reading whose name is a unit wins; when none is, the
-  # first reading's error is returned.
+  # error of the first reading with a value is returned.
   defp resolve_reading([{:implied, name}], language_tag, options) do
     resolve_implied_value(name, language_tag, options)
+  end
+
+  defp resolve_reading([{:implied, name} | readings], language_tag, options) do
+    case resolve_implied_value(name, language_tag, options) do
+      {:ok, _value, _unit_name} = reading -> reading
+      {:error, _exception} -> resolve_reading(readings, language_tag, options)
+    end
   end
 
   defp resolve_reading([{value, name, placement} | readings], language_tag, options) do
@@ -623,13 +678,6 @@ defmodule Localize.Unit do
 
   defp resolve_other_reading([], error, _language_tag, _options) do
     error
-  end
-
-  defp resolve_other_reading([{:implied, name} | readings], error, language_tag, options) do
-    case resolve_implied_value(name, language_tag, options) do
-      {:ok, _value, _unit_name} = reading -> reading
-      {:error, _exception} -> resolve_other_reading(readings, error, language_tag, options)
-    end
   end
 
   defp resolve_other_reading([{value, name, placement} | readings], error, language_tag, options) do
@@ -688,12 +736,39 @@ defmodule Localize.Unit do
     end
   end
 
-  # The locale's measurement system ranks units that share a name.
+  # The systems of `Localize.Unit.Data.unit_systems/0` the locale
+  # measures in rank units that share a name: those of its measurement
+  # system, and the Japanese units in Japan, where "カップ" is the
+  # Japanese cup.
   defp measurement_system(language_tag) do
     case measurement_system_from_locale(language_tag) do
-      {:ok, system} -> system
-      {:error, _exception} -> nil
+      {:ok, system} -> unit_systems_for(system) ++ territory_unit_systems(language_tag)
+      {:error, _exception} -> []
     end
+  end
+
+  defp unit_systems_for(:metric) do
+    ["metric", "si"]
+  end
+
+  defp unit_systems_for(:us) do
+    ["ussystem"]
+  end
+
+  defp unit_systems_for(:uk) do
+    ["uksystem"]
+  end
+
+  defp unit_systems_for(_system) do
+    []
+  end
+
+  defp territory_unit_systems(%Localize.LanguageTag{territory: :JP}) do
+    ["jpsystem"]
+  end
+
+  defp territory_unit_systems(_language_tag) do
+    []
   end
 
   # `:only` and `:except` each take a unit name or category, or a list
@@ -727,39 +802,45 @@ defmodule Localize.Unit do
     :error
   end
 
+  # A filter names a unit, its category (`voltage`) or the unit type
+  # CLDR files it under (`electric`).
   defp apply_unit_filter(candidates, only, except) do
     candidates
-    |> Enum.filter(fn candidate ->
-      only == [] or candidate.unit in only or candidate.category in only
-    end)
-    |> Enum.reject(fn candidate ->
-      candidate.unit in except or candidate.category in except
-    end)
+    |> Enum.filter(&(only == [] or filtered?(&1, only)))
+    |> Enum.reject(&filtered?(&1, except))
+  end
+
+  defp filtered?(candidate, names) do
+    candidate.unit in names or candidate.category in names or candidate.type in names
   end
 
   # Compound identifiers such as "kilometer-per-hour" have no single
   # display name; when the index misses, the canonical unit grammar
-  # is the fallback. The filters still apply — by name only, since a
-  # compound has no single category.
+  # is the fallback, filtered as the index's candidates are.
   defp canonical_fallback(name_token, only, except) do
     trimmed = String.trim(name_token)
 
     case new(trimmed) do
-      {:ok, %__MODULE__{name: name}} ->
-        cond do
-          name in except ->
-            {:error, Localize.UnknownUnitError.exception(unit: trimmed)}
-
-          only != [] and name not in only ->
-            {:error, Localize.UnknownUnitError.exception(unit: trimmed)}
-
-          true ->
-            {:ok, name}
-        end
-
-      {:error, _} ->
-        {:error, Localize.UnknownUnitError.exception(unit: trimmed)}
+      {:ok, %__MODULE__{name: name}} -> filtered_fallback(name, trimmed, only, except)
+      {:error, _exception} -> {:error, Localize.UnknownUnitError.exception(unit: trimmed)}
     end
+  end
+
+  defp filtered_fallback(name, trimmed, only, except) do
+    case apply_unit_filter([fallback_candidate(name)], only, except) do
+      [_candidate] -> {:ok, name}
+      [] -> {:error, Localize.UnknownUnitError.exception(unit: trimmed)}
+    end
+  end
+
+  defp fallback_candidate(name) do
+    category =
+      case unit_category(name) do
+        {:ok, category} -> category
+        {:error, _exception} -> nil
+      end
+
+    %{unit: name, category: category, type: Localize.Unit.Category.unit_type(name)}
   end
 
   @doc """
@@ -950,7 +1031,14 @@ defmodule Localize.Unit do
   defp format_single_unit_name(unit_options) do
     prefix = Keyword.get(unit_options, :prefix)
     base = Keyword.get(unit_options, :base)
-    prefix_str = if prefix, do: Atom.to_string(prefix), else: ""
+
+    prefix_str =
+      if prefix do
+        Atom.to_string(prefix)
+      else
+        ""
+      end
+
     "#{prefix_str}#{base}"
   end
 
@@ -1321,7 +1409,12 @@ defmodule Localize.Unit do
   end
 
   defp humanized_unit_name(value, system, base_name) do
-    ladder = if system == :si, do: @si_humanize_ladder, else: @iec_humanize_ladder
+    ladder =
+      if system == :si do
+        @si_humanize_ladder
+      else
+        @iec_humanize_ladder
+      end
 
     case Enum.find(ladder, fn {_prefix, factor} -> value_gte?(value, factor) end) do
       {prefix, _factor} -> prefix <> base_name
@@ -3029,13 +3122,7 @@ defmodule Localize.Unit do
   """
   @spec known_categories() :: [String.t()]
   def known_categories do
-    quantities = Map.values(Localize.Unit.Data.base_unit_to_quantity())
-
-    known_units_by_category()
-    |> Map.keys()
-    |> Enum.concat(quantities)
-    |> Enum.uniq()
-    |> Enum.sort()
+    Localize.Unit.Category.categories()
   end
 
   @doc """
@@ -3060,30 +3147,7 @@ defmodule Localize.Unit do
   """
   @spec known_units_by_category() :: %{String.t() => [String.t()]}
   def known_units_by_category do
-    Localize.Unit.Data.conversions()
-    |> Map.keys()
-    |> Enum.concat(display_units())
-    |> Enum.uniq()
-    |> Enum.flat_map(&categorized_unit/1)
-    |> Enum.group_by(fn {category, _unit} -> category end, fn {_category, unit} -> unit end)
-    |> Map.new(fn {category, units} -> {category, Enum.sort(units)} end)
-  end
-
-  # The units CLDR gives display names to, without the unit type that
-  # prefixes their long identifiers (`"consumption-mile-per-gallon"`).
-  defp display_units do
-    Enum.map(Localize.Unit.Data.valid_unit_identifiers(), fn identifier ->
-      identifier
-      |> String.split("-", parts: 2)
-      |> List.last()
-    end)
-  end
-
-  defp categorized_unit(unit) do
-    case unit_category(unit) do
-      {:ok, category} -> [{category, unit}]
-      {:error, _exception} -> []
-    end
+    Localize.Unit.Category.units_by_category()
   end
 
   @doc """

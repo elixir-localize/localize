@@ -210,9 +210,11 @@ defmodule Localize.Time.Parser do
   # against every pattern the locale has before failing. They are refused
   # here instead, in one pass over the bytes.
   defp match_patterns_if_timelike(input, patterns, regexes, day_periods, as, locale) do
-    if digit?(input),
-      do: match_patterns(input, patterns, regexes, day_periods, as, locale),
-      else: nil
+    if digit?(input) do
+      match_patterns(input, patterns, regexes, day_periods, as, locale)
+    else
+      nil
+    end
   end
 
   # The locale's own digits are transliterated to ASCII before this, and an
@@ -802,13 +804,26 @@ defmodule Localize.Time.Parser do
   # week of the year is "w 'ġimgħa' 'ta''' Y", whose "ta'" was read as "ta"
   # and its text, "25 ġimgħa ta' 2026", as nothing.
   defp tokenize(["'", "'" | rest], acc, current) do
-    acc = if current, do: [field_token(current) | acc], else: acc
+    acc =
+      if current do
+        [field_token(current) | acc]
+      else
+        acc
+      end
+
     tokenize(rest, prepend_literal(acc, "'"), nil)
   end
 
   defp tokenize(["'" | rest], acc, current) do
     {literal, rest} = take_quoted(rest, [])
-    acc = if current, do: [field_token(current) | acc], else: acc
+
+    acc =
+      if current do
+        [field_token(current) | acc]
+      else
+        acc
+      end
+
     tokenize(rest, [{:lit, literal} | acc], nil)
   end
 
@@ -820,7 +835,13 @@ defmodule Localize.Time.Parser do
         other -> tokenize(rest, [field_token(other) | acc], {char, 1})
       end
     else
-      acc = if current, do: [field_token(current) | acc], else: acc
+      acc =
+        if current do
+          [field_token(current) | acc]
+        else
+          acc
+        end
+
       tokenize(rest, prepend_literal(acc, char), nil)
     end
   end
@@ -1168,7 +1189,12 @@ defmodule Localize.Time.Parser do
 
   defp resolve_hour(n, letter, caps, _tokens, day_periods)
        when (letter == :h and n in 1..12) or (letter == :K and n in 0..11) do
-    base = if letter == :h, do: rem(n, 12), else: n
+    base =
+      if letter == :h do
+        rem(n, 12)
+      else
+        n
+      end
 
     period = caps |> Map.get("day_period", "") |> String.downcase()
     flexes = flex_periods(caps, day_periods)

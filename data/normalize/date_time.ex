@@ -124,7 +124,11 @@ defmodule Localize.Data.Normalize.DateTime do
   defp deep_atomize_structural(map) when is_map(map) do
     Enum.map(map, fn {k, v} ->
       key =
-        if is_binary(k) and MapSet.member?(@tz_structural_keys, k), do: String.to_atom(k), else: k
+        if is_binary(k) and MapSet.member?(@tz_structural_keys, k) do
+          String.to_atom(k)
+        else
+          k
+        end
 
       {key, deep_atomize_structural(v)}
     end)
@@ -153,7 +157,11 @@ defmodule Localize.Data.Normalize.DateTime do
   defp atomize_zone_data_keys(zone) when is_map(zone) do
     Map.new(zone, fn {region, cities} ->
       atomized_cities =
-        if is_map(cities), do: atomize_all_keys(cities), else: cities
+        if is_map(cities) do
+          atomize_all_keys(cities)
+        else
+          cities
+        end
 
       {to_atom(region), atomized_cities}
     end)

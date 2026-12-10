@@ -110,7 +110,9 @@ defmodule Localize.Number.PluralRule.Range do
   defp resolve_range(language, start_category, end_category) do
     ranges =
       Enum.find_value(Localize.SupplementalData.plural_ranges(), [], fn entry ->
-        if language in entry.locales, do: entry.ranges
+        if language in entry.locales do
+          entry.ranges
+        end
       end)
 
     Enum.find_value(ranges, end_category, fn

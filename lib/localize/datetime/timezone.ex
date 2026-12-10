@@ -582,11 +582,20 @@ defmodule Localize.DateTime.Timezone do
 
     # CLDR assigns no metazone to Etc/UTC, but its conformance data
     # expects the GMT metazone names for it ("Greenwich Mean Time").
-    canonical = if canonical == "Etc/UTC", do: "Etc/GMT", else: canonical
+    canonical =
+      if canonical == "Etc/UTC" do
+        "Etc/GMT"
+      else
+        canonical
+      end
 
     periods = Map.get(@metazone_info, canonical, [])
     instant = metazone_instant(datetime)
-    first_from = if reach == :as_written, do: @metazones_from
+
+    first_from =
+      if reach == :as_written do
+        @metazones_from
+      end
 
     Enum.find(periods, fn %{from: from, to: to} ->
       within_period?(instant, from || first_from, to)
@@ -663,9 +672,11 @@ defmodule Localize.DateTime.Timezone do
     minute = Map.get(datetime, :minute, 0)
     second = Map.get(datetime, :second, 0)
 
-    if Enum.all?([month, day, hour, minute, second], &is_integer/1),
-      do: iso_wall_time(datetime, {year, month, day}, {hour, minute, second}),
-      else: :error
+    if Enum.all?([month, day, hour, minute, second], &is_integer/1) do
+      iso_wall_time(datetime, {year, month, day}, {hour, minute, second})
+    else
+      :error
+    end
   end
 
   defp iso_wall_time(datetime, {year, month, day}, {hour, minute, second}) do
@@ -847,9 +858,11 @@ defmodule Localize.DateTime.Timezone do
   defp named_zone(time_zone, datetime) when is_binary(time_zone) do
     canonical = Map.get(@zone_canonical_names, time_zone, time_zone)
 
-    if canonical in ["Etc/UTC", "Etc/GMT"] and (total_offset(datetime) || 0) != 0,
-      do: nil,
-      else: time_zone
+    if canonical in ["Etc/UTC", "Etc/GMT"] and (total_offset(datetime) || 0) != 0 do
+      nil
+    else
+      time_zone
+    end
   end
 
   defp named_zone(time_zone, _datetime) do
@@ -905,7 +918,13 @@ defmodule Localize.DateTime.Timezone do
   end
 
   defp metazone_data_name(metazone_data, format, type, datetime) do
-    format_key = if format == :short, do: :short, else: :long
+    format_key =
+      if format == :short do
+        :short
+      else
+        :long
+      end
+
     type_key = resolve_type(type, datetime)
     get_in(metazone_data, [format_key, type_key])
   end
@@ -968,7 +987,12 @@ defmodule Localize.DateTime.Timezone do
   # summer, which a locale with no British daylight name gives no generic
   # name either, is not.
   defp generic_or_standard(%{} = names, format, time_zone, datetime) do
-    width = if format == :short, do: :short, else: :long
+    width =
+      if format == :short do
+        :short
+      else
+        :long
+      end
 
     cond do
       name = get_in(names, [width, :generic]) -> name
@@ -1558,7 +1582,9 @@ defmodule Localize.DateTime.Timezone do
 
     case zone do
       <<head::binary-size(^size), rest::binary>> ->
-        if String.upcase(head) == literal, do: String.trim(rest)
+        if String.upcase(head) == literal do
+          String.trim(rest)
+        end
 
       _too_short ->
         nil
@@ -1577,7 +1603,9 @@ defmodule Localize.DateTime.Timezone do
     if head_size > 0 do
       <<head::binary-size(^head_size), tail::binary-size(^size)>> = zone
 
-      if String.upcase(tail) == literal, do: String.trim(head)
+      if String.upcase(tail) == literal do
+        String.trim(head)
+      end
     end
   end
 
@@ -2157,7 +2185,11 @@ defmodule Localize.DateTime.Timezone do
       String.to_integer(hours) * 3600 + String.to_integer(minutes) * 60 +
         String.to_integer(seconds)
 
-    if sign == "-", do: -offset, else: offset
+    if sign == "-" do
+      -offset
+    else
+      offset
+    end
   end
 
   # A name or place comes before a zone ID, which TR35's process does not
@@ -2238,9 +2270,11 @@ defmodule Localize.DateTime.Timezone do
     qualified = Enum.filter(splits, &qualified_reading?(&1, index))
 
     readings =
-      if whole_reading?(key, index),
-        do: [{key, nil} | qualified],
-        else: qualified ++ [{key, nil}]
+      if whole_reading?(key, index) do
+        [{key, nil} | qualified]
+      else
+        qualified ++ [{key, nil}]
+      end
 
     Stream.flat_map(readings, fn {name, place} ->
       reading_zones(name, place, index, language_tag)
@@ -2864,12 +2898,18 @@ defmodule Localize.DateTime.Timezone do
   defp named_offset(type, time_zone, reference, nearby) do
     case metazone_period(time_zone, reference, :as_read) do
       %{std_offset: std, dst_offset: dst} when is_integer(std) and is_integer(dst) ->
-        if type == :daylight, do: dst, else: std
+        if type == :daylight do
+          dst
+        else
+          std
+        end
 
       _no_named_offsets ->
-        if type == :daylight,
-          do: reference.utc_offset + daylight_saving(nearby),
-          else: reference.utc_offset
+        if type == :daylight do
+          reference.utc_offset + daylight_saving(nearby)
+        else
+          reference.utc_offset
+        end
     end
   end
 
@@ -3034,7 +3074,13 @@ defmodule Localize.DateTime.Timezone do
   defp format_hour_offset(offset, hour_format_str, format) do
     {positive_format, negative_format} = parse_hour_format(hour_format_str)
 
-    sign_format = if offset >= 0, do: positive_format, else: negative_format
+    sign_format =
+      if offset >= 0 do
+        positive_format
+      else
+        negative_format
+      end
+
     abs_offset = abs(offset)
     hours = div(abs_offset, 3600)
     minutes = div(rem(abs_offset, 3600), 60)
@@ -3134,12 +3180,24 @@ defmodule Localize.DateTime.Timezone do
   end
 
   defp format_iso_offset(offset, format, type) do
-    sign = if offset >= 0, do: "+", else: "-"
+    sign =
+      if offset >= 0 do
+        "+"
+      else
+        "-"
+      end
+
     abs_offset = abs(offset)
     hours = div(abs_offset, 3600)
     minutes = div(rem(abs_offset, 3600), 60)
     seconds = rem(abs_offset, 60)
-    separator = if type == :extended, do: ":", else: ""
+
+    separator =
+      if type == :extended do
+        ":"
+      else
+        ""
+      end
 
     case format do
       :short ->
@@ -3294,7 +3352,9 @@ defmodule Localize.DateTime.Timezone do
         _other -> [nil]
       end
 
-    if Enum.all?(keys, & &1), do: keys
+    if Enum.all?(keys, & &1) do
+      keys
+    end
   end
 
   # Gate atomisation on existing-atom membership. The zone data has
@@ -3493,7 +3553,11 @@ defmodule Localize.DateTime.Timezone do
   def generic_location_format(iana_id, locale \\ Localize.get_locale())
 
   def generic_location_format(iana_id, locale) when is_binary(iana_id) do
-    if etc_zone?(iana_id), do: :error, else: located_generic_format(iana_id, locale)
+    if etc_zone?(iana_id) do
+      :error
+    else
+      located_generic_format(iana_id, locale)
+    end
   end
 
   def generic_location_format(_iana_id, _locale) do
@@ -3539,6 +3603,11 @@ defmodule Localize.DateTime.Timezone do
   defp pad(integer, n) when is_integer(integer) do
     str = Integer.to_string(integer)
     padding = n - String.length(str)
-    if padding > 0, do: String.duplicate("0", padding) <> str, else: str
+
+    if padding > 0 do
+      String.duplicate("0", padding) <> str
+    else
+      str
+    end
   end
 end

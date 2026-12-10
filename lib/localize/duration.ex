@@ -667,7 +667,11 @@ defmodule Localize.Duration do
   defp validate_per_unit(per_unit, option_name, allowed) when is_list(per_unit) do
     Enum.find_value(per_unit, :ok, fn
       {key, value} when key in @keys and value in [:auto, :always, :long, :short, :narrow] ->
-        if value in allowed, do: nil, else: per_unit_error(option_name, {key, value}, allowed)
+        if value in allowed do
+          nil
+        else
+          per_unit_error(option_name, {key, value}, allowed)
+        end
 
       entry ->
         per_unit_error(option_name, entry, allowed)
@@ -961,7 +965,13 @@ defmodule Localize.Duration do
     from_wall = DateTime.to_naive(from)
     to_wall = WallClock.at_place_of(to, from)
     to_clock = WallClock.at_offset(to, WallClock.offset(from))
-    days_back = if clock_fields(to_wall) < clock_fields(from_wall), do: 1, else: 0
+
+    days_back =
+      if clock_fields(to_wall) < clock_fields(from_wall) do
+        1
+      else
+        0
+      end
 
     with {:ok, {date, microseconds}} <-
            day_reached(from, from_wall, date_fields(to_wall), to_clock, days_back),

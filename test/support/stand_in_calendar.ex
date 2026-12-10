@@ -70,9 +70,11 @@ defmodule Localize.Test.StandInCalendar do
   @doc false
   # A stand-in's answer to a question it may not have, or `default`.
   def answer(calendar, function, arguments, default \\ nil) do
-    if function_exported?(calendar, function, length(arguments)),
-      do: apply(calendar, function, arguments),
-      else: default
+    if function_exported?(calendar, function, length(arguments)) do
+      apply(calendar, function, arguments)
+    else
+      default
+    end
   end
 
   @doc false
@@ -80,14 +82,18 @@ defmodule Localize.Test.StandInCalendar do
   # itself where it answers `calendar_from_cldr_calendar_type/1`, as a
   # Calendrical calendar's `info/0` names `Calendrical`.
   def family(calendar) do
-    if function_exported?(calendar, :calendar_from_cldr_calendar_type, 1), do: calendar
+    if function_exported?(calendar, :calendar_from_cldr_calendar_type, 1) do
+      calendar
+    end
   end
 
   @doc false
   def written_year(calendar, year, month, day) do
-    if function_exported?(calendar, :cardinal_year, 3),
-      do: calendar.cardinal_year(year, month, day),
-      else: answer(calendar, :calendar_year, [year, month, day], year)
+    if function_exported?(calendar, :cardinal_year, 3) do
+      calendar.cardinal_year(year, month, day)
+    else
+      answer(calendar, :calendar_year, [year, month, day], year)
+    end
   end
 
   @doc false
@@ -132,9 +138,11 @@ defmodule Localize.Test.StandInCalendar do
   end
 
   defp own_date(calendar, year, month, day) do
-    if calendar.valid_date?(year, month, day),
-      do: {:ok, {year, month, day}},
-      else: {:error, :invalid_date}
+    if calendar.valid_date?(year, month, day) do
+      {:ok, {year, month, day}}
+    else
+      {:error, :invalid_date}
+    end
   end
 
   defp definition({:cldr_calendar_type, 0}) do
@@ -423,9 +431,11 @@ defmodule Localize.Test.StandInCalendar do
   # the earlier date without passing the later, and negative when `to` is the
   # earlier.
   def diff(calendar, from, to, date_part) do
-    if days(calendar, to) < days(calendar, from),
-      do: -count(calendar, to, from, date_part),
-      else: count(calendar, from, to, date_part)
+    if days(calendar, to) < days(calendar, from) do
+      -count(calendar, to, from, date_part)
+    else
+      count(calendar, from, to, date_part)
+    end
   end
 
   defp count(calendar, from, to, :days) do

@@ -53,9 +53,11 @@ defmodule Localize.Credo.NoTryRescue do
        when kind in @definitions and is_list(body) do
     context = %{context | scope: [function_scope(head) | context.scope]}
 
-    if Enum.any?(@try_clauses, &Keyword.has_key?(body, &1)),
-      do: {ast, check_try(context, body, meta, Atom.to_string(kind))},
-      else: {ast, context}
+    if Enum.any?(@try_clauses, &Keyword.has_key?(body, &1)) do
+      {ast, check_try(context, body, meta, Atom.to_string(kind))}
+    else
+      {ast, context}
+    end
   end
 
   defp enter({:try, meta, [clauses]} = ast, context) when is_list(clauses) do

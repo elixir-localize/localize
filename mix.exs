@@ -153,7 +153,9 @@ defmodule Localize.MixProject do
     {path, filename: Path.basename(path, ".md") <> "_cheatsheet"}
   end
 
-  defp extra_entry(path), do: path
+  defp extra_entry(path) do
+    path
+  end
 
   def groups_for_modules do
     [
@@ -275,10 +277,21 @@ defmodule Localize.MixProject do
     [:logger, :inets, :ssl]
   end
 
-  defp elixirc_paths(:dev), do: ["lib", "data"]
-  defp elixirc_paths(:test), do: ["lib", "data", "test/support"]
-  defp elixirc_paths(:bench), do: ["lib", "ex_cldr"]
-  defp elixirc_paths(_), do: ["lib"]
+  defp elixirc_paths(:dev) do
+    ["lib", "data"]
+  end
+
+  defp elixirc_paths(:test) do
+    ["lib", "data", "test/support"]
+  end
+
+  defp elixirc_paths(:bench) do
+    ["lib", "ex_cldr"]
+  end
+
+  defp elixirc_paths(_) do
+    ["lib"]
+  end
 
   # Modules excluded from `mix test --cover` measurement so the
   # coverage number reflects the runtime library, not build tooling:

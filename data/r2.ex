@@ -219,9 +219,11 @@ defmodule Localize.Data.R2 do
   end
 
   defp check_key(key) do
-    if Regex.match?(@key_pattern, key),
-      do: :ok,
-      else: {:error, "Unsupported R2 object key #{inspect(key)}"}
+    if Regex.match?(@key_pattern, key) do
+      :ok
+    else
+      {:error, "Unsupported R2 object key #{inspect(key)}"}
+    end
   end
 
   defp sign(method, bucket, key, body, config) do

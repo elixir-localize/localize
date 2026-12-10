@@ -225,7 +225,11 @@ defmodule Localize.Unit.Inflection do
   end
 
   defp lexicon_knows(text, locale) do
-    if Localize.Inflection.known?(text, locale), do: :ok, else: :none
+    if Localize.Inflection.known?(text, locale) do
+      :ok
+    else
+      :none
+    end
   end
 
   defp recorded_gender(text, locale) do

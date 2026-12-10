@@ -243,9 +243,11 @@ defmodule Localize.Collation.Options do
   defp resolve_ignore_accents(options) do
     case Keyword.pop(options, :ignore_accents) do
       {true, options} ->
-        if Keyword.has_key?(options, :strength),
-          do: options,
-          else: Keyword.put(options, :strength, :primary)
+        if Keyword.has_key?(options, :strength) do
+          options
+        else
+          Keyword.put(options, :strength, :primary)
+        end
 
       {_, options} ->
         options
@@ -255,9 +257,11 @@ defmodule Localize.Collation.Options do
   defp resolve_ignore_case(options) do
     case Keyword.pop(options, :ignore_case) do
       {true, options} ->
-        if Keyword.has_key?(options, :strength),
-          do: options,
-          else: Keyword.put(options, :strength, :secondary)
+        if Keyword.has_key?(options, :strength) do
+          options
+        else
+          Keyword.put(options, :strength, :secondary)
+        end
 
       {_, options} ->
         options

@@ -875,7 +875,13 @@ defmodule Localize.Currency do
   end
 
   defp historic_symbol_string({code, currency}, strings) do
-    counts = if currency.count, do: Map.values(currency.count), else: []
+    counts =
+      if currency.count do
+        Map.values(currency.count)
+      else
+        []
+      end
+
     names = normalise_strings([currency.name, to_string(code) | counts])
 
     [currency.symbol, currency.narrow_symbol]
@@ -985,7 +991,12 @@ defmodule Localize.Currency do
   # Every string a currency is named by, its narrow symbol among them,
   # matched downcased as `currency_strings/2` adds it.
   defp currency_claims({code, currency}) do
-    narrow = if currency.narrow_symbol, do: [String.downcase(currency.narrow_symbol)], else: []
+    narrow =
+      if currency.narrow_symbol do
+        [String.downcase(currency.narrow_symbol)]
+      else
+        []
+      end
 
     currency
     |> claimed_strings(code)
@@ -998,9 +1009,11 @@ defmodule Localize.Currency do
   defp unresolved_claim({string, codes}, resolved) do
     codes = codes |> Enum.uniq() |> Enum.sort()
 
-    if match?([_, _ | _], codes) and not Map.has_key?(resolved, string),
-      do: [{string, codes}],
-      else: []
+    if match?([_, _ | _], codes) and not Map.has_key?(resolved, string) do
+      [{string, codes}]
+    else
+      []
+    end
   end
 
   @doc """
@@ -1843,7 +1856,13 @@ defmodule Localize.Currency do
   # A currency's name, symbol, code and plural names, as the strings that
   # name it are matched.
   defp claimed_strings(currency, code) do
-    counts = if currency.count, do: Map.values(currency.count), else: []
+    counts =
+      if currency.count do
+        Map.values(currency.count)
+      else
+        []
+      end
+
     normalise_strings([currency.name, currency.symbol, to_string(code) | counts])
   end
 
@@ -1927,7 +1946,12 @@ defmodule Localize.Currency do
 
   defp narrow_symbol_claim({code, currency}, string_map) do
     symbol = String.downcase(currency.narrow_symbol)
-    if Map.has_key?(string_map, symbol), do: [], else: [{symbol, code}]
+
+    if Map.has_key?(string_map, symbol) do
+      []
+    else
+      [{symbol, code}]
+    end
   end
 
   # One claimant takes the symbol. Among several, a single current currency
@@ -1940,9 +1964,11 @@ defmodule Localize.Currency do
   defp preferred_claimant(codes, currencies) do
     {current, others} = Enum.split_with(codes, &current?(Map.get(currencies, &1)))
 
-    if match?([_one], current) and Enum.all?(others, &historic?(Map.get(currencies, &1))),
-      do: hd(current),
-      else: nil
+    if match?([_one], current) and Enum.all?(others, &historic?(Map.get(currencies, &1))) do
+      hd(current)
+    else
+      nil
+    end
   end
 
   @doc false

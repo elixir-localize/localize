@@ -103,7 +103,13 @@ defmodule Localize.Inflection.FeatureModel do
 
     display_features =
       Map.new(artifact_features.features, fn {name, %{values: values}} ->
-        type = if values == [], do: :unbounded, else: :bounded
+        type =
+          if values == [] do
+            :unbounded
+          else
+            :bounded
+          end
+
         {name, %{name: name, type: type, values: MapSet.new(values)}}
       end)
 

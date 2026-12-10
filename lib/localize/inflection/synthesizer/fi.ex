@@ -247,7 +247,13 @@ defmodule Localize.Inflection.Synthesizer.Fi do
   end
 
   defp plain_inflection(lemma, binary_type, pos, case_, count, guess?) do
-    disambiguation = if pos == "", do: [], else: [pos]
+    disambiguation =
+      if pos == "" do
+        []
+      else
+        [pos]
+      end
+
     constraint_values = Enum.reject([case_, count], &(&1 in [nil, ""]))
 
     {exemplar, binary_type} = resolve_exemplar(lemma, binary_type, guess?, case_ != "nominative")
@@ -413,7 +419,14 @@ defmodule Localize.Inflection.Synthesizer.Fi do
 
           candidates ->
             matching = Enum.filter(candidates, &(final_harmony(&1) == harmony))
-            pool = if matching == [], do: candidates, else: matching
+
+            pool =
+              if matching == [] do
+                candidates
+              else
+                matching
+              end
+
             Enum.find(pool, &citation_form?/1) || List.first(pool)
         end
       end)
@@ -458,7 +471,11 @@ defmodule Localize.Inflection.Synthesizer.Fi do
         end
       end
     else
-      if has_back_vowels?(lemma), do: "aapelus", else: "diesel"
+      if has_back_vowels?(lemma) do
+        "aapelus"
+      else
+        "diesel"
+      end
     end
   end
 
@@ -509,7 +526,11 @@ defmodule Localize.Inflection.Synthesizer.Fi do
           locative_string(display_string, display_string, inner_case, outer_case)
       end
 
-    if String.trim(result) == "", do: display_string, else: result
+    if String.trim(result) == "" do
+      display_string
+    else
+      result
+    end
   end
 
   defp inflect_units([attribute, head] = units, inner_case, outer_case) do
@@ -597,7 +618,9 @@ defmodule Localize.Inflection.Synthesizer.Fi do
   end
 
   defp parse(value, allowed) when is_binary(value) do
-    if value in allowed, do: value
+    if value in allowed do
+      value
+    end
   end
 
   defp parse(_value, _allowed) do

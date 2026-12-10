@@ -319,7 +319,12 @@ defmodule Localize.Inflection do
 
   def pronoun(locale, initial_pronoun, constraints)
       when is_map(constraints) or is_keyword_list(constraints) do
-    options = if initial_pronoun, do: [initial_pronoun: initial_pronoun], else: []
+    options =
+      if initial_pronoun do
+        [initial_pronoun: initial_pronoun]
+      else
+        []
+      end
 
     with {:ok, concept} <- PronounConcept.new(locale, options),
          {:ok, concept} <- put_pronoun_constraints(concept, constraints) do

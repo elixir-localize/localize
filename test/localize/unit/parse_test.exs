@@ -146,6 +146,95 @@ defmodule Localize.Unit.ParseTest do
                Localize.Unit.parse("2 kilowatt-hours per 100 kilometers")
     end
 
+    test "the decimal digits of any system and spaces of any kind read alike in a name" do
+      assert {:ok, %{value: 1.5, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("1.5 لتر لكل ١٠٠ كيلومتر", locale: :ar)
+
+      assert {:ok, %{value: 1.5, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("1.5 لتر لكل 100 كيلومتر", locale: :ar)
+
+      assert {:ok, %{value: 2, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("２ liters per １００ kilometers")
+
+      assert {:ok, %{value: 2, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("2\u00A0liters  per\u2009100\u202Fkilometers")
+    end
+
+    test "every string Localize writes for a unit with a number in its name parses back" do
+      for locale <- [:ar, :en, :de, :fr, :ja, :hi, :fa] do
+        {:ok, written} =
+          Localize.Unit.to_string(Localize.Unit.new!(1.5, "liter-per-100-kilometer"),
+            locale: locale
+          )
+
+        assert {:ok, %{name: "liter-per-100-kilometer"}} =
+                 Localize.Unit.parse(written, locale: locale),
+               "#{locale}: #{written}"
+      end
+    end
+
+    test "text with many numbers is read in linear time" do
+      text = Enum.join(1..20_000, " ") <> " meters"
+      {microseconds, result} = :timer.tc(fn -> Localize.Unit.parse(text) end)
+
+      assert {:error, _exception} = result
+      assert microseconds < 2_000_000
+    end
+
+    test "a name a plural form writes for one integer reads as that integer" do
+      assert {:ok, %{value: 1, name: "degree"}} = Localize.Unit.parse("מעלה אחת", locale: :he)
+
+      assert {:ok, %{value: 1, name: "liter-per-100-kilometer"}} =
+               Localize.Unit.parse("ליטר/100 ק״מ", locale: :he)
+
+      assert {:ok, %{value: 1, name: "mile-per-gallon"}} =
+               Localize.Unit.parse("mil pr. gallon", locale: :da)
+    end
+
+    test "a unit's own measurement system ranks units of one category" do
+      assert {:ok, %{name: "cup-jp"}} = Localize.Unit.parse("5 カップ", locale: :ja)
+      assert {:ok, %{name: "cup"}} = Localize.Unit.parse("5 カップ", locale: :"ja-US")
+
+      assert {:ok, %{name: "gallon-imperial"}} =
+               Localize.Unit.parse("5 gallons", locale: :"en-GB")
+
+      assert {:ok, %{name: "tonne"}} = Localize.Unit.parse("5 ton", locale: :tr)
+    end
+
+    test "a unit with another unit added is a compound, not a variant" do
+      assert {:ok, %{name: "millimeter-ofhg"}} =
+               Localize.Unit.parse("1 χιλιοστόμετρο στήλης υδραργύρου", locale: :el)
+    end
+
+    test "a name units of different categories share takes the unit of the SI" do
+      for locale <- [:und, :kw, :vai, :"ff-Latn-LR", :en] do
+        assert {:ok, %{name: "meter"}} = Localize.Unit.parse("5 m", locale: locale),
+               "#{locale}"
+      end
+    end
+
+    test "a unit comes before its variants" do
+      assert {:ok, %{name: "second"}} = Localize.Unit.parse("5 վայրկյան", locale: :hy)
+      assert {:ok, %{name: "second"}} = Localize.Unit.parse("5 ሰከንድ", locale: :am)
+      assert {:ok, %{name: "second"}} = Localize.Unit.parse("5 秒", locale: :ja)
+    end
+
+    test ":only and :except accept a category or a CLDR unit type" do
+      assert {:ok, %{name: "volt"}} = Localize.Unit.parse("5 V", only: :voltage)
+      assert {:ok, %{name: "volt"}} = Localize.Unit.parse("5 V", only: :electric)
+      assert {:ok, %{name: "year"}} = Localize.Unit.parse("2 years", only: "year-duration")
+      assert {:ok, %{name: "year"}} = Localize.Unit.parse("2 years", only: :duration)
+
+      assert {:error, %Localize.UnknownUnitError{}} =
+               Localize.Unit.parse("5 meter", except: :length)
+
+      assert {:ok, %{name: "kilometer-per-hour"}} =
+               Localize.Unit.parse("5 kilometer-per-hour", only: :speed)
+
+      assert {:error, %Localize.UnknownUnitError{}} =
+               Localize.Unit.parse("5 kilometer-per-hour", except: :speed)
+    end
+
     test "an invalid locale is an error" do
       assert {:error, %Localize.InvalidLocaleError{}} =
                Localize.Unit.parse("1kg", locale: "zz-invalid!")

@@ -46,7 +46,12 @@ defmodule Mix.Tasks.Localize.Inflection.Download do
 
   @impl true
   def run(argv) do
-    locales = if argv == [], do: Locale.supported(), else: argv
+    locales =
+      if argv == [] do
+        Locale.supported()
+      else
+        argv
+      end
 
     downloads =
       [
@@ -84,7 +89,12 @@ defmodule Mix.Tasks.Localize.Inflection.Download do
   # endpoint (which returns only the lfs pointer for lfs files).
   # Try media first, then raw, rejecting lfs pointer content.
   defp fetch(kind, remote, destination) do
-    bases = if kind in [:media, :optional_media], do: [@media, @raw], else: [@raw, @media]
+    bases =
+      if kind in [:media, :optional_media] do
+        [@media, @raw]
+      else
+        [@raw, @media]
+      end
 
     Enum.reduce_while(bases, :error, fn base, _acc ->
       url = "#{base}/#{Provider.upstream_sha()}/#{remote}"
@@ -122,7 +132,11 @@ defmodule Mix.Tasks.Localize.Inflection.Download do
   end
 
   defp not_lfs_pointer(head) when is_binary(head) do
-    if String.starts_with?(head, "version https://git-lfs"), do: :error, else: :ok
+    if String.starts_with?(head, "version https://git-lfs") do
+      :error
+    else
+      :ok
+    end
   end
 
   defp not_lfs_pointer(_not_read) do

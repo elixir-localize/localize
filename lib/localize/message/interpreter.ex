@@ -907,13 +907,19 @@ defmodule Localize.Message.Interpreter do
   # `emit/2`).
 
   defp output_text(text, options) do
-    if ssml?(options), do: xml_escape(text, false), else: text
+    if ssml?(options) do
+      xml_escape(text, false)
+    else
+      text
+    end
   end
 
   defp output_value(formatted, operand, func, bindings, options) do
-    if ssml?(options),
-      do: formatted |> spoken_declaration(operand, func, bindings) |> ssml(),
-      else: formatted
+    if ssml?(options) do
+      formatted |> spoken_declaration(operand, func, bindings) |> ssml()
+    else
+      formatted
+    end
   end
 
   # A placeholder that names a declaration speaks as the declaration does.
@@ -944,7 +950,11 @@ defmodule Localize.Message.Interpreter do
       |> String.replace("<", "&lt;")
       |> String.replace(">", "&gt;")
 
-    if attribute?, do: String.replace(escaped, "\"", "&quot;"), else: escaped
+    if attribute? do
+      String.replace(escaped, "\"", "&quot;")
+    else
+      escaped
+    end
   end
 
   defp ssml?(options) do
@@ -954,9 +964,11 @@ defmodule Localize.Message.Interpreter do
   # An `i:` function's speakable result: its printed form, or in SSML
   # output the speakable itself.
   defp emit(speakable, options) do
-    if ssml?(options),
-      do: {:ok, speakable},
-      else: {:ok, Localize.Inflection.SpeakableString.print(speakable)}
+    if ssml?(options) do
+      {:ok, speakable}
+    else
+      {:ok, Localize.Inflection.SpeakableString.print(speakable)}
+    end
   end
 
   # ── Expression formatting ───────────────────────────────────────
@@ -1408,7 +1420,14 @@ defmodule Localize.Message.Interpreter do
 
   defp test_format_number(number, decimal_places) do
     float = to_float(number)
-    sign = if float < 0, do: "-", else: ""
+
+    sign =
+      if float < 0 do
+        "-"
+      else
+        ""
+      end
+
     magnitude = abs(float)
     integer_part = trunc(magnitude)
 
@@ -2508,9 +2527,11 @@ defmodule Localize.Message.Interpreter do
   # the zone.
   defp time_skeleton(fields, precision, zone_length, hour_cycle, options) do
     {fields, zone_options} =
-      if zone_length,
-        do: {fields ++ [:zone], [zone_length: zone_length]},
-        else: {fields, []}
+      if zone_length do
+        {fields ++ [:zone], [zone_length: zone_length]}
+      else
+        {fields, []}
+      end
 
     options =
       [time_precision: precision, hour_cycle: hour_cycle || :auto] ++ zone_options ++ options
@@ -2807,7 +2828,11 @@ defmodule Localize.Message.Interpreter do
 
   # `{:ok, value}` for the option `name`, or nil when it is absent.
   defp option_value(func_opts, name) do
-    Enum.find_value(func_opts, fn {key, value} -> if to_string(key) == name, do: {:ok, value} end)
+    Enum.find_value(func_opts, fn {key, value} ->
+      if to_string(key) == name do
+        {:ok, value}
+      end
+    end)
   end
 
   defp string_option(func_opts, name) do
@@ -2955,9 +2980,11 @@ defmodule Localize.Message.Interpreter do
          {:ok, concept} <-
            put_concept_constraints(Localize.Inflection.Concept, concept, constraints) do
       projected =
-        if to,
-          do: feature_projection(Localize.Inflection.Concept.feature_value(concept, to)),
-          else: Localize.Inflection.Concept.to_speakable_string(concept)
+        if to do
+          feature_projection(Localize.Inflection.Concept.feature_value(concept, to))
+        else
+          Localize.Inflection.Concept.to_speakable_string(concept)
+        end
 
       {:ok, projected || unprojected(value, mode)}
     end
@@ -2980,9 +3007,11 @@ defmodule Localize.Message.Interpreter do
          {:ok, pronoun} <-
            put_concept_constraints(Localize.Inflection.PronounConcept, pronoun, constraints) do
       projected =
-        if to,
-          do: feature_projection(Localize.Inflection.PronounConcept.feature_value(pronoun, to)),
-          else: Localize.Inflection.PronounConcept.to_speakable_string(pronoun, referent)
+        if to do
+          feature_projection(Localize.Inflection.PronounConcept.feature_value(pronoun, to))
+        else
+          Localize.Inflection.PronounConcept.to_speakable_string(pronoun, referent)
+        end
 
       {:ok, projected || ""}
     end

@@ -90,7 +90,13 @@ defmodule Localize.DateTime.TestData do
   # matches nothing.
   defp atomize_keys(map) do
     Map.new(map, fn {key, value} ->
-      atom_key = if is_binary(key), do: known_atom!(key), else: key
+      atom_key =
+        if is_binary(key) do
+          known_atom!(key)
+        else
+          key
+        end
+
       {atom_key, value}
     end)
   end

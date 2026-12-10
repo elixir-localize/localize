@@ -72,8 +72,20 @@ defmodule Localize.DateRangeParseError do
 
   def message(%__MODULE__{reason: reason, input: input, cause: cause})
       when reason in [:from_parse_failed, :to_parse_failed] do
-    endpoint = if reason == :from_parse_failed, do: "from", else: "to"
-    cause_suffix = if cause, do: ": " <> Exception.message(cause), else: ""
+    endpoint =
+      if reason == :from_parse_failed do
+        "from"
+      else
+        "to"
+      end
+
+    cause_suffix =
+      if cause do
+        ": " <> Exception.message(cause)
+      else
+        ""
+      end
+
     "range #{endpoint}-endpoint #{inspect(input)} could not be parsed" <> cause_suffix
   end
 

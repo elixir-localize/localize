@@ -121,13 +121,19 @@ defmodule Localize.Inflection.NumberConcept do
   end
 
   defp regional_digits(:fr, :CH, number, locale, _print) do
-    if under_sixty?(whole(number)),
-      do: Localize.Number.to_string(number, locale: "fr-FR"),
-      else: words(number, locale)
+    if under_sixty?(whole(number)) do
+      Localize.Number.to_string(number, locale: "fr-FR")
+    else
+      words(number, locale)
+    end
   end
 
   defp regional_digits(:fr, :BE, number, locale, print) do
-    if under_sixty?(whole(number)), do: {:ok, print}, else: words(number, locale)
+    if under_sixty?(whole(number)) do
+      {:ok, print}
+    else
+      words(number, locale)
+    end
   end
 
   defp regional_digits(_language, _territory, _number, _locale, print) do

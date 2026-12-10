@@ -463,7 +463,11 @@ defmodule Localize.Unit.Preference do
   end
 
   defp convertible_override(unit, override) do
-    if convertible_from?(unit, override), do: {:ok, [override], []}, else: nil
+    if convertible_from?(unit, override) do
+      {:ok, [override], []}
+    else
+      nil
+    end
   end
 
   defp convertible_from?(%Unit{name: name}, target) do

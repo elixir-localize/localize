@@ -71,9 +71,11 @@ defmodule Mix.Tasks.Localize.DownloadLocalesTest do
       previous = Application.get_env(:localize, :default_locale)
 
       on_exit(fn ->
-        if previous,
-          do: Application.put_env(:localize, :default_locale, previous),
-          else: Application.delete_env(:localize, :default_locale)
+        if previous do
+          Application.put_env(:localize, :default_locale, previous)
+        else
+          Application.delete_env(:localize, :default_locale)
+        end
       end)
 
       Application.put_env(:localize, :default_locale, :"en-ZA")

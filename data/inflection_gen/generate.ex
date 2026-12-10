@@ -255,7 +255,13 @@ defmodule Localize.Inflection.DataGen.Generate do
             acc
           else
             word_length = String.length(word)
-            harmony = if back_vowels?(word), do: :back, else: :front
+
+            harmony =
+              if back_vowels?(word) do
+                :back
+              else
+                :front
+              end
 
             Enum.reduce(1..min(8, max(word_length - 1, 1))//1, acc, fn suffix_length, inner ->
               suffix = String.slice(word, word_length - suffix_length, suffix_length)
@@ -326,9 +332,11 @@ defmodule Localize.Inflection.DataGen.Generate do
       |> Enum.reject(&(&1 in supported))
       |> Map.new(&{&1, pronoun_lines(&1)})
 
-    if map_size(tables) == 0,
-      do: artifact,
-      else: Map.put(artifact, :script_pronouns, tables)
+    if map_size(tables) == 0 do
+      artifact
+    else
+      Map.put(artifact, :script_pronouns, tables)
+    end
   end
 
   defp write_artifact(locale, artifact) do

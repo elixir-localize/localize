@@ -94,9 +94,11 @@ defmodule Localize.Number.HebrewNumerals do
       |> Enum.reject(&(&1 in @punctuation))
       |> Enum.map(&Map.get(@values, &1))
 
-    if values != [] and Enum.all?(values, &is_integer/1) and descending?(values),
-      do: {:ok, Enum.sum(values)},
-      else: :error
+    if values != [] and Enum.all?(values, &is_integer/1) and descending?(values) do
+      {:ok, Enum.sum(values)}
+    else
+      :error
+    end
   end
 
   defp descending?([first, second | rest])

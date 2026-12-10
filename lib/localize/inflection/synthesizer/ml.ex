@@ -113,7 +113,9 @@ defmodule Localize.Inflection.Synthesizer.Ml do
 
   def feature_value("case", display_value, _constraints) do
     Enum.find_value(@suffix_to_case, fn {suffix, case_name} ->
-      if String.ends_with?(display_value.display_string, suffix), do: case_name
+      if String.ends_with?(display_value.display_string, suffix) do
+        case_name
+      end
     end)
   end
 
@@ -174,7 +176,13 @@ defmodule Localize.Inflection.Synthesizer.Ml do
           Enum.reduce(tokens, {"", 0}, fn token, {result, position} ->
             separator = binary_part(phrase, position, token.start - position)
             result = result <> separator
-            result = if result != "", do: result <> " ", else: result
+
+            result =
+              if result != "" do
+                result <> " "
+              else
+                result
+              end
 
             value =
               if token == last_token do

@@ -83,13 +83,27 @@ defmodule Localize.Inflection.TurkishNumbers do
 
   defp parts(number) when number >= 1000 do
     prefix = div(number, 1000)
-    lead = if prefix == 1, do: ["bin"], else: parts(prefix) ++ ["bin"]
+
+    lead =
+      if prefix == 1 do
+        ["bin"]
+      else
+        parts(prefix) ++ ["bin"]
+      end
+
     lead ++ parts(rem(number, 1000))
   end
 
   defp parts(number) when number >= 100 do
     prefix = div(number, 100)
-    lead = if prefix == 1, do: ["yüz"], else: [elem(@units, prefix), "yüz"]
+
+    lead =
+      if prefix == 1 do
+        ["yüz"]
+      else
+        [elem(@units, prefix), "yüz"]
+      end
+
     lead ++ parts(rem(number, 100))
   end
 

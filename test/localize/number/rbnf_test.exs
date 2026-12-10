@@ -426,7 +426,11 @@ defmodule Localize.Number.RbnfTest do
 
       all_sets =
         Enum.reduce(rbnf, %{}, fn {_group, sets}, acc ->
-          if is_map(sets), do: Map.merge(acc, sets), else: acc
+          if is_map(sets) do
+            Map.merge(acc, sets)
+          else
+            acc
+          end
         end)
 
       assert {:ok, result} = Processor.process(3.5, "synthetic", rules, all_sets)
@@ -449,7 +453,11 @@ defmodule Localize.Number.RbnfTest do
 
       all_sets =
         Enum.reduce(rbnf, %{}, fn {_group, sets}, acc ->
-          if is_map(sets), do: Map.merge(acc, sets), else: acc
+          if is_map(sets) do
+            Map.merge(acc, sets)
+          else
+            acc
+          end
         end)
 
       assert {:ok, result} = Processor.process(1234.5, "synthetic", rules, all_sets)
@@ -657,7 +665,11 @@ defmodule Localize.Number.RbnfTest do
 
       all_sets =
         Enum.reduce(rbnf, %{}, fn {_g, s}, acc ->
-          if is_map(s), do: Map.merge(acc, s), else: acc
+          if is_map(s) do
+            Map.merge(acc, s)
+          else
+            acc
+          end
         end)
 
       assert {:ok, result} = Processor.process(1234.5, "synthetic", rules, all_sets)

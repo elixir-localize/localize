@@ -129,7 +129,7 @@ defmodule Localize.Territory.HemisphereTest do
             for {territory, latitude} <- latitudes,
                 territory not in @equator_crossing,
                 {:ok, hemisphere} = Hemisphere.hemisphere(territory),
-                expected = if(latitude < 0, do: :southern, else: :northern),
+                expected = expected_hemisphere(latitude),
                 hemisphere != expected do
               {territory, hemisphere, expected, latitude}
             end
@@ -182,6 +182,14 @@ defmodule Localize.Territory.HemisphereTest do
         "-" -> -magnitude
         _north -> magnitude
       end
+    end
+  end
+
+  defp expected_hemisphere(latitude) do
+    if latitude < 0 do
+      :southern
+    else
+      :northern
     end
   end
 end

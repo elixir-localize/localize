@@ -56,7 +56,11 @@ defmodule Localize.Inflection.Synthesizer.He do
         default: "masculine",
         first_word_determines?: true,
         suffix_function: fn word ->
-          if String.ends_with?(word, ["ת", "ה"]), do: "feminine", else: ""
+          if String.ends_with?(word, ["ת", "ה"]) do
+            "feminine"
+          else
+            ""
+          end
         end
       )
     )
@@ -87,10 +91,14 @@ defmodule Localize.Inflection.Synthesizer.He do
 
         case Dictionary.combined_grammemes(@locale, word) do
           nil ->
-            if String.starts_with?(word, ["ת", "ה"]), do: "definite"
+            if String.starts_with?(word, ["ת", "ה"]) do
+              "definite"
+            end
 
           properties ->
-            if (properties &&& noun) != 0, do: "indefinite"
+            if (properties &&& noun) != 0 do
+              "indefinite"
+            end
         end
 
       value ->
@@ -101,8 +109,15 @@ defmodule Localize.Inflection.Synthesizer.He do
   # A hyphen joins a Hebrew suffix to a foreign word or number.
   defp conditional_hyphen(display_string) do
     case first_alphanumeric(display_string) do
-      nil -> "-" <> display_string
-      codepoint -> if hebrew?(codepoint), do: display_string, else: "-" <> display_string
+      nil ->
+        "-" <> display_string
+
+      codepoint ->
+        if hebrew?(codepoint) do
+          display_string
+        else
+          "-" <> display_string
+        end
     end
   end
 
@@ -387,7 +402,11 @@ defmodule Localize.Inflection.Synthesizer.He do
   end
 
   defp prefix_he(string) do
-    if String.starts_with?(string, "ה"), do: string, else: "ה" <> string
+    if String.starts_with?(string, "ה") do
+      string
+    else
+      "ה" <> string
+    end
   end
 
   defp preposition_in_tail?(tokens) do

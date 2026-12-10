@@ -500,15 +500,17 @@ defmodule Localize.Utils.Http do
 
       # Populated if hex package CAStore is configured. CAStore is an
       # optional dep; a direct call warns when the package is absent.
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      if(Code.ensure_loaded?(CAStore), do: apply(CAStore, :file_path, [])),
+      if Code.ensure_loaded?(CAStore) do
+        # credo:disable-for-next-line Credo.Check.Refactor.Apply
+        apply(CAStore, :file_path, [])
+      end,
 
       # Populated if hex package certifi is configured. :certifi is an
       # optional dep; a direct call warns when the package is absent.
-      if(Code.ensure_loaded?(:certifi),
+      if Code.ensure_loaded?(:certifi) do
         # credo:disable-for-next-line Credo.Check.Refactor.Apply
-        do: apply(:certifi, :cacertfile, []) |> List.to_string()
-      )
+        apply(:certifi, :cacertfile, []) |> List.to_string()
+      end
     ]
     |> Enum.reject(&is_nil/1)
   end
@@ -733,7 +735,11 @@ defmodule Localize.Utils.Http do
   defp enforce_body_cap(body, options) when is_binary(body) do
     cap = Keyword.get(options, :max_body_bytes, max_http_body_bytes())
 
-    if byte_size(body) > cap, do: {:too_large, cap}, else: :ok
+    if byte_size(body) > cap do
+      {:too_large, cap}
+    else
+      :ok
+    end
   end
 
   @doc false

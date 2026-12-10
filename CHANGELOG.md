@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Deprecated
 
-* `:minimum_significant_digits` and `:maximum_significant_digits` are renamed `:min_significant_digits` and `:max_significant_digits`, in line with the fractional-digit options. The old names are accepted until Localize 2.0 and each logs a warning once.
+* `:minimum_significant_digits` and `:maximum_significant_digits` are renamed `:min_significant_digits` and `:max_significant_digits`, in line with the fractional-digit options. The old names are accepted until Localize 2.0, as options and as fields of a validated options struct, and each logs a warning once.
 
 ### Fixed
 
@@ -44,9 +44,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.unit_category/1` gives CLDR's category for every unit in its test data: `lumen` is luminous flux, `liter-per-100-kilometer` consumption and `mile-per-gallon` consumption-inverse. `known_categories/0` returns those categories rather than CLDR's unit types (`concentr`, `electric`), and `known_units_by_category/0` lists the units CLDR displays under them.
 
-* `Localize.Unit.parse/2` reads a unit whose name holds a number or surrounds the value, such as "2 liters per 100 kilometers", Korean "갤런당 2마일" and Mongolian "100 километр тутамд 2 литр".
+* `Localize.Unit.parse/2` reads a unit whose name holds a number or surrounds the value, such as "2 liters per 100 kilometers", Korean "갤런당 2마일" and Mongolian "100 километр тутамд 2 литр". A name's digits may be those of any number system and its spaces any white space, so Localize's own Arabic "1.5 لتر لكل ١٠٠ كيلومتر" parses.
 
-* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches and whose pattern puts the number where the text does, then the locale's own name, more forms and the locale's measurement system, so "5 m" is meters, Akan "B 5" Beaufort and Japanese "5 秒" seconds.
+* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches and whose pattern puts the number where the text does, then the locale's own name, its measurement system, a unit before its variants, more forms and the SI, so "5 m" is meters in every locale, Akan "B 5" Beaufort and Japanese "5 秒" seconds.
+
+* The `:only` and `:except` options of `Localize.Unit.parse/2` and `parse_unit_name/2` accept a category such as `:voltage` or a CLDR unit type such as `:electric`, and filter a compound identifier by its category as well as its name.
 
 * `Localize.LanguageTag.canonicalize/1`, `to_string/1`, `add_likely_subtags/1` and `remove_likely_subtags/2` return `Localize.InvalidValueError` naming the expected struct for an argument that is not a `Localize.LanguageTag`, a locale string included; they reported it as an invalid locale.
 

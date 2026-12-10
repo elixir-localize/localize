@@ -57,15 +57,19 @@ defmodule Localize.DateTime.RelativeTest do
     defp months_on(calendar, year, month, months) when months > 0 do
       left = calendar.months_in_year(year) - month
 
-      if months <= left,
-        do: {year, month + months},
-        else: months_on(calendar, year + 1, 1, months - left - 1)
+      if months <= left do
+        {year, month + months}
+      else
+        months_on(calendar, year + 1, 1, months - left - 1)
+      end
     end
 
     defp months_on(calendar, year, month, months) do
-      if month + months >= 1,
-        do: {year, month + months},
-        else: months_on(calendar, year - 1, calendar.months_in_year(year - 1), months + month)
+      if month + months >= 1 do
+        {year, month + months}
+      else
+        months_on(calendar, year - 1, calendar.months_in_year(year - 1), months + month)
+      end
     end
 
     defp number({number, :leap}) do
@@ -92,7 +96,11 @@ defmodule Localize.DateTime.RelativeTest do
     end
 
     def months_in_year(year) do
-      if(rem(year, 3) == 0, do: 13, else: 12)
+      if rem(year, 3) == 0 do
+        13
+      else
+        12
+      end
     end
 
     def days_in_month(_year, _month) do
@@ -129,7 +137,12 @@ defmodule Localize.DateTime.RelativeTest do
 
     defp year_of(days, year) do
       length = months_in_year(year) * 30
-      if days < length, do: {year, days}, else: year_of(days - length, year + 1)
+
+      if days < length do
+        {year, days}
+      else
+        year_of(days - length, year + 1)
+      end
     end
 
     def day_rollover_relative_to_midnight_utc do
@@ -250,7 +263,11 @@ defmodule Localize.DateTime.RelativeTest do
     end
 
     defp weeks_in(month) do
-      if(rem(month - 1, 3) == 2, do: 5, else: 4)
+      if rem(month - 1, 3) == 2 do
+        5
+      else
+        4
+      end
     end
 
     def day_of_week(year, week, day, starting_on) do

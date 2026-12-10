@@ -359,8 +359,10 @@ defmodule Localize.Utils.HttpTest do
       end
     end)
 
-    if is_nil(value),
-      do: Application.delete_env(:localize, key),
-      else: Application.put_env(:localize, key, value)
+    if is_nil(value) do
+      Application.delete_env(:localize, key)
+    else
+      Application.put_env(:localize, key, value)
+    end
   end
 end

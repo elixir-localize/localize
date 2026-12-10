@@ -178,6 +178,10 @@ defmodule Localize.NifTest do
   # sentinel otherwise, so each test can assert either outcome explicitly.
   # Without the library the call would raise, so it is not made.
   defp safe_nif(function) do
-    if Nif.available?(), do: function.(), else: :nif_not_loaded
+    if Nif.available?() do
+      function.()
+    else
+      :nif_not_loaded
+    end
   end
 end

@@ -326,7 +326,11 @@ defmodule Localize.Inflection.Synthesizer.Ar do
              (definiteness in ["construct", "definite"] and
                 not Map.has_key?(vc, "definiteness")))
 
-      if matches?, do: value.display_string, else: acc
+      if matches? do
+        value.display_string
+      else
+        acc
+      end
     end)
   end
 
@@ -417,10 +421,28 @@ defmodule Localize.Inflection.Synthesizer.Ar do
     determiner? = (word_grammemes &&& pos_mask) == determiner and determiner != 0
 
     base =
-      [if(context.count != "", do: context.count, else: "singular")] ++
-        if(context.gender != "", do: [context.gender], else: []) ++
-        if(context.animacy != "", do: [context.animacy], else: []) ++
-        if(context.definiteness == "construct", do: ["construct"], else: [])
+      [
+        if context.count != "" do
+          context.count
+        else
+          "singular"
+        end
+      ] ++
+        if context.gender != "" do
+          [context.gender]
+        else
+          []
+        end ++
+        if context.animacy != "" do
+          [context.animacy]
+        else
+          []
+        end ++
+        if context.definiteness == "construct" do
+          ["construct"]
+        else
+          []
+        end
 
     case_constraint =
       cond do
@@ -429,7 +451,13 @@ defmodule Localize.Inflection.Synthesizer.Ar do
         true -> []
       end
 
-    person_constraint = if context.person != "", do: [context.person], else: []
+    person_constraint =
+      if context.person != "" do
+        [context.person]
+      else
+        []
+      end
+
     constraints = base ++ case_constraint ++ person_constraint
 
     inflect_with_fallback(word, word_grammemes, constraints, context.disambiguation, verb?)

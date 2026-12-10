@@ -371,7 +371,13 @@ defmodule Localize.Inflection.ConceptList do
              :item_prefix,
              :item_suffix
            ] do
-    normalized = if value in [nil, ""], do: nil, else: value
+    normalized =
+      if value in [nil, ""] do
+        nil
+      else
+        value
+      end
+
     Map.put(list, field, normalized)
   end
 

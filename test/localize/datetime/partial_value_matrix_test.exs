@@ -135,7 +135,12 @@ defmodule Localize.DateTime.PartialValueMatrixTest do
   end
 
   defp check_standard(module, fields, format, locale) do
-    options = if format, do: [format: format, locale: locale], else: [locale: locale]
+    options =
+      if format do
+        [format: format, locale: locale]
+      else
+        [locale: locale]
+      end
 
     case run(module, Map.take(@instant, fields), options) do
       {{:ok, string}, {:ok, parts}} ->
@@ -195,7 +200,11 @@ defmodule Localize.DateTime.PartialValueMatrixTest do
   # `de` "HH:mm"), so a short format leaves out the seconds of a time that
   # has both; every other field a value holds must appear.
   defp expected_fields(fields, :short) do
-    if :hour in fields and :minute in fields, do: fields -- [:second], else: fields
+    if :hour in fields and :minute in fields do
+      fields -- [:second]
+    else
+      fields
+    end
   end
 
   defp expected_fields(fields, _format) do

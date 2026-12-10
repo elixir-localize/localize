@@ -65,7 +65,13 @@ defmodule Localize.Inflection.Quantify.Join do
       # A noun starting with a Hangul/CJK character joins without
       # spaces; the classifier follows the noun either way.
       spaces? = not no_whitespace?(SpeakableString.print(noun))
-      space = if spaces?, do: " ", else: ""
+
+      space =
+        if spaces? do
+          " "
+        else
+          ""
+        end
 
       quantified =
         formatted |> SpeakableString.concat(space) |> SpeakableString.concat(noun)

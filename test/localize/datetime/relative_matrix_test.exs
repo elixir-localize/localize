@@ -233,7 +233,11 @@ defmodule Localize.DateTime.RelativeMatrixTest do
   end
 
   defp parse_value(value) do
-    if String.contains?(value, "."), do: String.to_float(value), else: String.to_integer(value)
+    if String.contains?(value, ".") do
+      String.to_float(value)
+    else
+      String.to_integer(value)
+    end
   end
 
   # The number's parts in the fixture's encoding, or a marker when a part
@@ -254,7 +258,11 @@ defmodule Localize.DateTime.RelativeMatrixTest do
 
     case {string, parts} do
       {{:ok, string}, {:ok, parts}} ->
-        if Enum.map_join(parts, & &1.value) == string, do: nil, else: {:parts_do_not_join, parts}
+        if Enum.map_join(parts, & &1.value) == string do
+          nil
+        else
+          {:parts_do_not_join, parts}
+        end
 
       {{:error, %{__exception__: true} = error}, {:error, %{__exception__: true}}} ->
         # An error without a message raises here and fails the test.

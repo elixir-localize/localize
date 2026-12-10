@@ -26,7 +26,11 @@ defmodule Localize.CalendarMonthNameTest do
     end
 
     def months_in_year(year) do
-      if(leap_year?(year), do: 13, else: 12)
+      if leap_year?(year) do
+        13
+      else
+        12
+      end
     end
 
     def days_in_month(_year, _month) do

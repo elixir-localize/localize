@@ -58,7 +58,12 @@ defmodule Localize.LiteralMemoryTest do
       paths = Enum.flat_map(:code.get_path(), &[~c"-pa", &1])
       arguments = [~c"+MIscs", ~c"16" | paths]
       {:ok, peer, _node} = :peer.start(%{connection: :standard_io, args: arguments})
-      on_exit(fn -> if Process.alive?(peer), do: :peer.stop(peer) end)
+
+      on_exit(fn ->
+        if Process.alive?(peer) do
+          :peer.stop(peer)
+        end
+      end)
 
       %{peer: peer}
     end

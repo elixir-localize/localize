@@ -23,7 +23,14 @@ defmodule Localize.Inflection.Quantify.Finnish do
     use_plural? = use_plural?(concept)
 
     constraints =
-      [{"number", if(use_plural?, do: "plural", else: "singular")}] ++
+      [
+        {"number",
+         if use_plural? do
+           "plural"
+         else
+           "singular"
+         end}
+      ] ++
         if case_value in ["", "nominative"] and not use_plural? and category != :one do
           [{"case", "partitive"}]
         else

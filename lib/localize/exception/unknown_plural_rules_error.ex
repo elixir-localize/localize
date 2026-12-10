@@ -14,7 +14,12 @@ defmodule Localize.UnknownPluralRulesError do
 
   @impl true
   def message(%__MODULE__{locale_id: locale_id, type: type}) do
-    type_name = if type, do: " #{type}", else: ""
+    type_name =
+      if type do
+        " #{type}"
+      else
+        ""
+      end
 
     Localize.Exception.safe_message(
       "plural_rules",

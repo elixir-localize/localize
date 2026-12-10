@@ -84,7 +84,11 @@ defmodule Localize.OptionEdgeOracleTest do
     assert miles.name == "mile"
 
     value =
-      if is_struct(miles.value, Decimal), do: Decimal.to_float(miles.value), else: miles.value
+      if is_struct(miles.value, Decimal) do
+        Decimal.to_float(miles.value)
+      else
+        miles.value
+      end
 
     assert_in_delta value, 100 / 1609.344, 1.0e-12
   end

@@ -73,9 +73,11 @@ defmodule Localize.Unit.LocalePreferenceTest do
           {:ok, [got], _options} ->
             # A preference unit comes back as an atom with underscores; a
             # derived compound base unit comes back as the CLDR identifier.
-            if to_string(got) |> String.replace("_", "-") == want,
-              do: {matched + 1, missed},
-              else: {matched, [{tag, input, usage, want, got} | missed]}
+            if to_string(got) |> String.replace("_", "-") == want do
+              {matched + 1, missed}
+            else
+              {matched, [{tag, input, usage, want, got} | missed]}
+            end
 
           other ->
             {matched, [{tag, input, usage, want, other} | missed]}

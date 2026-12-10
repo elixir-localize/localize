@@ -76,7 +76,11 @@ defmodule Localize.DateTime.HourCycleMatrixTest do
   defp parse_failure("datetime", tag, string, expected) do
     case Localize.DateTime.parse(string, locale: tag) do
       {:ok, %NaiveDateTime{} = datetime} ->
-        if NaiveDateTime.to_time(datetime) == expected, do: nil, else: {tag, string, datetime}
+        if NaiveDateTime.to_time(datetime) == expected do
+          nil
+        else
+          {tag, string, datetime}
+        end
 
       other ->
         {tag, string, other}
@@ -107,7 +111,13 @@ defmodule Localize.DateTime.HourCycleMatrixTest do
     case decode(pattern) do
       cldr_48 when cldr_48 in ["H시 m분 s초", "k시 m분 s초"] ->
         hour_value = String.to_integer(hour)
-        hour_value = if cldr_48 == "k시 m분 s초" and hour_value == 0, do: 24, else: hour_value
+
+        hour_value =
+          if cldr_48 == "k시 m분 s초" and hour_value == 0 do
+            24
+          else
+            hour_value
+          end
 
         expected =
           Enum.map_join(

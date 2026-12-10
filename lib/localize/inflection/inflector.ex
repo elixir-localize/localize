@@ -320,7 +320,11 @@ defmodule Localize.Inflection.Inflector do
           {{best_score, _}, _first} -> score > best_score
         end
 
-      if better?, do: {score, suffix}, else: best
+      if better? do
+        {score, suffix}
+      else
+        best
+      end
     else
       best
     end
@@ -376,18 +380,32 @@ defmodule Localize.Inflection.Inflector do
       end
 
     {disambiguation, priorities, is_nil(inflection), bit_count(grammemes),
-     if(inflection, do: -length(pattern.inflections), else: 0)}
+     if inflection do
+       -length(pattern.inflections)
+     else
+       0
+     end}
   end
 
   defp disambiguation_score(grammemes, masks) do
     Enum.reduce(masks, 0, fn mask, acc ->
-      acc * 2 + if (grammemes &&& mask) != 0, do: 1, else: 0
+      acc * 2 +
+        if (grammemes &&& mask) != 0 do
+          1
+        else
+          0
+        end
     end)
   end
 
   defp optional_score(grammemes, masks) do
     Enum.reduce(masks, 0, fn mask, acc ->
-      acc * 2 + if (grammemes &&& mask) != 0, do: 1, else: 0
+      acc * 2 +
+        if (grammemes &&& mask) != 0 do
+          1
+        else
+          0
+        end
     end)
   end
 

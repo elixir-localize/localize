@@ -121,7 +121,11 @@ defmodule Localize.Inflection.Synthesizer.Es do
          stressed?,
          display_string
        ) do
-    if stressed? and stressed_first_word?(display_string), do: sg_m, else: sg_f
+    if stressed? and stressed_first_word?(display_string) do
+      sg_m
+    else
+      sg_f
+    end
   end
 
   defp select_article(
@@ -169,7 +173,9 @@ defmodule Localize.Inflection.Synthesizer.Es do
   end
 
   defp parse_value(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   # The "el agua" rule: a feminine singular headword whose first
@@ -184,7 +190,12 @@ defmodule Localize.Inflection.Synthesizer.Es do
 
   # Port of EsGrammarSynthesizer_CountGenderLookupFunction.determine/1.
   defp determine(phrase, category) do
-    tags = if category == :number, do: @number_tags, else: @gender_tags
+    tags =
+      if category == :number do
+        @number_tags
+      else
+        @gender_tags
+      end
 
     result =
       Lookup.determine_phrase(@locale, phrase, tags, true,

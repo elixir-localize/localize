@@ -215,7 +215,11 @@ defmodule Localize.Unit.Formatter do
   end
 
   defp drop_edge_whitespace([%{type: :literal, value: value} | rest] = parts) do
-    if String.trim(value) == "", do: drop_edge_whitespace(rest), else: parts
+    if String.trim(value) == "" do
+      drop_edge_whitespace(rest)
+    else
+      parts
+    end
   end
 
   defp drop_edge_whitespace(parts) do
@@ -585,7 +589,11 @@ defmodule Localize.Unit.Formatter do
       |> Enum.join()
       |> String.trim()
 
-    if noun == "", do: nil, else: noun
+    if noun == "" do
+      nil
+    else
+      noun
+    end
   end
 
   defp pattern_noun(_pattern) do
@@ -621,9 +629,18 @@ defmodule Localize.Unit.Formatter do
     prefix = Keyword.get(keyword, :prefix)
     power = Keyword.get(keyword, :power)
 
-    prefixed = if prefix, do: "#{prefix}#{base}", else: base
+    prefixed =
+      if prefix do
+        "#{prefix}#{base}"
+      else
+        base
+      end
 
-    if power, do: "#{power}-#{prefixed}", else: prefixed
+    if power do
+      "#{power}-#{prefixed}"
+    else
+      prefixed
+    end
   end
 
   defp find_per_unit_pattern(unit_data, denominator_name, _value, _locale) do
@@ -1217,7 +1234,9 @@ defmodule Localize.Unit.Formatter do
   defp every_noun(patterns) do
     nouns = Enum.map(patterns, &pattern_noun/1)
 
-    if Enum.all?(nouns, &is_binary/1), do: nouns
+    if Enum.all?(nouns, &is_binary/1) do
+      nouns
+    end
   end
 
   # Resolves each `{single_unit, case, plural}` spec to its CLDR pattern,
@@ -1234,7 +1253,11 @@ defmodule Localize.Unit.Formatter do
         end
       end)
 
-    if Enum.all?(patterns, &is_list/1), do: {:ok, patterns}, else: :error
+    if Enum.all?(patterns, &is_list/1) do
+      {:ok, patterns}
+    else
+      :error
+    end
   end
 
   # Joins component nouns left-to-right with the two-placeholder

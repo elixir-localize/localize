@@ -153,9 +153,11 @@ defmodule Localize.List do
   # An improper list such as `[1 | 2]` passes `is_list/1` but cannot be
   # walked element by element.
   defp validate_proper_list(list) do
-    if List.improper?(list),
-      do: {:error, Localize.Utils.Helpers.invalid_value(list, "a proper list")},
-      else: :ok
+    if List.improper?(list) do
+      {:error, Localize.Utils.Helpers.invalid_value(list, "a proper list")}
+    else
+      :ok
+    end
   end
 
   defp format_elements(elements, options) do

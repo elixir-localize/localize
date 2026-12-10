@@ -225,7 +225,11 @@ defmodule Mix.Tasks.Localize.UpdateCldr do
         stderr_to_stdout: true
       )
 
-    if status == 0, do: :ok, else: :error
+    if status == 0 do
+      :ok
+    else
+      :error
+    end
   end
 
   defp print_next_steps do

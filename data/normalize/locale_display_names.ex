@@ -81,7 +81,11 @@ defmodule Localize.Data.Normalize.LocaleDisplayNames do
       |> Map.put("core_types", core_types)
       |> Map.put("locale_display_pattern", locale_display_pattern)
       |> then(fn m ->
-        if code_patterns, do: Map.put(m, "code_patterns", code_patterns), else: m
+        if code_patterns do
+          Map.put(m, "code_patterns", code_patterns)
+        else
+          m
+        end
       end)
       |> Map.merge(optional_fields)
       |> LMap.atomize_keys(level: 1)

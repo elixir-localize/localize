@@ -38,12 +38,27 @@ defmodule Localize.Unit.NameIndex do
   # here holds no other.
   @implied_value_range 0..1000
 
+  # White space of every kind, Unicode's `White_Space`, including the
+  # no-break, narrow no-break and figure spaces CLDR writes in unit names.
+  @spaces Enum.map(
+            [0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x85, 0xA0, 0x1680] ++
+              Enum.to_list(0x2000..0x200A) ++ [0x2028, 0x2029, 0x202F, 0x205F, 0x3000],
+            &<<&1::utf8>>
+          )
+
+  # The system of `Localize.Unit.Data.unit_systems/0` that marks a unit
+  # of the SI, ranked first among units of different categories that
+  # share a name, so "5 m" is meters where months have the same name.
+  @si_system "si"
+
   @doc false
   # Returns the candidate units for a localized unit name: a list of
-  # `%{unit: String.t(), category: String.t(), value: integer() | nil}`,
-  # empty when nothing matches. `:value` is the count the name implies
-  # when it comes from a pattern with no placeholder, and `nil` when
-  # the unit's patterns give that text more than one count.
+  # `%{unit: String.t(), category: String.t(), type: String.t() | nil,
+  # value: integer() | nil}`, empty when nothing matches. `:category` is
+  # the unit's category, `voltage`, and `:type` the unit type CLDR files
+  # it under, `electric`. `:value` is the count the name implies when it
+  # comes from a pattern with no placeholder, and `nil` when the unit's
+  # patterns give that text more than one count.
   #
   # The list is ranked, each rule breaking the ties of the one before:
   #
@@ -58,28 +73,33 @@ defmodule Localize.Unit.NameIndex do
   #   only as its identifier, so "1 gallon" in `en-001` is the imperial
   #   gallon the locale calls "gallon", not the identifier `gallon`.
   #
+  # * Of units of one category, one in a system the locale measures in
+  #   (`measurement_systems`, such as `["metric", "si"]`), so "5 gallons"
+  #   is imperial in `en-GB`, Turkish "5 ton" is tonnes and Japanese
+  #   "5 カップ" the Japanese cup.
+  #
+  # * A unit before its variants, the units CLDR names by adding a part
+  #   to its identifier, so Japanese "5 秒" and Armenian "5 վայրկյան" are
+  #   seconds where `arc-second` has the same name.
+  #
   # * A unit that has the text as a name in more of its forms (styles,
   #   plural forms and cases), so English "5 m" is meters, which write
   #   "m" in the short and narrow styles, not minutes or months, which
   #   write it only in the narrow.
   #
-  # * A unit in the locale's measurement system (`measurement_system`,
-  #   `:metric`, `:us` or `:uk`), so Turkish "5 ton" is tonnes.
+  # * A unit of the SI, so "5 m" is meters where a locale gives months
+  #   the same name in as many forms.
   #
-  # * A unit CLDR lists in more measurement systems, so Japanese "5 分"
-  #   is minutes rather than the Japanese mass unit `fun` (`jpsystem`
-  #   alone).
-  #
-  # * A unit before its variants, the units CLDR names by adding a part
-  #   to its identifier, so Japanese "5 秒" is seconds where `arc-second`
-  #   has the same name, forms and systems.
+  # * A unit CLDR lists in more systems, so Japanese "5 分" is minutes
+  #   rather than the Japanese mass unit `fun` (`jpsystem` alone).
   #
   # * The unit identifier.
-  def candidates(text, locale_id, measurement_system \\ nil, placement \\ nil) do
-    written = String.trim(text)
-    normalized = normalize(text)
+  def candidates(text, locale_id, measurement_systems \\ [], placement \\ nil) do
+    written = fold(text)
+    normalized = String.downcase(written)
 
-    cldr = Map.get(cldr_index(locale_id), normalized, [])
+    {index, _longest} = cldr_index(locale_id)
+    cldr = Map.get(index, normalized, [])
     custom = Map.get(custom_index(), normalized, [])
 
     candidates =
@@ -88,20 +108,57 @@ defmodule Localize.Unit.NameIndex do
       |> Enum.map(&merge_entries(&1, written))
 
     units = Enum.map(candidates, & &1.unit)
+    out_of_system = out_of_system(candidates, measurement_systems)
 
     candidates
-    |> Enum.sort_by(&rank(&1, units, measurement_system, placement))
+    |> Enum.sort_by(&rank(&1, units, out_of_system, placement))
     |> Enum.map(
       &Map.drop(&1, [:exact, :name, :forms, :placements, :locale_name, :placement, :canonical])
     )
   end
 
-  defp rank(candidate, units, measurement_system, placement) do
+  @doc false
+  # The length in bytes of the longest name a unit has in the locale, or
+  # in the custom units: text longer than that names no unit.
+  @spec longest_name(atom()) :: non_neg_integer()
+  def longest_name(locale_id) do
+    {_index, longest} = cldr_index(locale_id)
+
+    custom_index()
+    |> Map.keys()
+    |> Enum.map(&byte_size/1)
+    |> Enum.max(fn -> 0 end)
+    |> max(longest)
+  end
+
+  defp rank(candidate, units, out_of_system, placement) do
     systems = Map.get(Localize.Unit.Data.unit_systems(), candidate.unit, [])
 
     {not candidate.exact, not placed?(candidate.placements, placement), not candidate.locale_name,
-     -candidate.forms, not in_system?(systems, measurement_system), -length(systems),
-     variant?(candidate.unit, units), candidate.unit}
+     candidate.unit in out_of_system, variant?(candidate.unit, units), -candidate.forms,
+     @si_system not in systems, -length(systems), candidate.unit}
+  end
+
+  # The candidates outside the locale's measurement system that share a
+  # category with one inside it: `gallon` in `en-GB`, where
+  # `gallon-imperial` is in the system. Units of different categories
+  # are not ranked by system, so "5 m" is not months for being in the US
+  # system where meters are not.
+  defp out_of_system(candidates, measurement_systems) do
+    in_system =
+      for candidate <- candidates,
+          in_system?(unit_systems(candidate.unit), measurement_systems),
+          into: MapSet.new(),
+          do: candidate.category
+
+    for candidate <- candidates,
+        MapSet.member?(in_system, candidate.category),
+        not in_system?(unit_systems(candidate.unit), measurement_systems),
+        do: candidate.unit
+  end
+
+  defp unit_systems(unit) do
+    Map.get(Localize.Unit.Data.unit_systems(), unit, [])
   end
 
   # A unit known only by names that carry no placement (a display name,
@@ -148,41 +205,80 @@ defmodule Localize.Unit.NameIndex do
     nil
   end
 
-  defp in_system?(systems, :metric) do
-    "metric" in systems or "si" in systems
+  defp in_system?(systems, measurement_systems) do
+    Enum.any?(systems, &(&1 in measurement_systems))
   end
 
-  defp in_system?(systems, :us) do
-    "ussystem" in systems
+  # A variant's identifier is another candidate's with a qualifier added
+  # before or after it: `arc-second`, `cup-jp`, `gallon-imperial`. A part
+  # that is a unit itself makes a compound, as `millimeter-ofhg` is, not
+  # a variant.
+  defp variant?(unit, units) do
+    Enum.any?(units, &variant_of?(unit, &1))
   end
 
-  defp in_system?(systems, :uk) do
-    "uksystem" in systems
-  end
-
-  defp in_system?(_systems, _measurement_system) do
+  defp variant_of?(unit, unit) do
     false
   end
 
-  # A variant's identifier is another candidate's with a part added
-  # before or after it.
-  defp variant?(unit, units) do
-    Enum.any?(units, fn other ->
-      other != unit and
-        (String.starts_with?(unit, other <> "-") or String.ends_with?(unit, "-" <> other))
-    end)
+  defp variant_of?(unit, other) do
+    cond do
+      String.starts_with?(unit, other <> "-") ->
+        qualifier?(String.replace_prefix(unit, other <> "-", ""))
+
+      String.ends_with?(unit, "-" <> other) ->
+        qualifier?(String.replace_suffix(unit, "-" <> other, ""))
+
+      true ->
+        false
+    end
+  end
+
+  defp qualifier?(part) do
+    match?({:error, _exception}, Localize.Unit.new(part))
+  end
+
+  # A name as it is compared: its spaces of any kind one space, trimmed,
+  # and its decimal digits Latin, so Arabic "لتر لكل ١٠٠ كيلومتر" and the
+  # same name typed with "100" are one name. Its case is kept, to rank a
+  # name written as the text is first.
+  defp fold(text) do
+    text
+    |> spaces(<<>>)
+    |> String.trim()
+    |> Localize.Number.LatinDigits.latin_decimal_digits()
   end
 
   defp normalize(text) do
     text
-    |> String.trim()
+    |> fold()
     |> String.downcase()
+  end
+
+  # The text with each run of white space one space, one clause for each
+  # kind, matching its bytes where a character begins.
+  for space <- @spaces do
+    defp spaces(<<unquote(space), rest::binary>>, acc) do
+      if String.ends_with?(acc, " ") do
+        spaces(rest, acc)
+      else
+        spaces(rest, <<acc::binary, " ">>)
+      end
+    end
+  end
+
+  defp spaces(<<byte, rest::binary>>, acc) do
+    spaces(rest, <<acc::binary, byte>>)
+  end
+
+  defp spaces(<<>>, acc) do
+    acc
   end
 
   # ── CLDR index ─────────────────────────────────────────────
 
   defp cldr_index(locale_id) do
-    key = {__MODULE__, locale_id}
+    key = {__MODULE__, :names, locale_id}
 
     case :persistent_term.get(key, nil) do
       nil ->
@@ -196,10 +292,19 @@ defmodule Localize.Unit.NameIndex do
   end
 
   defp build_cldr_index(locale_id) do
-    (locale_entries(locale_id) ++ canonical_entries())
-    |> Enum.reduce(%{}, fn {name, candidate}, index ->
-      Map.update(index, name, [candidate], &[candidate | &1])
-    end)
+    index =
+      (locale_entries(locale_id) ++ canonical_entries())
+      |> Enum.reduce(%{}, fn {name, candidate}, index ->
+        Map.update(index, name, [candidate], &[candidate | &1])
+      end)
+
+    longest =
+      index
+      |> Map.keys()
+      |> Enum.map(&byte_size/1)
+      |> Enum.max(fn -> 0 end)
+
+    {index, longest}
   end
 
   defp locale_entries(locale_id) do
@@ -214,22 +319,30 @@ defmodule Localize.Unit.NameIndex do
             {name, plural, placement} <- unit_names(unit_data),
             do:
               {normalize(name),
-               %{
-                 unit: unit_identifier(unit),
-                 category: to_string(category),
+               locale_entry(unit_identifier(unit), to_string(category), %{
                  value: Map.get(implied_values, plural),
-                 name: name,
-                 placement: placement,
-                 canonical: false
-               }}
+                 name: fold(name),
+                 placement: placement
+               })}
 
       {:error, _} ->
         []
     end
   end
 
+  # An entry's category is the unit's category, `voltage` for `volt`,
+  # and its type the unit type the locale files it under, `electric`;
+  # `:only` and `:except` accept either.
+  defp locale_entry(unit, unit_type, fields) do
+    category = Localize.Unit.Category.category(unit) || unit_type
+    Map.merge(%{unit: unit, category: category, type: unit_type, canonical: false}, fields)
+  end
+
   # The plural categories that hold one integer alone in the locale,
-  # mapped to that integer.
+  # mapped to that integer. A category may hold fractions too, as Hebrew
+  # `one` holds 0.5 and Danish `one` 1.5, so "מעלה אחת" (one degree) is
+  # written for both; the formatter has lost the fraction, and the
+  # integer is the reading.
   defp implied_values(locale_id) do
     @implied_value_range
     |> Enum.group_by(&Localize.Number.PluralRule.Cardinal.plural_rule(&1, locale_id))
@@ -264,6 +377,7 @@ defmodule Localize.Unit.NameIndex do
            %{
              unit: to_string(unit),
              category: to_string(category),
+             type: Localize.Unit.Category.unit_type(unit),
              value: nil,
              name: unit,
              placement: nil,
@@ -332,7 +446,7 @@ defmodule Localize.Unit.NameIndex do
     Localize.Unit.CustomRegistry.all()
     |> Enum.flat_map(fn {name, definition} ->
       category = to_string(Map.get(definition, :category, "custom"))
-      candidate = %{unit: to_string(name), category: category, value: nil}
+      candidate = %{unit: to_string(name), category: category, type: category, value: nil}
 
       display_names =
         for {_locale, styles} <- Map.get(definition, :display, %{}),

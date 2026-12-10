@@ -103,7 +103,13 @@ defmodule Localize.Inflection.Synthesizer.Da do
           parse(Lookup.determine(@locale, display_string, @genders), @genders) ||
           "common"
 
-      article = if gender == "neuter", do: sg_neuter, else: sg_common
+      article =
+        if gender == "neuter" do
+          sg_neuter
+        else
+          sg_common
+        end
+
       Articles.create_preposition(display_value, article, include?)
     end
   end
@@ -113,7 +119,9 @@ defmodule Localize.Inflection.Synthesizer.Da do
   end
 
   defp parse(value, allowed) do
-    if(value in allowed, do: value)
+    if value in allowed do
+      value
+    end
   end
 
   @impl true
@@ -326,9 +334,21 @@ defmodule Localize.Inflection.Synthesizer.Da do
     if target_noun? do
       constraint_values =
         [count] ++
-          if(definiteness != "", do: [definiteness], else: []) ++
-          if(case_ != "" and case_ != "nominative", do: [case_], else: []) ++
-          if(gender != "", do: [gender], else: [])
+          if definiteness != "" do
+            [definiteness]
+          else
+            []
+          end ++
+          if case_ != "" and case_ != "nominative" do
+            [case_]
+          else
+            []
+          end ++
+          if gender != "" do
+            [gender]
+          else
+            []
+          end
 
       constraint_values = Enum.reject(constraint_values, &(&1 == ""))
 
@@ -339,8 +359,20 @@ defmodule Localize.Inflection.Synthesizer.Da do
         :error -> ""
       end
     else
-      count = if count == "", do: "singular", else: count
-      definiteness = if definiteness == "", do: "indefinite", else: definiteness
+      count =
+        if count == "" do
+          "singular"
+        else
+          count
+        end
+
+      definiteness =
+        if definiteness == "" do
+          "indefinite"
+        else
+          definiteness
+        end
+
       inflect_adjective(lemma, definiteness, gender, count)
     end
   end

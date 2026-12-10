@@ -227,7 +227,9 @@ defmodule Localize.Inflection.Synthesizer.Ko do
       |> then(&Tokenizer.word_tokens(:en, &1))
       |> Enum.reverse()
       |> Enum.find_value(trimmed, fn token ->
-        if last_matchable(token.value) != nil, do: token.value
+        if last_matchable(token.value) != nil do
+          token.value
+        end
       end)
     else
       trimmed

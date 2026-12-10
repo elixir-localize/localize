@@ -35,8 +35,19 @@ defmodule Localize.LanguageTag.LikelySubtagsTest do
 
                 # Empty RemoveFavorScript means same as AddLikely
                 # Empty RemoveFavorRegion means same as RemoveFavorScript
-                remove_script = if remove_script == "", do: add_likely, else: remove_script
-                remove_region = if remove_region == "", do: remove_script, else: remove_region
+                remove_script =
+                  if remove_script == "" do
+                    add_likely
+                  else
+                    remove_script
+                  end
+
+                remove_region =
+                  if remove_region == "" do
+                    remove_script
+                  else
+                    remove_region
+                  end
 
                 {source, add_likely, remove_script, remove_region}
               end)

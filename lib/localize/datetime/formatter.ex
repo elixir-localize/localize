@@ -543,9 +543,11 @@ defmodule Localize.DateTime.Formatter do
 
   defp insert_boundary_spacing([first, second | rest], spacing, acc) do
     acc =
-      if digit_boundary?(first, second),
-        do: [{{:literal, nil, spacing}, spacing}, first | acc],
-        else: [first | acc]
+      if digit_boundary?(first, second) do
+        [{{:literal, nil, spacing}, spacing}, first | acc]
+      else
+        [first | acc]
+      end
 
     insert_boundary_spacing([second | rest], spacing, acc)
   end
@@ -704,15 +706,19 @@ defmodule Localize.DateTime.Formatter do
   # An invalid field is never handed to its handler, so it neither needs the
   # value to hold its field nor counts towards the precision on display.
   defp format_field({handler, _line, count} = token, datetime, locale_id, options) do
-    if valid_length?(token),
-      do: apply(__MODULE__, handler, [datetime, count, locale_id, options]),
-      else: "�"
+    if valid_length?(token) do
+      apply(__MODULE__, handler, [datetime, count, locale_id, options])
+    else
+      "�"
+    end
   end
 
   defp week_month_day(datetime, tokens, locale_id, options) do
-    if Enum.any?(tokens, &match?({:week_of_month, _line, _count}, &1)),
-      do: Localize.Calendar.week_month_day(datetime, week_data(locale_id, options)),
-      else: {:ok, datetime}
+    if Enum.any?(tokens, &match?({:week_of_month, _line, _count}, &1)) do
+      Localize.Calendar.week_month_day(datetime, week_data(locale_id, options))
+    else
+      {:ok, datetime}
+    end
   end
 
   defp field_value({handler, _line, _count}, _datetime, week_month_day)
@@ -769,7 +775,11 @@ defmodule Localize.DateTime.Formatter do
   defp replace_separators(tokens, datetime, locale_id, date_separator, time_separator) do
     case locale_numeric_separators(datetime, locale_id) do
       {:ok, locale_separators} ->
-        date_separator = if numeric_month?(tokens), do: date_separator
+        date_separator =
+          if numeric_month?(tokens) do
+            date_separator
+          end
+
         locale_date = locale_separators[:numeric_date_separator]
         locale_time = locale_separators[:numeric_time_separator]
 
@@ -950,9 +960,11 @@ defmodule Localize.DateTime.Formatter do
   defp unsettled_week_fields(value, tokens, unusable) do
     week_field? = Enum.any?(tokens, fn {handler, _line, _count} -> handler in @week_handlers end)
 
-    if week_field? and :year not in unusable and :month not in unusable,
-      do: settled_fields(Localize.Calendar.week_of_year(value, @iso_week_data)),
-      else: []
+    if week_field? and :year not in unusable and :month not in unusable do
+      settled_fields(Localize.Calendar.week_of_year(value, @iso_week_data))
+    else
+      []
+    end
   end
 
   defp era_answer_fields(:era, value) do
@@ -1054,7 +1066,13 @@ defmodule Localize.DateTime.Formatter do
         apply_ns(cycle, locale_id, options, "G")
 
       :none ->
-        format = if count in 4..5, do: format_for_count(count), else: :abbreviated
+        format =
+          if count in 4..5 do
+            format_for_count(count)
+          else
+            :abbreviated
+          end
+
         localize_part(date, :era, locale: locale_id, style: format, era: options[:era])
     end
   end
@@ -1672,7 +1690,13 @@ defmodule Localize.DateTime.Formatter do
   @doc false
   def day_of_year(date, count, locale_id, options) when is_date(date) do
     with {:ok, doy} <- compute_day_of_year(date) do
-      doy = if count == 1, do: doy, else: pad(doy, count)
+      doy =
+        if count == 1 do
+          doy
+        else
+          pad(doy, count)
+        end
+
       apply_ns(doy, locale_id, options, "D")
     end
   end
@@ -1878,9 +1902,16 @@ defmodule Localize.DateTime.Formatter do
   # directly, the minute is shown.
   defp displayed_minutes_of_day(%{hour: hour} = time, options) do
     case options[:displayed_precision] do
-      :hour -> hour * 60
-      :second -> if Map.get(time, :second, 0) == 0, do: minutes_of_day(time)
-      _minute -> minutes_of_day(time)
+      :hour ->
+        hour * 60
+
+      :second ->
+        if Map.get(time, :second, 0) == 0 do
+          minutes_of_day(time)
+        end
+
+      _minute ->
+        minutes_of_day(time)
     end
   end
 
@@ -1913,11 +1944,15 @@ defmodule Localize.DateTime.Formatter do
   defp flex_period(rules, minutes) do
     Enum.find_value(rules, fn
       {period, %{from: from, before: before}} when from <= before ->
-        if minutes >= from and minutes < before, do: period
+        if minutes >= from and minutes < before do
+          period
+        end
 
       # Ranges that wrap midnight (e.g. night from 23:00 before 04:00).
       {period, %{from: from, before: before}} ->
-        if minutes >= from or minutes < before, do: period
+        if minutes >= from or minutes < before do
+          period
+        end
 
       _ ->
         nil
@@ -1971,13 +2006,27 @@ defmodule Localize.DateTime.Formatter do
   @doc false
   def h12(%{hour: hour}, 1, locale_id, options) do
     h = rem(hour, 12)
-    h = if h == 0, do: 12, else: h
+
+    h =
+      if h == 0 do
+        12
+      else
+        h
+      end
+
     apply_ns(h, locale_id, options, "h")
   end
 
   def h12(%{hour: hour}, count, locale_id, options) do
     h = rem(hour, 12)
-    h = if h == 0, do: 12, else: h
+
+    h =
+      if h == 0 do
+        12
+      else
+        h
+      end
+
     h |> pad(count) |> apply_ns(locale_id, options, "h")
   end
 
@@ -2019,12 +2068,24 @@ defmodule Localize.DateTime.Formatter do
 
   @doc false
   def h24(%{hour: hour}, 1, locale_id, options) do
-    h = if hour == 0, do: 24, else: hour
+    h =
+      if hour == 0 do
+        24
+      else
+        hour
+      end
+
     apply_ns(h, locale_id, options, "k")
   end
 
   def h24(%{hour: hour}, count, locale_id, options) do
-    h = if hour == 0, do: 24, else: hour
+    h =
+      if hour == 0 do
+        24
+      else
+        hour
+      end
+
     h |> pad(count) |> apply_ns(locale_id, options, "k")
   end
 
@@ -2225,7 +2286,12 @@ defmodule Localize.DateTime.Formatter do
   end
 
   def zone_short(%{utc_offset: _} = datetime, count, locale_id, options) do
-    format = if count in 1..3, do: :short, else: :long
+    format =
+      if count in 1..3 do
+        :short
+      else
+        :long
+      end
 
     case Timezone.gmt_format(datetime, locale_id,
            format: format,
@@ -2316,7 +2382,12 @@ defmodule Localize.DateTime.Formatter do
   # v (4): Long generic non-location (e.g., "Eastern Time")
   @doc false
   def generic_non_location(%{time_zone: _} = datetime, count, locale_id, options) do
-    format = if count == 1, do: :short, else: :long
+    format =
+      if count == 1 do
+        :short
+      else
+        :long
+      end
 
     case Timezone.non_location_format(datetime, locale_id,
            format: format,
@@ -2398,7 +2469,12 @@ defmodule Localize.DateTime.Formatter do
   end
 
   def specific_non_location(datetime, count, locale_id, options) when has_zone(datetime) do
-    format = if count in 1..3, do: :short, else: :long
+    format =
+      if count in 1..3 do
+        :short
+      else
+        :long
+      end
 
     case Timezone.gmt_format(datetime, locale_id,
            format: format,
@@ -2485,10 +2561,11 @@ defmodule Localize.DateTime.Formatter do
   end
 
   defp with_week_data(options, tokens, locale_id) do
-    if Enum.any?(tokens, &reads_week_data?/1),
-      do:
-        Map.put(options, :week_data, Localize.DateTime.Week.config(options[:locale] || locale_id)),
-      else: Map.delete(options, :week_data)
+    if Enum.any?(tokens, &reads_week_data?/1) do
+      Map.put(options, :week_data, Localize.DateTime.Week.config(options[:locale] || locale_id))
+    else
+      Map.delete(options, :week_data)
+    end
   end
 
   # The fields that read the locale's week data: the week-based year and the

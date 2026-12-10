@@ -86,9 +86,21 @@ defmodule Localize.Inflection.Synthesizer.Sr do
     # Nominative is unmarked in the patterns; it is requested by
     # omitting the case constraint.
     constraint_values =
-      if(count != "", do: [count], else: []) ++
-        if(case_ != "" and case_ != "nominative", do: [case_], else: []) ++
-        if(gender != "", do: [gender], else: [])
+      if count != "" do
+        [count]
+      else
+        []
+      end ++
+        if case_ != "" and case_ != "nominative" do
+          [case_]
+        else
+          []
+        end ++
+        if gender != "" do
+          [gender]
+        else
+          []
+        end
 
     word_grammemes = Dictionary.combined_grammemes(@locale, lemma) || 0
 
@@ -102,7 +114,16 @@ defmodule Localize.Inflection.Synthesizer.Sr do
 
   defp inflect_with_rule(constraints, lemma) do
     case_ = Map.get(constraints, "case", "")
-    count = Map.get(constraints, "number", "") |> then(&if(&1 == "", do: "singular", else: &1))
+
+    count =
+      Map.get(constraints, "number", "")
+      |> then(
+        &if &1 == "" do
+          "singular"
+        else
+          &1
+        end
+      )
 
     cond do
       case_ == "" ->
@@ -128,7 +149,14 @@ defmodule Localize.Inflection.Synthesizer.Sr do
 
       index ->
         base = String.slice(lemma, 0..-2//1)
-        suffixes = if count == "singular", do: @suffix_singular, else: @suffix_plural
+
+        suffixes =
+          if count == "singular" do
+            @suffix_singular
+          else
+            @suffix_plural
+          end
+
         inflected = base <> Enum.at(suffixes, index)
 
         inflected

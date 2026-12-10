@@ -88,9 +88,11 @@ defmodule Localize.CalendarCallbacksTest do
     def week_of_year(year, month, day) do
       date = Date.new!(year, month, day)
 
-      if Date.compare(date, week_one(year + 1)) == :lt,
-        do: {year, div(Date.diff(date, week_one(year)), 7) + 1},
-        else: {year + 1, 1}
+      if Date.compare(date, week_one(year + 1)) == :lt do
+        {year, div(Date.diff(date, week_one(year)), 7) + 1}
+      else
+        {year + 1, 1}
+      end
     end
 
     def week(year, week) do

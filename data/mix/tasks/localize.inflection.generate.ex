@@ -24,7 +24,12 @@ defmodule Mix.Tasks.Localize.Inflection.Generate do
 
   @impl true
   def run(argv) do
-    locales = if argv == [], do: Locale.supported(), else: argv
+    locales =
+      if argv == [] do
+        Locale.supported()
+      else
+        argv
+      end
 
     # Each locale reads only its own dictionary and paradigm files and
     # writes only its own artifact, so the work is independent. It is

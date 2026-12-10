@@ -99,7 +99,13 @@ locale_pool =
 
 pattern_pool =
   for digits <- 1..6, frac <- 0..4 do
-    frac_part = if frac > 0, do: "." <> String.duplicate("0", frac), else: ""
+    frac_part =
+      if frac > 0 do
+        "." <> String.duplicate("0", frac)
+      else
+        ""
+      end
+
     String.duplicate("#", digits) <> ",##0" <> frac_part
   end
 

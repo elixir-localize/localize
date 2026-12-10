@@ -69,7 +69,14 @@ defmodule Localize.Locale.LocaleDisplay.T do
 
   defp get_field(map, field) when is_map(map) do
     inverse = Localize.Validity.T.field_mapping()
-    key = Enum.find_value(inverse, fn {k, v} -> if v == field, do: k end)
+
+    key =
+      Enum.find_value(inverse, fn {k, v} ->
+        if v == field do
+          k
+        end
+      end)
+
     Map.get(map, key) || Map.get(map, to_string(field))
   end
 
@@ -111,7 +118,9 @@ defmodule Localize.Locale.LocaleDisplay.T do
     # Try to convert to existing atom for type lookup
     _bcp47_key =
       Enum.find_value(Localize.Validity.T.field_mapping(), fn {k, v} ->
-        if v == field, do: k
+        if v == field do
+          k
+        end
       end)
 
     # T extension validity data is a flat list of valid values
@@ -286,9 +295,15 @@ defmodule Localize.Locale.LocaleDisplay.T do
 
     candidates =
       [
-        if(script && territory, do: {{language, script, territory}, [:script, :territory]}),
-        if(territory, do: {{language, nil, territory}, [:territory]}),
-        if(script, do: {{language, script, nil}, [:script]}),
+        if script && territory do
+          {{language, script, territory}, [:script, :territory]}
+        end,
+        if territory do
+          {{language, nil, territory}, [:territory]}
+        end,
+        if script do
+          {{language, script, nil}, [:script]}
+        end,
         {{language, nil, nil}, []}
       ]
       |> Enum.reject(&is_nil/1)
@@ -341,7 +356,9 @@ defmodule Localize.Locale.LocaleDisplay.T do
     mapping = Localize.Validity.T.field_mapping()
 
     Enum.find_value(mapping, to_string(field), fn {key, f} ->
-      if f == field, do: key
+      if f == field do
+        key
+      end
     end)
   end
 end
