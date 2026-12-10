@@ -482,6 +482,12 @@ defmodule Localize.Unit.Formatter do
   # Composes a formatted numerator string ("$2.00", "2 feet") with the
   # denominator's per-unit pattern ("{0} per second"). Shared by the
   # currency-unit path and pattern-less per-compounds like "foot-per-second".
+  defp format_per_denominator(numerator_string, count, names, unit_data, _value, _locale)
+       when is_list(names) do
+    nouns = product_nouns(names, unit_data)
+    compose_per_compound(numerator_string, count, Enum.join(names, "-"), nouns, unit_data)
+  end
+
   defp format_per_denominator(
          numerator_string,
          count,
@@ -523,6 +529,37 @@ defmodule Localize.Unit.Formatter do
 
       per_tokens ->
         {:ok, apply_compound_pattern(numerator_string, denominator, per_tokens)}
+    end
+  end
+
+  # The singular and plural nouns of a denominator that is a product of
+  # units, each unit's singular noun joined by the locale's
+  # `compound.times` pattern, the last made plural for the plural noun:
+  # "kilogram-kelvin" in English.
+  defp product_nouns(names, unit_data) do
+    nouns = Enum.map(names, &unit_nouns(&1, unit_data))
+    {leading, [{last_singular, last_plural}]} = Enum.split(nouns, -1)
+    singulars = Enum.map(leading, &elem(&1, 0))
+
+    {join_times(singulars ++ [last_singular], unit_data),
+     join_times(singulars ++ [last_plural], unit_data)}
+  end
+
+  defp unit_nouns(name, unit_data) do
+    case denominator_nouns(unit_data, normalize_unit_name(name)) do
+      {singular, plural} ->
+        {singular, plural}
+
+      nil ->
+        noun = String.replace(name, "-", " ")
+        {noun, noun}
+    end
+  end
+
+  defp join_times(nouns, unit_data) do
+    case times_pattern_tokens(unit_data) do
+      tokens when is_list(tokens) -> combine_times_nouns(nouns, tokens)
+      _no_times_pattern -> Enum.join(nouns, " ")
     end
   end
 
@@ -604,6 +641,9 @@ defmodule Localize.Unit.Formatter do
     {nil, nil}
   end
 
+  # The denominator's constant and its unit: the unit's name when it has
+  # one, or the list of names when it is a product, as `kilogram-kelvin`
+  # is in `joule-per-kilogram-kelvin`.
   defp extract_denominator_parts(units) do
     constant =
       Enum.find_value(units, fn
@@ -611,13 +651,21 @@ defmodule Localize.Unit.Formatter do
         _ -> nil
       end)
 
-    single_unit_name =
-      Enum.find_value(units, fn
-        {:single_unit, keyword} -> denominator_unit_name(keyword)
-        _ -> nil
-      end)
+    names = for {:single_unit, keyword} <- units, do: denominator_unit_name(keyword)
 
-    {constant, single_unit_name}
+    {constant, denominator_base(names)}
+  end
+
+  defp denominator_base([]) do
+    nil
+  end
+
+  defp denominator_base([name]) do
+    name
+  end
+
+  defp denominator_base(names) do
+    names
   end
 
   # Builds the full unit name for a denominator single unit, including

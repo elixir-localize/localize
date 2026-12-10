@@ -42,6 +42,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Formatting a number of many thousands of digits takes linear time: digit grouping measured the remaining digits once per group, and digit counts divided by ten once per digit, so a 100,000-digit integer took two seconds and now takes 40 milliseconds.
 
+* `Localize.Number.Parser.parse/2` and `scan/2` refuse a grouped number whose first group begins with a zero, so `de` "0.125" and `en` "0,125" are no longer read as 125.
+
+* `grouping: :sizes` checks groups against the pattern `Localize.Number.to_string/2` formats with, so a number system the locale has no patterns for takes the locale's own grouping: `en-IN-u-nu-deva` "१२,३४,५६७" parses, where groups of three were required.
+
+* `Localize.Unit.to_string/2` writes every unit of a denominator that is a product of units, "2 joules per kilogram-kelvin" and "2 J/kg⋅K", joined by the locale's times pattern; every unit after the first was dropped.
+
 * `Localize.Unit.unit_category/1` gives CLDR's category for every unit in its test data: `lumen` is luminous flux, `liter-per-100-kilometer` consumption and `mile-per-gallon` consumption-inverse. `known_categories/0` returns those categories rather than CLDR's unit types (`concentr`, `electric`), and `known_units_by_category/0` lists the units CLDR displays under them.
 
 * `Localize.Unit.parse/2` reads a unit whose name holds a number or surrounds the value, such as "2 liters per 100 kilometers", Korean "갤런당 2마일" and Mongolian "100 километр тутамд 2 литр". A name's digits may be those of any number system and its spaces any white space, so Localize's own Arabic "1.5 لتر لكل ١٠٠ كيلومتر" parses.

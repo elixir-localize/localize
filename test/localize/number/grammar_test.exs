@@ -139,6 +139,27 @@ defmodule Localize.Number.GrammarTest do
       assert {:error, _} = read("1,234.56", :de)
       assert {:error, _} = read("1,,000", :en)
     end
+
+    test "a first group that begins with a zero is refused in every mode" do
+      for grouping <- [:lenient, :strict, :sizes] do
+        assert {:error, _} = read("0.125", :de, grouping: grouping)
+        assert {:error, _} = read("0,125", :en, grouping: grouping)
+        assert {:error, _} = read("-0,125", :en, grouping: grouping)
+        assert {:error, _} = read("01,234", :en, grouping: grouping)
+      end
+
+      assert {:ok, 0.125} = read("0,125", :de)
+      assert {:ok, 0.125} = read("0.125", :en)
+      assert {:ok, 10_125} = read("10,125", :en)
+    end
+
+    test "sizes reads what to_string writes in a number system the locale has no patterns for" do
+      for locale <- ~w(hi bn ta en-IN mr te tok blo), nu <- ~w(latn deva beng arab) do
+        tag = "#{locale}-u-nu-#{nu}"
+        {:ok, string} = Localize.Number.to_string(1_234_567, locale: tag)
+        assert Parser.parse(string, locale: tag, grouping: :sizes) == {:ok, 1_234_567}, tag
+      end
+    end
   end
 
   describe "a period foreign to the locale" do

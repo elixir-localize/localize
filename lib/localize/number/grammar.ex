@@ -367,6 +367,7 @@ defmodule Localize.Number.Grammar do
       last: :none,
       group: 0,
       groups: [],
+      leading_digits: nil,
       separators: 0,
       decimal?: false,
       periods: 0,
@@ -396,7 +397,8 @@ defmodule Localize.Number.Grammar do
       walk
       | number: [digits | walk.number],
         last: :digits,
-        group: add_digits(walk.group, digits)
+        group: add_digits(walk.group, digits),
+        leading_digits: walk.leading_digits || digits
     }
 
     integer_part(rest, reading, lexicon, walk)
@@ -576,9 +578,15 @@ defmodule Localize.Number.Grammar do
 
   # Grouping is optional in input, so an integer with no separator is
   # taken as it is. With separators, every group is digits alone, and of
-  # a size the mode allows.
+  # a size the mode allows, and the first does not begin with a zero:
+  # no number is written "0.125" for 125, so `de` "0.125" and `en`
+  # "0,125" are refused rather than read a thousand times too large.
   defp integer_grouping(%{separators: 0}, _reading, _grouping) do
     :ok
+  end
+
+  defp integer_grouping(%{leading_digits: "0" <> _rest}, _reading, _grouping) do
+    {:error, :grouping}
   end
 
   defp integer_grouping(walk, reading, grouping) do

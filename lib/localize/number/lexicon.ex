@@ -381,18 +381,27 @@ defmodule Localize.Number.Lexicon do
   # locale's pattern and the one before it, the standard pattern unless
   # another is named. They differ in the Indian system, where `en-IN`
   # patterns as `#,##,##0.###`, and between patterns in `tok`, which groups
-  # a number in twos and a percent in threes.
+  # a number in twos and a percent in threes. The pattern is the one
+  # `Localize.Number.to_string/2` formats with: a system the locale has no
+  # patterns for takes those of the locale's own system, so `en-IN` groups
+  # Devanagari digits as it groups Latin ones, "१२,३४,५६७".
   @spec grouping_sizes(Localize.LanguageTag.t(), atom(), atom()) ::
           {pos_integer(), pos_integer()}
   def grouping_sizes(%Localize.LanguageTag{} = language_tag, number_system, pattern \\ :standard) do
     cached({:grouping_sizes, language_tag.matched_locale_id, number_system, pattern}, fn ->
-      keys = [:number_formats, number_system, pattern]
-
-      case Localize.Locale.get(language_tag, keys, fallback: true) do
-        {:ok, format} -> sizes_from_pattern(format)
+      case Localize.Number.Format.formats_for(language_tag, number_system) do
+        {:ok, formats} -> formats |> Map.get(pattern) |> pattern_sizes()
         {:error, _reason} -> @default_grouping_sizes
       end
     end)
+  end
+
+  defp pattern_sizes(pattern) when is_binary(pattern) do
+    sizes_from_pattern(pattern)
+  end
+
+  defp pattern_sizes(_no_pattern) do
+    @default_grouping_sizes
   end
 
   @doc false

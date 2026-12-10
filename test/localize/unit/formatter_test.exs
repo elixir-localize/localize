@@ -74,6 +74,16 @@ defmodule Localize.Unit.FormatterTest do
       assert {:ok, "2 ft/s"} = Unit.to_string(unit, format: :short)
     end
 
+    test "keeps every unit of a denominator that is a product of units" do
+      {:ok, unit} = Unit.new(2, "joule-per-kilogram-kelvin")
+      assert {:ok, "2 joules per kilogram-kelvin"} = Unit.to_string(unit)
+      assert {:ok, "2 J/kg⋅K"} = Unit.to_string(unit, format: :short)
+      assert {:ok, "2\u00A0Joule pro Kilogramm⋅Kelvin"} = Unit.to_string(unit, locale: :de)
+
+      {:ok, unit} = Unit.new(1, "watt-per-square-meter-kelvin")
+      assert {:ok, "1 watt per square meter-kelvin"} = Unit.to_string(unit)
+    end
+
     test "composes with a powered denominator" do
       {:ok, unit} = Unit.new(2, "pound-per-square-inch")
       assert {:ok, "2 pounds per square inch"} = Unit.to_string(unit)
