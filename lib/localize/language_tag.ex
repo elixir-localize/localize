@@ -697,7 +697,7 @@ defmodule Localize.LanguageTag do
       iex> Localize.LanguageTag.url_segment("fr", :language)
       {:ok, "fr"}
 
-      iex> Localize.LanguageTag.url_segment({:und, nil, :BR, []}, :matched_locale_id)
+      iex> Localize.LanguageTag.url_segment({:und, nil, :BR, []}, :resolved_locale_id)
       {:ok, "pt"}
 
   """

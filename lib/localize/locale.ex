@@ -681,12 +681,12 @@ defmodule Localize.Locale do
 
   * A string with underscores replaced by hyphens.
 
-  ### Examples
+  ### Example
 
   Resolve the POSIX name instead:
 
       iex> {:ok, tag} = Localize.validate_locale("en_AU")
-      iex> tag.matched_locale_id
+      iex> tag.resolved_locale_id
       :"en-AU"
 
   """
@@ -1200,10 +1200,13 @@ defmodule Localize.Locale do
 
   * Raises if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
-      iex> Localize.Locale.data_locale_id(:"de-CH")
-      :"de-CH"
+  `:"de-CH"` gives `:"de-CH"` when that locale is supported, and
+  `:de` when only its parent `de` is.
+
+      iex> Localize.Locale.data_locale_id(:en)
+      :en
 
   """
   @spec data_locale_id(Provider.locale()) :: locale_id()
@@ -1440,8 +1443,10 @@ defmodule Localize.Locale do
       iex> Localize.Locale.matched_locale_id_from(:en)
       {:ok, :en}
 
-      iex> Localize.Locale.matched_locale_id_from("en-AU")
-      {:ok, :"en-AU"}
+  `en-US` is served by the data of `en`:
+
+      iex> Localize.Locale.matched_locale_id_from("en-US")
+      {:ok, :en}
 
       iex> {:ok, parsed} = Localize.LanguageTag.parse("fr")
       iex> Localize.Locale.matched_locale_id_from(parsed)

@@ -2104,14 +2104,18 @@ defmodule Localize do
       iex> tag.matched_locale_id
       :en
 
+  A POSIX name resolves to the CLDR locale `:pt` whatever is
+  configured. Its `:matched_locale_id` is the configured locale
+  whose data serves it: `:pt` when `pt` is supported.
+
       iex> {:ok, tag} = Localize.validate_locale("pt_BR")
-      iex> tag.matched_locale_id
+      iex> tag.resolved_locale_id
       :pt
 
       iex> {:error, %Localize.InvalidLocaleError{}} = Localize.validate_locale(nil)
 
       iex> {:ok, tag} = Localize.validate_locale({:und, nil, :BR, []})
-      iex> {tag.canonical_locale_id, tag.matched_locale_id}
+      iex> {tag.canonical_locale_id, tag.resolved_locale_id}
       {"und-BR", :pt}
 
       iex> {:error, %Localize.InvalidLocaleError{}} =
