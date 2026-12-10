@@ -878,6 +878,31 @@ defmodule Localize.Number.ParserTest do
                Parser.parse("1e-99%", format: :percent, number: :decimal)
     end
 
+    test "bounds only an exponent the text writes, never plain digits" do
+      tiny = "0." <> String.duplicate("0", 100) <> "1"
+
+      assert {:ok, Decimal.new("1E-101")} == Parser.parse(tiny, number: :decimal)
+
+      assert {:ok, Decimal.new("1E-103")} ==
+               Parser.parse(tiny <> "%", format: :percent, number: :decimal)
+
+      assert {:error, %Localize.InvalidValueError{}} = Parser.parse("1e101", number: :decimal)
+      assert {:error, %Localize.InvalidValueError{}} = Parser.parse("1E-500", number: :decimal)
+
+      for locale <- [:en, :"ar-EG", :fr, :hi] do
+        {:ok, string} =
+          Localize.Number.to_string(Decimal.new("1E-101"), locale: locale, fractional_digits: 101)
+
+        assert {:ok, Decimal.new("1E-101")} ==
+                 Parser.parse(string, locale: locale, number: :decimal)
+
+        {:ok, string} =
+          Localize.Number.to_string(5.0e-324, locale: locale, fractional_digits: 330)
+
+        assert {:ok, 5.0e-324} == Parser.parse(string, locale: locale)
+      end
+    end
+
     test "reads format: :standard as a plain number" do
       assert {:ok, 1234.5} == Parser.parse("1.234,5", locale: :de, format: :standard)
       assert {:ok, 45} == Parser.parse("45", format: :standard)

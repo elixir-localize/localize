@@ -152,6 +152,20 @@ defmodule Localize.LanguageTag.UExtensionTest do
     end
   end
 
+  describe "a key given more than once" do
+    test "keeps its first value, as ICU does" do
+      for {given, expected} <- [
+            {"en-u-ms-metric-ms-ussystem", "en-u-ms-metric"},
+            {"en-u-ca-buddhist-ca-islamic", "en-u-ca-buddhist"},
+            {"en-u-nu-thai-ca-gregory-nu-arab", "en-u-ca-gregory-nu-thai"},
+            {"en-t-ja-m0-ungegn-m0-bgn", "en-t-ja-m0-ungegn"}
+          ] do
+        {:ok, language_tag} = Localize.validate_locale(given)
+        assert Localize.LanguageTag.to_string(language_tag) == expected
+      end
+    end
+  end
+
   describe "round trip through validate_locale/1" do
     test "canonical_locale_id resolves deprecated timezone ids" do
       {:ok, tag} = Localize.validate_locale("en-u-tz-camtr")

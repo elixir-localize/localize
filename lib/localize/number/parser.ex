@@ -21,6 +21,25 @@ defmodule Localize.Number.Parser do
   English data `en-AU` "$5" would be US dollars. Install the locale
   with `mix localize.download_locales` or allow it to be downloaded.
 
+  ### Limits
+
+  Two limits bound the work a parse can be made to do on untrusted text.
+  Each is read from the application environment on every call.
+
+  * `config :localize, :max_number_bytes, n` is the longest text, in
+    bytes, that `parse/2` and the currency-amount parsers read. Longer
+    text returns `{:error, %Localize.ParseError{reason: :input_too_large}}`.
+    The default is 1,024 bytes, which holds about 770 grouped integer
+    digits in `en` and fewer where digits take more bytes: about 390 in
+    `ar-EG` and 210 in `ff-Adlm`. `max_number_bytes/0` returns the limit
+    in force.
+
+  * `config :localize, :max_decimal_exponent, n` bounds an exponent the
+    text writes when a decimal is read, so "1e101" is refused with the
+    default of 100. Plain digits are bounded by the byte limit alone, so
+    a decimal with more than 100 fraction digits is read.
+    `max_decimal_exponent/0` returns the limit in force.
+
   """
 
   alias Localize.Number.{Grammar, Lexer, Lexicon, Scanner}
@@ -379,12 +398,47 @@ defmodule Localize.Number.Parser do
     end
   end
 
-  @doc false
+  @doc """
+  Returns the longest number text, in bytes, that `parse/2` reads.
+
+  The limit is `config :localize, :max_number_bytes, n`, or 1,024 when
+  it is not set. Text longer than this returns
+  `{:error, %Localize.ParseError{reason: :input_too_large}}`.
+
+  ### Returns
+
+  * A positive integer.
+
+  ### Example
+
+      iex> Localize.Number.Parser.max_number_bytes()
+      1024
+
+  """
+  @spec max_number_bytes() :: pos_integer()
   def max_number_bytes do
     Application.get_env(:localize, :max_number_bytes, @default_max_number_bytes)
   end
 
-  @doc false
+  @doc """
+  Returns the largest exponent, in absolute value, that a decimal read
+  by `parse/2` may be written with.
+
+  The limit is `config :localize, :max_decimal_exponent, n`, or 100 when
+  it is not set. It bounds an exponent the text writes, as in "1e101";
+  plain digits are bounded by `max_number_bytes/0` alone.
+
+  ### Returns
+
+  * A positive integer.
+
+  ### Example
+
+      iex> Localize.Number.Parser.max_decimal_exponent()
+      100
+
+  """
+  @spec max_decimal_exponent() :: pos_integer()
   def max_decimal_exponent do
     Application.get_env(:localize, :max_decimal_exponent, @default_max_decimal_exponent)
   end
@@ -450,23 +504,23 @@ defmodule Localize.Number.Parser do
            Grammar.read_tokens(tokens, string, lexicon,
              number: :decimal,
              grouping: grouping,
-             max_decimal_exponent: figure_exponent_limit(number_type, exponent)
+             max_decimal_exponent: figure_exponent_limit(number_type),
+             exponent_offset: exponent
            ) do
       typed_per_value(figure, per_value(figure, exponent), number_type, string)
     end
   end
 
   # The figure may carry an exponent that the division brings within the
-  # limit, so it is read with the limit widened by the division, and a
-  # decimal is checked against the limit once divided, as a plain number
-  # read as a decimal is. An integer figure has no exponent to widen. A
-  # float is bounded by the float range alone, as a plain one is.
-  defp figure_exponent_limit(number_type, exponent) when number_type in [:decimal, :integer] do
-    max_decimal_exponent() + exponent
+  # limit, "1e102%", so its written exponent is bounded once offset by the
+  # division (`Localize.Number.Grammar`'s `:exponent_offset`). A float is
+  # bounded by the float range alone, as a plain one is.
+  defp figure_exponent_limit(number_type) when number_type in [:decimal, :integer] do
+    max_decimal_exponent()
   end
 
-  defp figure_exponent_limit(_number_type, exponent) do
-    @float_exponent_limit + exponent
+  defp figure_exponent_limit(_number_type) do
+    @float_exponent_limit
   end
 
   # How a grouping separator's position is checked: `:sizes` when asked for,
@@ -572,13 +626,15 @@ defmodule Localize.Number.Parser do
   end
 
   # The value in the type asked for, as a plain number is typed: a decimal
-  # within the exponent limit, an integer only where the figure is written
+  # as it is, its written exponent bounded when the figure was read, so
+  # "0.0…01%" with 101 zeros is read as a plain decimal with as many
+  # fraction digits is; an integer only where the figure is written
   # as one and the value is whole, a float rounded once from the exact value,
   # and with no type an integer where an integer would be read ("200%" is 2,
   # "200.0%" is 2.0), a float otherwise. A figure written as an integer has
   # an exponent of zero; a fraction or an exponent gives it another.
-  defp typed_per_value(_figure, value, :decimal, string) do
-    within_exponent_limit(value, string)
+  defp typed_per_value(_figure, value, :decimal, _string) do
+    {:ok, value}
   end
 
   defp typed_per_value(%Decimal{exp: 0}, value, :integer, string) do
@@ -603,22 +659,6 @@ defmodule Localize.Number.Parser do
 
   defp typed_per_value(_figure, value, nil, string) do
     float_value(value, string)
-  end
-
-  defp within_exponent_limit(%Decimal{coef: 0} = value, _string) do
-    {:ok, value}
-  end
-
-  defp within_exponent_limit(%Decimal{exp: exp} = value, string) when is_integer(exp) do
-    if abs(exp) > max_decimal_exponent() do
-      {:error, parse_error(string)}
-    else
-      {:ok, value}
-    end
-  end
-
-  defp within_exponent_limit(value, _string) do
-    {:ok, value}
   end
 
   defp whole_value(value, string) do

@@ -38,13 +38,15 @@ defmodule Localize.Rfc5646.Helpers do
 
   # Transform keywords to a map. Note that not
   # all keywords have a parameter so we set the
-  # param to nil in those cases.
+  # param to nil in those cases. A key given more than once keeps its
+  # first value, as ICU reads it: `en-u-ms-metric-ms-ussystem` is
+  # `en-u-ms-metric`.
   @doc false
   def collapse_keywords(list) do
     list
     |> combine_multiple_types
     |> do_collapse_keywords
-    |> Map.new()
+    |> Enum.reduce(%{}, fn {key, type}, keywords -> Map.put_new(keywords, key, type) end)
   end
 
   @doc false

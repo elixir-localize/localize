@@ -84,7 +84,12 @@ defmodule Localize.Number.Grammar do
   * `:grouping` is how group separators are checked: `:lenient`,
     `:strict` or `:sizes`.
 
-  * `:max_decimal_exponent` bounds the exponent of a decimal read.
+  * `:max_decimal_exponent` bounds an exponent the text writes, as
+    in "1e101", when a decimal is read. Plain digits are not bounded.
+
+  * `:exponent_offset` is subtracted from a written exponent before it
+    is bounded: 2 for a percent, whose value is the figure divided by
+    100. The default is 0.
 
   ### Returns
 
@@ -157,7 +162,9 @@ defmodule Localize.Number.Grammar do
       when is_list(tokens) and is_binary(string) do
     number_type = Keyword.get(options, :number)
     grouping = Keyword.get(options, :grouping, :lenient)
-    max_exponent = Keyword.get(options, :max_decimal_exponent)
+
+    max_exponent =
+      {Keyword.get(options, :max_decimal_exponent), Keyword.get(options, :exponent_offset, 0)}
 
     lexicon.readings
     |> Enum.map(&read_with(tokens, &1, lexicon, string, number_type, grouping, max_exponent))
@@ -169,15 +176,18 @@ defmodule Localize.Number.Grammar do
   # Text that is not a number of this reading is an error naming the text,
   # not whichever rule refused it.
   defp read_with(tokens, reading, lexicon, string, number_type, grouping, max_exponent) do
-    case number_value(tokens, reading, lexicon, number_type, grouping) do
-      {:ok, value} -> bound_decimal_exponent(value, max_exponent)
+    case number_value(tokens, reading, lexicon, number_type, grouping, max_exponent) do
+      {:ok, value} -> {:ok, value}
+      {:error, {:exponent, message}} -> {:error, parse_error(message)}
       {:error, _rule} -> {:error, parse_error(string)}
     end
   end
 
-  defp number_value(tokens, reading, lexicon, number_type, grouping) do
-    with {:ok, number} <- number_string(tokens, reading, lexicon, grouping) do
-      parse_number(number, number_type)
+  defp number_value(tokens, reading, lexicon, number_type, grouping, max_exponent) do
+    with {:ok, number} <- number_string(tokens, reading, lexicon, grouping),
+         {:ok, value} <- parse_number(number, number_type),
+         :ok <- bound_written_exponent(number, value, max_exponent) do
+      {:ok, value}
     end
   end
 
@@ -774,24 +784,45 @@ defmodule Localize.Number.Grammar do
     end
   end
 
-  # A decimal whose exponent would make downstream operations expensive is
-  # refused rather than returned to misbehave under multiplication or
-  # formatting. Integers and floats are bounded by their own ranges.
-  defp bound_decimal_exponent(%Decimal{coef: 0} = decimal, _max_exponent) do
-    {:ok, decimal}
+  # A decimal written with an exponent that would make downstream
+  # operations expensive, "1e9999999999", is refused rather than returned
+  # to misbehave under multiplication or formatting. Only an exponent the
+  # text writes is bounded: plain digits cannot amplify, and the parser's
+  # byte limit bounds them, so a decimal with 101 fraction digits, which
+  # `Localize.Number.to_string/2` writes, is read. The offset is what a
+  # percent or per mille divides by, so the limit applies to the value:
+  # "1e102%" is 1e100. A zero is zero whatever its exponent. Integers and
+  # floats are bounded by their own ranges.
+  defp bound_written_exponent(_number, %Decimal{coef: 0}, _limit) do
+    :ok
   end
 
-  defp bound_decimal_exponent(%Decimal{exp: exp} = decimal, max_exponent)
-       when is_integer(exp) and is_integer(max_exponent) do
-    if abs(exp) > max_exponent do
-      {:error, parse_error("Decimal exponent #{exp} exceeds limit of ±#{max_exponent}")}
-    else
-      {:ok, decimal}
+  defp bound_written_exponent(number, %Decimal{}, {max_exponent, offset})
+       when is_integer(max_exponent) do
+    number
+    |> written_exponent()
+    |> within_exponent_limit(offset, max_exponent)
+  end
+
+  defp bound_written_exponent(_number, _value, _limit) do
+    :ok
+  end
+
+  defp written_exponent(number) do
+    case :binary.split(number, ["e", "E"]) do
+      [_figure, exponent] -> Integer.parse(exponent)
+      [_figure] -> nil
     end
   end
 
-  defp bound_decimal_exponent(value, _max_exponent) do
-    {:ok, value}
+  defp within_exponent_limit({exponent, ""}, offset, max_exponent)
+       when abs(exponent - offset) > max_exponent do
+    message = "Decimal exponent #{exponent - offset} exceeds limit of ±#{max_exponent}"
+    {:error, {:exponent, message}}
+  end
+
+  defp within_exponent_limit(_exponent, _offset, _max_exponent) do
+    :ok
   end
 
   # A nonzero figure too small for a float, like one too large, is not

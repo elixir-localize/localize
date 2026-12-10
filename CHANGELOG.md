@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.Data.unit_systems/0` gives the measurement systems CLDR lists each unit in, such as `["jpsystem"]` for `fun`.
 
+* `Localize.Number.Parser.max_number_bytes/0` and `max_decimal_exponent/0` return the parse limits in force, and the parser moduledoc documents the `:max_number_bytes` and `:max_decimal_exponent` settings.
+
 ### Deprecated
 
 * `:minimum_significant_digits` and `:maximum_significant_digits` are renamed `:min_significant_digits` and `:max_significant_digits`, in line with the fractional-digit options. The old names are accepted until Localize 2.0, as options and as fields of a validated options struct, and each logs a warning once.
@@ -41,6 +43,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `Localize.Number.Parser.parse/2` refuses a nonzero number too small for a float, as it refuses one too large, rather than reading it as 0.0, and reads a zero with any exponent as zero for every number type.
 
 * Formatting a number of many thousands of digits takes linear time: digit grouping measured the remaining digits once per group, and digit counts divided by ten once per digit, so a 100,000-digit integer took two seconds and now takes 40 milliseconds.
+
+* `Localize.Number.Parser.parse/2` bounds only an exponent the text writes with `:max_decimal_exponent`, so a decimal with more than 100 fraction digits, as `Localize.Number.to_string/2` writes it, is read.
+
+* A `-u-` or `-t-` key given more than once keeps its first value, as ICU reads it, so `en-u-ms-metric-ms-ussystem` is `en-u-ms-metric`; the last value was kept.
 
 * `Localize.Number.Parser.parse/2` and `scan/2` refuse a grouped number whose first group begins with a zero, so `de` "0.125" and `en` "0,125" are no longer read as 125.
 
