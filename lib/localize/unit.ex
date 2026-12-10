@@ -307,7 +307,7 @@ defmodule Localize.Unit do
   @doc """
   Parses a string containing a number and a unit name into a unit.
 
-  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. Then come, in order: a unit whose pattern puts the number where the text has it (in Akan "B 5" is Beaufort and "5 B" bytes); a unit the locale itself gives the name, before one known by it only as an identifier ("1 gallon" is imperial in `en-001`); of units of one category, one in the locale's measurement system ("5 gallons" is imperial in `en-GB`); a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`); the unit with that name in more of its forms ("5 m" is meters in English); a unit of the SI ("5 m" is meters where a locale gives months the same name); a unit CLDR lists in more systems (Japanese "5 分" is minutes, not the mass unit `fun`); and identifier order. Spaces of any kind and the decimal digits of any number system are read alike, so an Arabic name written with "١٠٠" matches the same name typed with "100". A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count; a name whose plural form covers more than one number, such as Danish "mil pr. gallon" (1 or 1.5 miles per gallon), needs a number. The `:only` and `:except` options filter the candidates first.
+  The number is parsed with the locale's number symbols and the unit name is matched against the locale's unit names — display names and the text of the long, short and narrow patterns — as well as the canonical CLDR identifiers and any units registered with `define_unit/2`. Matching ignores case, but a name that matches as written comes first, so "2w" is weeks and "2W" watts. Then come, in order: a unit whose pattern puts the number where the text has it (in Akan "B 5" is Beaufort and "5 B" bytes); a unit the locale itself gives the name, before one known by it only as an identifier ("1 gallon" is imperial in `en-001`); of units of one category, one in the locale's measurement system ("5 gallons" is imperial in `en-GB`); a unit before its variants (Japanese "5 秒" is seconds, not `arc-second`); a unit of the SI ("5 m" is meters, not minutes or months, and German "5 J" joules); the unit with that name in more of its forms (Irish "5 c" is cups, not centuries); a unit of the locale's measurement system (Ukrainian "5 т" is tonnes, not weeks); a unit CLDR lists in more systems (Japanese "5 分" is minutes, not the mass unit `fun`); and identifier order. Spaces of any kind and the decimal digits of any number system are read alike and bidi controls are ignored, so an Arabic name written with "١٠٠" matches the same name typed with "100". The number's groups must be the size the locale writes, so Russian "5 10-летий" is five decades and English "1,23 kg" is refused. A name that writes its count in words, such as Arabic "ثانيتان" (two seconds), parses with that count; a name whose plural form covers several numbers parses with the one whole number among them, so Danish "mil pr. gallon", written for 1 and for 1.5, is 1 mile per gallon. The `:only` and `:except` options filter the candidates first.
 
   ### Arguments
 
@@ -491,19 +491,55 @@ defmodule Localize.Unit do
   # count in words around a number of its own (Arabic "لتران لكل ١٠٠
   # كيلومتر", two liters per 100 kilometers).
   defp value_and_name_readings(unit_string, language_tag) do
-    unit_string = latin_digits_for(unit_string, language_tag)
+    unit_string = Localize.Unit.NameIndex.without_bidi_controls(unit_string)
 
-    case Localize.Number.Parser.scan(unit_string, locale: language_tag) do
-      tokens when is_list(tokens) -> readings(tokens, unit_string, language_tag)
+    case scan_whole_numbers(unit_string, language_tag) do
       {:error, _reason} = error -> error
+      {tokens, text} -> readings(tokens, text, language_tag)
     end
   end
 
-  # A locale that writes Latin digits reads the decimal digits of any
-  # other system as Latin ones: Localize writes an Arabic unit name with
-  # its own digits ("١٠٠" in liters per 100 kilometers) beside a Latin
-  # value, and a user may type full-width digits. A locale that writes
-  # its own digits reads Latin ones already.
+  # The scan reads every number in the text in one number system. A
+  # locale that writes Latin digits may also be given text in another
+  # system's digits: Localize writes an Arabic unit name with its own
+  # digits ("١٠٠" in liters per 100 kilometers) beside a Latin value,
+  # and a user may type "١٫٥" with the native decimal mark. So the text
+  # is scanned as written and with its digits made Latin, and the scan
+  # that leaves its numbers whole, with fewer number tokens, is read; on
+  # a tie, the text as written. A locale that writes its own digits
+  # reads Latin ones already.
+  defp scan_whole_numbers(unit_string, language_tag) do
+    latin = latin_digits_for(unit_string, language_tag)
+
+    with tokens when is_list(tokens) <- scan_units(unit_string, language_tag) do
+      if latin == unit_string do
+        {tokens, unit_string}
+      else
+        fewer_numbers({tokens, unit_string}, {scan_units(latin, language_tag), latin})
+      end
+    end
+  end
+
+  # Groups must be the locale's own size, so Russian "5 10-летий" (five
+  # decades) is the value 5 and a name holding 10, not the value 510,
+  # and English "1,23 kg" is refused rather than read as 123 kilograms.
+  defp scan_units(text, language_tag) do
+    Localize.Number.Parser.scan(text, locale: language_tag, lenient: false)
+  end
+
+  defp fewer_numbers({tokens, _text} = as_written, {latin_tokens, _latin} = latin)
+       when is_list(latin_tokens) do
+    if Enum.count(latin_tokens, &is_number/1) < Enum.count(tokens, &is_number/1) do
+      latin
+    else
+      as_written
+    end
+  end
+
+  defp fewer_numbers(as_written, _latin) do
+    as_written
+  end
+
   defp latin_digits_for(unit_string, language_tag) do
     if latin_digits?(language_tag) do
       Localize.Number.LatinDigits.latin_decimal_digits(unit_string)

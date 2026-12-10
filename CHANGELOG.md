@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.13.1] — December 9th, 2026
+## [1.13.1] — December 10th, 2026
 
 ### Added
 
@@ -46,7 +46,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.parse/2` reads a unit whose name holds a number or surrounds the value, such as "2 liters per 100 kilometers", Korean "갤런당 2마일" and Mongolian "100 километр тутамд 2 литр". A name's digits may be those of any number system and its spaces any white space, so Localize's own Arabic "1.5 لتر لكل ١٠٠ كيلومتر" parses.
 
-* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches and whose pattern puts the number where the text does, then the locale's own name, its measurement system, a unit before its variants, more forms and the SI, so "5 m" is meters in every locale, Akan "B 5" Beaufort and Japanese "5 秒" seconds.
+* `Localize.Unit.parse/2` reads a name that writes its count in words, Arabic "ثانيتان" as two seconds and Hebrew "שני רדיאנים" as two radians. A name units share takes the unit whose case matches and whose pattern puts the number where the text does, then the locale's own name, its measurement system within a category, a unit before its variants, the SI, more forms and the locale's system, so "5 m" is meters in every locale that has the name, Akan "B 5" Beaufort and Japanese "5 秒" seconds.
+
+* `Localize.Unit.parse/2` ignores bidi controls and requires the group size the locale writes, so Russian "5 10-летий" is five decades and English "1,23 kg" is refused rather than read as 123 kilograms.
 
 * The `:only` and `:except` options of `Localize.Unit.parse/2` and `parse_unit_name/2` accept a category such as `:voltage` or a CLDR unit type such as `:electric`, and filter a compound identifier by its category as well as its name.
 

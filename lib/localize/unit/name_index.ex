@@ -46,10 +46,26 @@ defmodule Localize.Unit.NameIndex do
             &<<&1::utf8>>
           )
 
+  # The bidi controls CLDR and right-to-left text put around names and
+  # numbers, which carry no meaning of their own: the Arabic letter mark,
+  # the left-to-right and right-to-left marks, embeddings, overrides and
+  # isolates.
+  @bidi_controls Enum.map(
+                   [0x061C, 0x200E, 0x200F] ++
+                     Enum.to_list(0x202A..0x202E) ++ Enum.to_list(0x2066..0x2069),
+                   &<<&1::utf8>>
+                 )
+
   # The system of `Localize.Unit.Data.unit_systems/0` that marks a unit
   # of the SI, ranked first among units of different categories that
   # share a name, so "5 m" is meters where months have the same name.
   @si_system "si"
+
+  # Systems a locale measures some of its own units in beside its main
+  # one: Japan's `jpsystem` decides the Japanese cup over the US one, a
+  # unit of one category, but not minutes against the Japanese `fun`,
+  # which only share the name "分".
+  @supplementary_systems ["jpsystem"]
 
   @doc false
   # Returns the candidate units for a localized unit name: a list of
@@ -82,13 +98,16 @@ defmodule Localize.Unit.NameIndex do
   #   to its identifier, so Japanese "5 秒" and Armenian "5 վայրկյան" are
   #   seconds where `arc-second` has the same name.
   #
-  # * A unit that has the text as a name in more of its forms (styles,
-  #   plural forms and cases), so English "5 m" is meters, which write
-  #   "m" in the short and narrow styles, not minutes or months, which
-  #   write it only in the narrow.
+  # * A unit of the SI, so "5 m" is meters, not minutes or months, and
+  #   German "5 J" joules, not years.
   #
-  # * A unit of the SI, so "5 m" is meters where a locale gives months
-  #   the same name in as many forms.
+  # * A unit that has the text as a name in more of its forms (styles,
+  #   plural forms and cases), so Irish "5 c" is cups, which write "c" in
+  #   more forms than centuries do.
+  #
+  # * A unit of the locale's main measurement system, so Ukrainian "5 т"
+  #   is tonnes, a metric unit, where weeks have the name in as many
+  #   forms.
   #
   # * A unit CLDR lists in more systems, so Japanese "5 分" is minutes
   #   rather than the Japanese mass unit `fun` (`jpsystem` alone).
@@ -109,9 +128,10 @@ defmodule Localize.Unit.NameIndex do
 
     units = Enum.map(candidates, & &1.unit)
     out_of_system = out_of_system(candidates, measurement_systems)
+    main_systems = measurement_systems -- @supplementary_systems
 
     candidates
-    |> Enum.sort_by(&rank(&1, units, out_of_system, placement))
+    |> Enum.sort_by(&rank(&1, units, out_of_system, placement, main_systems))
     |> Enum.map(
       &Map.drop(&1, [:exact, :name, :forms, :placements, :locale_name, :placement, :canonical])
     )
@@ -131,19 +151,20 @@ defmodule Localize.Unit.NameIndex do
     |> max(longest)
   end
 
-  defp rank(candidate, units, out_of_system, placement) do
-    systems = Map.get(Localize.Unit.Data.unit_systems(), candidate.unit, [])
+  defp rank(candidate, units, out_of_system, placement, main_systems) do
+    systems = unit_systems(candidate.unit)
 
     {not candidate.exact, not placed?(candidate.placements, placement), not candidate.locale_name,
-     candidate.unit in out_of_system, variant?(candidate.unit, units), -candidate.forms,
-     @si_system not in systems, -length(systems), candidate.unit}
+     candidate.unit in out_of_system, variant?(candidate.unit, units), @si_system not in systems,
+     -candidate.forms, not in_system?(systems, main_systems), -length(systems), candidate.unit}
   end
 
   # The candidates outside the locale's measurement system that share a
   # category with one inside it: `gallon` in `en-GB`, where
-  # `gallon-imperial` is in the system. Units of different categories
-  # are not ranked by system, so "5 m" is not months for being in the US
-  # system where meters are not.
+  # `gallon-imperial` is in the system. This rule ranks units of one
+  # category ahead of the rest; units of different categories are ranked
+  # by system only after the SI and their forms, so "5 m" is not months
+  # for being in the US system where meters are not.
   defp out_of_system(candidates, measurement_systems) do
     in_system =
       for candidate <- candidates,
@@ -242,8 +263,30 @@ defmodule Localize.Unit.NameIndex do
   # and its decimal digits Latin, so Arabic "لتر لكل ١٠٠ كيلومتر" and the
   # same name typed with "100" are one name. Its case is kept, to rank a
   # name written as the text is first.
+  @doc false
+  # The text without its bidi controls.
+  @spec without_bidi_controls(String.t()) :: String.t()
+  def without_bidi_controls(text) do
+    drop_bidi_controls(text, <<>>)
+  end
+
+  for control <- @bidi_controls do
+    defp drop_bidi_controls(<<unquote(control), rest::binary>>, acc) do
+      drop_bidi_controls(rest, acc)
+    end
+  end
+
+  defp drop_bidi_controls(<<byte, rest::binary>>, acc) do
+    drop_bidi_controls(rest, <<acc::binary, byte>>)
+  end
+
+  defp drop_bidi_controls(<<>>, acc) do
+    acc
+  end
+
   defp fold(text) do
     text
+    |> drop_bidi_controls(<<>>)
     |> spaces(<<>>)
     |> String.trim()
     |> Localize.Number.LatinDigits.latin_decimal_digits()

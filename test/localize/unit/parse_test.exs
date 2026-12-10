@@ -249,6 +249,47 @@ defmodule Localize.Unit.ParseTest do
     end
   end
 
+  describe "parse/2 with native digits, grouping and bidi controls" do
+    test "reads a number in the locale's native digits with its native decimal mark" do
+      assert {:ok, %{name: "kilogram", value: 1.5}} = Localize.Unit.parse("١٫٥ كغ", locale: :ar)
+
+      assert {:ok, %{name: "kilogram", value: 1234.5}} =
+               Localize.Unit.parse("١٬٢٣٤٫٥ كغ", locale: :ar)
+
+      assert {:ok, %{name: "kilogram", value: 1.5}} =
+               Localize.Unit.parse("۱٫۵ کلو گرام", locale: :ur)
+
+      assert {:ok, %{name: "liter-per-100-kilometer", value: 1.5}} =
+               Localize.Unit.parse("1.5 لتر لكل ١٠٠ كيلومتر", locale: :ar)
+    end
+
+    test "requires the locale's group size, so a name may begin with a number" do
+      assert {:ok, %{name: "decade", value: 5}} = Localize.Unit.parse("5 10-летий", locale: :ru)
+      assert {:ok, %{name: "decade", value: 5}} = Localize.Unit.parse("5 10-літь", locale: :uk)
+
+      assert {:ok, %{name: "kilogram", value: 1234}} =
+               Localize.Unit.parse("1 234 кг", locale: :ru)
+
+      assert {:error, _exception} = Localize.Unit.parse("1,23 kg", locale: :en)
+    end
+
+    test "ignores bidi controls in the text" do
+      lrm = <<0x200E::utf8>>
+      rlm = <<0x200F::utf8>>
+      isolate = <<0x2067::utf8>>
+      pop = <<0x2069::utf8>>
+
+      assert {:ok, %{name: "dot-per-centimeter", value: 5}} =
+               Localize.Unit.parse(lrm <> "dpcm" <> rlm <> "5", locale: :he)
+
+      assert {:ok, %{name: "kilogram", value: 5}} = Localize.Unit.parse("5" <> lrm <> "kg")
+      assert {:ok, %{name: "kilogram", value: 5}} = Localize.Unit.parse(rlm <> "5 kg")
+
+      assert {:ok, %{name: "kilogram", value: 5}} =
+               Localize.Unit.parse(isolate <> "٥ كغ" <> pop, locale: :ar)
+    end
+  end
+
   describe "parse_unit_name/2" do
     test "resolves localized names to canonical identifiers" do
       assert Localize.Unit.parse_unit_name("kg") == {:ok, "kilogram"}
