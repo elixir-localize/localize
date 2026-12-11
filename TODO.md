@@ -10,6 +10,12 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Interval and general parsing take seconds on 1 KB of separators** (found 2026-12-07, as in 1.11.0) — `Localize.Interval.parse(String.duplicate("1/", 512), locale: :en)` takes 2.1 s and `Localize.DateTime.Parser.parse(String.duplicate("1 - ", 256), locale: :en)` 1.4 s; bound the places a range is cut as the date and time join is.
 
+* [ ] **A regional locale reads its language's month and weekday names** (found 2026-12-11, from date_time_parser 1.5.0) — `Localize.Date.parse("4 Sep 2020", locale: :"en-GB")` is refused, as it is in `en-AU`, because CLDR abbreviates September "Sept" there; read the parent chain's names too where they name the same month or day, as date_time_parser does.
+
+* [ ] **Read month and weekday names written without their accents** (found 2026-12-11, from date_time_parser 1.5.0) — `Localize.Date.parse("4 aout 2020", locale: :fr)` is refused where "4 août 2020" reads; accept the name with its marks removed where that leaves it unambiguous in the locale.
+
+* [ ] **Read common spellings CLDR does not list** (found 2026-12-11, from date_time_parser 1.5.0) — `en` "Sept", "Tues", "Weds", "Thur" and "Thurs" are refused; date_time_parser layers these on the CLDR names, and Localize needs a per-locale table of them.
+
 * [ ] **`Localize.Unit.Math` and `Localize.Unit.convert/2` raise on zero, overflow and negative roots** (1.13, user 2026-12-02) — `add`, `sub`, `mult` and `div` raise `ArithmeticError` on a float overflow, `div` by zero (integer, float, `Decimal` or a zero unit) and `invert` of zero raise, `sqrt` and `cbrt` of a negative value raise (`cbrt(-8)` should be `-2`), and `convert/2` of `1.0e308` km to mm raises, though each spec promises `{:error, _}` (rule 2). Check the divisor, the float range and the root's sign before computing, with no rescue. Found by unity's release review; unity checks for zero before calling.
 
 * [ ] **A public way to read a locale's date format patterns for a calendar module** — localize_inputs_playground calls the internal `Localize.DateTime.Format.date_formats/2` with a CLDR calendar type, since no public function returns a locale's date patterns for a calendar module (rule 9). Found 2026-12-02.
