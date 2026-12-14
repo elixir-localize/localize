@@ -253,7 +253,7 @@ defmodule Localize.Locale.Resolution do
   # Truncation removes the last subtag: a variant, then the territory, then
   # the script; a language alone has the root as its parent.
   defp truncated({language, script, territory, [_ | _] = variants}) do
-    {language, script, territory, List.delete_at(variants, -1)}
+    {language, script, territory, without_last(variants)}
   end
 
   defp truncated({language, script, territory, []}) when not is_nil(territory) do
@@ -266,6 +266,14 @@ defmodule Localize.Locale.Resolution do
 
   defp truncated(_subtags) do
     @root
+  end
+
+  defp without_last([_last]) do
+    []
+  end
+
+  defp without_last([variant | variants]) do
+    [variant | without_last(variants)]
   end
 
   @doc false

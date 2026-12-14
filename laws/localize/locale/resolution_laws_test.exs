@@ -35,7 +35,7 @@ defmodule Localize.Locale.ResolutionLawsTest do
   end
 
   laws "likely subtags lookup" do
-    postlude "resolution_lemmas"
+    postlude ["resolution_lemmas/shape", "resolution_lemmas/maximize"]
 
     law given_subtags_kept(language, script, territory, likely_subtags),
       requires:
@@ -84,7 +84,7 @@ defmodule Localize.Locale.ResolutionLawsTest do
   end
 
   laws "likely subtags failures" do
-    postlude "resolution_lemmas"
+    postlude ["resolution_lemmas/shape", "resolution_lemmas/maximize"]
 
     law failure_follows_language(language, script, territory, likely_subtags),
       requires:
@@ -121,7 +121,7 @@ defmodule Localize.Locale.ResolutionLawsTest do
   end
 
   laws "likely subtags language-only lookup" do
-    postlude "resolution_lemmas"
+    postlude ["resolution_lemmas/shape", "resolution_lemmas/maximize"]
 
     law other_language_entry_ignored(language, script, territory, likely_subtags, key, value),
       requires:
@@ -179,6 +179,191 @@ defmodule Localize.Locale.ResolutionLawsTest do
 
   def other_language_key?(_key, _language) do
     false
+  end
+
+  laws "parent locales" do
+    postlude ["resolution_lemmas/shape", "resolution_lemmas/parent"]
+
+    law unlisted_parent_truncates(subtags, component, parent_locales, likely_subtags),
+      requires:
+        subtags?(subtags) and is_atom(component) and unlisted?(subtags, parent_locales) and
+          Invariants.likely_shaped?(likely_subtags) and
+          not nonlikely_rule?(subtags, component, likely_subtags),
+      ensures:
+        Resolution.parent(subtags, component, parent_locales, likely_subtags) ===
+          truncation(subtags),
+      proof: ~LEAN"""
+      simp only [«unlisted_parent_truncates:requires/4», Lynx.Term.true,
+        Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨hsub, hc⟩, hun⟩, shaped⟩, hnl⟩ := requires
+      simp only [«subtags?/1»] at hsub
+      split at hsub
+      · rename_i a b c d
+        simp only [Lynx.Except.andAlso_eq_true] at hsub
+        obtain ⟨⟨⟨ha, hb⟩, hcc⟩, hd⟩ := hsub
+        obtain ⟨ln, rfl⟩ : ∃ n, a = .atom n := by
+          cases a <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ha ⊢
+        obtain ⟨sn, rfl⟩ : ∃ n, b = .atom n := by
+          cases b <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hb ⊢
+        obtain ⟨tn, rfl⟩ : ∃ n, c = .atom n := by
+          cases c <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hcc ⊢
+        obtain ⟨l, rfl⟩ := proper_list_list d (by simpa [Lynx.Term.true] using hd)
+        obtain ⟨cn, rfl⟩ : ∃ n, component = .atom n := by
+          cases component <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hc ⊢
+        have arr : (Lynx.Term.tuple ⟨[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, Lynx.Term.list l]⟩) =
+            Lynx.Term.tuple #[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, Lynx.Term.list l] := rfl
+        rw [arr] at hun hnl ⊢
+        obtain ⟨pe, rfl⟩ : ∃ pe, parent_locales = .map pe := by
+          cases parent_locales <;> simp [«unlisted?/2», Erlang.erlang.«is_map/1», Lynx.Term.false] at hun ⊢
+        simp only [«unlisted?/2», Lynx.Except.andAlso_eq_true, Erlang.erlang.«is_map_key/2»,
+          Lynx.Except.ok_bind] at hun
+        obtain ⟨⟨-, own⟩, short⟩ := hun
+        have own' : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom sn, .atom tn, Lynx.Term.list l]) = none := by
+          cases h : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom sn, .atom tn, Lynx.Term.list l]) <;>
+            simp_all [Erlang.erlang.«not/1», Lynx.Term.true, Lynx.Term.false]
+        have short' : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom "nil", .atom tn, Lynx.Term.list l]) = none := by
+          cases h : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom "nil", .atom tn, Lynx.Term.list l]) <;>
+            simp_all [Erlang.erlang.«not/1», Lynx.Term.true, Lynx.Term.false]
+        have unl : Elixir.Localize.Locale.Resolution.«unlisted_parent/3»
+            (.tuple #[.atom ln, .atom sn, .atom tn, Lynx.Term.list l]) (.atom cn) likely_subtags =
+            Elixir.Localize.Locale.Resolution.«truncated/1»
+              (.tuple #[.atom ln, .atom sn, .atom tn, Lynx.Term.list l]) := by
+          by_cases hm : cn = "main"
+          · subst hm
+            have nf := not_true _ hnl
+            rw [← nonlikely_same] at nf
+            simp only [Elixir.Localize.Locale.Resolution.«unlisted_parent/3», nf, Lynx.Except.ok_bind,
+              Lynx.Except.guard_eq, Lynx.Except.tryWith]
+            simp [Lynx.Term.isMember]
+          · simp [Elixir.Localize.Locale.Resolution.«unlisted_parent/3», hm]
+        obtain ⟨t, ht⟩ := truncation_ok ln sn tn l
+        simp only [«unlisted_parent_truncates:ensures/4», Elixir.Localize.Locale.Resolution.«parent/4»,
+          listed_error ln sn tn _ likely_subtags pe (by simpa [Lynx.Term.true] using shaped) own' short',
+          Lynx.Except.ok_bind, unl, truncated_same, ht, Erlang.erlang.«=:=/2»]
+        simp
+      · simp at hsub
+      """
+
+    law component_parent_keeps_language(
+          language,
+          script,
+          component,
+          parent_locales,
+          likely_subtags
+        ),
+        requires:
+          subtags?({language, script, nil, []}) and not is_nil(script) and is_atom(component) and
+            component != :main and unlisted?({language, script, nil, []}, parent_locales) and
+            Invariants.likely_shaped?(likely_subtags),
+        ensures:
+          Resolution.parent(
+            {language, script, nil, []},
+            component,
+            parent_locales,
+            likely_subtags
+          ) ===
+            {language, nil, nil, []},
+        proof: ~LEAN"""
+        simp only [«component_parent_keeps_language:requires/5», Lynx.Term.true,
+          Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨hsub, hsn⟩, hc⟩, hcm⟩, hun⟩, shaped⟩ := requires
+        simp only [«subtags?/1», Lynx.Except.andAlso_eq_true] at hsub
+        obtain ⟨⟨⟨ha, hb⟩, -⟩, -⟩ := hsub
+        obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+          cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ha ⊢
+        obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+          cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hb ⊢
+        obtain ⟨cn, rfl⟩ : ∃ n, component = .atom n := by
+          cases component <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hc ⊢
+        have hs : sn ≠ "nil" := by
+          intro h; subst h; simp [Erlang.erlang.«/=/2»] at hsn
+        have hm : cn ≠ "main" := by
+          intro h; subst h; simp [Erlang.erlang.«/=/2»] at hcm
+        obtain ⟨pe, rfl⟩ : ∃ pe, parent_locales = .map pe := by
+          cases parent_locales <;> simp [«unlisted?/2», Erlang.erlang.«is_map/1», Lynx.Term.false] at hun ⊢
+        simp only [«unlisted?/2», Lynx.Except.andAlso_eq_true, Erlang.erlang.«is_map_key/2»,
+          Lynx.Except.ok_bind] at hun
+        obtain ⟨⟨-, own⟩, short⟩ := hun
+        have own' : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom sn, .atom "nil", Lynx.Term.list []]) = none := by
+          cases h : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom sn, .atom "nil", Lynx.Term.list []]) <;>
+            simp_all [Erlang.erlang.«not/1», Lynx.Term.true, Lynx.Term.false]
+        have short' : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom "nil", .atom "nil", Lynx.Term.list []]) = none := by
+          cases h : Lynx.Term.mapLookup pe (.tuple #[.atom ln, .atom "nil", .atom "nil", Lynx.Term.list []]) <;>
+            simp_all [Erlang.erlang.«not/1», Lynx.Term.true, Lynx.Term.false]
+        have le := listed_error ln sn "nil" (Lynx.Term.list []) likely_subtags pe
+          (by simpa [Lynx.Term.true] using shaped) own' short'
+        simp only [«component_parent_keeps_language:ensures/5», Elixir.Localize.Locale.Resolution.«parent/4»,
+          le, Lynx.Except.ok_bind]
+        simp [Elixir.Localize.Locale.Resolution.«unlisted_parent/3»,
+          Elixir.Localize.Locale.Resolution.«truncated/1», hm, hs, Erlang.erlang.«/=/2»,
+          Erlang.erlang.«=:=/2»]
+        """
+  end
+
+  # P1 and P2: subtags as `Resolution.parent/4` takes them, a language,
+  # script and territory as atoms and a list of variants.
+  def subtags?({language, script, territory, variants}) do
+    is_atom(language) and is_atom(script) and is_atom(territory) and proper_list?(variants)
+  end
+
+  def subtags?(_subtags) do
+    false
+  end
+
+  def proper_list?([]) do
+    true
+  end
+
+  def proper_list?([_variant | variants]) do
+    proper_list?(variants)
+  end
+
+  def proper_list?(_variants) do
+    false
+  end
+
+  # Neither the subtags nor their form without a script are keys of the
+  # parent table, so `parentLocales` names no parent for them.
+  def unlisted?({language, _script, territory, variants} = subtags, parent_locales) do
+    is_map(parent_locales) and not Map.has_key?(parent_locales, subtags) and
+      not Map.has_key?(parent_locales, {language, nil, territory, variants})
+  end
+
+  # TR35's non-likely-script rule, for the main component: a language and
+  # a script that is not the one likely subtags give the language.
+  def nonlikely_rule?({language, script, nil, []}, :main, likely_subtags)
+      when not is_nil(script) do
+    script != Resolution.likely_script(language, nil, likely_subtags)
+  end
+
+  def nonlikely_rule?(_subtags, _component, _likely_subtags) do
+    false
+  end
+
+  # TR35's truncation: the last variant, else the territory, else the
+  # script is removed; a language alone has the root as its parent.
+  def truncation({language, script, territory, [_ | _] = variants}) do
+    {language, script, territory, without_last(variants)}
+  end
+
+  def truncation({language, script, territory, []}) when not is_nil(territory) do
+    {language, script, nil, []}
+  end
+
+  def truncation({language, script, nil, []}) when not is_nil(script) do
+    {language, nil, nil, []}
+  end
+
+  def truncation(_subtags) do
+    Resolution.root()
+  end
+
+  def without_last([_last]) do
+    []
+  end
+
+  def without_last([variant | variants]) do
+    [variant | without_last(variants)]
   end
 
   # L4: `maximize/2` fails with `:error` only for an absent language and

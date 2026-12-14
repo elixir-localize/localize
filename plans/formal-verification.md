@@ -260,8 +260,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ## Tasks
 
-* [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize. Proven in `laws/localize/locale/resolution_laws_test.exs`: L3 (`complete_input_kept/4`), L1 (`given_subtags_kept/4`), L2 as `other_language_entry_ignored/6` (for a given language, putting a key whose language text differs changes nothing, so a table filtered to the language's keys gives the same answer) and the language half of L4 (`failure_follows_language/4`: `:error` only for an absent language, `:no_data` only for a given one). All count `false` as an absent subtag with `nil`, because `maximize/2` fills a subtag in with `||`.
-  L1 and L4 read table values, so they assume `Invariants.likely_shaped?/1` (every value a map with a language as text that converts to an atom, and a script and territory as atoms); the lemmas in `laws/localize/locale/resolution_lemmas/LikelyShape.lean` carry the shape through a lookup and give `maximize_result`. Still open: L4's half "none of the four candidates is a key", which would restate `candidates/3` in the law; P1; P2.
+* [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
 * [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included.
 
@@ -270,6 +269,8 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 * [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
 
 ### Done
+
+* [x] **Prove L1 to L4, P1 and P2** — in `laws/localize/locale/resolution_laws_test.exs`: L1 `given_subtags_kept/4`, L2 `other_language_entry_ignored/6` (an entry for another language changes nothing, which gives the filtered-table form by induction), L3 `complete_input_kept/4`, L4's language half `failure_follows_language/4`, P1 `unlisted_parent_truncates/4` and P2 `component_parent_keeps_language/5`. The likely subtags laws assume `Invariants.likely_shaped?/1`, and `false` counts as absent with `nil` because `maximize/2` uses `||`. Lemmas sit in three postlude modules under `laws/localize/locale/resolution_lemmas/`, since a group may mention only what its laws reach. `truncated/1` now drops the last variant by explicit recursion instead of `List.delete_at/2`. 2026-12-14, branch `formal-verification`.
 
 * [x] **Write the invariant predicates and data tests** — `Localize.Locale.Resolution.Invariants` states I1 (`closed?/1`), I2 (`parent_walks_end?/4`, restated as a bounded walk from every listed parent, since an acyclic table is not enough) and I3 (`index_injective?/1`), with `Map.to_list/1` and recursion so no law meets `Enumerable`. `test/localize/locale/resolution_invariants_test.exs` checks them over the shipped tables (I2 at fuel 3) and shows each refuses a bad table. All three translate in Lynx; `reaches_root?/5` counts down an integer and needs a suffix or measure. 2026-12-14, branch `formal-verification`.
 
