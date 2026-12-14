@@ -80,7 +80,7 @@ The tables are `Localize.SupplementalData.likely_subtags/0` (7,868 entries keyed
 
 Write `max_T(s)` for `maximized_subtags/1` over a likely subtags table `T` and a triple `s = {l, sc, r}`, `min_T(s, favor)` for `minimized_subtags/2`, `parent_P(s, c)` for `Inheritance.parent/2` over parent tables `P` and component `c`, and `B(s)` for `bundle_locale_id/2`.
 
-These hold for every table and every triple, with no invariant needed:
+These hold for every triple, and every table in the shape `Resolution` reads (a value without a language, script and territory makes the lookup raise):
 
 * **L1, preservation** — if `max_T(s) = {:ok, {l', sc', r'}}`, then `l ≠ :und` implies `l' = l`, `sc ∉ {nil, :Zzzz}` implies `sc' = sc`, and `r ∉ {nil, :ZZ}` implies `r' = r`. This is TR35's Return step 3, and its sentence that only empty, `und`, `Zzzz` and `ZZ` subtags are replaced.
 
@@ -260,8 +260,8 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ## Tasks
 
-* [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize. L3 (`complete_input_kept/4`) and L1 (`given_subtags_kept/4`) are proven in `laws/localize/locale/resolution_laws_test.exs`. Both count `false` as an absent subtag with `nil`, because `maximize/2` fills a subtag in with `||`.
-  L1 reads table values, so it assumes `Invariants.likely_shaped?/1`: every value is a map with a language as text that converts to an atom, and a script and territory as atoms. The lemmas in `laws/localize/locale/resolution_lemmas/LikelyShape.lean` carry that shape through a lookup and show that `maximize/2` never raises on such a table (`maximize_result`). L4, L2, P1 and P2 are next.
+* [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize. Proven in `laws/localize/locale/resolution_laws_test.exs`: L3 (`complete_input_kept/4`), L1 (`given_subtags_kept/4`) and the language half of L4 (`failure_follows_language/4`: `:error` only for an absent language, `:no_data` only for a given one). All count `false` as an absent subtag with `nil`, because `maximize/2` fills a subtag in with `||`.
+  L1 and L4 read table values, so they assume `Invariants.likely_shaped?/1` (every value a map with a language as text that converts to an atom, and a script and territory as atoms); the lemmas in `laws/localize/locale/resolution_lemmas/LikelyShape.lean` carry the shape through a lookup and give `maximize_result`. Still open: L4's half "none of the four candidates is a key", which would restate `candidates/3` in the law; L2, stated as "a `Map.put/3` of a key whose language text is not `l`'s changes nothing", from which the filtered-table form follows by induction, and proven from `mapLookup_mapPut` and `compareExact_tuple` on the key's first element; P1; P2.
 
 * [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included.
 

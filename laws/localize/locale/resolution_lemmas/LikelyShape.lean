@@ -154,12 +154,14 @@ alternative is taken. -/
 theorem guard_member (n : String) (x : Term) :
     ∃ y, Lynx.Except.guard (.ok ((Term.atom n).isMember [.atom "false", .atom "nil"]))
         (fun _ => .ok x) (fun _ => .ok (.atom n)) = .ok y ∧
-      (y = x ∨ y = .atom n) ∧ (n ≠ "false" → n ≠ "nil" → y = .atom n) := by
+      (y = x ∨ y = .atom n) ∧ (n ≠ "false" → n ≠ "nil" → y = .atom n) ∧
+      (n = "false" ∨ n = "nil" → y = x) := by
   by_cases hf : n = "false"
-  · subst hf; exact ⟨x, by simp [Term.isMember], .inl rfl, by simp⟩
+  · subst hf; exact ⟨x, by simp [Term.isMember], .inl rfl, by simp, fun _ => rfl⟩
   · by_cases hn : n = "nil"
-    · subst hn; exact ⟨x, by simp [Term.isMember], .inl rfl, by simp⟩
-    · exact ⟨.atom n, by simp [Term.isMember, hf, hn], .inr rfl, fun _ _ => rfl⟩
+    · subst hn; exact ⟨x, by simp [Term.isMember], .inl rfl, by simp, fun _ => rfl⟩
+    · exact ⟨.atom n, by simp [Term.isMember, hf, hn], .inr rfl, fun _ _ => rfl,
+        fun h => (h.elim hf hn).elim⟩
 
 /-- A language other than `und` is kept; `und` takes the table's language. -/
 theorem language_kept (ln : String) (l a : Term) (ha : Erlang.erlang.«binary_to_atom/1» l = .ok a) :
@@ -173,7 +175,7 @@ given subtag. -/
 theorem subtags_for_result (ln sn tn : String) (table : Term)
     (shaped : «likely_shaped?/1» table = .ok Term.true) :
     ∃ r, «likely_subtags_for/4» (.atom ln) (.atom sn) (.atom tn) table = .ok r ∧
-      (r = .atom "no_data" ∨ r = .atom "error" ∨
+      ((r = .atom "no_data" ∧ ln ≠ "und") ∨ (r = .atom "error" ∧ ln = "und") ∨
         ∃ l' s' t', r = .tuple #[.atom "ok", .tuple #[l', s', t']] ∧
           (ln ≠ "und" → l' = .atom ln) ∧
           (sn ≠ "false" → sn ≠ "nil" → s' = .atom sn) ∧
@@ -201,17 +203,17 @@ theorem subtags_for_result (ln sn tn : String) (table : Term)
   rcases cls with rfl | ⟨k, v, found, rfl⟩
   · by_cases hu : ln = "und"
     · subst hu
-      refine ⟨.atom "error", ?_, .inr (.inl rfl)⟩
+      refine ⟨.atom "error", ?_, .inr (.inl ⟨rfl, rfl⟩)⟩
       simp [Erlang.erlang.«/=/2»]
-    · refine ⟨.atom "no_data", ?_, .inl rfl⟩
+    · refine ⟨.atom "no_data", ?_, .inl ⟨rfl, hu⟩⟩
       simp [Erlang.erlang.«/=/2», hu]
   · obtain ⟨e, rfl, l, sc, t, hl, hs, ht, ⟨a, ha⟩, ⟨scn, rfl⟩, ⟨tn', rfl⟩⟩ :=
       shaped_fields _ (found_shaped _ _ _ shaped found)
     simp only [getMapKeys_one e _ _ hl, getMapKeys_one e _ _ hs, getMapKeys_one e _ _ ht,
       Lynx.Except.ok_bind, to_atom_atom]
     obtain ⟨L, hL, kL⟩ := language_kept ln l a ha
-    obtain ⟨S', hS, -, kS⟩ := guard_member sn (.atom scn)
-    obtain ⟨T', hT, -, kT⟩ := guard_member tn (.atom tn')
+    obtain ⟨S', hS, -, kS, -⟩ := guard_member sn (.atom scn)
+    obtain ⟨T', hT, -, kT, -⟩ := guard_member tn (.atom tn')
     rw [hL]
     simp only [Lynx.Except.ok_bind]
     rw [hS]
@@ -241,16 +243,18 @@ theorem complete_check (a b c : String) :
     simp [Erlang.erlang.«/=/2», Lynx.Except.andAlso, ha, hb, hc]
 
 /-- On a shaped table `maximize/2` does not raise, and keeps every subtag
-that is given and is not `und`, `Zzzz` or `ZZ`. -/
+that is given and is not `und`, `Zzzz` or `ZZ`. Of its two failures,
+`:error` is for an absent language and `:no_data` for a given one. -/
 theorem maximize_result (ln sn tn : String) (table : Term)
     (shaped : «likely_shaped?/1» table = .ok Term.true) :
     ∃ r, «maximize/2» (.tuple #[.atom ln, .atom sn, .atom tn]) table = .ok r ∧
-      (r = .atom "no_data" ∨ r = .atom "error" ∨
+      ((r = .atom "no_data" ∧ ¬(ln = "false" ∨ ln = "nil" ∨ ln = "und")) ∨
+        (r = .atom "error" ∧ (ln = "false" ∨ ln = "nil" ∨ ln = "und")) ∨
         ∃ l' s' t', r = .tuple #[.atom "ok", .tuple #[l', s', t']] ∧
           (ln ≠ "false" → ln ≠ "nil" → ln ≠ "und" → l' = .atom ln) ∧
           (sn ≠ "false" → sn ≠ "nil" → sn ≠ "Zzzz" → s' = .atom sn) ∧
           (tn ≠ "false" → tn ≠ "nil" → tn ≠ "ZZ" → t' = .atom tn)) := by
-  obtain ⟨L, hL, aL, kL⟩ := guard_member ln (.atom "und")
+  obtain ⟨L, hL, aL, kL, mL⟩ := guard_member ln (.atom "und")
   obtain ⟨S0, hS0, kS0⟩ := strip_kept sn "Zzzz"
   obtain ⟨T0, hT0, kT0⟩ := strip_kept tn "ZZ"
   obtain ⟨L0, rfl⟩ : ∃ L0, L = .atom L0 := by rcases aL with rfl | rfl <;> exact ⟨_, rfl⟩
@@ -273,9 +277,20 @@ theorem maximize_result (ln sn tn : String) (table : Term)
   · simp only [hc, ite_false]
     obtain ⟨r, hr, cls⟩ := subtags_for_result L0 S0 T0 table shaped
     refine ⟨r, hr, ?_⟩
-    rcases cls with h | h | ⟨l', s', t', rfl, kl, ks, kt⟩
-    · exact .inl h
-    · exact .inr (.inl h)
+    rcases cls with ⟨rfl, hu⟩ | ⟨rfl, hu⟩ | ⟨l', s', t', rfl, kl, ks, kt⟩
+    · refine .inl ⟨rfl, ?_⟩
+      rintro (h | h | h)
+      · have := mL (.inl h); simp at this; exact hu this
+      · have := mL (.inr h); simp at this; exact hu this
+      · rcases aL with e | e <;> simp at e <;> simp_all
+    · refine .inr (.inl ⟨rfl, ?_⟩)
+      by_cases h1 : ln = "false"
+      · exact .inl h1
+      · by_cases h2 : ln = "nil"
+        · exact .inr (.inl h2)
+        · have e : Term.atom L0 = .atom ln := kL h1 h2
+          cases e
+          exact .inr (.inr hu)
     · refine .inr (.inr ⟨l', s', t', rfl, ?_, ?_, ?_⟩)
       · intro h1 h2 h3
         have e : Term.atom L0 = .atom ln := kL h1 h2

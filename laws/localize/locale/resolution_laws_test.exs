@@ -58,7 +58,7 @@ defmodule Localize.Locale.ResolutionLawsTest do
         cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
       obtain ⟨r, hr, cls⟩ := maximize_result ln sn tn likely_subtags (by simpa [Lynx.Term.true] using shaped)
       simp only [«given_subtags_kept:ensures/4», hr, Lynx.Except.ok_bind]
-      rcases cls with rfl | rfl | ⟨l', s', t', rfl, kl, ks, kt⟩
+      rcases cls with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨l', s', t', rfl, kl, ks, kt⟩
       · simp [«kept?/2», Lynx.Term.true]
       · simp [«kept?/2», Lynx.Term.true]
       · have al : ∀ m, «absent_language?/1» (.atom m) =
@@ -81,6 +81,61 @@ defmodule Localize.Locale.ResolutionLawsTest do
           field_kept _ tn t' "ZZ" at' kt]
         simp [Lynx.Term.true]
       """
+  end
+
+  laws "likely subtags failures" do
+    postlude "resolution_lemmas"
+
+    law failure_follows_language(language, script, territory, likely_subtags),
+      requires:
+        triple?(language, script, territory) and Invariants.likely_shaped?(likely_subtags),
+      ensures:
+        failure_shape?(
+          language,
+          Resolution.maximize({language, script, territory}, likely_subtags)
+        ),
+      proof: ~LEAN"""
+      simp only [«failure_follows_language:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨tr, shaped⟩ := requires
+      simp only [«triple?/3», Lynx.Except.andAlso_eq_true] at tr
+      obtain ⟨⟨hl, hs⟩, ht⟩ := tr
+      obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+        cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hl ⊢
+      obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+        cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hs ⊢
+      obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
+        cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
+      obtain ⟨r, hr, cls⟩ :=
+        maximize_result ln sn tn likely_subtags (by simpa [Lynx.Term.true] using shaped)
+      simp only [«failure_follows_language:ensures/4», hr, Lynx.Except.ok_bind]
+      have al : «absent_language?/1» (.atom ln) =
+          .ok (.atom (if ln = "false" ∨ ln = "nil" ∨ ln = "und" then "true" else "false")) := by
+        by_cases h1 : ln = "nil" <;> by_cases h2 : ln = "false" <;> by_cases h3 : ln = "und" <;>
+          simp_all [«absent_language?/1», Erlang.erlang.«==/2», Lynx.Except.orElse]
+      rcases cls with ⟨rfl, ha⟩ | ⟨rfl, ha⟩ | ⟨l', s', t', rfl, -⟩
+      · simp only [«failure_shape?/2», al, ha, ite_false, Lynx.Except.ok_bind]
+        simp [Erlang.erlang.«not/1», Lynx.Term.true]
+      · simp only [«failure_shape?/2», al, ha, ite_true, Lynx.Term.true]
+      · simp [«failure_shape?/2», Lynx.Term.true]
+      """
+  end
+
+  # L4: `maximize/2` fails with `:error` only for an absent language and
+  # with `:no_data` only for a given one.
+  def failure_shape?(language, :error) do
+    absent_language?(language)
+  end
+
+  def failure_shape?(language, :no_data) do
+    not absent_language?(language)
+  end
+
+  def failure_shape?(_language, {:ok, _triple}) do
+    true
+  end
+
+  def failure_shape?(_language, _result) do
+    false
   end
 
   # A language, script and territory as atoms, `nil` where absent.
