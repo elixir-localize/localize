@@ -232,6 +232,154 @@ defmodule Localize.Locale.ResolutionLawsTest do
           simp [Lynx.Except.orElse, complete_fixed a b c likely_subtags ha hb hbz hc hcz,
             Erlang.erlang.«=:=/2», Lynx.Term.true]
       """
+
+    # L5 for a result whose language is `und`: on a table whose `und` values
+    # are keyed by a script that no key refines by the value's territory,
+    # maximizing the result again finds the same value. A result in the
+    # language `nil` or `false` is no tag's, and neither is a subtag `false`.
+    law maximized_und_fixed(language, script, territory, likely_subtags),
+      requires:
+        triple?(language, script, territory) and script != false and territory != false and
+          Invariants.likely_shaped?(likely_subtags) and
+          Invariants.likely_complete?(likely_subtags) and Invariants.und_closed?(likely_subtags),
+      ensures:
+        und_fixed?(
+          Resolution.maximize({language, script, territory}, likely_subtags),
+          likely_subtags
+        ),
+      proof: ~LEAN"""
+      simp only [«maximized_und_fixed:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨⟨tr, sf⟩, tf⟩, shaped⟩, complete⟩, closed⟩ := requires
+      simp only [«triple?/3», Lynx.Except.andAlso_eq_true] at tr
+      obtain ⟨⟨hl, hs⟩, ht⟩ := tr
+      obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+        cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hl ⊢
+      obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+        cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hs ⊢
+      obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
+        cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
+      have hsf : sn ≠ "false" := by
+        rintro rfl; simp [Erlang.erlang.«/=/2»] at sf
+      have htf : tn ≠ "false" := by
+        rintro rfl; simp [Erlang.erlang.«/=/2»] at tf
+      obtain ⟨entries, rfl⟩ : ∃ entries, likely_subtags = .map entries := by
+        cases likely_subtags <;>
+          simp [Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1»] at shaped
+        exact ⟨_, rfl⟩
+      have shaped' : Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1» (.map entries) =
+          .ok Lynx.Term.true := by
+        simpa [Lynx.Term.true] using shaped
+      obtain ⟨r, hr, cls⟩ := maximize_result ln sn tn _ shaped'
+      simp only [«maximized_und_fixed:ensures/4», hr, Lynx.Except.ok_bind]
+      rcases cls with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨l', s', t', rfl, -, -, -⟩
+      · simp [«und_fixed?/2», Lynx.Term.true]
+      · simp [«und_fixed?/2», Lynx.Term.true]
+      · by_cases hu : l' = .atom "und"
+        · subst hu
+          have fixed := (maximize_und_fixed ln sn tn entries s' t' shaped'
+            (by simpa [Lynx.Term.true] using complete) (by simpa [Lynx.Term.true] using closed) hsf htf hr)
+          simp [«und_fixed?/2», fixed, Erlang.erlang.«=:=/2», Lynx.Term.true]
+        · simp only [«und_fixed?/2»]
+          split
+          · rename_i e; simp at e; exact absurd e.1 hu
+          · rfl
+      """
+
+    # L6: under L5's hypotheses, the locale `minimize/3` gives maximizes to
+    # what the locale it was given maximizes to. A maximized language `nil`
+    # or `false` is no tag's.
+    law minimized_round_trip(language, script, territory, favor, likely_subtags),
+      requires:
+        triple?(language, script, territory) and script != false and territory != false and
+          favor in [:script, :region] and Invariants.likely_shaped?(likely_subtags) and
+          Invariants.likely_complete?(likely_subtags) and Invariants.und_closed?(likely_subtags),
+      ensures:
+        round_trip?(
+          Resolution.maximize({language, script, territory}, likely_subtags),
+          Resolution.minimize({language, script, territory}, favor, likely_subtags),
+          likely_subtags
+        ),
+      proof: ~LEAN"""
+      simp only [«minimized_round_trip:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨⟨⟨tr, sf⟩, tf⟩, fav⟩, shaped⟩, complete⟩, closed⟩ := requires
+      simp only [«triple?/3», Lynx.Except.andAlso_eq_true] at tr
+      obtain ⟨⟨hl, hs⟩, ht⟩ := tr
+      obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+        cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hl ⊢
+      obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+        cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hs ⊢
+      obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
+        cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
+      have hsf : sn ≠ "false" := by
+        rintro rfl; simp [Erlang.erlang.«/=/2»] at sf
+      have htf : tn ≠ "false" := by
+        rintro rfl; simp [Erlang.erlang.«/=/2»] at tf
+      obtain ⟨entries, rfl⟩ : ∃ entries, likely_subtags = .map entries := by
+        cases likely_subtags <;>
+          simp [Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1»] at shaped
+        exact ⟨_, rfl⟩
+      have shaped' : Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1» (.map entries) =
+          .ok Lynx.Term.true := by
+        simpa [Lynx.Term.true] using shaped
+      have complete' : Elixir.Localize.Locale.Resolution.Invariants.«likely_complete?/1» (.map entries) =
+          .ok Lynx.Term.true := by
+        simpa [Lynx.Term.true] using complete
+      have closed' : Elixir.Localize.Locale.Resolution.Invariants.«und_closed?/1» (.map entries) =
+          .ok Lynx.Term.true := by
+        simpa [Lynx.Term.true] using closed
+      have hfav : favor = .atom "script" ∨ favor = .atom "region" := by
+        cases favor <;> simp [Lynx.Term.isMember] at fav
+        rename_i n
+        by_cases h : n = "script"
+        · exact .inl (by rw [h])
+        · exact .inr (by rw [fav h])
+      obtain ⟨r, hr, cls⟩ := maximize_complete ln sn tn _ shaped' complete'
+      simp only [«minimized_round_trip:ensures/5», hr, Lynx.Except.ok_bind, Elixir.Localize.Locale.Resolution.«minimize/3»]
+      rcases cls with rfl | rfl | ⟨a, b, c, rfl, hb, hbz, hc, hcz⟩
+      · simp [«round_trip?/3», Lynx.Term.true]
+      · simp [«round_trip?/3», Lynx.Term.true]
+      have mx : ∀ x y z : String, ∃ r, Elixir.Localize.Locale.Resolution.«maximize/2» (.tuple #[.atom x, .atom y, .atom z]) (.map entries) = .ok r :=
+        fun x y z => (maximize_result x y z _ shaped').imp fun _ h => h.1
+      have trials : ∃ ts, Elixir.Localize.Locale.Resolution.«favored_trials/4» (.atom a) (.atom b) (.atom c) favor = .ok (Lynx.Term.list ts) ∧
+          ∀ t ∈ ts, ∃ r, Elixir.Localize.Locale.Resolution.«maximize/2» t (.map entries) = .ok r := by
+        rcases hfav with rfl | rfl
+        · refine ⟨_, rfl, ?_⟩
+          simp only [List.mem_cons, List.not_mem_nil, or_false]
+          rintro t (rfl | rfl)
+          · exact mx a b "nil"
+          · exact mx a "nil" c
+        · refine ⟨_, rfl, ?_⟩
+          simp only [List.mem_cons, List.not_mem_nil, or_false]
+          rintro t (rfl | rfl)
+          · exact mx a "nil" c
+          · exact mx a b "nil"
+      obtain ⟨ts, hts, hall⟩ := trials
+      obtain ⟨m', hm'⟩ := first_round_trip_ok (.tuple #[.atom a, .atom b, .atom c]) (.map entries)
+        (.tuple #[.atom a, .atom "nil", .atom "nil"] :: ts) (by
+          intro t mem
+          rcases List.mem_cons.mp mem with rfl | mem
+          · exact mx a "nil" "nil"
+          · exact hall t mem)
+      simp only [hts, Lynx.Except.ok_bind, pure, Except.pure]
+      rw [← Lynx.Term.list_cons, hm']
+      simp only [Lynx.Except.ok_bind, «round_trip?/3»]
+      by_cases ha : a = "nil" ∨ a = "false"
+      · rcases ha with rfl | rfl <;> simp [Lynx.Term.isMember, Lynx.Except.orElse, Lynx.Term.true]
+      have hn : a ≠ "nil" := fun h => ha (.inl h)
+      have hf : a ≠ "false" := fun h => ha (.inr h)
+      have hm : (Lynx.Term.atom a).isMember [.atom "nil", .atom "false"] = Lynx.Term.false := by
+        simp [Lynx.Term.isMember, hn, hf, Lynx.Term.false]
+      simp only [hm, Lynx.Except.orElse, Lynx.Term.false]
+      rcases first_round_trip_result _ _ _ _ hm' with rfl | h
+      · have fixed : Elixir.Localize.Locale.Resolution.«maximize/2» (.tuple #[.atom a, .atom b, .atom c]) (.map entries) =
+            .ok (.tuple #[.atom "ok", .tuple #[.atom a, .atom b, .atom c]]) := by
+          by_cases hu : a = "und"
+          · subst hu
+            exact maximize_und_fixed ln sn tn entries (.atom b) (.atom c) shaped' complete' closed' hsf htf hr
+          · exact complete_fixed a b c _ (by rintro (h | h | h) <;> contradiction) hb hbz hc hcz
+        simp [fixed, Erlang.erlang.«==/2», Lynx.Term.true]
+      · exact h
+      """
   end
 
   laws "parent locales" do
@@ -361,6 +509,29 @@ defmodule Localize.Locale.ResolutionLawsTest do
   end
 
   def fixed_unless_und?(_result, _likely_subtags) do
+    true
+  end
+
+  def und_fixed?({:ok, {:und, _script, _territory} = maximized}, likely_subtags) do
+    Resolution.maximize(maximized, likely_subtags) === {:ok, maximized}
+  end
+
+  def und_fixed?(_result, _likely_subtags) do
+    true
+  end
+
+  # L6: the minimal locale maximizes back. A maximized language `nil` or
+  # `false` is no tag's.
+  def round_trip?(
+        {:ok, {language, _script, _territory} = maximized},
+        {:ok, minimal},
+        likely_subtags
+      ) do
+    language in [nil, false] or
+      Resolution.maximize(minimal, likely_subtags) == {:ok, maximized}
+  end
+
+  def round_trip?(_maximized, _minimized, _likely_subtags) do
     true
   end
 

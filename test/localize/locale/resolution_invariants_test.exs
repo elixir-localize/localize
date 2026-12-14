@@ -51,6 +51,39 @@ defmodule Localize.Locale.ResolutionInvariantsTest do
     end
   end
 
+  describe "the likely subtags und values" do
+    test "every shipped und value is keyed by a script no key refines by its territory" do
+      assert Invariants.und_closed?(SupplementalData.likely_subtags())
+    end
+
+    test "an und value keyed without a script, or refined by its territory, is refused" do
+      cpmn = %{language: "und", script: :Cpmn, territory: :CY}
+
+      refute Invariants.und_closed?(%{{"und", nil, nil} => cpmn})
+      refute Invariants.und_closed?(%{{"und", nil, "CY"} => cpmn})
+
+      refute Invariants.und_closed?(%{
+               {"und", "Cpmn", nil} => cpmn,
+               {"und", "Cpmn", "CY"} => %{language: "el", script: :Cpmn, territory: :CY}
+             })
+
+      assert Invariants.und_closed?(%{{"und", "Cpmn", "CY"} => cpmn})
+      assert Invariants.und_closed?(%{{"und", nil, nil} => %{cpmn | language: "en"}})
+      refute Invariants.und_closed?([])
+    end
+
+    # plans/formal-verification.md's table that meets I1 and breaks L5.
+    test "the table that meets I1 and breaks L5 is refused" do
+      likely_subtags = %{
+        {"und", "Cpmn", nil} => %{language: "und", script: :Cpmn, territory: :CY},
+        {"und", "Abcd", nil} => %{language: "und", script: :Cpmn, territory: :CY},
+        {"und", "Abcd", "CY"} => %{language: "fr", script: :Latn, territory: :FR}
+      }
+
+      refute Invariants.und_closed?(likely_subtags)
+    end
+  end
+
   describe "I1, likely subtags closure" do
     test "every likely subtags value is a fixed point of maximize" do
       assert Invariants.closed?(SupplementalData.likely_subtags())

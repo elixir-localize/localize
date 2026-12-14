@@ -81,6 +81,52 @@ defmodule Localize.Locale.Resolution.Invariants do
   end
 
   @doc false
+  # A likely subtags value whose language is `und` is keyed by a script,
+  # and when its key has no region, no key adds the value's own territory
+  # to that one. CLDR's two such values, `und-Cpmn-CY` and `und-Pcun-IQ`,
+  # are keyed by `und` and their own script. With `likely_complete?/1` this
+  # makes a locale `Resolution.maximize/2` gives with the language `und` a
+  # fixed point of it, the half of L5 that I1 does not give
+  # (plans/formal-verification.md has a table that meets I1 and breaks L5).
+  @spec und_closed?(term()) :: boolean()
+  def und_closed?(likely_subtags) when is_map(likely_subtags) do
+    likely_subtags
+    |> Map.to_list()
+    |> all_und_closed?(likely_subtags)
+  end
+
+  def und_closed?(_likely_subtags) do
+    false
+  end
+
+  defp all_und_closed?([], _likely_subtags) do
+    true
+  end
+
+  defp all_und_closed?([{key, value} | entries], likely_subtags) do
+    und_closed_entry?(key, value, likely_subtags) and all_und_closed?(entries, likely_subtags)
+  end
+
+  defp und_closed_entry?(
+         {language, script, region},
+         %{language: value_language, territory: territory},
+         likely_subtags
+       )
+       when is_binary(value_language) and is_atom(territory) do
+    if String.to_atom(value_language) == :und do
+      not is_nil(script) and
+        (not is_nil(region) or
+           not Map.has_key?(likely_subtags, {language, script, Atom.to_string(territory)}))
+    else
+      true
+    end
+  end
+
+  defp und_closed_entry?(_key, _value, _likely_subtags) do
+    true
+  end
+
+  @doc false
   # I1, closure: every value of the likely subtags table is a fixed point
   # of `Resolution.maximize/2`, so maximizing a maximized locale changes
   # nothing.
