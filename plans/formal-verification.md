@@ -106,7 +106,7 @@ These hold for every table that meets an invariant:
 
 * **L6, round trip** — under L5's hypotheses, `min_T(s, favor) = {:ok, m'}` implies `max_T(m') = max_T(s)`, and `m'` is the first of TR35's trials, in `favor`'s order, for which that holds, or the maximized triple when none does. The round trip is proven (`minimized_round_trip/5`): a trial `minimize/3` returns passed that test, and the maximized triple is a fixed point by L5. The order half is how `first_round_trip/3` is written, so a law would restate the code.
 
-* **P3, termination** — under I2 with `fuel`, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `size(s) + 1 + fuel` steps, where `size(s)` counts the subtags truncation removes: every step before the walk reaches a listed parent truncates or goes to the root. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
+* **P3, termination** — under I2 with `fuel`, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `size(s) + 1 + fuel` steps, where `size(s)` counts the subtags truncation removes: every step before the walk reaches a listed parent truncates or goes to the root. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Proven (`parent_walk_ends/5`, lemmas in `resolution_lemmas/walk`): `reaches_root?/5` recurses on an integer, so it is translated as a `partial_fixpoint`, and the proof inducts on the size with its unfolding equations. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
 
 * **B1, totality and range** — under I2, for every subtags `s`, `B(s)` returns `:und` or a value of the index, and the walk through `walk/3` and `walk_up/3`, including its one aliased step from `lang-Region` to `lang-Script-Region`, terminates.
 
@@ -262,7 +262,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included. L5 and L6 are proven (`maximized_language_fixed/4`, `maximized_und_fixed/4`, `minimized_round_trip/5`, lemmas in `resolution_lemmas/closure`); P3, B1 and B2 remain.
+* [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included. L5, L6 and P3 are proven (`maximized_language_fixed/4`, `maximized_und_fixed/4`, `minimized_round_trip/5`, `parent_walk_ends/5`, lemmas in `resolution_lemmas/closure` and `resolution_lemmas/walk`); B1 and B2 remain.
 
 * [ ] **Expose the plural operands and per-rule-set functions** — public `@doc false` entry points, one function per rule set.
 

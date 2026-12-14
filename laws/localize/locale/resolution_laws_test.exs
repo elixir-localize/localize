@@ -383,7 +383,67 @@ defmodule Localize.Locale.ResolutionLawsTest do
   end
 
   laws "parent locales" do
-    postlude ["resolution_lemmas/shape", "resolution_lemmas/parent"]
+    postlude ["resolution_lemmas/shape", "resolution_lemmas/parent", "resolution_lemmas/walk"]
+
+    # The walk is bounded by its fuel, an integer, which Lean cannot see
+    # decrease through the subtraction; the law proves it ends.
+    termination_suffix &Invariants.reaches_root?/5, ~LEAN"partial_fixpoint"
+
+    # P3: under I2, the parent walk from any locale reaches the root within
+    # its size plus one plus the fuel I2 was checked with, since every step
+    # before a listed parent truncates or goes to the root.
+    law parent_walk_ends(subtags, component, parent_locales, likely_subtags, fuel),
+      requires:
+        subtags?(subtags) and is_atom(component) and Invariants.likely_shaped?(likely_subtags) and
+          Invariants.parent_walks_end?(parent_locales, component, likely_subtags, fuel),
+      ensures:
+        Invariants.reaches_root?(
+          subtags,
+          component,
+          parent_locales,
+          likely_subtags,
+          Invariants.size(subtags) + 1 + fuel
+        ),
+      proof: ~LEAN"""
+      simp only [«parent_walk_ends:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨hsub, hc⟩, shaped⟩, walks⟩ := requires
+      simp only [«subtags?/1»] at hsub
+      split at hsub
+      · rename_i a b c d
+        simp only [Lynx.Except.andAlso_eq_true] at hsub
+        obtain ⟨⟨⟨ha, hb⟩, hcc⟩, hd⟩ := hsub
+        obtain ⟨ln, rfl⟩ : ∃ n, a = .atom n := by
+          cases a <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ha ⊢
+        obtain ⟨sn, rfl⟩ : ∃ n, b = .atom n := by
+          cases b <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hb ⊢
+        obtain ⟨tn, rfl⟩ : ∃ n, c = .atom n := by
+          cases c <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hcc ⊢
+        obtain ⟨l, rfl⟩ := proper_list_list d (by simpa [Lynx.Term.true] using hd)
+        obtain ⟨cn, rfl⟩ : ∃ n, component = .atom n := by
+          cases component <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hc ⊢
+        have arr : (Lynx.Term.tuple ⟨[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, Lynx.Term.list l]⟩) =
+            Lynx.Term.tuple #[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, Lynx.Term.list l] := rfl
+        rw [arr]
+        have walks' : Elixir.Localize.Locale.Resolution.Invariants.«parent_walks_end?/4» parent_locales (.atom cn) likely_subtags fuel = .ok Lynx.Term.true := by
+          simpa [Lynx.Term.true] using walks
+        obtain ⟨pe, rfl⟩ : ∃ pe, parent_locales = .map pe := by
+          cases parent_locales <;>
+            simp [Elixir.Localize.Locale.Resolution.Invariants.«parent_walks_end?/4», Erlang.erlang.«is_map/1», Lynx.Except.andAlso, Lynx.Term.false] at walks'
+          exact ⟨_, rfl⟩
+        obtain ⟨f, rfl⟩ : ∃ f : Nat, fuel = .integer f := by
+          cases fuel <;>
+            simp [Elixir.Localize.Locale.Resolution.Invariants.«parent_walks_end?/4», Erlang.erlang.«is_map/1», Erlang.erlang.«is_integer/1»,
+              Lynx.Except.andAlso, Lynx.Term.false, Lynx.Term.true] at walks'
+          rename_i n
+          by_cases hn : 0 ≤ n
+          · exact ⟨n.toNat, by simp [Int.toNat_of_nonneg hn]⟩
+          · simp [hn] at walks'
+        have hw := walk_ends cn pe likely_subtags f (by simpa [Lynx.Term.true] using shaped) walks'
+          (sz ln sn tn l) ln sn tn l (Nat.le_refl _)
+        simp only [«parent_walk_ends:ensures/5», size_eq, Lynx.Except.ok_bind, Erlang.erlang.«+/2»]
+        simpa using hw
+      · simp at hsub
+      """
 
     law unlisted_parent_truncates(subtags, component, parent_locales, likely_subtags),
       requires:
