@@ -446,6 +446,18 @@ defmodule Localize do
       iex> Localize.get_locale().matched_locale_id
       :en
 
+  A process starts with no locale of its own, so a task carries
+  its caller's by reading it before the task starts:
+
+      iex> {:ok, _} = Localize.put_locale(:fr)
+      iex> locale = Localize.get_locale()
+      iex> task = Task.async(fn ->
+      ...>   Localize.with_locale(locale, fn -> Localize.get_locale().matched_locale_id end)
+      ...> end)
+      iex> Task.await(task)
+      :fr
+      iex> {:ok, _} = Localize.put_locale(:en)
+
   """
   @spec with_locale(Localize.LanguageTag.t() | atom() | String.t(), (-> result)) ::
           result
