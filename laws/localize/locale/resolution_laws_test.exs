@@ -120,6 +120,67 @@ defmodule Localize.Locale.ResolutionLawsTest do
       """
   end
 
+  laws "likely subtags language-only lookup" do
+    postlude "resolution_lemmas"
+
+    law other_language_entry_ignored(language, script, territory, likely_subtags, key, value),
+      requires:
+        triple?(language, script, territory) and not absent_language?(language) and
+          other_language_key?(key, language) and Invariants.likely_shaped?(likely_subtags) and
+          Invariants.likely_shaped?(Map.put(likely_subtags, key, value)),
+      ensures:
+        Resolution.maximize({language, script, territory}, likely_subtags) ===
+          Resolution.maximize({language, script, territory}, Map.put(likely_subtags, key, value)),
+      proof: ~LEAN"""
+      simp only [«other_language_entry_ignored:requires/6», Lynx.Term.true,
+        Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨tr, present⟩, other⟩, shaped⟩, shaped_put⟩ := requires
+      simp only [«triple?/3», Lynx.Except.andAlso_eq_true] at tr
+      obtain ⟨⟨hl, hs⟩, ht⟩ := tr
+      obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+        cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hl ⊢
+      obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+        cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hs ⊢
+      obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
+        cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
+      obtain ⟨entries, rfl⟩ : ∃ entries, likely_subtags = .map entries := by
+        cases likely_subtags <;> simp [Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1», Lynx.Term.true] at shaped; exact ⟨_, rfl⟩
+      have hf : ln ≠ "false" := by
+        intro h; subst h
+        simp [«absent_language?/1», Lynx.Term.isMember, Erlang.erlang.«not/1», Lynx.Except.orElse] at present
+      have hn : ln ≠ "nil" := by
+        intro h; subst h
+        simp [«absent_language?/1», Lynx.Term.isMember, Erlang.erlang.«not/1», Lynx.Except.orElse] at present
+      obtain ⟨b0, hb⟩ : ∃ b, Erlang.erlang.«atom_to_binary/1» (.atom ln) = .ok b := ⟨_, rfl⟩
+      obtain ⟨kt, ks, kr, rfl, hne⟩ : ∃ kt ks kr, key = .tuple #[kt, ks, kr] ∧
+          Lynx.Term.compareExact (Lynx.Term.fuel kt b0) kt b0 ≠ .eq := by
+        simp only [«other_language_key?/2»] at other
+        split at other
+        · rename_i kt ks kr
+          refine ⟨kt, ks, kr, rfl, ?_⟩
+          simp only [Lynx.Except.andAlso_eq_true, hb, Lynx.Except.ok_bind, Erlang.erlang.«=/=/2»] at other
+          intro h
+          simp [Lynx.Term.equalExact_eq_decide, h, Lynx.Term.false] at other
+        · simp at other
+      obtain ⟨r, hr, -⟩ := maximize_result ln sn tn (.map entries) (by simpa [Lynx.Term.true] using shaped)
+      simp only [«other_language_entry_ignored:ensures/6», Erlang.maps.«put/3», hr, Lynx.Except.ok_bind,
+        maximize_put ln sn tn b0 kt ks kr value entries hf hn hb hne, Erlang.erlang.«=:=/2»]
+      simp
+      """
+  end
+
+  # L2: a likely subtags key for a language other than the given one. A
+  # table filtered to the keys of one language is the table with every
+  # such key removed, so L2 over `Map.put/3` gives the filtered form by
+  # induction over the keys removed.
+  def other_language_key?({language_text, _script, _territory}, language) do
+    is_atom(language) and language_text !== Atom.to_string(language)
+  end
+
+  def other_language_key?(_key, _language) do
+    false
+  end
+
   # L4: `maximize/2` fails with `:error` only for an absent language and
   # with `:no_data` only for a given one.
   def failure_shape?(language, :error) do

@@ -320,4 +320,78 @@ theorem field_kept (absent : Term → Except Exception Term) (n : String) (x : T
     rw [k h.2.1 h.1 h.2.2, absent_def]
     simp [h, Erlang.erlang.«==/2»]
 
+/-- Triples whose first elements differ are different keys. -/
+theorem tuple_first_ne (b0 x y kt ks kr : Term)
+    (hne : Term.compareExact (Term.fuel kt b0) kt b0 ≠ .eq) :
+    Term.compareExact (Term.fuel (.tuple #[b0, x, y]) (.tuple #[kt, ks, kr]))
+      (.tuple #[b0, x, y]) (.tuple #[kt, ks, kr]) ≠ .eq := by
+  rw [Term.compareExact_tuple]
+  intro h
+  simp only [List.compareLex_cons_cons, Array.toList] at h
+  rw [Ordering.then_eq_eq, Ordering.then_eq_eq] at h
+  exact hne (Term.compareExact_eq_symm h.2.1)
+
+/-- Putting a key none of the candidates is leaves `first_match/2`'s answer
+unchanged. -/
+theorem first_match_put (key v : Term) (e : List (Term × Term)) : ∀ (keys : List Term),
+    (∀ c ∈ keys, Term.compareExact (Term.fuel c key) c key ≠ .eq) →
+    «first_match/2» (Term.list keys) (.map (Term.mapPut key v e)) =
+      «first_match/2» (Term.list keys) (.map e) := by
+  intro keys
+  induction keys with
+  | nil => intro _; simp [«first_match/2»]
+  | cons c rest ih =>
+    intro hc
+    rw [Term.list_cons, «first_match/2».eq_def, «first_match/2».eq_def]
+    simp only [Erlang.maps.«find/2», Term.mapLookup_mapPut, hc c List.mem_cons_self, ite_false]
+    rw [ih (fun c' m => hc c' (List.mem_cons_of_mem _ m))]
+
+/-- Putting a key for another language leaves `likely_subtags_for/4`'s
+answer unchanged. -/
+theorem subtags_for_put (ln sn tn : String) (b0 kt ks kr v : Term) (e : List (Term × Term))
+    (hb : Erlang.erlang.«atom_to_binary/1» (.atom ln) = .ok b0)
+    (hne : Term.compareExact (Term.fuel kt b0) kt b0 ≠ .eq) :
+    «likely_subtags_for/4» (.atom ln) (.atom sn) (.atom tn)
+        (.map (Term.mapPut (.tuple #[kt, ks, kr]) v e)) =
+      «likely_subtags_for/4» (.atom ln) (.atom sn) (.atom tn) (.map e) := by
+  have stx : ∀ n, ∃ b, «subtag_text/1» (.atom n) = .ok b := by
+    intro n
+    by_cases hn : n = "nil"
+    · subst hn; exact ⟨_, rfl⟩
+    · exact ⟨_, by simp [«subtag_text/1», hn]; rfl⟩
+  obtain ⟨b1, h1⟩ := stx sn
+  obtain ⟨b2, h2⟩ := stx tn
+  rw [«likely_subtags_for/4», «likely_subtags_for/4»]
+  simp only [hb, h1, h2, «candidates/3», Lynx.Except.ok_bind, pure, Except.pure]
+  rw [first_match_put _ _ _ _ (by
+    intro c hc
+    simp only [Term.list, List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl | rfl | rfl <;> exact tuple_first_ne _ _ _ _ _ _ hne)]
+
+/-- Putting a key for another language leaves `maximize/2`'s answer
+unchanged, for a given language. -/
+theorem maximize_put (ln sn tn : String) (b0 kt ks kr v : Term) (e : List (Term × Term))
+    (hf : ln ≠ "false") (hn : ln ≠ "nil")
+    (hb : Erlang.erlang.«atom_to_binary/1» (.atom ln) = .ok b0)
+    (hne : Term.compareExact (Term.fuel kt b0) kt b0 ≠ .eq) :
+    «maximize/2» (.tuple #[.atom ln, .atom sn, .atom tn])
+        (.map (Term.mapPut (.tuple #[kt, ks, kr]) v e)) =
+      «maximize/2» (.tuple #[.atom ln, .atom sn, .atom tn]) (.map e) := by
+  obtain ⟨L, hL, -, kL, -⟩ := guard_member ln (.atom "und")
+  have e1 := kL hf hn
+  subst e1
+  obtain ⟨S0, hS0, -⟩ := strip_kept sn "Zzzz"
+  obtain ⟨T0, hT0, -⟩ := strip_kept tn "ZZ"
+  rw [«maximize/2», «maximize/2»]
+  simp only [pure, Except.pure]
+  rw [hL]
+  simp only [Lynx.Except.ok_bind]
+  rw [hS0]
+  simp only [Lynx.Except.ok_bind]
+  rw [hT0]
+  simp only [Lynx.Except.ok_bind]
+  rw [complete_check]
+  simp only [Lynx.Except.ok_bind]
+  rw [subtags_for_put ln S0 T0 b0 kt ks kr v e hb hne]
+
 end Elixir.Localize.Locale.ResolutionLawsTest
