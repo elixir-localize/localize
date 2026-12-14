@@ -19,6 +19,21 @@ defmodule Localize.Locale.ResolutionInvariantsTest do
   # moves with it.
   @parent_walk_fuel 3
 
+  describe "the likely subtags shape" do
+    test "the shipped table has the shape the laws assume" do
+      assert Invariants.likely_shaped?(SupplementalData.likely_subtags())
+    end
+
+    test "a value that is not a language, script and territory is refused" do
+      refute Invariants.likely_shaped?(%{
+               {"aa", nil, nil} => %{language: "aa", script: "Latn", territory: :ET}
+             })
+
+      refute Invariants.likely_shaped?(%{{"aa", nil, nil} => {:aa, :Latn, :ET}})
+      refute Invariants.likely_shaped?([])
+    end
+  end
+
   describe "I1, likely subtags closure" do
     test "every likely subtags value is a fixed point of maximize" do
       assert Invariants.closed?(SupplementalData.likely_subtags())

@@ -13,6 +13,41 @@ defmodule Localize.Locale.Resolution.Invariants do
   alias Localize.Locale.Resolution
 
   @doc false
+  # The shape `Resolution` reads a likely subtags table in: a map whose
+  # values are maps with a language as text and a script and territory as
+  # atoms. `Resolution` makes an atom of a value's language, so the check
+  # does too: a table that meets it gives a proof that the conversion
+  # succeeds, without stating which text an atom can be made of. Every
+  # law that reads the table assumes it.
+  @spec likely_shaped?(term()) :: boolean()
+  def likely_shaped?(likely_subtags) when is_map(likely_subtags) do
+    likely_subtags
+    |> Map.to_list()
+    |> all_shaped?()
+  end
+
+  def likely_shaped?(_likely_subtags) do
+    false
+  end
+
+  defp all_shaped?([]) do
+    true
+  end
+
+  defp all_shaped?([{_key, value} | entries]) do
+    shaped_value?(value) and all_shaped?(entries)
+  end
+
+  defp shaped_value?(%{language: language, script: script, territory: territory})
+       when is_binary(language) and is_atom(script) and is_atom(territory) do
+    is_atom(String.to_atom(language))
+  end
+
+  defp shaped_value?(_value) do
+    false
+  end
+
+  @doc false
   # I1, closure: every value of the likely subtags table is a fixed point
   # of `Resolution.maximize/2`, so maximizing a maximized locale changes
   # nothing.

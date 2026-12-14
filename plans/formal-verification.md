@@ -260,8 +260,8 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ## Tasks
 
-* [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize. L3 is proven (`complete_input_kept/4` in `laws/localize/locale/resolution_laws_test.exs`); its premise excludes the language `false` with `nil`, because `maximize/2` reads an absent language with `||`.
-  The others read table values, and `to_atom/1` calls `binary_to_atom/1` on the value's language, which raises in Lynx's model on text that is not UTF-8 or is too long. They need a shape predicate on the table, `Invariants.likely_shaped?/1`, whose check calls `String.to_atom/1` on each language so that a table meeting it gives the proof that the call succeeds, and a lemma, from `mapLookup_some` and `mapLookup_mapEntries`, that every value `Map.fetch/2` returns from such a table has that shape.
+* [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize. L3 (`complete_input_kept/4`) and L1 (`given_subtags_kept/4`) are proven in `laws/localize/locale/resolution_laws_test.exs`. Both count `false` as an absent subtag with `nil`, because `maximize/2` fills a subtag in with `||`.
+  L1 reads table values, so it assumes `Invariants.likely_shaped?/1`: every value is a map with a language as text that converts to an atom, and a script and territory as atoms. The lemmas in `laws/localize/locale/resolution_lemmas/LikelyShape.lean` carry that shape through a lookup and show that `maximize/2` never raises on such a table (`maximize_result`). L4, L2, P1 and P2 are next.
 
 * [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included.
 
