@@ -55,9 +55,13 @@ defmodule Localize.Locale.Inheritance do
     )
   end
 
+  @doc false
   # CLDR's `parentLocales`, child and parent each as subtags rather than
-  # text, built once per component.
-  defp parent_locales_by_subtags(component) do
+  # text, built once per component. Public for the invariant tests of
+  # `Localize.Locale.Resolution.Invariants`.
+  @spec parent_locales_by_subtags(Localize.Locale.inheritance_component()) ::
+          %{subtags() => subtags()}
+  def parent_locales_by_subtags(component) do
     key = {__MODULE__, :parent_locales, component}
 
     case :persistent_term.get(key, nil) do

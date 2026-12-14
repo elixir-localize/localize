@@ -96,17 +96,17 @@ These hold for every table and every triple, with no invariant needed:
 
 These hold for every table that meets an invariant:
 
-* **I1, likely subtags closure** — every value `v` of `T` gives `max_T(v) = {:ok, v}`.
+* **I1, likely subtags closure** — every value `v` of `T` gives `max_T(v) = {:ok, v}`. A value whose language is not `und` and whose script and territory are set is complete, so L3 makes it a fixed point whatever `T` holds: I1 has content only for values whose language is `und`, as CLDR's `und-Cpmn-CY` and `und-Pcun-IQ` are.
 
-* **I2, acyclic parents** — the graph of `P[c]`'s entries has no cycle, which is TR35's invariant 4.
+* **I2, the parent walk ends** — from every parent `P[c]` lists, iterating `parent_P(·, c)` reaches the root within `fuel` steps. TR35's invariant 4, no cycle in `P[c]`, is not enough on its own: a listed parent may have more subtags than its child (collation `yue` has the parent `zh-Hant`), so truncation could lead back to a listed child without a cycle in the table. In CLDR 49 the longest such walk is three steps, in the main component.
 
-* **I3, index identity** — the index maps the subtags of each CLDR locale id to that id.
+* **I3, index identity** — the index maps the subtags of each CLDR locale id to that id. The laws can use only the part a predicate states over the table alone, that no two keys share a value; that the keys are the subtags each id parses to is checked by the data test.
 
 * **L5, idempotence** — under I1, `max_T(s) = {:ok, m}` implies `max_T(m) = {:ok, m}`.
 
 * **L6, round trip** — under I1, `min_T(s, favor) = {:ok, m'}` implies `max_T(m') = max_T(s)`, and `m'` is the first of TR35's trials, in `favor`'s order, for which that holds, or the maximized triple when none does.
 
-* **P3, termination** — under I2, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `|P[c]| + |s| + 1` steps. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
+* **P3, termination** — under I2 with `fuel`, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `size(s) + 1 + fuel` steps, where `size(s)` counts the subtags truncation removes: every step before the walk reaches a listed parent truncates or goes to the root. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
 
 * **B1, totality and range** — under I2, for every subtags `s`, `B(s)` returns `:und` or a value of the index, and the walk through `walk/3` and `walk_up/3`, including its one aliased step from `lang-Region` to `lang-Script-Region`, terminates.
 
@@ -129,7 +129,7 @@ laws "likely subtags" do
 end
 ```
 
-`LikelySubtags.closed?/1` is I1. An ordinary ExUnit test runs it over `Localize.SupplementalData.likely_subtags/0`, so the theorem and the shipped data meet in one predicate. L1 to L4 need no invariant and are case analysis over the four candidates, the right size for a first law. P3 and B1 need a measure that Lean accepts: either a `termination_suffix` on the walk, or a fuel argument with the proof that the fuel suffices.
+`Invariants.closed?/1` is I1. An ordinary ExUnit test runs it over `Localize.SupplementalData.likely_subtags/0`, so the theorem and the shipped data meet in one predicate. L1 to L4 need no invariant and are case analysis over the four candidates, the right size for a first law. P3 and B1 need a measure that Lean accepts: either a `termination_suffix` on the walk, or a fuel argument with the proof that the fuel suffices.
 
 ### What it catches that the conformance tests do not
 
@@ -149,7 +149,7 @@ CLDR's `likelySubtags.txt` lists tags CLDR chose. The properties above cover eve
 
 * **No caching in the core** — `Inheritance.parent_locales_by_subtags/1` and `Localize.Locale.locale_chains/1` cache with `:persistent_term.put/2` on a miss. Both are warmed at start, as tracked in `plans/persistent-term-writes.md`, but the code paths make the functions `concurrent` in Lynx's model, where the table starts empty. The core module takes the built tables as arguments and never caches.
 
-* **Invariant predicates** — `closed?/1`, `acyclic?/1` and `index_identity?/2` are ordinary public functions with `@doc false`, used by the laws and by the data tests.
+* **Invariant predicates** — `closed?/1`, `parent_walks_end?/4` and `index_injective?/1` in `Localize.Locale.Resolution.Invariants` are ordinary public functions with `@doc false`, used by the laws and by the data tests.
 
 * **Proof effort** — L1 to L4 and P1 and P2 are a few dozen lines of Lean each. L5 and L6 follow from L3 and I1. P3 and B1 are the real work: a well-founded measure over a parent graph given as a map, and lemmas about `:maps` lookups over a table that is a law parameter.
 
@@ -246,7 +246,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ### What the first law showed
 
-* **Lynx translates whole modules.** A law about `Math.mod/2` translates every function of `Localize.Utils.Math` and of each module it calls, so functions the law never reaches still need Lean to accept them. Two did not: `Kernel.integer_pow/3` (behind `Integer.pow/2`) and `Math.power_of_10/1`, which recurses on `abs(n)`. Both are cut off, which is sound because the proof must then show the law's inputs never reach them.
+* **Lynx translates every function a law can reach.** Reachability is by call, not by input: `Math.mod/2`'s `Decimal` clauses reach `Math.power_of_10/1` and, through `Integer.pow/2`, `Kernel.integer_pow/3`, so Lean must accept those although no integer input calls them, and neither terminates structurally. Both are cut off, which is sound because the proof must then show the law's inputs never reach them. A function no law reaches is not translated, and a `termination_suffix` on it is an error.
 
 * **Recursion through a cut-off needs a suffix.** `Math.mod/2` calls itself from its `Decimal` clauses, through `Decimal.new/1`; `termination_suffix &Math.mod/2, ~LEAN"partial_fixpoint"` lets Lean accept it, and the proof unfolds it with `«mod/2».eq_def`.
 
@@ -260,8 +260,6 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ## Tasks
 
-* [ ] **Write the invariant predicates and data tests** — I1, I2 and I3 as Elixir predicates, run by ExUnit over the shipped tables.
-
 * [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize.
 
 * [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included.
@@ -271,6 +269,8 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 * [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
 
 ### Done
+
+* [x] **Write the invariant predicates and data tests** — `Localize.Locale.Resolution.Invariants` states I1 (`closed?/1`), I2 (`parent_walks_end?/4`, restated as a bounded walk from every listed parent, since an acyclic table is not enough) and I3 (`index_injective?/1`), with `Map.to_list/1` and recursion so no law meets `Enumerable`. `test/localize/locale/resolution_invariants_test.exs` checks them over the shipped tables (I2 at fuel 3) and shows each refuses a bad table. All three translate in Lynx; `reaches_root?/5` counts down an integer and needs a suffix or measure. 2026-12-14, branch `formal-verification`.
 
 * [x] **Extract the pure resolution core** — `Localize.Locale.Resolution` holds `maximize/2`, `minimize/3`, `likely_script/3`, `territory_language/2`, `parent/4` and `bundle_locale_id/4` over tables passed as arguments, with no data reads, caching or `Enum`; `LanguageTag.maximized_subtags/1`, `minimized_subtags/2`, `Inheritance.parent/2` and `bundle_locale_id/2` are wrappers. Lynx translates the whole module; `walk/3` with `walk_up/3`, and `bundle_locale_id/4`'s one re-entry for `und`, need a termination suffix or measure, which is the P3 and B1 work. 2026-12-14, branch `formal-verification`.
 

@@ -576,12 +576,15 @@ defmodule Localize.LanguageTag do
     end
   end
 
+  @doc false
   # Each CLDR locale's subtags, as `parse/1` and `canonicalize/1` read
   # them, mapped to the atom already in `all_locale_ids/0`, so no atom is
   # made from the input. Extensions choose preferences, not the locale whose
   # data is used, so the bundle lookup reads the subtags alone:
-  # `und-u-nu-latn` is the root, as `und` is.
-  defp locale_id_index do
+  # `und-u-nu-latn` is the root, as `und` is. Public for the invariant tests
+  # of `Localize.Locale.Resolution.Invariants`.
+  @spec locale_id_index() :: Resolution.index()
+  def locale_id_index do
     cached(:locale_id_index, fn ->
       Map.new(SupplementalData.all_locale_ids(), &{parsed_locale_id_subtags(&1), &1})
     end)

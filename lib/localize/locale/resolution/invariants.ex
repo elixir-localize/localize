@@ -1,0 +1,145 @@
+defmodule Localize.Locale.Resolution.Invariants do
+  @moduledoc false
+
+  # The invariants the tables of `Localize.Locale.Resolution` must meet for
+  # its laws to hold (plans/formal-verification.md, I1 to I3). Each is an
+  # Elixir predicate, so the same function is a law's `requires:` and an
+  # ExUnit test over the tables Localize ships: the proof covers every
+  # table that meets it, and the test shows the shipped one does.
+  #
+  # Maps are read with `Map.to_list/1` and explicit recursion rather than
+  # `Enum`, so a law never reaches the `Enumerable` protocol.
+
+  alias Localize.Locale.Resolution
+
+  @doc false
+  # I1, closure: every value of the likely subtags table is a fixed point
+  # of `Resolution.maximize/2`, so maximizing a maximized locale changes
+  # nothing.
+  #
+  # CLDR's Nila entry (`nil` to `nil-Latn-ID`) is left out: its language
+  # is Elixir's `nil` as an atom, so no tag can carry it, and
+  # `Localize.LanguageTag.parse/1` refuses it as `:not_representable`.
+  @spec closed?(Resolution.likely_subtags()) :: boolean()
+  def closed?(likely_subtags) when is_map(likely_subtags) do
+    likely_subtags
+    |> Map.to_list()
+    |> all_closed?(likely_subtags)
+  end
+
+  defp all_closed?([], _likely_subtags) do
+    true
+  end
+
+  defp all_closed?([{_key, value} | entries], likely_subtags) do
+    fixed_point?(value, likely_subtags) and all_closed?(entries, likely_subtags)
+  end
+
+  defp fixed_point?(%{language: "nil"}, _likely_subtags) do
+    true
+  end
+
+  defp fixed_point?(%{language: language, script: script, territory: territory}, likely_subtags) do
+    triple = {String.to_atom(language), script, territory}
+    Resolution.maximize(triple, likely_subtags) == {:ok, triple}
+  end
+
+  @doc false
+  # I2, the parent walk ends: from every parent the component's table
+  # lists, `Resolution.parent/4` reaches the root within `fuel` steps.
+  #
+  # TR35 asks for no cycles and for every path to end at the root
+  # (Parent Locales, invariants 4 and 5). A table without a cycle of its
+  # own is not enough, because a listed parent may have more subtags than
+  # its child (collation `yue` has the parent `zh-Hant`), and truncation
+  # could lead back. Every step that is not a listed parent truncates or
+  # reaches the root, so this bounds the walk from any locale `s` at
+  # `size(s) + 1 + fuel` steps.
+  @spec parent_walks_end?(
+          Resolution.parent_locales(),
+          atom(),
+          Resolution.likely_subtags(),
+          non_neg_integer()
+        ) :: boolean()
+  def parent_walks_end?(parent_locales, component, likely_subtags, fuel)
+      when is_map(parent_locales) and is_integer(fuel) and fuel >= 0 do
+    parent_locales
+    |> Map.to_list()
+    |> all_walks_end?(component, parent_locales, likely_subtags, fuel)
+  end
+
+  defp all_walks_end?([], _component, _parent_locales, _likely_subtags, _fuel) do
+    true
+  end
+
+  defp all_walks_end?(
+         [{_child, parent} | entries],
+         component,
+         parent_locales,
+         likely_subtags,
+         fuel
+       ) do
+    reaches_root?(parent, component, parent_locales, likely_subtags, fuel) and
+      all_walks_end?(entries, component, parent_locales, likely_subtags, fuel)
+  end
+
+  @doc false
+  # Whether iterating `Resolution.parent/4` from `subtags` reaches the root
+  # within `fuel` steps.
+  @spec reaches_root?(
+          Resolution.subtags(),
+          atom(),
+          Resolution.parent_locales(),
+          Resolution.likely_subtags(),
+          non_neg_integer()
+        ) :: boolean()
+  def reaches_root?({:und, nil, nil, []}, _component, _parent_locales, _likely_subtags, _fuel) do
+    true
+  end
+
+  def reaches_root?(_subtags, _component, _parent_locales, _likely_subtags, 0) do
+    false
+  end
+
+  def reaches_root?(subtags, component, parent_locales, likely_subtags, fuel) when fuel > 0 do
+    parent = Resolution.parent(subtags, component, parent_locales, likely_subtags)
+    reaches_root?(parent, component, parent_locales, likely_subtags, fuel - 1)
+  end
+
+  @doc false
+  # The number of subtags a locale has, `und` counting as none: the
+  # measure truncation decreases.
+  @spec size(Resolution.subtags()) :: non_neg_integer()
+  def size({language, script, territory, variants}) do
+    present(language != :und) + present(not is_nil(script)) +
+      present(not is_nil(territory)) + length(variants)
+  end
+
+  defp present(true) do
+    1
+  end
+
+  defp present(false) do
+    0
+  end
+
+  @doc false
+  # I3, index identity: no two subtags name the same CLDR locale id, so the
+  # index can be read backwards and resolving the subtags of a resolved
+  # locale gives it back. That the keys are the subtags each id parses to
+  # is a property of how the index is built, which its data test checks.
+  @spec index_injective?(Resolution.index()) :: boolean()
+  def index_injective?(index) when is_map(index) do
+    index
+    |> Map.values()
+    |> distinct?()
+  end
+
+  defp distinct?([]) do
+    true
+  end
+
+  defp distinct?([locale_id | locale_ids]) do
+    not :lists.member(locale_id, locale_ids) and distinct?(locale_ids)
+  end
+end
