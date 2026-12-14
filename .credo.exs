@@ -87,7 +87,7 @@
       name: "default",
       strict: true,
       files: %{
-        included: ["lib/", "test/", "data/", "credo/"],
+        included: ["lib/", "test/", "laws/", "data/", "credo/"],
         excluded: ["test/support/data/"]
       },
       plugins: [{ExSlop, []}],

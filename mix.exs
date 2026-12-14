@@ -20,6 +20,7 @@ defmodule Localize.MixProject do
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_paths: test_paths(Mix.env()),
       test_coverage: [ignore_modules: coverage_ignore_modules()],
       compilers: maybe_elixir_make() ++ [:yecc, :leex] ++ Mix.compilers(),
       make_makefile: "c_src/Makefile",
@@ -293,6 +294,17 @@ defmodule Localize.MixProject do
     ["lib"]
   end
 
+  # The Lynx laws live in `laws/`, outside `test/`, so `mix test` never
+  # loads them: they need Lynx and Lean, which only the `:laws`
+  # environment has. Run them with `MIX_ENV=laws mix test --only laws`.
+  defp test_paths(:laws) do
+    ["laws"]
+  end
+
+  defp test_paths(_) do
+    ["test"]
+  end
+
   # Modules excluded from `mix test --cover` measurement so the
   # coverage number reflects the runtime library, not build tooling:
   #
@@ -374,7 +386,7 @@ defmodule Localize.MixProject do
       # It is here so the suite exercises that path; `runtime: false`
       # keeps it unstarted, and its functions need no application.
       {:unicode_string, "~> 2.4", only: [:dev, :test], runtime: false}
-    ] ++ maybe_json_polyfill() ++ maybe_cldr()
+    ] ++ maybe_json_polyfill() ++ maybe_cldr() ++ maybe_lynx()
   end
 
   # json_polyfill (the EEP 68 :json module for OTP 26) is provided for
@@ -391,6 +403,20 @@ defmodule Localize.MixProject do
       []
     else
       [{:json_polyfill, "~> 0.2 or ~> 1.0", only: [:dev, :test]}]
+    end
+  end
+
+  # Lynx proves the laws in `laws/` with Lean (see
+  # plans/formal-verification.md). Declared only in the `:laws`
+  # environment, as the benchmark dependencies are in `:bench`, so
+  # `mix deps.get` elsewhere never fetches it: Lynx needs Elixir 1.18
+  # and an Elan install with `lake` on the path, and the Elixir 1.17
+  # rows of the CI matrix have neither.
+  defp maybe_lynx do
+    if Mix.env() == :laws do
+      [{:lynx, "~> 0.3", only: :laws}]
+    else
+      []
     end
   end
 

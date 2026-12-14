@@ -236,21 +236,29 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ## Infrastructure both picks need
 
-* **A separate `laws` Mix environment** — `{:lynx, "~> 0.3", only: :laws}`, with the laws under `test/laws/` and `test_paths` set for that environment alone. `mix test` and the Elixir 1.17 matrix rows then never fetch Lynx or need Lean. Lynx's own floor is Elixir 1.18.
+* **A separate `laws` Mix environment** — `{:lynx, "~> 0.3", only: :laws}`, declared only when `Mix.env()` is `:laws` (as the `:bench` dependencies are), with the laws in a top-level `laws/` directory that `test_paths` names for that environment alone. Under `test/` they would be loaded by `mix test` in `:test`, where Lynx is absent. `mix test` and the Elixir 1.17 matrix rows then never fetch Lynx or need Lean. Lynx's own floor is Elixir 1.18. Lynx builds its Lean library with `lake` when it compiles, so even `MIX_ENV=laws mix compile` needs Elan.
 
-* **A `laws` CI job** — on the lint toolchain only, installing Elan with the `lean-toolchain` file Lynx asks for and caching Lake's build. Proofs follow the compiled code, so they are tied to one Elixir and OTP pair. The latest-dependencies job does not run them, and a `decimal` release that changes the translated code breaks a proof rather than a test. That is a signal to re-prove, not a regression.
+* **A `laws` CI job** — on the lint toolchain only, installing Elan with `leanprover/lean-action` (as Lynx's own CI does) from the `lean-toolchain` file, and caching `deps` and `_build`, which hold Lake's build of Lynx. It runs `mix test`, not `mix test --only laws`: every test in `laws/` is a law, and `--only` fails while there are none. Proofs follow the compiled code, so they are tied to one Elixir and OTP pair. The latest-dependencies job does not run them, and a `decimal` release that changes the translated code breaks a proof rather than a test. That is a signal to re-prove, not a regression.
 
 * **A repository `lean-toolchain`** — Lynx needs it at the project root (`README.md`, "Installation"). It names the Lean version, not the Elixir one, so it does not conflict with `mise`.
 
 * **Laws callable as tests** — Lynx laws remain ordinary functions. The `requires:` and `ensures:` predicates can run under `stream_data`, already a test dependency, as a fast check between proofs.
+
+### What the first law showed
+
+* **Lynx translates whole modules.** A law about `Math.mod/2` translates every function of `Localize.Utils.Math` and of each module it calls, so functions the law never reaches still need Lean to accept them. Two did not: `Kernel.integer_pow/3` (behind `Integer.pow/2`) and `Math.power_of_10/1`, which recurses on `abs(n)`. Both are cut off, which is sound because the proof must then show the law's inputs never reach them.
+
+* **Recursion through a cut-off needs a suffix.** `Math.mod/2` calls itself from its `Decimal` clauses, through `Decimal.new/1`; `termination_suffix &Math.mod/2, ~LEAN"partial_fixpoint"` lets Lean accept it, and the proof unfolds it with `«mod/2».eq_def`.
+
+* **Truncating division is the only arithmetic work.** Erlang's `div` and `rem` are Lean's `Int.tdiv` and `Int.tmod`; core's `Int.tdiv_eq_ediv` and `Int.tmod_eq_emod` turn them into `/` and `%`, after which `omega` and `Int.emod_nonneg` / `Int.emod_lt_of_pos` finish. The plural laws O1 to O7 will need the same step for `Operands.integer_and_fraction/2`.
+
+* **Iterating outside ExUnit is quick.** `LYNX_DEBUG=olean` writes compiled modules to `tmp/<test module>/<group>/`, and `lean` with `LEAN_PATH` set to that directory and `deps/lynx/Lean/.lake/build/lib/lean` checks a scratch file against the translation in seconds.
 
 ## Open questions
 
 * Should Localize carry a `lean-toolchain` file and a Lean CI job at all, or should the laws live in a separate repository that depends on Localize, as `lynx_stt` does for Elixir's type system? A separate repository keeps the toolchain out of Localize, and it can call the same public `@doc false` entry points the laws in Localize would.
 
 ## Tasks
-
-* [ ] **Set up the laws environment and CI job** — add Lynx `only: :laws`, `test/laws/`, `lean-toolchain`, and a CI job on the lint toolchain with Elan and a Lake cache.
 
 * [ ] **Extract the pure resolution core** — likely subtags, parent and bundle lookup over explicit tables, breaking the `LanguageTag`–`Inheritance` cycle, with the public functions as wrappers.
 
@@ -265,6 +273,8 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 * [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
 
 ### Done
+
+* [x] **Set up the laws environment and CI job** — Lynx `only: :laws`, `laws/`, `lean-toolchain` (Lean 4.36.0), Lynx's macros in `.formatter.exs`, and a `laws` CI job with `leanprover/lean-action`. The first law, `integer_remainder_in_range/2` in `laws/localize/utils/math_laws_test.exs`, proves `Math.mod/2` on integers returns an integer in `0..m-1` for every positive `m`, the floored remainder TR35's `%` names. 2026-12-14, branch `formal-verification`.
 
 * [x] **Fix the plural operand defects** — `n` is exact (an integer, or the `Decimal` when it has a fraction), `f` and `w` follow TR35, and the operands are computed once in `Localize.Number.PluralRule.Operands`. 2026-12-14, v1.14.2.
 
