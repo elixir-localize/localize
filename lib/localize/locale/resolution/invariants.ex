@@ -48,6 +48,39 @@ defmodule Localize.Locale.Resolution.Invariants do
   end
 
   @doc false
+  # Every value of the likely subtags table gives a script and a territory,
+  # neither `nil` nor the unknown `Zzzz` and `ZZ`, so a locale the table
+  # completes is complete. With a given language that makes it a fixed
+  # point of `Resolution.maximize/2` whatever else the table holds, which
+  # is the half of L5 that needs no more.
+  @spec likely_complete?(term()) :: boolean()
+  def likely_complete?(likely_subtags) when is_map(likely_subtags) do
+    likely_subtags
+    |> Map.to_list()
+    |> all_complete?()
+  end
+
+  def likely_complete?(_likely_subtags) do
+    false
+  end
+
+  defp all_complete?([]) do
+    true
+  end
+
+  defp all_complete?([{_key, value} | entries]) do
+    complete_value?(value) and all_complete?(entries)
+  end
+
+  defp complete_value?(%{script: script, territory: territory}) do
+    script not in [nil, :Zzzz] and territory not in [nil, :ZZ]
+  end
+
+  defp complete_value?(_value) do
+    false
+  end
+
+  @doc false
   # I1, closure: every value of the likely subtags table is a fixed point
   # of `Resolution.maximize/2`, so maximizing a maximized locale changes
   # nothing.

@@ -34,6 +34,23 @@ defmodule Localize.Locale.ResolutionInvariantsTest do
     end
   end
 
+  describe "the likely subtags completeness" do
+    test "every shipped value gives a script and a territory" do
+      assert Invariants.likely_complete?(SupplementalData.likely_subtags())
+    end
+
+    test "a value without a script or territory, or with an unknown one, is refused" do
+      for {script, territory} <- [{nil, :ET}, {:Zzzz, :ET}, {:Latn, nil}, {:Latn, :ZZ}] do
+        refute Invariants.likely_complete?(%{
+                 {"aa", nil, nil} => %{language: "aa", script: script, territory: territory}
+               })
+      end
+
+      refute Invariants.likely_complete?(%{{"aa", nil, nil} => {:aa, :Latn, :ET}})
+      refute Invariants.likely_complete?([])
+    end
+  end
+
   describe "I1, likely subtags closure" do
     test "every likely subtags value is a fixed point of maximize" do
       assert Invariants.closed?(SupplementalData.likely_subtags())

@@ -181,6 +181,59 @@ defmodule Localize.Locale.ResolutionLawsTest do
     false
   end
 
+  laws "likely subtags closure" do
+    postlude [
+      "resolution_lemmas/shape",
+      "resolution_lemmas/maximize",
+      "resolution_lemmas/closure"
+    ]
+
+    # L5 for a result whose language is given: on a table whose values all
+    # give a script and a territory, the result is complete, so maximizing
+    # it again changes nothing.
+    law maximized_language_fixed(language, script, territory, likely_subtags),
+      requires:
+        triple?(language, script, territory) and Invariants.likely_shaped?(likely_subtags) and
+          Invariants.likely_complete?(likely_subtags),
+      ensures:
+        fixed_unless_und?(
+          Resolution.maximize({language, script, territory}, likely_subtags),
+          likely_subtags
+        ),
+      proof: ~LEAN"""
+      simp only [«maximized_language_fixed:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨tr, shaped⟩, complete⟩ := requires
+      simp only [«triple?/3», Lynx.Except.andAlso_eq_true] at tr
+      obtain ⟨⟨hl, hs⟩, ht⟩ := tr
+      obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+        cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hl ⊢
+      obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+        cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hs ⊢
+      obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
+        cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
+      obtain ⟨r, hr, cls⟩ := (maximize_complete ln sn tn likely_subtags
+        (by simpa [Lynx.Term.true] using shaped) (by simpa [Lynx.Term.true] using complete))
+      simp only [«maximized_language_fixed:ensures/4», hr, Lynx.Except.ok_bind]
+      rcases cls with rfl | rfl | ⟨a, b, c, rfl, hb, hbz, hc, hcz⟩
+      · simp [«fixed_unless_und?/2», Lynx.Term.true]
+      · simp [«fixed_unless_und?/2», Lynx.Term.true]
+      · have al : «absent_language?/1» (.atom a) =
+            .ok (.atom (if a = "nil" ∨ a = "false" ∨ a = "und" then "true" else "false")) := by
+          by_cases h1 : a = "nil" <;> by_cases h2 : a = "false" <;> by_cases h3 : a = "und" <;>
+            simp_all [«absent_language?/1», Erlang.erlang.«==/2», Lynx.Except.orElse]
+        simp only [«fixed_unless_und?/2», al]
+        by_cases ha : a = "false" ∨ a = "nil" ∨ a = "und"
+        · have : a = "nil" ∨ a = "false" ∨ a = "und" := by
+            rcases ha with h | h | h <;> simp [h]
+          simp [this, Lynx.Except.orElse, Lynx.Term.true]
+        · have : ¬(a = "nil" ∨ a = "false" ∨ a = "und") := by
+            intro h; apply ha; rcases h with h | h | h <;> simp [h]
+          simp only [this, ↓reduceIte]
+          simp [Lynx.Except.orElse, complete_fixed a b c likely_subtags ha hb hbz hc hcz,
+            Erlang.erlang.«=:=/2», Lynx.Term.true]
+      """
+  end
+
   laws "parent locales" do
     postlude ["resolution_lemmas/shape", "resolution_lemmas/parent"]
 
@@ -298,6 +351,17 @@ defmodule Localize.Locale.ResolutionLawsTest do
           Elixir.Localize.Locale.Resolution.«truncated/1», hm, hs, Erlang.erlang.«/=/2»,
           Erlang.erlang.«=:=/2»]
         """
+  end
+
+  # L5: maximizing a maximized locale changes nothing. A result whose
+  # language is absent is the other half of the law, or no tag's.
+  def fixed_unless_und?({:ok, {language, _script, _territory} = maximized}, likely_subtags) do
+    absent_language?(language) or
+      Resolution.maximize(maximized, likely_subtags) === {:ok, maximized}
+  end
+
+  def fixed_unless_und?(_result, _likely_subtags) do
+    true
   end
 
   # P1 and P2: subtags as `Resolution.parent/4` takes them, a language,

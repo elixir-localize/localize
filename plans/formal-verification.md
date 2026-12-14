@@ -102,9 +102,9 @@ These hold for every table that meets an invariant:
 
 * **I3, index identity** — the index maps the subtags of each CLDR locale id to that id. The laws can use only the part a predicate states over the table alone, that no two keys share a value; that the keys are the subtags each id parses to is checked by the data test.
 
-* **L5, idempotence** — under I1, `max_T(s) = {:ok, m}` implies `max_T(m) = {:ok, m}`.
+* **L5, idempotence** — `max_T(s) = {:ok, m}` implies `max_T(m) = {:ok, m}`. I1 alone does not give it: with `und-Cpmn → und-Cpmn-CY`, `und-Abcd → und-Cpmn-CY` and `und-Abcd-CY → fr-Latn-FR`, every value is a fixed point, yet `und-Abcd` maximizes to `und-Abcd-CY`, which maximizes to `fr-Abcd-CY`. It holds in two halves. **L5a**: when every value gives a script and a territory (`Invariants.likely_complete?/1`), a result whose language is given is complete, so L3 makes it a fixed point. **L5b**: a result whose language is `und` needs CLDR's arrangement of its two `und` values as well, each keyed by `und` and its own script, with no `und` key refining it by region.
 
-* **L6, round trip** — under I1, `min_T(s, favor) = {:ok, m'}` implies `max_T(m') = max_T(s)`, and `m'` is the first of TR35's trials, in `favor`'s order, for which that holds, or the maximized triple when none does.
+* **L6, round trip** — under L5's hypotheses, `min_T(s, favor) = {:ok, m'}` implies `max_T(m') = max_T(s)`, and `m'` is the first of TR35's trials, in `favor`'s order, for which that holds, or the maximized triple when none does.
 
 * **P3, termination** — under I2 with `fuel`, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `size(s) + 1 + fuel` steps, where `size(s)` counts the subtags truncation removes: every step before the walk reaches a listed parent truncates or goes to the root. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
 
@@ -151,7 +151,7 @@ CLDR's `likelySubtags.txt` lists tags CLDR chose. The properties above cover eve
 
 * **Invariant predicates** — `closed?/1`, `parent_walks_end?/4` and `index_injective?/1` in `Localize.Locale.Resolution.Invariants` are ordinary public functions with `@doc false`, used by the laws and by the data tests.
 
-* **Proof effort** — L1 to L4 and P1 and P2 are a few dozen lines of Lean each. L5 and L6 follow from L3 and I1. P3 and B1 are the real work: a well-founded measure over a parent graph given as a map, and lemmas about `:maps` lookups over a table that is a law parameter.
+* **Proof effort** — L1 to L4 and P1 and P2 are a few dozen lines of Lean each. L5 and L6 follow from L3 for a result whose language is given, and need the arrangement of the `und` values for the rest. P3 and B1 are the real work: a well-founded measure over a parent graph given as a map, and lemmas about `:maps` lookups over a table that is a law parameter.
 
 ## Pick 2: plural operands and rule selection
 
@@ -262,7 +262,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included.
+* [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included. L5a is proven (`maximized_language_fixed/4`, lemmas in `resolution_lemmas/closure`); L5b, L6, P3, B1 and B2 remain.
 
 * [ ] **Expose the plural operands and per-rule-set functions** — public `@doc false` entry points, one function per rule set.
 
