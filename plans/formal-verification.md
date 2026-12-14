@@ -2,7 +2,7 @@
 
 **Status:** draft, 2026-12-14
 
-This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and should be fixed whether or not this plan goes ahead.
+This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and were fixed in 1.14.2, together with the float reading below.
 
 ## What Lynx is
 
@@ -181,7 +181,7 @@ All three were reproduced on `main` at `1626920d`, with Elixir 1.20.5 on OTP 29.
 
 * **`w` is the digit count of `t`** — this is TR35's `w` only when the visible fraction has no leading zero. `Decimal.new("1.03")` gets `w = 1`, where TR35's own operand table gives `w = 2`. No CLDR 49 rule reads `w`, so no category changes today. It is a latent defect that a future rule or the public operands would expose.
 
-One more point needs a decision rather than a fix. A float takes `v = 3` whatever its digits, so `plural_type(1.0, locale: :en)` is `:other` (as for "1.000"). ICU and ECMA-402 give "one", reading a float with no visible fraction digits. Any formal statement of the float path has to say what a float's source number is, and Localize does not say today.
+One more point needed a decision rather than a fix. A float took `v = 3` whatever its digits, so `plural_type(1.0, locale: :en)` was `:other` (as for "1.000"), where ICU and ECMA-402 give "one". Kip chose ICU's reading, shipped in 1.14.2: `Localize.Number.PluralRule.Operands.from_float/2` rounds a float to the rounding (3 fraction digits), takes its shortest round-trip digits through `Decimal.from_float/1`, and reads those, so `v = w` and `f = t`. A float's source number is therefore the shortest decimal string that round-trips to the rounded float: 1.0 is "1" and `:one` in English, 1.5 is "1.5", and 1.001 is "1.001" (`:one` in `hr`). A `Decimal` keeps its visible digits, so `Decimal.new("1.0")` stays `:other`.
 
 ### Properties
 
@@ -189,11 +189,11 @@ Write `ops(d, c)` for the operands of a finite `Decimal` `d = {sign, coef, exp}`
 
 * **O1, decomposition** — with `v = max(0, −(exp + c))`: `i × 10^v + f = coef × 10^max(0, exp + c)` and `0 ≤ f < 10^v`. These are TR35's `i`, `v` and `f`, with the shift by `c` done first.
 
-* **O2, trailing zeros** — `t × 10^(v − w) = f`, `0 ≤ w ≤ v`, and either `t = 0` and `w = 0`, or `t` is not divisible by 10. This is false today: `1.03` gives `w = 1`.
+* **O2, trailing zeros** — `t × 10^(v − w) = f`, `0 ≤ w ≤ v`, and either `t = 0` and `w = 0`, or `t` is not divisible by 10. This was false before 1.14.2, when `1.03` gave `w = 1`.
 
-* **O3, exact `n`** — `n × 10^v = i × 10^v + f`, so `n` is the number's absolute value, not a float near it. This is false today from 2^53.
+* **O3, exact `n`** — `n × 10^v = i × 10^v + f`, so `n` is the number's absolute value, not a float near it. This was false from 2^53 before 1.14.2.
 
-* **O4, representation independence** — for every integer `k` and every rule set `R`, `sel_R(k) = sel_R(Decimal.new(k)) = sel_R({k, 0})`. This is false today in the 21 rule sets listed above.
+* **O4, representation independence** — for every integer `k` and every rule set `R`, `sel_R(k) = sel_R(Decimal.new(k)) = sel_R({k, 0})`. This was false before 1.14.2 in the 21 rule sets listed above.
 
 * **O5, TR35's `n` equivalence** — for every relation over `n` with modulus `m` and ranges `ρ`, the compiled test is true exactly when `f = 0` and `i mod m ∈ ρ`. This is the equivalence TR35 states, and it lets the compiled rules avoid `n` as a fraction altogether.
 
@@ -216,7 +216,7 @@ laws "plural operands" do
 end
 ```
 
-Here `same_category?/2` compares `sel_R` on `integer` and on `Decimal.new(integer)`. Proven today, this law fails, which is the point: it is the law that would have caught the first defect.
+Here `same_category?/2` compares `sel_R` on `integer` and on `Decimal.new(integer)`. Against 1.14.1 this law fails, which is the point: it is the law that would have caught the first defect.
 
 ### What it catches that the conformance tests do not
 
@@ -226,7 +226,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * **Exact `n`** — compile `n` relations through TR35's equivalence to tests on `i` and `f`. Within `n` itself, either drop it from the operand tuple or carry it as `{i, f, v}`. This fixes the first defect and makes O3 trivial.
 
-* **Exact `w` and float `f`** — `w` is `v` minus the number of trailing zeros of `f`, and the float path takes its fraction digits from the rounded float's digit string, as `Decimal.from_float/1` does. The `v` of a float is the open question above.
+* **Exact `w` and float `f`** — `w` is `v` minus the number of trailing zeros of `f`, and the float path takes its fraction digits from the rounded float's digit string, as `Decimal.from_float/1` does. A float's `v` is the count of its shortest round-trip fraction digits after rounding, as decided above. Done in 1.14.2.
 
 * **Exported pure entry points** — `operands/2` and one function per rule set, `@doc false` and public, because laws reach exported functions only. Generating one function per rule set, rather than one `locale_plural_rule/8` with a clause per locale, keeps each proof small and avoids `chunk_clauses`.
 
