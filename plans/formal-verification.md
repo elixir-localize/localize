@@ -145,7 +145,7 @@ CLDR's `likelySubtags.txt` lists tags CLDR chose. The properties above cover eve
 
 ### Cost and code changes
 
-* **Pure core module** — move the algorithms into one module that takes its tables as arguments. A name such as `Localize.Locale.Resolution` would do. `maximized_subtags/1`, `minimized_subtags/2`, `parent/2` and `bundle_locale_id/2` become thin wrappers that read the tables and call it. This also breaks today's module cycle, which Lynx refuses: `LanguageTag.from_parsed/1` calls `Inheritance.bundle_locale_id/2`, and `Inheritance` calls `LanguageTag.maximized_subtags/1`, `minimized_subtags/2` and `parse!/1`.
+* **Pure core module** — move the algorithms into one module that takes its tables as arguments. A name such as `Localize.Locale.Resolution` would do. `maximized_subtags/1`, `minimized_subtags/2`, `parent/2` and `bundle_locale_id/2` become thin wrappers that read the tables and call it. This also breaks today's module cycle, which Lynx refuses: `LanguageTag.from_parsed/1` calls `Inheritance.bundle_locale_id/2`, and `Inheritance` calls `LanguageTag.maximized_subtags/1`, `minimized_subtags/2` and `parse!/1`. Done: the core calls neither module, so a law reaching it never meets the cycle. The cycle itself remains, because `Inheritance` builds the parent tables with `LanguageTag.parse!/1` and `LanguageTag.from_parsed/1` resolves through `Inheritance.bundle_locale_id/2`; Lynx only refuses it if a law reaches both.
 
 * **No caching in the core** — `Inheritance.parent_locales_by_subtags/1` and `Localize.Locale.locale_chains/1` cache with `:persistent_term.put/2` on a miss. Both are warmed at start, as tracked in `plans/persistent-term-writes.md`, but the code paths make the functions `concurrent` in Lynx's model, where the table starts empty. The core module takes the built tables as arguments and never caches.
 
@@ -260,8 +260,6 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 ## Tasks
 
-* [ ] **Extract the pure resolution core** — likely subtags, parent and bundle lookup over explicit tables, breaking the `LanguageTag`–`Inheritance` cycle, with the public functions as wrappers.
-
 * [ ] **Write the invariant predicates and data tests** — I1, I2 and I3 as Elixir predicates, run by ExUnit over the shipped tables.
 
 * [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize.
@@ -273,6 +271,8 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 * [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
 
 ### Done
+
+* [x] **Extract the pure resolution core** — `Localize.Locale.Resolution` holds `maximize/2`, `minimize/3`, `likely_script/3`, `territory_language/2`, `parent/4` and `bundle_locale_id/4` over tables passed as arguments, with no data reads, caching or `Enum`; `LanguageTag.maximized_subtags/1`, `minimized_subtags/2`, `Inheritance.parent/2` and `bundle_locale_id/2` are wrappers. Lynx translates the whole module; `walk/3` with `walk_up/3`, and `bundle_locale_id/4`'s one re-entry for `und`, need a termination suffix or measure, which is the P3 and B1 work. 2026-12-14, branch `formal-verification`.
 
 * [x] **Set up the laws environment and CI job** — Lynx `only: :laws`, `laws/`, `lean-toolchain` (Lean 4.36.0), Lynx's macros in `.formatter.exs`, and a `laws` CI job with `leanprover/lean-action`. The first law, `integer_remainder_in_range/2` in `laws/localize/utils/math_laws_test.exs`, proves `Math.mod/2` on integers returns an integer in `0..m-1` for every positive `m`, the floored remainder TR35's `%` names. 2026-12-14, branch `formal-verification`.
 

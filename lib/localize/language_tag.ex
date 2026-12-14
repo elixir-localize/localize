@@ -174,6 +174,7 @@ defmodule Localize.LanguageTag do
 
   alias Localize.LanguageTag.{Parser, T, U}
   alias Localize.Locale
+  alias Localize.Locale.Resolution
   alias Localize.SupplementalData
 
   # The grandfathered tags of RFC 5646 section 2.1 - a closed list
@@ -1525,7 +1526,7 @@ defmodule Localize.LanguageTag do
   end
 
   defp likely_script_of(language) do
-    Localize.Locale.Inheritance.likely_script(language, nil)
+    Resolution.likely_script(language, nil, SupplementalData.likely_subtags())
   end
 
   defp likely_region_of(language, script) do
@@ -1588,10 +1589,7 @@ defmodule Localize.LanguageTag do
   # Read from the likely-subtags table as `und-LT` would be, without making
   # a tag for it.
   defp territory_language(%__MODULE__{territory: territory}) do
-    case lookup_likely_subtags("und", nil, Atom.to_string(territory)) do
-      {:ok, %{language: language}} -> to_atom(language)
-      :error -> nil
-    end
+    Resolution.territory_language(territory, SupplementalData.likely_subtags())
   end
 
   defp match_threshold(:default) do
@@ -1985,82 +1983,23 @@ defmodule Localize.LanguageTag do
   end
 
   @doc false
-  # TR35's Add Likely Subtags on a language, script and territory: the
-  # subtags given are kept and the missing ones filled in from CLDR's
-  # likely subtags. `:no_data` for a language CLDR has no likely subtags
-  # for, which keeps what it has, and `:error` for `und` with none. The
-  # one implementation: `add_likely_subtags/1` and the locale inheritance
-  # walk both use it.
+  # TR35's Add Likely Subtags on a language, script and territory, over
+  # CLDR's likely subtags: `Localize.Locale.Resolution.maximize/2`, which
+  # says what it returns. `add_likely_subtags/1` and the locale
+  # inheritance walk both use it.
   @spec maximized_subtags({atom() | nil, atom() | nil, atom() | nil}) ::
           {:ok, {atom(), atom() | nil, atom() | nil}} | :no_data | :error
-  def maximized_subtags({language, script, territory}) do
-    language = language || :und
-    script = strip_sentinel(script, :Zzzz)
-    territory = strip_sentinel(territory, :ZZ)
-
-    if language != :und and not is_nil(script) and not is_nil(territory) do
-      {:ok, {language, script, territory}}
-    else
-      likely_subtags_for(language, script, territory)
-    end
-  end
-
-  defp likely_subtags_for(language, script, territory) do
-    case lookup_likely_subtags(
-           Atom.to_string(language),
-           subtag_text(script),
-           subtag_text(territory)
-         ) do
-      {:ok, matched} ->
-        {:ok,
-         {likely_language(language, matched.language), script || to_atom(matched.script),
-          territory || to_atom(matched.territory)}}
-
-      :error when language != :und ->
-        :no_data
-
-      :error ->
-        :error
-    end
-  end
-
-  defp likely_language(:und, matched_language) do
-    to_atom(matched_language)
-  end
-
-  defp likely_language(language, _matched_language) do
-    language
-  end
-
-  # The likely-subtags data is keyed by subtag text.
-  defp subtag_text(nil) do
-    nil
-  end
-
-  defp subtag_text(subtag) do
-    Atom.to_string(subtag)
+  def maximized_subtags(subtags) do
+    Resolution.maximize(subtags, SupplementalData.likely_subtags())
   end
 
   @doc false
-  # TR35's Remove Likely Subtags on a language, script and territory: of
-  # the language alone, then the language with its script or with its
-  # territory in the order `favor` gives, the first that adds back to the
-  # same maximized subtags, else the maximized subtags themselves.
+  # TR35's Remove Likely Subtags on a language, script and territory, over
+  # CLDR's likely subtags: `Localize.Locale.Resolution.minimize/3`.
   @spec minimized_subtags({atom() | nil, atom() | nil, atom() | nil}, :script | :region) ::
           {:ok, {atom(), atom() | nil, atom() | nil}} | :no_data | :error
   def minimized_subtags(subtags, favor) do
-    with {:ok, {language, script, territory} = maximized} <- maximized_subtags(subtags) do
-      trials = [{language, nil, nil} | favored_trials(language, script, territory, favor)]
-      {:ok, Enum.find(trials, maximized, &(maximized_subtags(&1) == {:ok, maximized}))}
-    end
-  end
-
-  defp favored_trials(language, script, territory, :script) do
-    [{language, script, nil}, {language, nil, territory}]
-  end
-
-  defp favored_trials(language, script, territory, :region) do
-    [{language, nil, territory}, {language, script, nil}]
+    Resolution.minimize(subtags, favor, SupplementalData.likely_subtags())
   end
 
   @doc """
@@ -2249,61 +2188,6 @@ defmodule Localize.LanguageTag do
       {:ok, tag} -> tag
       {:error, exception} -> raise exception
     end
-  end
-
-  # Lookup likely subtags in the CLDR data, keyed by the
-  # `{language, script, region}` tuple of CLDR's `language[-Script][-REGION]`
-  # keys, so a candidate is the parts as the parser holds them and no
-  # identifier is built from them. Tries, in order: all three parts,
-  # language and script, language and region, language alone.
-  defp lookup_likely_subtags(language, script, region) do
-    # Per TR35 (Likely Subtags, Lookup) the candidate list for a
-    # non-und language is language-based only. Falling back to the
-    # `und` entries for an unmatched language would fabricate
-    # subtags — CLDR's test data marks e.g. `qaa-Cyrl` as FAIL, not
-    # `qaa-Cyrl-RU` via und-Cyrl. The und-based candidates apply
-    # only when the source language itself is `und`.
-    candidates = [
-      {language, script, region},
-      {language, script, nil},
-      {language, nil, region},
-      {language, nil, nil}
-    ]
-
-    likely_subtags = SupplementalData.likely_subtags()
-
-    Enum.find_value(candidates, :error, fn key ->
-      case Map.get(likely_subtags, key) do
-        nil -> nil
-        match -> {:ok, match}
-      end
-    end)
-  end
-
-  # Strip sentinel values (Zzzz, ZZ) to nil.
-  defp strip_sentinel(nil, _sentinel) do
-    nil
-  end
-
-  defp strip_sentinel(value, sentinel) when value == sentinel do
-    nil
-  end
-
-  defp strip_sentinel(value, _sentinel) do
-    value
-  end
-
-  # Convert to atom, handling nil, atoms, and strings.
-  defp to_atom(nil) do
-    nil
-  end
-
-  defp to_atom(value) when is_atom(value) do
-    value
-  end
-
-  defp to_atom(value) when is_binary(value) do
-    String.to_atom(value)
   end
 
   # ── Alias resolution ──────────────────────────────────────────────
