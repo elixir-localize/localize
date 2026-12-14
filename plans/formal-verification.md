@@ -1,0 +1,271 @@
+# Formal verification with Lynx
+
+**Status:** draft, 2026-12-14
+
+This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and should be fixed whether or not this plan goes ahead.
+
+## What Lynx is
+
+Lynx is a library for proving properties of Erlang and Elixir programs in Lean 4. Version 0.3.1 is on hex (published 2026-12-13), and the repository is [josevalim/lynx](https://github.com/josevalim/lynx), read here at commit `668f2343`. The files read were `README.md`, the `Lynx` moduledoc in `lib/lynx.ex`, `CHANGELOG.md`, `Lean/modules.json`, `Lean/Lynx/Modules/Erlang/persistent_term.lean`, and the examples `examples/deps/decimal.exs`, `examples/elixir/string.exs`, `examples/elixir/calendar_iso.exs` and `examples/otp/lookup_tables/LookupTables.lean`.
+
+* **What it checks** — the compiled code itself, not a model or a specification written beside it. Lynx translates the BEAM debug information of the functions a law reaches, with every dependency including Elixir's and Erlang's standard library, into Lean definitions (`lib/lynx.ex`, "Writing proofs"). It is neither a property tester nor an SMT backend. It is a proof system, and Lean's kernel checks every proof.
+
+* **How a property is written** — a `law` inside a `laws` block, in a test module that `use`s `Lynx.Case`. `requires:` is an Elixir expression for the input domain, `ensures:` is an Elixir expression that must return `true`, and `proof:` is a `~LEAN` sigil. Each law becomes a theorem whose hypothesis is `requires` and whose goal is `ensures` (`README.md`, "Examples"). Each `laws` block is one ExUnit test, tagged so `mix test --only laws` runs them all.
+
+* **Who writes what** — people write the laws, and proofs can be left to a coding agent. Lynx rejects `sorry` and every axiom beyond Lean's standard three, so an agent cannot prove a false law (`README.md`, "Using it with coding agents").
+
+* **Totality comes free** — a law can only be proven when the computation returns, so every `ensures:` law also proves that the function returns, without raising or looping, for every input that `requires:` admits. Exceptions are part of a function's result (`lib/lynx.ex`, "Embedding levels model").
+
+* **Embedding levels** — a function is `pure`, `apply` (calls function values), `sequential` (uses the process dictionary, references or `self()`), or `concurrent` (processes, ETS, `:persistent_term`). A law is stated in the simplest form its level allows. Laws about sequential and concurrent code run from a fresh runtime with an empty process dictionary, and the `:persistent_term` model starts empty (`Lean/Lynx/Modules/Erlang/persistent_term.lean`).
+
+* **Tools for existing code** — `cutoff &M.f/a` and `cutoff Module` replace functions that the inputs must never reach. `cutoff_impls Enumerable, except: [List, Map]` does the same for protocol implementations. `termination_suffix` explains termination to Lean when it cannot see it, and `chunk_clauses:` splits functions with many clauses. `options: [maxHeartbeats: …, maxRecDepth: …]` raises Lean's budgets (`lib/lynx.ex`, "Guidelines"; `CHANGELOG.md`, v0.3.0).
+
+The limits that matter for Localize:
+
+* **No I/O** — Lynx cannot prove anything that reads a file or a port. Localize's data comes from ETF files in `priv/` and from `:persistent_term`, so a law cannot reach Localize's tables as they are loaded today.
+
+* **No cycles between modules** — a cycle of calls between modules fails with `cyclic module call` (`lib/lynx.ex`, "Limitations"). Recursion inside a module is fine.
+
+* **Exported functions only** — a call by module name reaches only exported functions (`CHANGELOG.md`, v0.3.0), so a law cannot call a `defp`.
+
+* **Not every built-in is modelled** — `Lean/modules.json` lists what is: 134 `:erlang` functions (among them `binary_to_atom/2`, `atom_to_binary/1` and integer arithmetic), nine in `:binary`, and parts of `:lists`, `:maps` and `:math`. There is nothing from `:re` or `:unicode`, ETS only for tables with the default options, and no `term_to_binary/1` or `binary_to_term/1`. A missing built-in is a translation error, not a silent gap.
+
+* **Proofs follow the compiled code** — an Elixir, OTP or dependency upgrade can change the translated code and break a proof that held, even where the behaviour is unchanged (`lib/lynx.ex`, "Proofs and versions").
+
+* **Early software** — 0.3.0 renamed `expects:` to `ensures:` and changed several proof-facing definitions. Its README says to expect bugs in the translation and in the runtime model. Lynx needs Elixir 1.18 or later and Lean 4.36 through Elan, while Localize's floor is Elixir 1.17.
+
+## When a proof beats a test
+
+Localize already runs CLDR's conformance data: `test/support/data/likely_subtags_test_data.txt` (1,877 lines), CLDR's plural rule samples, locale canonicalization and collation tests. Where the input domain is finite and small, an exhaustive ExUnit test already is a proof by enumeration, and Lynx adds nothing. The 657 CLDR locale ids, the 7,868 keys of the likely subtags table, and every pair of plural categories in `pluralRanges` are all finite and small.
+
+Lynx earns its cost on statements about every value of an unbounded domain: every language tag a caller can write, every `Decimal`, every table that meets a stated invariant. That is where conformance samples thin out. CLDR's plural samples stop at `1c6`-sized numbers, and the likely subtags tests list known tags, not every tag.
+
+This gives the pattern both picks use. The algorithm takes its data table as an argument. Lynx proves the algorithm correct for every table that meets an invariant, and the invariant is an ordinary Elixir predicate. An ordinary ExUnit test then runs the same predicate over the table Localize ships, which is finite. Together the two cover every input against the real data, and a CLDR update that breaks the invariant fails the test at generation time, not in a user's request.
+
+## The candidates
+
+| Candidate | What rests on it | TR35 precision | Defect history |
+|---|---|---|---|
+| Likely subtags and inheritance | Every validated locale, every chain | Exact algorithms | High: about 19 changelog fixes |
+| Plural operands and rules | Numbers, units, currencies, MF2, inflection | Exact operand table | Medium, and three open defects |
+| `validate_locale/1` matching | Every public call with supported locales | Data-driven distances | Medium: #71 and the ICU matcher work |
+| Number patterns and rounding | All number, currency and unit formatting | Precise but very wide | Medium: Decimal 3.2, increments, carries |
+| Tag parsing and canonicalization | Everything, through the parser | Exact grammar, Annex C | Low: a few edge cases, such as repeated extension keys |
+
+`Localize.validate_locale/1` is called from 60 files under `lib/`. It reaches `Localize.LanguageTag.from_parsed/1`, which canonicalizes, maximizes and minimizes through likely subtags, then sets `resolved_locale_id` through `Localize.Locale.Inheritance.bundle_locale_id/2`. Plural rules sit one layer up. `Localize.Number.PluralRule.Cardinal.rules_locale/1` finds a locale's rules on the plurals chain of its `resolved_locale_id`, so defects in resolution showed up as wrong plural rules in `0bbf7754`, `ba2ca4ea` and `e5a5a36f`. That dependency is why resolution ranks first and plurals second.
+
+Matching to `matched_locale_id` is a weaker candidate. TR35's language matching is a scoring algorithm over data-driven distances with a threshold, so few of its properties are both precise and useful. The ones that are, such as "a root matches only a root" (#71), are cheap regression tests. Number formatting has the widest surface and real rounding defects, but its specification is spread across TR35 and ECMA-402 option interactions. It is a good third target once the infrastructure exists, starting with rounding to an increment. Parsing is generated NimbleParsec code, the most expensive thing to translate and prove. It is already well covered by conformance data, so the language tag's syntax stays out of the first two picks while its semantics are pick 1.
+
+## Pick 1: locale identity — likely subtags and inheritance
+
+### TR35 sections
+
+* **Likely Subtags** — `tr35.md`, "Likely Subtags", around line 2521: *Add Likely Subtags* (canonicalize, the four-step lookup, the return rule that keeps non-empty source subtags), *Remove Likely Subtags* and its favor-script variant, and the stated goal that when X ⇒ Y, any X' made by filling an empty subtag of X from Y also gives X' ⇒ Y.
+
+* **Lookup** — `tr35.md`, "Lookup" and "Bundle vs Item Lookup", around line 1876: `lang_region` aliases to `lang_script_region`, and the initial bundle drops a script that likely subtags imply.
+
+* **Parent Locales** — `tr35.md`, "Parent Locales", around line 2102: truncation, `localeRules="nonlikelyScript"` for the main component only, component-specific parents read on their own, and invariants 4 ("there must never be cycles") and 5 ("following the inheritance path … must always lead eventually to the root locale").
+
+### Localize code
+
+* `Localize.LanguageTag.maximized_subtags/1`, `minimized_subtags/2` and the private `lookup_likely_subtags/3`, `likely_subtags_for/3` and `strip_sentinel/2` in `lib/localize/language_tag.ex`.
+
+* `Localize.Locale.Inheritance.parent/2`, `bundle_locale_id/2`, `likely_script/2` and their private helpers in `lib/localize/locale/inheritance.ex`.
+
+* `Localize.Locale.parent/2` and `fallback_chain/2` in `lib/localize/locale.ex`, which call `Inheritance.parent/2`.
+
+The tables are `Localize.SupplementalData.likely_subtags/0` (7,868 entries keyed by `{language, script, region}` strings), `parent_locales/1` per component, and the index from each CLDR locale's subtags to its id.
+
+### Properties
+
+Write `max_T(s)` for `maximized_subtags/1` over a likely subtags table `T` and a triple `s = {l, sc, r}`, `min_T(s, favor)` for `minimized_subtags/2`, `parent_P(s, c)` for `Inheritance.parent/2` over parent tables `P` and component `c`, and `B(s)` for `bundle_locale_id/2`.
+
+These hold for every table and every triple, with no invariant needed:
+
+* **L1, preservation** — if `max_T(s) = {:ok, {l', sc', r'}}`, then `l ≠ :und` implies `l' = l`, `sc ∉ {nil, :Zzzz}` implies `sc' = sc`, and `r ∉ {nil, :ZZ}` implies `r' = r`. This is TR35's Return step 3, and its sentence that only empty, `und`, `Zzzz` and `ZZ` subtags are replaced.
+
+* **L2, language-only lookup** — for `l ≠ :und`, `max_T(s)` equals `max_T'(s)`, where `T'` keeps only the keys whose language is `l`. This is the rule in the comment on `lookup_likely_subtags/3`: an unmatched `qaa-Cyrl` must not borrow `und-Cyrl`'s answer.
+
+* **L3, complete input** — if `l ≠ :und` and `sc` and `r` are both set, then `max_T(s) = {:ok, s}`.
+
+* **L4, error shapes** — `max_T(s)` is `:error` only when `l` is `und` and none of the four candidates is a key, and `:no_data` only when `l ≠ :und` and none is.
+
+* **P1, truncation** — when `s` and its implied-script short form are not keys of `P[c]`, and the nonlikely-script rule does not apply, `parent_P(s, c)` removes exactly the last of the variants, the territory and the script.
+
+* **P2, component rule** — for `c ≠ :main`, `parent_P(s, c)` never reaches the root through the nonlikely-script rule.
+
+These hold for every table that meets an invariant:
+
+* **I1, likely subtags closure** — every value `v` of `T` gives `max_T(v) = {:ok, v}`.
+
+* **I2, acyclic parents** — the graph of `P[c]`'s entries has no cycle, which is TR35's invariant 4.
+
+* **I3, index identity** — the index maps the subtags of each CLDR locale id to that id.
+
+* **L5, idempotence** — under I1, `max_T(s) = {:ok, m}` implies `max_T(m) = {:ok, m}`.
+
+* **L6, round trip** — under I1, `min_T(s, favor) = {:ok, m'}` implies `max_T(m') = max_T(s)`, and `m'` is the first of TR35's trials, in `favor`'s order, for which that holds, or the maximized triple when none does.
+
+* **P3, termination** — under I2, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `|P[c]| + |s| + 1` steps. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
+
+* **B1, totality and range** — under I2, for every subtags `s`, `B(s)` returns `:und` or a value of the index, and the walk through `walk/3` and `walk_up/3`, including its one aliased step from `lang-Region` to `lang-Script-Region`, terminates.
+
+* **B2, exact hit and stability** — under I3, `B(s) = index[s]` when `s` is a key, so resolving the subtags of a resolved locale gives it back.
+
+I ran these checks over the shipped data on 2026-12-14. Over all 7,868 keys, L5 and L6 hold with no exception, and every value is a fixed point of `max_T`, so I1 holds. The two values whose language is `und`, `und-Cpmn-CY` and `und-Pcun-IQ`, are CLDR's own and are fixed points. One entry, Nila (`nil` → `nil-Latn-ID`), cannot be stated over atoms, because its language atom is `nil`. Localize refuses that subtag at validation, so the predicate has to skip the entry by name. Over the 657 CLDR locale ids, the parent walk reaches the root in every component in at most four steps. No fallback chain repeats an id, and every parent's chain is the tail of its child's chain. So these properties describe the current behaviour, and the proofs make it permanent for tags outside the tables.
+
+### How Lynx would express them
+
+A law takes the table as a parameter, and `requires:` states its shape and invariant with predicates written in Elixir:
+
+```elixir
+laws "likely subtags" do
+  law maximize_idempotent(table, subtags),
+    requires: LikelySubtags.closed?(table) and LikelySubtags.subtags?(subtags),
+    ensures: LikelySubtags.idempotent?(table, subtags),
+    proof: ~LEAN"""
+    …
+    """
+end
+```
+
+`LikelySubtags.closed?/1` is I1. An ordinary ExUnit test runs it over `Localize.SupplementalData.likely_subtags/0`, so the theorem and the shipped data meet in one predicate. L1 to L4 need no invariant and are case analysis over the four candidates, the right size for a first law. P3 and B1 need a measure that Lean accepts: either a `termination_suffix` on the walk, or a fuel argument with the proof that the fuel suffices.
+
+### What it catches that the conformance tests do not
+
+CLDR's `likelySubtags.txt` lists tags CLDR chose. The properties above cover every triple and every subtag list, so they catch the shape of defect the changelog keeps recording:
+
+* A fallback that fabricates subtags for an unknown language, which L2 rules out.
+
+* A walk that names a child as its parent, `az` to `az-Latn` in 21 locales, fixed in 1.11.0, which P1 and B2 rule out.
+
+* A resolution that loops or overflows on a tag CLDR never lists, which P3 and B1 rule out.
+
+* A CLDR update that adds a parent cycle or an unclosed likely subtag, which the I1 and I2 tests catch when the data is generated.
+
+### Cost and code changes
+
+* **Pure core module** — move the algorithms into one module that takes its tables as arguments. A name such as `Localize.Locale.Resolution` would do. `maximized_subtags/1`, `minimized_subtags/2`, `parent/2` and `bundle_locale_id/2` become thin wrappers that read the tables and call it. This also breaks today's module cycle, which Lynx refuses: `LanguageTag.from_parsed/1` calls `Inheritance.bundle_locale_id/2`, and `Inheritance` calls `LanguageTag.maximized_subtags/1`, `minimized_subtags/2` and `parse!/1`.
+
+* **No caching in the core** — `Inheritance.parent_locales_by_subtags/1` and `Localize.Locale.locale_chains/1` cache with `:persistent_term.put/2` on a miss. Both are warmed at start, as tracked in `plans/persistent-term-writes.md`, but the code paths make the functions `concurrent` in Lynx's model, where the table starts empty. The core module takes the built tables as arguments and never caches.
+
+* **Invariant predicates** — `closed?/1`, `acyclic?/1` and `index_identity?/2` are ordinary public functions with `@doc false`, used by the laws and by the data tests.
+
+* **Proof effort** — L1 to L4 and P1 and P2 are a few dozen lines of Lean each. L5 and L6 follow from L3 and I1. P3 and B1 are the real work: a well-founded measure over a parent graph given as a map, and lemmas about `:maps` lookups over a table that is a law parameter.
+
+## Pick 2: plural operands and rule selection
+
+### TR35 sections
+
+`tr35-numbers.md`, "Language Plural Rules" (around line 1217), and within it "Plural rules syntax", "Operands" (around line 1414, with the "Plural Operand Examples" table) and "Relations" (around line 1457). The operands `n`, `i`, `v`, `w`, `f`, `t` and `c` are defined exactly, and so are relations, ranges as integers, and modulus. The Relations table states that `n % 10 = 1` "uses the decimal remainder" and is "equivalent to `i % 10 = 1 and f = 0`".
+
+Formalising the section turns up one error in TR35 itself. Step 4 of the relation algorithm reads "let BV be BV - floor(BV/MV)", which is not a remainder. The Java remainder that the paragraph above it names is BV − MV × floor(BV/MV). The laws use the remainder.
+
+### Localize code
+
+* `Localize.Number.PluralRule.Cardinal.plural_rule/3` and `Localize.Number.PluralRule.Ordinal.plural_rule/3`, which compute the operands per input type (integer, float, `Decimal`, and `{mantissa, c}` for compact numbers).
+
+* The private `decimal_operands/1` and `integer_and_fraction/2`, which compute the operands of a `Decimal` by integer arithmetic on its coefficient and exponent (`e1aaef1d`).
+
+* `Localize.Number.PluralRule.Transformer.rules_to_condition_statement/2`, which compiles each locale's rules into a `cond` in TR35's semantic order. The output is one clause per rule set of the private `locale_plural_rule/8`.
+
+* `Localize.Utils.Math.mod/2` and `within/2`, which the compiled rules call. `Localize.Utils.Digits.remove_trailing_zeros/1`, `number_of_integer_digits/1` and `fraction_as_integer/2` compute `t`, `w` and the float path's `t`.
+
+### Three defects found while surveying
+
+All three were reproduced on `main` at `1626920d`, with Elixir 1.20.5 on OTP 29.2.
+
+* **`n` is a float for a `Decimal`** — `decimal_operands/1` sets `n` to `abs(Math.to_float(number))`. From 2^53 up, `n % 10` and `n % 100` read the float's digits, not the number's. `Localize.Number.PluralRule.plural_type(Decimal.new("12345678901234567891"), locale: :en, type: :ordinal)` is `:other`, while the same integer is `:one`. MF2 formats `.match` on that `Decimal` as "12,345,678,901,234,567,891th". In CLDR 49 the rules that read `n %` are the cardinal rules of `lv`, `prg`, `mo`, `ro`, `be`, `lt`, `sgs`, `br`, `mt`, `kw`, `ar` and `ars`, and the ordinal rules of `sv`, `es`, `be`, `uk`, `tk`, `kk`, `sq`, `kw` and `en`. Latvian `Decimal.new("12345678901234567891")` is `:zero` where the integer is `:one`, and Arabic `Decimal.new("100000000000000000003")` is `:other` where the integer is `:few`.
+
+* **The float path's `f` is wrong when the fraction starts with a zero** — a float has `v` set to the rounding (3), `t` from its fraction digits, `w` set to the digit count of `t`, and `f = t × 10^(v − w)`. For 1.001 that gives `t = 1`, `w = 1` and `f = 100`, where TR35 gives `f = 1` for "1.001". So `plural_type(1.001, locale: :hr)` is `:other`, where `Decimal.from_float(1.001)` is `:one`, and `sr` 0.001 and `lv` 1.001 behave the same way.
+
+* **`w` is the digit count of `t`** — this is TR35's `w` only when the visible fraction has no leading zero. `Decimal.new("1.03")` gets `w = 1`, where TR35's own operand table gives `w = 2`. No CLDR 49 rule reads `w`, so no category changes today. It is a latent defect that a future rule or the public operands would expose.
+
+One more point needs a decision rather than a fix. A float takes `v = 3` whatever its digits, so `plural_type(1.0, locale: :en)` is `:other` (as for "1.000"). ICU and ECMA-402 give "one", reading a float with no visible fraction digits. Any formal statement of the float path has to say what a float's source number is, and Localize does not say today.
+
+### Properties
+
+Write `ops(d, c)` for the operands of a finite `Decimal` `d = {sign, coef, exp}` under compact exponent `c ≥ 0`, and `sel_R(x)` for the category that rule set `R` selects for input `x`.
+
+* **O1, decomposition** — with `v = max(0, −(exp + c))`: `i × 10^v + f = coef × 10^max(0, exp + c)` and `0 ≤ f < 10^v`. These are TR35's `i`, `v` and `f`, with the shift by `c` done first.
+
+* **O2, trailing zeros** — `t × 10^(v − w) = f`, `0 ≤ w ≤ v`, and either `t = 0` and `w = 0`, or `t` is not divisible by 10. This is false today: `1.03` gives `w = 1`.
+
+* **O3, exact `n`** — `n × 10^v = i × 10^v + f`, so `n` is the number's absolute value, not a float near it. This is false today from 2^53.
+
+* **O4, representation independence** — for every integer `k` and every rule set `R`, `sel_R(k) = sel_R(Decimal.new(k)) = sel_R({k, 0})`. This is false today in the 21 rule sets listed above.
+
+* **O5, TR35's `n` equivalence** — for every relation over `n` with modulus `m` and ranges `ρ`, the compiled test is true exactly when `f = 0` and `i mod m ∈ ρ`. This is the equivalence TR35 states, and it lets the compiled rules avoid `n` as a fraction altogether.
+
+* **O6, totality and range** — for every rule set `R` and every operand tuple that meets O1 to O3, `sel_R` returns one of `R`'s categories, never an error, and `other` exactly when no earlier rule in semantic order holds. NaN and ±Infinity give `:other`.
+
+* **O7, compiled equals specified** — for every rule set `R`, the generated `cond` agrees with a small evaluator of TR35's rule syntax over `R`'s parsed rules, for every operand tuple. This is the "equivalence" law pattern from Lynx's README. It catches defects in the yecc parser's output, in `Transformer`'s ordering, and in `mod/2` and `within/2`.
+
+### How Lynx would express them
+
+O1 to O4 are pure integer arithmetic once `n` is exact, as the Decimal example in Lynx proves for `Decimal.compare/2` (`examples/deps/decimal.exs`). Once `n` relations are rewritten through O5, every relation is linear integer arithmetic with constant moduli. Lean's `omega` decides that, so O6 and O7 can be proven per rule set by one tactic script that unfolds and splits, then calls `omega`. A sketch of the headline law:
+
+```elixir
+laws "plural operands" do
+  law integer_and_decimal_agree(rule_set, integer),
+    requires: PluralRule.rule_set?(rule_set) and is_integer(integer),
+    ensures: PluralRule.same_category?(rule_set, integer),
+    proof: ~LEAN"""
+    …
+    """
+end
+```
+
+Here `same_category?/2` compares `sel_R` on `integer` and on `Decimal.new(integer)`. Proven today, this law fails, which is the point: it is the law that would have caught the first defect.
+
+### What it catches that the conformance tests do not
+
+CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decimal 0.0~1.5, …`) are small numbers with few fraction digits. None reaches 2^53, and none checks `w` against the operand table. All three defects above sit outside the samples, and a law over every `Decimal` meets each of them on the first attempt. O7 also guards the compiler: a `Transformer` change that reorders categories or confuses `in` with `within` changes some rule set's answer somewhere, and the law names which one.
+
+### Cost and code changes
+
+* **Exact `n`** — compile `n` relations through TR35's equivalence to tests on `i` and `f`. Within `n` itself, either drop it from the operand tuple or carry it as `{i, f, v}`. This fixes the first defect and makes O3 trivial.
+
+* **Exact `w` and float `f`** — `w` is `v` minus the number of trailing zeros of `f`, and the float path takes its fraction digits from the rounded float's digit string, as `Decimal.from_float/1` does. The `v` of a float is the open question above.
+
+* **Exported pure entry points** — `operands/2` and one function per rule set, `@doc false` and public, because laws reach exported functions only. Generating one function per rule set, rather than one `locale_plural_rule/8` with a clause per locale, keeps each proof small and avoids `chunk_clauses`.
+
+* **Small helpers** — `Localize.Utils.Math.power_of_10/1` is 327 literal clauses. A law about it needs the lemma `power_of_10(k) = 10^k` for `k ≥ 0`, which is cheapest if the operands call `Integer.pow/2` instead. `Localize.Utils.Digits.number_of_integer_digits/1` goes through `to_digits/1`, which is heavier than an operand needs, and the new `w` avoids it.
+
+* **Selection stays apart from resolution** — `rules_locale/1` reads the locale chain, so it is outside the laws. The laws take a rule-set id, and pick 1 covers how a locale reaches it.
+
+## Infrastructure both picks need
+
+* **A separate `laws` Mix environment** — `{:lynx, "~> 0.3", only: :laws}`, with the laws under `test/laws/` and `test_paths` set for that environment alone. `mix test` and the Elixir 1.17 matrix rows then never fetch Lynx or need Lean. Lynx's own floor is Elixir 1.18.
+
+* **A `laws` CI job** — on the lint toolchain only, installing Elan with the `lean-toolchain` file Lynx asks for and caching Lake's build. Proofs follow the compiled code, so they are tied to one Elixir and OTP pair. The latest-dependencies job does not run them, and a `decimal` release that changes the translated code breaks a proof rather than a test. That is a signal to re-prove, not a regression.
+
+* **A repository `lean-toolchain`** — Lynx needs it at the project root (`README.md`, "Installation"). It names the Lean version, not the Elixir one, so it does not conflict with `mise`.
+
+* **Laws callable as tests** — Lynx laws remain ordinary functions. The `requires:` and `ensures:` predicates can run under `stream_data`, already a test dependency, as a fast check between proofs.
+
+## Open questions
+
+* Should Localize carry a `lean-toolchain` file and a Lean CI job at all, or should the laws live in a separate repository that depends on Localize, as `lynx_stt` does for Elixir's type system? A separate repository keeps the toolchain out of Localize, and it can call the same public `@doc false` entry points the laws in Localize would.
+
+## Tasks
+
+* [ ] **Set up the laws environment and CI job** — add Lynx `only: :laws`, `test/laws/`, `lean-toolchain`, and a CI job on the lint toolchain with Elan and a Lake cache.
+
+* [ ] **Extract the pure resolution core** — likely subtags, parent and bundle lookup over explicit tables, breaking the `LanguageTag`–`Inheritance` cycle, with the public functions as wrappers.
+
+* [ ] **Write the invariant predicates and data tests** — I1, I2 and I3 as Elixir predicates, run by ExUnit over the shipped tables.
+
+* [ ] **Prove L1 to L4, P1 and P2** — the laws that need no invariant, as the first Lynx proofs in Localize.
+
+* [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included.
+
+* [ ] **Expose the plural operands and per-rule-set functions** — public `@doc false` entry points, one function per rule set.
+
+* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
+
+### Done
+
+* [x] **Fix the plural operand defects** — `n` is exact (an integer, or the `Decimal` when it has a fraction), `f` and `w` follow TR35, and the operands are computed once in `Localize.Number.PluralRule.Operands`. 2026-12-14, v1.14.2.
+
+* [x] **Decide the float source number** — Kip chose ICU's reading: a float is rounded to three fraction digits and read by its shortest digits, so `1.0` is "1". 2026-12-14, v1.14.2.

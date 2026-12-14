@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.2] — Unreleased
+
+### Changed
+
+* A float selects its plural category by its shortest digits, as ICU and ECMA-402 read it, so `1.0` is `:one` in English and `2.0` is `:few` in Polish. A float was read with three fraction digits, as "1.000", and a `Decimal` still selects by the digits it carries.
+
+### Fixed
+
+* A `Decimal` from 2^53 up selects the plural category of its own digits: Localize read it as a float, so the English ordinal of 12345678901234567891 was `:other`, not `:one`. Twelve cardinal and nine ordinal rule sets read these digits.
+
+* A float whose fraction begins with a zero, such as `hr` 1.001, selects as its `Decimal` does, and the `w` operand of "1.03" is 2 as TR35 gives it, not 1.
+
 ## [1.14.1] — December 11th, 2026
 
 ### Fixed

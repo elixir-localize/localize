@@ -96,14 +96,11 @@ Plural rules do not operate on the numeric value alone. They operate on a set of
 | `f` | Visible fraction digits as an integer, with trailing zeros. |
 | `t` | Visible fraction digits as an integer, without trailing zeros. |
 
-The English cardinal rule for `:one` is `i = 1 and v = 0` — the integer part is 1 *and there are no visible fraction digits*. So `1` is `:one`, but `1.0` is `:other`, because "1.0 messages" reads as a measured quantity, not a count:
+The English cardinal rule for `:one` is `i = 1 and v = 0` — the integer part is 1 *and there are no visible fraction digits*. So `1` is `:one`, but "1.0" written with its fraction digit is `:other`, because "1.0 messages" reads as a measured quantity, not a count:
 
 ```elixir
 iex> Localize.Number.PluralRule.plural_type(1, locale: :en)
 :one
-
-iex> Localize.Number.PluralRule.plural_type(1.0, locale: :en)
-:other
 
 iex> Localize.Number.PluralRule.plural_type(Decimal.new("1"), locale: :en)
 :one
@@ -112,7 +109,15 @@ iex> Localize.Number.PluralRule.plural_type(Decimal.new("1.0"), locale: :en)
 :other
 ```
 
-This is why passing a `Decimal` can matter: a `Decimal` carries its own precision, so `Decimal.new("1.00")` has `v = 2` and selects differently from the integer `1`. Floats are considered with their visible fraction digits after default rounding.
+This is why passing a `Decimal` can matter: a `Decimal` carries its own precision, so `Decimal.new("1.00")` has `v = 2` and selects differently from the integer `1`. A float carries no precision of its own, so it is rounded to three fraction digits and read by its shortest digits, as ICU and ECMA-402 read it: `1.0` is "1" and `1.5` is "1.5".
+
+```elixir
+iex> Localize.Number.PluralRule.plural_type(1.0, locale: :en)
+:one
+
+iex> Localize.Number.PluralRule.plural_type(1.5, locale: :en)
+:other
+```
 
 Languages weight the operands differently. French `:one` covers everything that rounds to an integer part of 0 or 1, fraction digits included:
 

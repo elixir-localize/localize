@@ -57,10 +57,44 @@ defmodule Localize.Number.PluralRule.CardinalTest do
   end
 
   test "cardinal plural rule for float" do
-    # 1.0 as a float has visible fraction digits (v > 0), so it's :other
-    # in English where :one requires i = 1 and v = 0
-    assert Cardinal.plural_rule(1.0, "en") == :other
+    # A float is read by its shortest digits, as ICU and ECMA-402 read it,
+    # so 1.0 is "1" (v = 0) and :one in English, where the Decimal "1.0"
+    # has a visible fraction digit and is :other.
+    assert Cardinal.plural_rule(1.0, "en") == :one
+    assert Cardinal.plural_rule(Decimal.new("1.0"), "en") == :other
     assert Cardinal.plural_rule(1.5, "en") == :other
+    assert Cardinal.plural_rule(1.0001, "en") == :one
+    assert Cardinal.plural_rule(2.0, "pl") == :few
+    assert Cardinal.plural_rule(1.0e20, "en") == :other
+  end
+
+  test "a float whose fraction begins with a zero selects as its Decimal does" do
+    for {number, locale, category} <- [
+          {1.001, "hr", :one},
+          {0.001, "sr", :one},
+          {1.001, "lv", :one}
+        ] do
+      assert Cardinal.plural_rule(number, locale) == category
+      assert Cardinal.plural_rule(Decimal.from_float(number), locale) == category
+    end
+  end
+
+  test "a Decimal from 2^53 up selects as the same integer does" do
+    for {digits, locale} <- [
+          {"12345678901234567891", "lv"},
+          {"100000000000000000003", "ar"},
+          {"100000000000000000011", "ru"},
+          {"9007199254740993", "lt"}
+        ] do
+      integer = String.to_integer(digits)
+
+      assert Cardinal.plural_rule(Decimal.new(digits), locale) ==
+               Cardinal.plural_rule(integer, locale)
+    end
+
+    assert Cardinal.plural_rule(Decimal.new("12345678901234567891"), "lv") == :one
+    assert Cardinal.plural_rule(Decimal.new("100000000000000000003"), "ar") == :few
+    assert Cardinal.plural_rule(Decimal.new("12345678901234567891.5"), "lv") == :other
   end
 
   test "cardinal plural rule for Decimal" do

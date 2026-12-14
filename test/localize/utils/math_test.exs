@@ -42,6 +42,26 @@ defmodule Localize.Utils.MathTest do
     assert Digits.number_of_integer_digits(decimal) == 4
   end
 
+  test "mod of a Decimal by an integer is exact at any size" do
+    assert Math.mod(Decimal.new("12345678901234567891"), 10) == Decimal.new("1")
+    assert Math.mod(Decimal.new("12345678901234567891"), 100) == Decimal.new("91")
+    assert Math.mod(Decimal.new("123456789012345678901234567891.5"), 100) == Decimal.new("91.5")
+    assert Math.mod(Decimal.new("-7.5"), 3) == Decimal.new("1.5")
+    assert Math.mod(Decimal.new("12e3"), 7) == Decimal.new(rem(12_000, 7))
+  end
+
+  test "a Decimal is within an integer range only when it has no fraction" do
+    assert Math.within(
+             Decimal.new("12345678901234567891"),
+             12_345_678_901_234_567_800..12_345_678_901_234_567_899
+           )
+
+    assert Math.within(Decimal.new("15.000"), 11..19)
+    refute Math.within(Decimal.new("15.5"), 11..19)
+    refute Math.within(Decimal.new("20"), 11..19)
+    refute Math.within(Decimal.new("NaN"), 11..19)
+  end
+
   test "rounding floats" do
     assert Math.round(1.401, 2, :half_even) == 1.4
     assert Math.round(1.404, 2, :half_even) == 1.4

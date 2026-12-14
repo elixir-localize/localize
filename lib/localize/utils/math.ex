@@ -357,7 +357,7 @@ defmodule Localize.Utils.Math do
 
   ### Arguments
 
-  * `number` is an integer or float.
+  * `number` is an integer, float or Decimal.
 
   * `range` is an Elixir `Range`.
 
@@ -378,14 +378,33 @@ defmodule Localize.Utils.Math do
       iex> Localize.Utils.Math.within(2.1, 1..3)
       false
 
+      iex> Localize.Utils.Math.within(Decimal.new("2.0"), 1..3)
+      true
+
+      iex> Localize.Utils.Math.within(Decimal.new("2.1"), 1..3)
+      false
+
   """
-  @spec within(number(), Range.t()) :: boolean()
+  @spec within(number() | Decimal.t(), Range.t()) :: boolean()
   def within(number, range) when is_integer(number) do
     number in range
   end
 
   def within(number, %{first: first, last: last}) when is_float(number) do
     number == trunc(number) && number >= first && number <= last
+  end
+
+  # Exact at any size: a Decimal is within an integer range only when its
+  # fraction digits are all zero, compared by its coefficient and exponent.
+  def within(%Decimal{sign: sign, coef: coef, exp: exp}, range) when is_integer(coef) do
+    case decimal_integer(sign, coef, exp) do
+      {:ok, integer} -> integer in range
+      :error -> false
+    end
+  end
+
+  def within(%Decimal{}, _range) do
+    false
   end
 
   @doc """
@@ -453,6 +472,16 @@ defmodule Localize.Utils.Math do
       |> Decimal.mult(modulus)
 
     Decimal.sub(number, modulo)
+  end
+
+  # Exact at any size, by integer arithmetic on the coefficient and
+  # exponent: `Decimal.div/2` rounds to the context precision, so a number
+  # wider than it lost the digits `n % 10` reads.
+  def mod(%Decimal{sign: sign, coef: coef, exp: exp}, modulus)
+      when is_integer(coef) and is_integer(modulus) and modulus != 0 do
+    scale = power_of_10(max(-exp, 0))
+    remainder = Integer.mod(sign * coef * power_of_10(max(exp, 0)), modulus * scale)
+    Decimal.new(decimal_sign(remainder), abs(remainder), min(exp, 0))
   end
 
   def mod(%Decimal{} = number, modulus) when is_integer(modulus) do
@@ -1827,5 +1856,29 @@ defmodule Localize.Utils.Math do
 
   defp increment?(_, _ls, _tie, _rest, :half_down) do
     false
+  end
+
+  # The integer a Decimal's coefficient and exponent name, when its fraction
+  # digits are all zero.
+  defp decimal_integer(sign, coef, exp) when exp >= 0 do
+    {:ok, sign * coef * power_of_10(exp)}
+  end
+
+  defp decimal_integer(sign, coef, exp) do
+    scale = power_of_10(-exp)
+
+    if rem(coef, scale) == 0 do
+      {:ok, sign * Kernel.div(coef, scale)}
+    else
+      :error
+    end
+  end
+
+  defp decimal_sign(number) when number < 0 do
+    -1
+  end
+
+  defp decimal_sign(_number) do
+    1
   end
 end

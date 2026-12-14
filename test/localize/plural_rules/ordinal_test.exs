@@ -30,6 +30,21 @@ defmodule Localize.Number.PluralRule.OrdinalTest do
     assert Ordinal.pluralize(4, "en", substitutions) == "th"
   end
 
+  test "a Decimal from 2^53 up selects as the same integer does" do
+    for digits <- [
+          "12345678901234567891",
+          "12345678901234567892",
+          "12345678901234567893",
+          "12345678901234567811"
+        ] do
+      assert Ordinal.plural_rule(Decimal.new(digits), "en") ==
+               Ordinal.plural_rule(String.to_integer(digits), "en")
+    end
+
+    assert Ordinal.plural_rule(Decimal.new("12345678901234567891"), "en") == :one
+    assert Ordinal.plural_rule(Decimal.new("12345678901234567811"), "en") == :other
+  end
+
   test "ordinal plural rule for Welsh" do
     assert Ordinal.plural_rule(0, "cy") == :zero
     assert Ordinal.plural_rule(7, "cy") == :zero

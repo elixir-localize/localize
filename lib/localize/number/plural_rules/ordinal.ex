@@ -13,11 +13,8 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   """
 
-  alias Localize.Utils.Digits
+  alias Localize.Number.PluralRule.Operands
   alias Localize.Utils.Math
-
-  import Digits,
-    only: [number_of_integer_digits: 1, remove_trailing_zeros: 1, fraction_as_integer: 2]
 
   import Math, only: [mod: 2, within: 2]
   import Localize.Number.PluralRule.Transformer
@@ -350,20 +347,14 @@ defmodule Localize.Number.PluralRule.Ordinal do
   # Plural rule for a float
   def plural_rule(number, %LanguageTag{} = locale, rounding)
       when is_float(number) and is_integer(rounding) and rounding > 0 do
-    n = Float.round(abs(number), rounding)
-    i = trunc(n)
-    v = rounding
-    t = fraction_as_integer(n - i, rounding)
-    w = number_of_integer_digits(t)
-    f = trunc(t * Math.power_of_10(v - w))
-    e = 0
-    do_plural_rule(locale, n, i, v, w, f, t, e)
+    {n, i, v, w, f, t} = Operands.from_float(number, rounding)
+    do_plural_rule(locale, n, i, v, w, f, t, 0)
   end
 
   # Plural rule for a %Decimal{}
   def plural_rule(%Decimal{} = number, %LanguageTag{} = locale, rounding)
       when is_integer(rounding) and rounding > 0 do
-    {n, i, v, w, f, t} = decimal_operands(number)
+    {n, i, v, w, f, t} = Operands.from_decimal(number)
     do_plural_rule(locale, n, i, v, w, f, t, 0)
   end
 
@@ -392,41 +383,8 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   defp plural_rule_with_exponent(%Decimal{} = number, e, locale, _rounding) do
     shifted = %{number | exp: number.exp + e}
-    {n, i, v, w, f, t} = decimal_operands(shifted)
+    {n, i, v, w, f, t} = Operands.from_decimal(shifted)
     do_plural_rule(locale, n, i, v, w, f, t, e)
-  end
-
-  # Computes the TR35 plural operands from a Decimal, by integer arithmetic
-  # on its coefficient and exponent. The Decimal library's own arithmetic
-  # read its context on each of seven calls and cost a compact number most
-  # of its formatting (#67):
-  #
-  # * n — absolute value of the source (integer and decimals).
-  # * i — integer digits of n.
-  # * v — count of visible fraction digits, with trailing zeros. Only a
-  #   negative Decimal exponent contributes fraction digits; a positive
-  #   exponent (e.g. `12e5`) is an integer with v = 0.
-  # * w — count of visible fraction digits, without trailing zeros.
-  # * f — visible fraction digits as an integer, with trailing zeros.
-  # * t — visible fraction digits as an integer, without trailing zeros.
-  defp decimal_operands(%Decimal{coef: coef, exp: exp} = number) do
-    {i, v, f} = integer_and_fraction(coef, exp)
-    t = remove_trailing_zeros(f)
-    w = number_of_integer_digits(t)
-
-    {abs(Math.to_float(number)), i, v, w, f, t}
-  end
-
-  # A positive exponent is an integer with no fraction digits; a negative
-  # one has as many as its magnitude, which split the coefficient into the
-  # integer digits and the fraction digits with their trailing zeros.
-  defp integer_and_fraction(coef, exp) when exp >= 0 do
-    {coef * Math.power_of_10(exp), 0, 0}
-  end
-
-  defp integer_and_fraction(coef, exp) do
-    scale = Math.power_of_10(-exp)
-    {div(coef, scale), -exp, rem(coef, scale)}
   end
 
   # ── Generated plural rule functions ───────────────────────────
@@ -435,7 +393,7 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   @spec do_plural_rule(
           LanguageTag.t(),
-          number(),
+          number() | Decimal.t(),
           Localize.Number.PluralRule.operand(),
           Localize.Number.PluralRule.operand(),
           Localize.Number.PluralRule.operand(),
