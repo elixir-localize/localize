@@ -266,7 +266,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`. Started: the `t` defect above is fixed and `Operands` reshaped for the O1 and O2 proofs.
+* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`. O1 and O2 are proven as `decomposition/2` and `trailing_zeros/2` in `laws/localize/number/plural_rule_laws_test.exs`, over `Operands.from_coefficient/2` for every non-negative coefficient and every exponent, with lemmas in `plural_lemmas/operands`; finding the `t` defect above was part of that work. O3 holds by construction. Next: O4 to O6, then O7.
 
 ### Done
 
