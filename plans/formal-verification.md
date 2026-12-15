@@ -278,13 +278,13 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `within/2` agrees across types** — a `Decimal` is within a range exactly when the integer it names is, and never when it has a non-zero fraction digit.
-
 * [ ] **Prove the rounding table** — `increment?/5` and `do_round/3` implement each rounding mode of `round/3`: the rounded digits are the mode's choice between the two neighbours of the value at the rounding position.
 
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove `within/2` agrees across types** — `decimal_within/6`, group "within" in `laws/localize/utils/math_laws_test.exs`: for every `Decimal` and every range of either direction and any non-zero step, `within/2` is true exactly when no fraction digit is non-zero and the integer the `Decimal` names is within the range. Found and fixed: a float ignored the step and assumed an ascending range. Membership is now `Range`'s arithmetic in a private `member?/2`, and `decimal_integer/3` uses a squaring `ten_to_the/1`; floats are covered by an exhaustive unit test, not a law. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove the digit-list helpers** — group "digit list zeros" in `laws/localize/utils/digits_laws_test.exs`: on any list of integers, `remove_trailing_zeros/1` keeps a prefix followed only by zeros (0 or `?0`) that ends in a non-zero, `number_of_trailing_zeros/1` counts the zeros dropped, and `number_of_leading_zeros/1` counts the zeros before the first non-zero; for every non-zero integer, `remove_trailing_zeros(n) * 10^number_of_trailing_zeros(n) == n` and the result does not end in zero. The list clauses are now plain recursion in place of `Enum`, and an integer's zeros are always counted by division (no slower than the digit list by more than twice, and far faster when few digits are zero). 2026-12-15, branch `formal-verification`.
 

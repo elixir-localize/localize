@@ -420,4 +420,24 @@ defmodule Localize.Utils.MathTest do
                Localize.Utils.Math.round_significant(-1.797_693_134_862_315_7e308, 2, :half_even)
     end
   end
+
+  test "within/2 agrees with the range for an integer, a float and a Decimal" do
+    for first <- -6..6, last <- -6..6, step <- [-3, -2, -1, 1, 2, 3], number <- -8..8 do
+      range = Range.new(first, last, step)
+      member = number in range
+      assert Math.within(number, range) == member
+      assert Math.within(number * 1.0, range) == member
+      assert Math.within(Decimal.new(number), range) == member
+      assert Math.within(Decimal.mult(Decimal.new(number), Decimal.new("1.00")), range) == member
+      refute Math.within(number + 0.5, range)
+      refute Math.within(Decimal.add(Decimal.new(number), Decimal.new("0.5")), range)
+    end
+  end
+
+  test "within/2 reads a Decimal with a large exponent exactly" do
+    assert Math.within(Decimal.new(1, 2, 400), 0..Integer.pow(10, 401))
+    refute Math.within(Decimal.new(1, 2, 400), 0..Integer.pow(10, 399))
+    assert Math.within(Decimal.new(1, 2 * Integer.pow(10, 400), -400), 1..3)
+    refute Math.within(Decimal.new(1, 1, -400), 0..2)
+  end
 end

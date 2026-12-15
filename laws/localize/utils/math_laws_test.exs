@@ -126,6 +126,82 @@ defmodule Localize.Utils.MathLawsTest do
       """
   end
 
+  # A `Decimal` is within a range exactly when it has no fraction digit
+  # other than zero and the integer it names is within the range, for every
+  # range of either direction and any step.
+  laws "within" do
+    postlude ["within_lemmas"]
+
+    cutoff Enum
+    # `Range.new/3` builds an error only for a zero step.
+    cutoff &Kernel.inspect/1
+    cutoff &Kernel.inspect/2
+    cutoff ArgumentError
+
+    termination_suffix &Math.ten_to_the/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+
+    law decimal_within(sign, coef, exp, first, last, step),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp) and is_integer(first) and is_integer(last) and is_integer(step) and
+          step != 0,
+      ensures:
+        Math.within(Decimal.new(sign, coef, exp), Range.new(first, last, step)) ==
+          (whole?(coef, exp) and
+             Math.within(named(sign, coef, exp), Range.new(first, last, step))),
+      proof: ~LEAN"""
+      simp only [«decimal_within:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨signed, unit⟩, integral⟩, nonneg⟩, exponent⟩, starts⟩, ends⟩, stepped⟩, nonzero⟩ :=
+        requires
+      obtain ⟨s, rfl⟩ : ∃ n, sign = .integer n := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at signed ⊢
+      obtain ⟨c, rfl⟩ : ∃ n, coef = .integer n := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨e, rfl⟩ : ∃ n, exp = .integer n := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at exponent ⊢
+      obtain ⟨f, rfl⟩ : ∃ n, first = .integer n := by
+        cases first <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at starts ⊢
+      obtain ⟨l, rfl⟩ : ∃ n, last = .integer n := by
+        cases last <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at ends ⊢
+      obtain ⟨st, rfl⟩ : ∃ n, step = .integer n := by
+        cases step <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at stepped ⊢
+      have unit' : s = 1 ∨ s = -1 := by
+        simp [Lynx.Except.orElse, Erlang.erlang.«==/2»] at unit
+        by_cases one : s = 1
+        · exact Or.inl one
+        · simp [one] at unit
+          exact Or.inr unit
+      obtain ⟨m, rfl⟩ : ∃ m : Nat, c = m := by
+        simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg
+        exact ⟨c.toNat, by omega⟩
+      have h : st ≠ 0 := by simpa [Erlang.erlang.«/=/2»] using nonzero
+      exact decimal_within_holds s unit' m e f l st h
+      """
+  end
+
+  # `coef * 10^exp` has no fraction digit other than zero.
+  def whole?(coef, exp) do
+    exp >= 0 or rem(coef, ten_to(-exp)) == 0
+  end
+
+  # The integer part of `sign * coef * 10^exp`.
+  def named(sign, coef, exp) do
+    if exp >= 0 do
+      sign * coef * ten_to(exp)
+    else
+      sign * div(coef, ten_to(-exp))
+    end
+  end
+
+  def ten_to(power) when power > 0 do
+    10 * ten_to(power - 1)
+  end
+
+  def ten_to(_power) do
+    1
+  end
+
   # `div_mod/2` divides with floor: the quotient and remainder rebuild the
   # dividend, and the remainder is `mod/2`'s, so it takes the sign of the
   # divisor.

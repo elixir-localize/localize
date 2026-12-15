@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Utils.Digits.to_integer/1` reads a compact digit tuple's trailing zeros and a tuple below one as zero: `{[1, 2], 4, 1}` was 12, not 1200.
 
+* `Localize.Utils.Math.within/2` honours a range's step and direction for a float, as for an integer and a `Decimal`: `within(3.0, 2..10//2)` was `true` and `within(2.0, 3..1//-1)` `false`.
+
 ## [1.14.3] — December 15th, 2026
 
 ### Added

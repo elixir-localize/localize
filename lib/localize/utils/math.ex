@@ -351,9 +351,10 @@ defmodule Localize.Utils.Math do
   @doc """
   Check if a `number` is within a `range`.
 
-  For integers the comparison uses the standard `in` operator.
-  For floats the comparison checks that the float has no
-  fractional part and falls within the range endpoints.
+  An integer is within a range as it is for the `in` operator,
+  respecting the range's step and direction. A float or a `Decimal`
+  is within a range when it has no fractional part and the integer
+  it names is within the range.
 
   ### Arguments
 
@@ -387,24 +388,38 @@ defmodule Localize.Utils.Math do
   """
   @spec within(number() | Decimal.t(), Range.t()) :: boolean()
   def within(number, range) when is_integer(number) do
-    number in range
+    member?(number, range)
   end
 
-  def within(number, %{first: first, last: last}) when is_float(number) do
-    number == trunc(number) && number >= first && number <= last
+  def within(number, range) when is_float(number) do
+    number == trunc(number) and member?(trunc(number), range)
   end
 
   # Exact at any size: a Decimal is within an integer range only when its
   # fraction digits are all zero, compared by its coefficient and exponent.
   def within(%Decimal{sign: sign, coef: coef, exp: exp}, range) when is_integer(coef) do
     case decimal_integer(sign, coef, exp) do
-      {:ok, integer} -> integer in range
+      {:ok, integer} -> member?(integer, range)
       :error -> false
     end
   end
 
   def within(%Decimal{}, _range) do
     false
+  end
+
+  # The arithmetic `Enum.member?/2` does for a range, written out so a
+  # law can read it.
+  defp member?(integer, %Range{first: first, last: last, step: step}) when step > 0 do
+    first <= integer and integer <= last and rem(integer - first, step) == 0
+  end
+
+  defp member?(integer, %Range{first: first, last: last, step: step}) do
+    last <= integer and integer <= first and rem(integer - first, step) == 0
+  end
+
+  defp member?(integer, enumerable) do
+    Enum.member?(enumerable, integer)
   end
 
   @doc """
@@ -1872,17 +1887,32 @@ defmodule Localize.Utils.Math do
   # The integer a Decimal's coefficient and exponent name, when its fraction
   # digits are all zero.
   defp decimal_integer(sign, coef, exp) when exp >= 0 do
-    {:ok, sign * coef * power_of_10(exp)}
+    {:ok, sign * coef * ten_to_the(exp)}
   end
 
   defp decimal_integer(sign, coef, exp) do
-    scale = power_of_10(-exp)
+    scale = ten_to_the(-exp)
 
     if rem(coef, scale) == 0 do
       {:ok, sign * Kernel.div(coef, scale)}
     else
       :error
     end
+  end
+
+  # Ten to a non-negative power, by squaring: unlike the table in
+  # `power_of_10/1`, a proof can unfold it for every exponent.
+  defp ten_to_the(0) do
+    1
+  end
+
+  defp ten_to_the(exponent) when rem(exponent, 2) == 0 do
+    half = ten_to_the(Kernel.div(exponent, 2))
+    half * half
+  end
+
+  defp ten_to_the(exponent) do
+    10 * ten_to_the(exponent - 1)
   end
 
   defp decimal_sign(number) when number < 0 do
