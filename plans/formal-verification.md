@@ -278,6 +278,10 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
+* [ ] **Close Pick 3 with `Math.maybe_integer/1`** — a law for the `Decimal` clause: an integral `Decimal` becomes the integer of the same value, any other comes back unchanged. `coef_exponent_digits/1`, `Digits.to_number/2` and `to_decimal/1` are covered through `decimal_normal_form/3`; `add`, `sub`, `mult`, `div` and the float functions stay out of scope.
+
+* [ ] **Pick 4: the decimal formatter's digit pipeline** — move `output_to_tuple/1`, `adjust_leading_zeros/2` (minimum integer digits) and `set_max_integer_digits/2` from `Formatter.Decimal.do_to_string/3` into `Digits`, as the fraction step became `Math.fraction_digits/5`, and prove each; then prove the composed chain: for every `Decimal` and every set of format options, the digit tuple reads back as the rounded value with integer and fraction lengths within their minimums and maximums.
+
 ### Done
 
 * [x] **Prove `Math.power/2` and `Digits.fraction_as_integer/1`** — `integer_power/2` (group "power of ten", postlude `power_lemmas`): an integer to a non-negative integer power is the product of that many copies of the base; the integer clauses now call `Integer.pow/2` rather than recursing through the float `n / 2`, and a negative power is its float reciprocal, not covered. `fraction_as_integer_below_point/3` (group "fraction digits" in `digits_laws_test.exs`, postlude `fraction_integer_lemmas`): on a `Decimal` of either sign it is the coefficient's remainder by ten to the places below the point, so leading zeros are lost. A `Decimal` base and a float are not covered. The doc's claim that a `Decimal` power of ten shifts the exponent was wrong and is gone. 2026-12-15.
