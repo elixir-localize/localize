@@ -145,4 +145,39 @@ defmodule Localize.Number.PluralRule.CardinalTest do
              "mismatch for #{locale} / #{number}"
     end
   end
+
+  describe "the rule set functions" do
+    test "every locale with cardinal rules has exactly one rule set" do
+      locales =
+        Cardinal.rule_sets()
+        |> Map.values()
+        |> List.flatten()
+
+      assert Enum.sort(locales) == Enum.sort(Map.keys(Cardinal.plural_rules()))
+      assert locales == Enum.uniq(locales)
+    end
+
+    test "a rule set function selects what plural_rule/2 selects for its locales" do
+      numbers = Enum.to_list(0..200) ++ Enum.map(~w(0.0 1.0 1.5 2.30 11.1 101.01), &Decimal.new/1)
+
+      for {function_name, locales} <- Cardinal.rule_sets(),
+          locale <- locales,
+          Cardinal.plural_rules_for(locale) == Cardinal.plural_rules()[locale],
+          number <- numbers do
+        {i, v, w, f, t} = operands(number)
+
+        assert apply(Cardinal, function_name, [i, v, w, f, t, 0]) ==
+                 Cardinal.plural_rule(number, locale),
+               "#{function_name} for #{locale} / #{inspect(number)}"
+      end
+    end
+  end
+
+  defp operands(%Decimal{} = number) do
+    Localize.Number.PluralRule.Operands.from_decimal(number)
+  end
+
+  defp operands(number) do
+    Localize.Number.PluralRule.Operands.from_integer(number)
+  end
 end

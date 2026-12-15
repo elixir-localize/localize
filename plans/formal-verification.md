@@ -1,6 +1,6 @@
 # Formal verification with Lynx
 
-**Status:** draft, 2026-12-14
+**Status:** in progress, 2026-12-15
 
 This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and were fixed in 1.14.2, together with the float reading below.
 
@@ -181,6 +181,8 @@ All three were reproduced on `main` at `1626920d`, with Elixir 1.20.5 on OTP 29.
 
 * **`w` is the digit count of `t`** — this is TR35's `w` only when the visible fraction has no leading zero. `Decimal.new("1.03")` gets `w = 1`, where TR35's own operand table gives `w = 2`. No CLDR 49 rule reads `w`, so no category changes today. It is a latent defect that a future rule or the public operands would expose.
 
+A fourth, latent, was found while exposing the rule sets: the parser compiled the `within` relation as `in`, though TR35 says "in only includes integers in the specified range, while within includes all values". No CLDR 49 rule uses `within`, which TR35 keeps for backwards compatibility, so the compiler now refuses it rather than compile it wrong.
+
 One more point needed a decision rather than a fix. A float took `v = 3` whatever its digits, so `plural_type(1.0, locale: :en)` was `:other` (as for "1.000"), where ICU and ECMA-402 give "one". Kip chose ICU's reading, shipped in 1.14.2: `Localize.Number.PluralRule.Operands.from_float/2` rounds a float to the rounding (3 fraction digits), takes its shortest round-trip digits through `Decimal.from_float/1`, and reads those, so `v = w` and `f = t`. A float's source number is therefore the shortest decimal string that round-trips to the rounded float: 1.0 is "1" and `:one` in English, 1.5 is "1.5", and 1.001 is "1.001" (`:one` in `hr`). A `Decimal` keeps its visible digits, so `Decimal.new("1.0")` stays `:other`.
 
 ### Properties
@@ -191,11 +193,11 @@ Write `ops(d, c)` for the operands of a finite `Decimal` `d = {sign, coef, exp}`
 
 * **O2, trailing zeros** — `t × 10^(v − w) = f`, `0 ≤ w ≤ v`, and either `t = 0` and `w = 0`, or `t` is not divisible by 10. This was false before 1.14.2, when `1.03` gave `w = 1`.
 
-* **O3, exact `n`** — `n × 10^v = i × 10^v + f`, so `n` is the number's absolute value, not a float near it. This was false from 2^53 before 1.14.2.
+* **O3, exact `n`** — `n × 10^v = i × 10^v + f`, so `n` is the number's absolute value, not a float near it. This was false from 2^53 before 1.14.2. Since the rule set functions were exposed, `n` is no operand at all: every relation on it compiles to `i` and `f` (O5), so O3 holds by construction and has nothing left to prove.
 
 * **O4, representation independence** — for every integer `k` and every rule set `R`, `sel_R(k) = sel_R(Decimal.new(k)) = sel_R({k, 0})`. This was false before 1.14.2 in the 21 rule sets listed above.
 
-* **O5, TR35's `n` equivalence** — for every relation over `n` with modulus `m` and ranges `ρ`, the compiled test is true exactly when `f = 0` and `i mod m ∈ ρ`. This is the equivalence TR35 states, and it lets the compiled rules avoid `n` as a fraction altogether.
+* **O5, TR35's `n` equivalence** — for every relation over `n` with modulus `m` and ranges `ρ`, the compiled test is true exactly when `f = 0` and `i mod m ∈ ρ`. This is the equivalence TR35 states, and it lets the compiled rules avoid `n` as a fraction altogether. `Transformer` now compiles every relation on `n` this way, so O5 is checked as part of O7: the evaluator reads `n` as TR35 defines it, and the compiled rules read `i` and `f`.
 
 * **O6, totality and range** — for every rule set `R` and every operand tuple that meets O1 to O3, `sel_R` returns one of `R`'s categories, never an error, and `other` exactly when no earlier rule in semantic order holds. NaN and ±Infinity give `:other`.
 
@@ -228,7 +230,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * **Exact `w` and float `f`** — `w` is `v` minus the number of trailing zeros of `f`, and the float path takes its fraction digits from the rounded float's digit string, as `Decimal.from_float/1` does. A float's `v` is the count of its shortest round-trip fraction digits after rounding, as decided above. Done in 1.14.2.
 
-* **Exported pure entry points** — `operands/2` and one function per rule set, `@doc false` and public, because laws reach exported functions only. Generating one function per rule set, rather than one `locale_plural_rule/8` with a clause per locale, keeps each proof small and avoids `chunk_clauses`.
+* **Exported pure entry points** — `operands/2` and one function per rule set, `@doc false` and public, because laws reach exported functions only. Generating one function per rule set, rather than one `locale_plural_rule/8` with a clause per locale, keeps each proof small and avoids `chunk_clauses`. Done: CLDR 49 has 39 distinct cardinal rule sets for 225 locales and 28 ordinal ones for 109. Each is a function of `i`, `v`, `w`, `f`, `t` and `e`, named for the first locale that has it (`Cardinal.ast/6` serves `en` and `de`), and `rule_sets/0` lists the locales of each. The operands come from `Operands.from_integer/1`, `from_coefficient/2`, `from_decimal/1` and `from_float/2`.
 
 * **Small helpers** — `Localize.Utils.Math.power_of_10/1` is 327 literal clauses. A law about it needs the lemma `power_of_10(k) = 10^k` for `k ≥ 0`, which is cheapest if the operands call `Integer.pow/2` instead. `Localize.Utils.Digits.number_of_integer_digits/1` goes through `to_digits/1`, which is heavier than an operand needs, and the new `w` avoids it.
 
@@ -262,11 +264,11 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Expose the plural operands and per-rule-set functions** — public `@doc false` entry points, one function per rule set.
-
 * [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
 
 ### Done
+
+* [x] **Expose the plural operands and per-rule-set functions** — one public `@doc false` function per distinct rule set (39 cardinal, 28 ordinal), of the integer operands `i`, `v`, `w`, `f`, `t` and `e`; `Transformer` compiles a relation on `n` to TR35's equivalent on `i` and `f`, so `n` is no operand, and refuses `within`. `laws/localize/number/plural_rule_laws_test.exs` proves the English cardinal rule set total, as the first rule set law. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove L5, L6, P3, B1 and B2** — L5 `maximized_language_fixed/4` and `maximized_und_fixed/4`, L6 `minimized_round_trip/5`, P3 `parent_walk_ends/5`, B1 `bundle_in_index/5` and B2 `bundle_exact_hit/4`, with lemmas in `resolution_lemmas/closure`, `minimize`, `walk` and `bundle`. `reaches_root?/5`, `walk/3` with `walk_up/3`, and `bundle_locale_id/4` are partial fixpoints whose returns the laws prove; B1 also assumes `Invariants.parents_shaped?/1`, every listed parent given as subtags. 2026-12-15, branch `formal-verification`.
 

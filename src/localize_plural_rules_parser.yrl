@@ -54,8 +54,8 @@ in_relation       ->  expression not_equals range_list : not_function(or_range_l
 in_relation       ->  expression conditional range_list : or_range_list('$1', '$3').
 in_relation       ->  expression not_op in range_list : not_function(or_range_list('$1', '$4')).
 
-within_relation   ->  expression within_op range_list : or_range_list('$1', '$3').
-within_relation   ->  expression not_op within_op range_list : not_function(or_range_list('$1', '$4')).
+within_relation   ->  expression within_op range_list : within_function(or_range_list('$1', '$3')).
+within_relation   ->  expression not_op within_op range_list : not_function(within_function(or_range_list('$1', '$4'))).
 
 conditional       ->  in : 'in'.
 conditional       ->  equals : '='.
@@ -99,6 +99,13 @@ mod(Operand, Value) ->
 % Return a reference to an operand
 operand(Operand) ->
   {atomize(Operand), [], 'Elixir'}.
+
+% A 'within' relation includes the fractions between the integers of its
+% ranges, where 'in' includes only the integers. The range list is built as
+% for 'in', so it is marked for the compiler, which refuses it: TR35 keeps
+% 'within' for backwards compatibility and no CLDR rule uses it.
+within_function(A) ->
+  {'within_relation', kernel_context(), [A]}.
 
 % 'and' function
 and_function(A, B) ->

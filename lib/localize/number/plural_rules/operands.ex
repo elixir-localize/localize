@@ -8,11 +8,12 @@ defmodule Localize.Number.PluralRule.Operands do
   # context precision, and read its context on each of seven calls, which
   # cost a compact number most of its formatting (#67).
   #
-  # * n — the absolute value of the source. An integer when the source has
-  #   no fraction (t = 0), and otherwise the exact Decimal, so that
-  #   `n % 10` reads the number's digits at any size. Every rule compares
-  #   n with integers, which a Decimal with a fraction never equals.
-  # * i — the integer digits of n.
+  # TR35's n, the absolute value of the source, is not among them: every
+  # rule compares n with integers, so a relation on n is compiled to its
+  # equivalent on i and f (`Localize.Number.PluralRule.Transformer`), which
+  # is exact at any size.
+  #
+  # * i — the integer digits of the absolute value.
   # * v — the count of visible fraction digits, with trailing zeros. Only a
   #   negative Decimal exponent contributes fraction digits; a positive
   #   exponent (e.g. `12e5`) is an integer with v = 0.
@@ -24,9 +25,8 @@ defmodule Localize.Number.PluralRule.Operands do
   alias Localize.Utils.Digits
   alias Localize.Utils.Math
 
-  @typedoc "The n, i, v, w, f and t operands, in that order."
+  @typedoc "The i, v, w, f and t operands, in that order."
   @type t :: {
-          non_neg_integer() | Decimal.t(),
           non_neg_integer(),
           non_neg_integer(),
           non_neg_integer(),
@@ -35,15 +35,32 @@ defmodule Localize.Number.PluralRule.Operands do
         }
 
   @doc false
+  # The operands of an integer, which has no fraction digits.
+  @spec from_integer(integer()) :: t()
+  def from_integer(integer) when is_integer(integer) do
+    {abs(integer), 0, 0, 0, 0}
+  end
+
+  @doc false
   # The operands of a Decimal, which keeps its visible fraction digits:
   # "1.0" has v = 1 and "1.50" has f = 50.
   @spec from_decimal(Decimal.t()) :: t()
-  def from_decimal(%Decimal{coef: coef, exp: exp} = number) when is_integer(coef) do
+  def from_decimal(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
+    from_coefficient(coef, exp)
+  end
+
+  @doc false
+  # The operands of the absolute value coef × 10^exp, given its coefficient
+  # and exponent. A compact number "1.2c6" is the coefficient 12 with the
+  # exponent −1 + 6, since TR35 shifts the decimal point before it reads
+  # the operands.
+  @spec from_coefficient(non_neg_integer(), integer()) :: t()
+  def from_coefficient(coef, exp) do
     {i, v, f} = integer_and_fraction(coef, exp)
     t = Digits.remove_trailing_zeros(f)
     w = visible_digits_without_trailing_zeros(v, f, t)
 
-    {source(number, i, t), i, v, w, f, t}
+    {i, v, w, f, t}
   end
 
   @doc false
@@ -53,14 +70,14 @@ defmodule Localize.Number.PluralRule.Operands do
   # "1.5". A float shows no trailing zeros, so v = w and f = t.
   @spec from_float(float(), pos_integer()) :: t()
   def from_float(number, rounding) when is_float(number) do
-    {n, i, _v, w, _f, t} =
+    {i, _v, w, _f, t} =
       number
       |> abs()
       |> Float.round(rounding)
       |> Decimal.from_float()
       |> from_decimal()
 
-    {n, i, w, w, t, t}
+    {i, w, w, t, t}
   end
 
   @doc false
@@ -76,17 +93,6 @@ defmodule Localize.Number.PluralRule.Operands do
   def integer_and_fraction(coef, exp) do
     scale = Math.power_of_10(-exp)
     {div(coef, scale), -exp, rem(coef, scale)}
-  end
-
-  # An integer source is its integer digits. Any other is the Decimal with
-  # its sign removed, set directly because `Decimal.abs/1` rounds to the
-  # context precision.
-  defp source(_number, i, 0) do
-    i
-  end
-
-  defp source(%Decimal{} = number, _i, _t) do
-    %{number | sign: 1}
   end
 
   # f is t followed by the trailing zeros, so w is v less their count.

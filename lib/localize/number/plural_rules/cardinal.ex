@@ -45,6 +45,13 @@ defmodule Localize.Number.PluralRule.Cardinal do
   # has them: `ars`, `bal` and `ny` have plural rules but no main locale.
   @rule_locales Map.new(Map.keys(@rules_at_compile), &{&1, true})
 
+  # The distinct rule sets, as `{function_name, locales, rules}`. Each is a
+  # public function of the integer operands named for the first locale that
+  # has the set (`ast/6` serves `en` and `de` in the cardinal rules), so a
+  # law can reach one rule set at a time.
+  @rule_sets rule_sets(@rules_at_compile)
+  @rule_set_locales Map.new(@rule_sets, fn {name, locales, _rules} -> {name, locales} end)
+
   @default_substitution :other
 
   @doc """
@@ -312,14 +319,8 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   # Plural rule for an integer
   def plural_rule(number, %LanguageTag{} = locale, _rounding) when is_integer(number) do
-    n = abs(number)
-    i = n
-    v = 0
-    w = 0
-    f = 0
-    t = 0
-    e = 0
-    do_plural_rule(locale, n, i, v, w, f, t, e)
+    {i, v, w, f, t} = Operands.from_integer(number)
+    do_plural_rule(locale, i, v, w, f, t, 0)
   end
 
   # For a compact value `{mantissa, exponent}` — the "1.2c6" notation
@@ -360,15 +361,15 @@ defmodule Localize.Number.PluralRule.Cardinal do
   # Plural rule for a float
   def plural_rule(number, %LanguageTag{} = locale, rounding)
       when is_float(number) and is_integer(rounding) and rounding > 0 do
-    {n, i, v, w, f, t} = Operands.from_float(number, rounding)
-    do_plural_rule(locale, n, i, v, w, f, t, 0)
+    {i, v, w, f, t} = Operands.from_float(number, rounding)
+    do_plural_rule(locale, i, v, w, f, t, 0)
   end
 
   # Plural rule for a %Decimal{}
   def plural_rule(%Decimal{} = number, %LanguageTag{} = locale, rounding)
       when is_integer(rounding) and rounding > 0 do
-    {n, i, v, w, f, t} = Operands.from_decimal(number)
-    do_plural_rule(locale, n, i, v, w, f, t, 0)
+    {i, v, w, f, t} = Operands.from_decimal(number)
+    do_plural_rule(locale, i, v, w, f, t, 0)
   end
 
   # Fallback: validate the locale identifier and retry
@@ -396,59 +397,72 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   defp plural_rule_with_exponent(%Decimal{} = number, e, locale, _rounding) do
     shifted = %{number | exp: number.exp + e}
-    {n, i, v, w, f, t} = Operands.from_decimal(shifted)
-    do_plural_rule(locale, n, i, v, w, f, t, e)
+    {i, v, w, f, t} = Operands.from_decimal(shifted)
+    do_plural_rule(locale, i, v, w, f, t, e)
   end
 
   # ── Generated plural rule functions ───────────────────────────
 
-  # Silence warnings since the success typing of do_plural_rule
-  # will depend on the locale used.
-  @dialyzer {:nowarn_function, [do_plural_rule: 8, locale_plural_rule: 8]}
+  @doc false
+  # The rule set functions, each with the locales it serves.
+  @spec rule_sets() :: %{atom() => [atom(), ...]}
+  def rule_sets do
+    @rule_set_locales
+  end
+
+  # Silence warnings since the success typing of each rule set function
+  # depends on the categories its rules name.
+  @dialyzer {:nowarn_function, [do_plural_rule: 7, locale_plural_rule: 7]}
 
   @spec do_plural_rule(
           LanguageTag.t(),
-          number() | Decimal.t(),
-          Localize.Number.PluralRule.operand(),
-          Localize.Number.PluralRule.operand(),
-          Localize.Number.PluralRule.operand(),
-          Localize.Number.PluralRule.operand(),
-          [integer(), ...] | integer(),
-          number()
-        ) :: :zero | :one | :two | :few | :many | :other | {:error, Exception.t()}
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer()
+        ) :: Localize.Number.PluralRule.plural_type() | {:error, Exception.t()}
 
-  # Generate per-locale do_plural_rule/8 functions from the CLDR data
-  defp do_plural_rule(%LanguageTag{} = language_tag, n, i, v, w, f, t, e) do
+  defp do_plural_rule(%LanguageTag{} = language_tag, i, v, w, f, t, e) do
     language_tag
     |> rules_locale()
-    |> locale_plural_rule(n, i, v, w, f, t, e)
+    |> locale_plural_rule(i, v, w, f, t, e)
   end
 
-  for locale_name <- @rules_at_compile |> Map.keys() |> Enum.sort() do
-    function_body =
-      @rules_at_compile
-      |> Map.get(locale_name)
-      |> rules_to_condition_statement(__MODULE__)
+  # One public function per rule set, of the operands i, v, w, f, t and e
+  # (`Localize.Number.PluralRule.Operands`), returning the category its
+  # rules select in semantic order.
+  for {function_name, _locales, rules} <- @rule_sets do
+    function_body = rules_to_condition_statement(rules, __MODULE__)
 
-    defp locale_plural_rule(
-           unquote(locale_name),
-           n,
-           i,
-           v,
-           w,
-           f,
-           t,
-           e
-         ) do
+    @doc false
+    @dialyzer {:nowarn_function, [{function_name, 6}]}
+    @spec unquote(function_name)(
+            non_neg_integer(),
+            non_neg_integer(),
+            non_neg_integer(),
+            non_neg_integer(),
+            non_neg_integer(),
+            non_neg_integer()
+          ) :: Localize.Number.PluralRule.plural_type()
+    def unquote(function_name)(i, v, w, f, t, e) do
       # silence unused variable warnings
-      _ = {n, i, v, w, f, t, e}
+      _ = {i, v, w, f, t, e}
       unquote(function_body)
     end
   end
 
-  Module.delete_attribute(__MODULE__, :rules_at_compile)
+  for {function_name, locales, _rules} <- @rule_sets, locale_name <- locales do
+    defp locale_plural_rule(unquote(locale_name), i, v, w, f, t, e) do
+      unquote(function_name)(i, v, w, f, t, e)
+    end
+  end
 
-  defp locale_plural_rule(locale_id, _n, _i, _v, _w, _f, _t, _e) do
+  Module.delete_attribute(__MODULE__, :rules_at_compile)
+  Module.delete_attribute(__MODULE__, :rule_sets)
+
+  defp locale_plural_rule(locale_id, _i, _v, _w, _f, _t, _e) do
     {:error, Localize.UnknownPluralRulesError.exception(locale_id: locale_id, type: :cardinal)}
   end
 end
