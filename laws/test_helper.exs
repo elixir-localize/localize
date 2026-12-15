@@ -6,4 +6,9 @@
 # file names the Lean version Lynx is built with.
 Application.put_env(:localize, :default_locale, :en)
 
-ExUnit.start()
+# Each `laws` group is one test, and Lean proves the groups in parallel.
+# A group that takes Lean under a minute on its own can take longer while
+# others run beside it (the decimal rounding group passed ExUnit's default
+# 60 seconds on a four-core CI runner), and the plural rule sets take
+# about a minute alone, so every group gets ten.
+ExUnit.start(timeout: :timer.minutes(10))

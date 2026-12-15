@@ -56,10 +56,6 @@ defmodule Localize.Number.PluralRuleLawsTest do
   use ExUnit.Case, async: true
   use Lynx.Case
 
-  # Proving every CLDR rule set total and equal to its TR35 specification
-  # takes Lean about a minute, past ExUnit's default timeout.
-  @moduletag timeout: :timer.minutes(10)
-
   alias Localize.Number.PluralRule.Cardinal
   alias Localize.Number.PluralRule.Operands
   alias Localize.Number.PluralRule.Ordinal
