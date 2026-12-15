@@ -120,6 +120,40 @@ defmodule Localize.Locale.ResolutionLawsTest do
       """
   end
 
+  laws "likely subtags lookup keys" do
+    postlude [
+      "resolution_lemmas/shape",
+      "resolution_lemmas/maximize",
+      "resolution_lemmas/candidates"
+    ]
+
+    law failure_only_without_key(language, script, territory, likely_subtags),
+      requires:
+        triple?(language, script, territory) and Invariants.likely_shaped?(likely_subtags),
+      ensures:
+        failure_without_key?(
+          Resolution.maximize({language, script, territory}, likely_subtags),
+          lookup_keys(language, script, territory),
+          likely_subtags
+        ),
+      proof: ~LEAN"""
+      simp only [«failure_only_without_key:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨tr, shaped⟩ := requires
+      simp only [«triple?/3», Lynx.Except.andAlso_eq_true] at tr
+      obtain ⟨⟨hl, hs⟩, ht⟩ := tr
+      obtain ⟨ln, rfl⟩ : ∃ n, language = .atom n := by
+        cases language <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hl ⊢
+      obtain ⟨sn, rfl⟩ : ∃ n, script = .atom n := by
+        cases script <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hs ⊢
+      obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
+        cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
+      obtain ⟨r, keys, hr, hk, hf⟩ :=
+        failure_only_without_key_result ln sn tn likely_subtags (by simpa [Lynx.Term.true] using shaped)
+      simp only [«failure_only_without_key:ensures/4», hr, hk, Lynx.Except.ok_bind]
+      simpa [Lynx.Term.true] using hf
+      """
+  end
+
   laws "likely subtags language-only lookup" do
     postlude ["resolution_lemmas/shape", "resolution_lemmas/maximize"]
 
@@ -788,6 +822,54 @@ defmodule Localize.Locale.ResolutionLawsTest do
 
   def failure_shape?(_language, _result) do
     false
+  end
+
+  # L4's candidate half: `maximize/2` fails only when none of TR35's lookup
+  # keys is in the table.
+  def failure_without_key?({:ok, _subtags}, _keys, _likely_subtags) do
+    true
+  end
+
+  def failure_without_key?(_failure, keys, likely_subtags) do
+    none_present?(keys, likely_subtags)
+  end
+
+  def none_present?([], _likely_subtags) do
+    true
+  end
+
+  def none_present?([key | keys], likely_subtags) do
+    not Map.has_key?(likely_subtags, key) and none_present?(keys, likely_subtags)
+  end
+
+  # TR35's lookup keys (Likely Subtags, Lookup) for a language other than
+  # `und`, or for `und`: language, script and region; language and script;
+  # language and region; the language alone. An absent language is `und`,
+  # and `Zzzz` and `ZZ` are absent, as TR35 reads them. The table keys a
+  # subtag by its text.
+  def lookup_keys(language, script, territory) do
+    language_key = Atom.to_string(language || :und)
+    script_key = subtag_key(script, :Zzzz)
+    territory_key = subtag_key(territory, :ZZ)
+
+    [
+      {language_key, script_key, territory_key},
+      {language_key, script_key, nil},
+      {language_key, nil, territory_key},
+      {language_key, nil, nil}
+    ]
+  end
+
+  def subtag_key(nil, _unknown) do
+    nil
+  end
+
+  def subtag_key(subtag, unknown) when subtag == unknown do
+    nil
+  end
+
+  def subtag_key(subtag, _unknown) do
+    Atom.to_string(subtag)
   end
 
   # A language, script and territory as atoms, `nil` where absent.
