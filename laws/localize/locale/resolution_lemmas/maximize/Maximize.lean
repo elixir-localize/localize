@@ -284,4 +284,109 @@ theorem maximize_put (ln sn tn : String) (b0 kt ks kr v : Term) (e : List (Term 
   simp only [Lynx.Except.ok_bind]
   rw [subtags_for_put ln S0 T0 b0 kt ks kr v e hb hne]
 
+/-- `binary_to_atom/1` answers an atom. -/
+theorem binary_to_atom_atom (l a : Term) (h : Erlang.erlang.«binary_to_atom/1» l = .ok a) :
+    ∃ n, a = .atom n := by
+  simp only [Erlang.erlang.«binary_to_atom/1»] at h
+  unfold Erlang.erlang.«binary_to_atom/2» at h
+  split at h
+  · rename_i e; simp at e
+  · split at h
+    · simp at h
+    · generalize Lynx.Conversions.utf8AtomChars _ _ _ = c at h
+      cases c <;> simp [Functor.map, Except.map] at h
+      exact ⟨_, h.symm⟩
+  · rename_i e; simp at e
+  · simp at h
+
+/-- The ok triple of a result, if it is one, is atoms. -/
+def atomsOf (r : Term) : Prop :=
+  ∀ l s t, r = .tuple #[.atom "ok", .tuple #[l, s, t]] → (∃ a, l = .atom a) ∧ (∃ b, s = .atom b) ∧ (∃ c, t = .atom c)
+
+/-- `likely_language/2` returns an atom. -/
+theorem language_atom (ln : String) (l a y : Term) (ha : Erlang.erlang.«binary_to_atom/1» l = .ok a)
+    (hy : «likely_language/2» (.atom ln) l = .ok y) : ∃ n, y = .atom n := by
+  by_cases hu : ln = "und"
+  · subst hu
+    simp [«likely_language/2», to_atom_binary _ _ ha] at hy
+    subst hy
+    exact binary_to_atom_atom _ _ ha
+  · simp [«likely_language/2», hu] at hy
+    exact ⟨_, hy.symm⟩
+
+/-- On a shaped table the triple `likely_subtags_for/4` finds is atoms. -/
+theorem subtags_for_atoms (ln sn tn : String) (table : Term)
+    (shaped : «likely_shaped?/1» table = .ok Term.true) (r : Term)
+    (hr : «likely_subtags_for/4» (.atom ln) (.atom sn) (.atom tn) table = .ok r) : atomsOf r := by
+  obtain ⟨entries, rfl⟩ : ∃ entries, table = .map entries := by
+    cases table <;> simp [«likely_shaped?/1», Term.true] at shaped; exact ⟨_, rfl⟩
+  have atb : ∀ n, ∃ b, Erlang.erlang.«atom_to_binary/1» (.atom n) = .ok b := by
+    intro n; exact ⟨_, rfl⟩
+  have stx : ∀ n, ∃ b, «subtag_text/1» (.atom n) = .ok b := by
+    intro n
+    by_cases hn : n = "nil"
+    · subst hn; exact ⟨_, rfl⟩
+    · obtain ⟨b, hb⟩ := atb n; exact ⟨b, by simp [«subtag_text/1», hn, hb]⟩
+  obtain ⟨b0, h0⟩ := atb ln
+  obtain ⟨b1, h1⟩ := stx sn
+  obtain ⟨b2, h2⟩ := stx tn
+  obtain ⟨m, hm⟩ := first_match_ok entries
+    [.tuple #[b0, b1, b2], .tuple #[b0, b1, .atom "nil"], .tuple #[b0, .atom "nil", b2],
+      .tuple #[b0, .atom "nil", .atom "nil"]]
+  have cls := first_match_found _ _ _ hm
+  rw [«likely_subtags_for/4»] at hr
+  simp only [h0, h1, h2, «candidates/3», Lynx.Except.ok_bind, pure, Except.pure] at hr
+  rw [hm] at hr
+  simp only [Lynx.Except.ok_bind] at hr
+  intro l' s' t' e
+  subst e
+  rcases cls with rfl | ⟨k, v, found, rfl⟩
+  · by_cases hu : ln = "und" <;> simp [Erlang.erlang.«/=/2», hu] at hr
+  · obtain ⟨e, rfl, l, sc, t, hl, hs, ht, ⟨a, ha⟩, ⟨scn, rfl⟩, ⟨tn', rfl⟩⟩ :=
+      shaped_fields _ (found_shaped _ _ _ shaped found)
+    simp only [getMapKeys_one e _ _ hl, getMapKeys_one e _ _ hs, getMapKeys_one e _ _ ht,
+      Lynx.Except.ok_bind, to_atom_atom] at hr
+    obtain ⟨L, hL, -⟩ := language_kept ln l a ha
+    obtain ⟨S', hS, sS, -, -⟩ := guard_member sn (.atom scn)
+    obtain ⟨T', hT, sT, -, -⟩ := guard_member tn (.atom tn')
+    rw [hL] at hr
+    simp only [Lynx.Except.ok_bind] at hr
+    rw [hS] at hr
+    simp only [Lynx.Except.ok_bind] at hr
+    rw [hT] at hr
+    simp only [Lynx.Except.ok_bind, Except.ok.injEq] at hr
+    simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true, true_and] at hr
+    obtain ⟨rfl, rfl, rfl⟩ := hr
+    refine ⟨language_atom ln l a L ha hL, ?_, ?_⟩
+    · rcases sS with rfl | rfl <;> exact ⟨_, rfl⟩
+    · rcases sT with rfl | rfl <;> exact ⟨_, rfl⟩
+
+/-- On a shaped table the triple `maximize/2` returns is atoms. -/
+theorem maximize_atoms (ln sn tn : String) (table : Term)
+    (shaped : «likely_shaped?/1» table = .ok Term.true) (r : Term)
+    (hr : «maximize/2» (.tuple #[.atom ln, .atom sn, .atom tn]) table = .ok r) : atomsOf r := by
+  obtain ⟨L, hL, aL, -, -⟩ := guard_member ln (.atom "und")
+  obtain ⟨S0, hS0, -⟩ := strip_kept sn "Zzzz"
+  obtain ⟨T0, hT0, -⟩ := strip_kept tn "ZZ"
+  obtain ⟨L0, rfl⟩ : ∃ L0, L = .atom L0 := by rcases aL with rfl | rfl <;> exact ⟨_, rfl⟩
+  rw [«maximize/2»] at hr
+  simp only [pure, Except.pure] at hr
+  rw [hL] at hr
+  simp only [Lynx.Except.ok_bind] at hr
+  rw [hS0] at hr
+  simp only [Lynx.Except.ok_bind] at hr
+  rw [hT0] at hr
+  simp only [Lynx.Except.ok_bind] at hr
+  rw [complete_check] at hr
+  simp only [Lynx.Except.ok_bind] at hr
+  by_cases hc : L0 ≠ "und" ∧ S0 ≠ "nil" ∧ T0 ≠ "nil"
+  · simp only [hc, ne_eq, not_false_eq_true, and_self, ite_true, Except.ok.injEq] at hr
+    subst hr
+    intro l s t e
+    simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true, true_and] at e
+    obtain ⟨rfl, rfl, rfl⟩ := e
+    exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
+  · simp only [hc, ite_false] at hr
+    exact subtags_for_atoms _ _ _ table shaped r hr
+
 end Elixir.Localize.Locale.ResolutionLawsTest

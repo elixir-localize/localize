@@ -1,6 +1,6 @@
 module
 
-public import Maximize
+public import Minimize
 
 @[expose] public section
 
@@ -17,21 +17,6 @@ open Elixir.Localize.Locale.Resolution.Invariants
 open Elixir.Localize.Locale.Resolution
 
 namespace Elixir.Localize.Locale.ResolutionLawsTest
-
-/-- `binary_to_atom/1` answers an atom. -/
-theorem binary_to_atom_atom (l a : Term) (h : Erlang.erlang.«binary_to_atom/1» l = .ok a) :
-    ∃ n, a = .atom n := by
-  simp only [Erlang.erlang.«binary_to_atom/1»] at h
-  unfold Erlang.erlang.«binary_to_atom/2» at h
-  split at h
-  · rename_i e; simp at e
-  · split at h
-    · simp at h
-    · generalize Lynx.Conversions.utf8AtomChars _ _ _ = c at h
-      cases c <;> simp [Functor.map, Except.map] at h
-      exact ⟨_, h.symm⟩
-  · rename_i e; simp at e
-  · simp at h
 
 /-- Every value of a list `all_complete?/1` accepts is complete. -/
 theorem all_complete_mem : ∀ (entries : List (Term × Term)),
@@ -612,48 +597,5 @@ theorem maximize_und_fixed (ln sn tn : String) (entries : List (Term × Term)) (
     und_core entries S0 T0 s' t' shaped complete closed sf hsz tf htz h
   rw [maximize_und sn' tn' _ h1 h2 h3 h4]
   exact h'
-
-/-- A locale `first_round_trip/3` answers is the maximized one, or one
-that maximizes to it. -/
-theorem first_round_trip_result (mx table : Term) : ∀ (trials : List Term) (m' : Term),
-    «first_round_trip/3» (Term.list trials) mx table = .ok m' →
-    m' = mx ∨ (do
-      let x ← «maximize/2» m' table
-      Erlang.erlang.«==/2» x (.tuple #[.atom "ok", mx])) = .ok Term.true := by
-  intro trials
-  induction trials with
-  | nil => intro m' h; simp [«first_round_trip/3»] at h; exact .inl h.symm
-  | cons t rest ih =>
-    intro m' h
-    rw [Term.list_cons, «first_round_trip/3».eq_def] at h
-    simp only at h
-    cases hm : «maximize/2» t table with
-    | error e => simp [hm] at h
-    | ok x =>
-      simp only [hm, Lynx.Except.ok_bind] at h
-      by_cases heq : Term.compare (Term.fuel x (.tuple #[.atom "ok", mx])) x (.tuple #[.atom "ok", mx]) = .eq
-      · simp [Erlang.erlang.«==/2», heq, Term.true] at h
-        subst h
-        right
-        simp [hm, Erlang.erlang.«==/2», heq]
-      · simp [Erlang.erlang.«==/2», heq, Term.false] at h
-        exact ih m' h
-
-/-- `first_round_trip/3` does not raise when no trial's maximize does. -/
-theorem first_round_trip_ok (mx table : Term) : ∀ (trials : List Term),
-    (∀ t ∈ trials, ∃ x, «maximize/2» t table = .ok x) →
-    ∃ m', «first_round_trip/3» (Term.list trials) mx table = .ok m' := by
-  intro trials
-  induction trials with
-  | nil => intro _; exact ⟨mx, by simp [«first_round_trip/3»]⟩
-  | cons t rest ih =>
-    intro h
-    obtain ⟨x, hx⟩ := h t (by simp)
-    obtain ⟨m, hm⟩ := ih (fun t' mem => h t' (by simp [mem]))
-    rw [Term.list_cons, «first_round_trip/3».eq_def]
-    simp only [hx, Lynx.Except.ok_bind]
-    by_cases heq : Term.compare (Term.fuel x (.tuple #[.atom "ok", mx])) x (.tuple #[.atom "ok", mx]) = .eq
-    · simp [Erlang.erlang.«==/2», heq, Term.true]
-    · simp [Erlang.erlang.«==/2», heq, Term.false, hm]
 
 end Elixir.Localize.Locale.ResolutionLawsTest

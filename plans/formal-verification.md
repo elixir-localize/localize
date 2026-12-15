@@ -108,9 +108,9 @@ These hold for every table that meets an invariant:
 
 * **P3, termination** — under I2 with `fuel`, for every subtags `s` and component `c`, iterating `parent_P(·, c)` reaches the root in at most `size(s) + 1 + fuel` steps, where `size(s)` counts the subtags truncation removes: every step before the walk reaches a listed parent truncates or goes to the root. This is TR35's invariant 5 as a theorem about the code for every tag a caller can write. Proven (`parent_walk_ends/5`, lemmas in `resolution_lemmas/walk`): `reaches_root?/5` recurses on an integer, so it is translated as a `partial_fixpoint`, and the proof inducts on the size with its unfolding equations. Today it is only known for the 657 CLDR locale ids, and the gotcha in `CLAUDE.local.md` ("bound walks by depth, never by ids seen") exists because it has not been shown.
 
-* **B1, totality and range** — under I2, for every subtags `s`, `B(s)` returns `:und` or a value of the index, and the walk through `walk/3` and `walk_up/3`, including its one aliased step from `lang-Region` to `lang-Script-Region`, terminates.
+* **B1, totality and range** — under I2, for every subtags `s`, `B(s)` returns `:und` or a value of the index, and the walk through `walk/3` and `walk_up/3`, including its one aliased step from `lang-Region` to `lang-Script-Region`, terminates. Proven (`bundle_in_index/5`, lemmas in `resolution_lemmas/bundle`), with one more assumption, `Invariants.parents_shaped?/1`: every listed parent is subtags, since the aliased step carries a listed parent's variants into the walk P3 bounds, and a value that is not a list would leave that bound. Before the aliased step the walk is bounded by the fuel of the parent walk from where it stands, and after it by P3.
 
-* **B2, exact hit and stability** — under I3, `B(s) = index[s]` when `s` is a key, so resolving the subtags of a resolved locale gives it back.
+* **B2, exact hit and stability** — under I3, `B(s) = index[s]` when `s` is a key, so resolving the subtags of a resolved locale gives it back. Proven for a key whose language is not `und` (`bundle_exact_hit/4`); the root is the only `und` key in CLDR 49, and `B` gives `:und` for it by its first clause. The exact hit needs no invariant; I3 is what makes the key of a resolved id unique, so that "the subtags of a resolved locale" names one key.
 
 I ran these checks over the shipped data on 2026-12-14. Over all 7,868 keys, L5 and L6 hold with no exception, and every value is a fixed point of `max_T`, so I1 holds. The two values whose language is `und`, `und-Cpmn-CY` and `und-Pcun-IQ`, are CLDR's own and are fixed points. One entry, Nila (`nil` → `nil-Latn-ID`), cannot be stated over atoms, because its language atom is `nil`. Localize refuses that subtag at validation, so the predicate has to skip the entry by name. Over the 657 CLDR locale ids, the parent walk reaches the root in every component in at most four steps. No fallback chain repeats an id, and every parent's chain is the tail of its child's chain. So these properties describe the current behaviour, and the proofs make it permanent for tags outside the tables.
 
@@ -262,13 +262,13 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Prove L5, L6, P3, B1 and B2** — the laws under the invariants, termination included. L5, L6 and P3 are proven (`maximized_language_fixed/4`, `maximized_und_fixed/4`, `minimized_round_trip/5`, `parent_walk_ends/5`, lemmas in `resolution_lemmas/closure` and `resolution_lemmas/walk`); B1 and B2 remain.
-
 * [ ] **Expose the plural operands and per-rule-set functions** — public `@doc false` entry points, one function per rule set.
 
 * [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
 
 ### Done
+
+* [x] **Prove L5, L6, P3, B1 and B2** — L5 `maximized_language_fixed/4` and `maximized_und_fixed/4`, L6 `minimized_round_trip/5`, P3 `parent_walk_ends/5`, B1 `bundle_in_index/5` and B2 `bundle_exact_hit/4`, with lemmas in `resolution_lemmas/closure`, `minimize`, `walk` and `bundle`. `reaches_root?/5`, `walk/3` with `walk_up/3`, and `bundle_locale_id/4` are partial fixpoints whose returns the laws prove; B1 also assumes `Invariants.parents_shaped?/1`, every listed parent given as subtags. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove L1 to L4, P1 and P2** — in `laws/localize/locale/resolution_laws_test.exs`: L1 `given_subtags_kept/4`, L2 `other_language_entry_ignored/6` (an entry for another language changes nothing, which gives the filtered-table form by induction), L3 `complete_input_kept/4`, L4's language half `failure_follows_language/4`, P1 `unlisted_parent_truncates/4` and P2 `component_parent_keeps_language/5`. The likely subtags laws assume `Invariants.likely_shaped?/1`, and `false` counts as absent with `nil` because `maximize/2` uses `||`. Lemmas sit in three postlude modules under `laws/localize/locale/resolution_lemmas/`, since a group may mention only what its laws reach. `truncated/1` now drops the last variant by explicit recursion instead of `List.delete_at/2`. 2026-12-14, branch `formal-verification`.
 

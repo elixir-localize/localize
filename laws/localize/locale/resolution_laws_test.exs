@@ -185,6 +185,7 @@ defmodule Localize.Locale.ResolutionLawsTest do
     postlude [
       "resolution_lemmas/shape",
       "resolution_lemmas/maximize",
+      "resolution_lemmas/minimize",
       "resolution_lemmas/closure"
     ]
 
@@ -383,11 +384,116 @@ defmodule Localize.Locale.ResolutionLawsTest do
   end
 
   laws "parent locales" do
-    postlude ["resolution_lemmas/shape", "resolution_lemmas/parent", "resolution_lemmas/walk"]
+    postlude [
+      "resolution_lemmas/shape",
+      "resolution_lemmas/maximize",
+      "resolution_lemmas/minimize",
+      "resolution_lemmas/parent",
+      "resolution_lemmas/walk",
+      "resolution_lemmas/bundle"
+    ]
 
     # The walk is bounded by its fuel, an integer, which Lean cannot see
     # decrease through the subtraction; the law proves it ends.
     termination_suffix &Invariants.reaches_root?/5, ~LEAN"partial_fixpoint"
+
+    # The bundle walk follows the parent walk, which P3 shows ends, and
+    # `bundle_locale_id/4` calls itself once for `und`; B1 proves both end.
+    termination_suffix &Resolution.walk/3, ~LEAN"partial_fixpoint", recur: true
+    termination_suffix &Resolution.bundle_locale_id/4, ~LEAN"partial_fixpoint"
+
+    # B1: under I2 for the main component, with every listed parent given
+    # as subtags, resolving any subtags returns, with `:und` or a locale id
+    # of the index.
+    law bundle_in_index(subtags, index, parent_locales, likely_subtags, fuel),
+      requires:
+        subtags?(subtags) and is_map(index) and Invariants.likely_shaped?(likely_subtags) and
+          Invariants.parents_shaped?(parent_locales) and
+          Invariants.parent_walks_end?(parent_locales, :main, likely_subtags, fuel),
+      ensures:
+        in_index?(
+          Resolution.bundle_locale_id(subtags, index, parent_locales, likely_subtags),
+          index
+        ),
+      proof: ~LEAN"""
+      simp only [«bundle_in_index:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨hsub, hi⟩, shaped⟩, pshaped⟩, walks⟩ := requires
+      simp only [«subtags?/1»] at hsub
+      split at hsub
+      · rename_i a b c d
+        simp only [Lynx.Except.andAlso_eq_true] at hsub
+        obtain ⟨⟨⟨ha, hb⟩, hcc⟩, hd⟩ := hsub
+        obtain ⟨ln, rfl⟩ : ∃ n, a = .atom n := by
+          cases a <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ha ⊢
+        obtain ⟨sn, rfl⟩ : ∃ n, b = .atom n := by
+          cases b <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hb ⊢
+        obtain ⟨tn, rfl⟩ : ∃ n, c = .atom n := by
+          cases c <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hcc ⊢
+        obtain ⟨l, rfl⟩ := proper_list_list d (by simpa [Lynx.Term.true] using hd)
+        have arr : (Lynx.Term.tuple ⟨[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, Lynx.Term.list l]⟩) =
+            Lynx.Term.tuple #[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, Lynx.Term.list l] := rfl
+        rw [arr]
+        obtain ⟨ie, rfl⟩ : ∃ ie, index = .map ie := by
+          cases index <;> simp [Erlang.erlang.«is_map/1»] at hi; exact ⟨_, rfl⟩
+        have walks' : Elixir.Localize.Locale.Resolution.Invariants.«parent_walks_end?/4» parent_locales (.atom "main") likely_subtags fuel = .ok Lynx.Term.true := by
+          simpa [Lynx.Term.true] using walks
+        obtain ⟨pe, rfl⟩ : ∃ pe, parent_locales = .map pe := by
+          cases parent_locales <;>
+            simp [Elixir.Localize.Locale.Resolution.Invariants.«parent_walks_end?/4», Erlang.erlang.«is_map/1», Lynx.Except.andAlso, Lynx.Term.false] at walks'
+          exact ⟨_, rfl⟩
+        obtain ⟨f, rfl⟩ : ∃ f : Nat, fuel = .integer f := by
+          cases fuel <;>
+            simp [Elixir.Localize.Locale.Resolution.Invariants.«parent_walks_end?/4», Erlang.erlang.«is_map/1», Erlang.erlang.«is_integer/1»,
+              Lynx.Except.andAlso, Lynx.Term.false, Lynx.Term.true] at walks'
+          rename_i n
+          by_cases hn : 0 ≤ n
+          · exact ⟨n.toNat, by simp [Int.toNat_of_nonneg hn]⟩
+          · simp [hn] at walks'
+        obtain ⟨v, hv, hin⟩ := bundle_any ie pe likely_subtags f (by simpa [Lynx.Term.true] using shaped)
+          (by simpa [Lynx.Term.true] using pshaped) walks' ln sn tn l
+        simp only [«bundle_in_index:ensures/5», hv, Lynx.Except.ok_bind]
+        exact in_index_true ie v hin
+      · simp at hsub
+      """
+
+    # B2: a key of the index whose language is not `und` resolves to its
+    # own locale id, so resolving the subtags of a resolved locale, which I3
+    # makes the one key with that id, gives it back.
+    law bundle_exact_hit(subtags, index, parent_locales, likely_subtags),
+      requires: subtags?(subtags) and elem(subtags, 0) != :und and is_map_key(index, subtags),
+      ensures:
+        Resolution.bundle_locale_id(subtags, index, parent_locales, likely_subtags) ===
+          :maps.get(subtags, index),
+      proof: ~LEAN"""
+      simp only [«bundle_exact_hit:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨hsub, hu⟩, hk⟩ := requires
+      simp only [«subtags?/1»] at hsub
+      split at hsub
+      · rename_i a b c d
+        simp only [Lynx.Except.andAlso_eq_true] at hsub
+        obtain ⟨⟨⟨ha, hb⟩, hcc⟩, -⟩ := hsub
+        obtain ⟨ln, rfl⟩ : ∃ n, a = .atom n := by
+          cases a <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ha ⊢
+        obtain ⟨sn, rfl⟩ : ∃ n, b = .atom n := by
+          cases b <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hb ⊢
+        obtain ⟨tn, rfl⟩ : ∃ n, c = .atom n := by
+          cases c <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at hcc ⊢
+        have arr : (Lynx.Term.tuple ⟨[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, d]⟩) =
+            Lynx.Term.tuple #[Lynx.Term.atom ln, Lynx.Term.atom sn, Lynx.Term.atom tn, d] := rfl
+        rw [arr] at hu hk ⊢
+        have hln : ln ≠ "und" := by
+          intro e; subst e
+          simp [Erlang.erlang.«element/2», Erlang.erlang.«/=/2»] at hu
+        obtain ⟨ie, rfl⟩ : ∃ ie, index = .map ie := by
+          cases index <;> simp [Erlang.erlang.«is_map_key/2»] at hk; exact ⟨_, rfl⟩
+        obtain ⟨q, hq⟩ : ∃ q, Lynx.Term.mapLookup ie (.tuple #[.atom ln, .atom sn, .atom tn, d]) = some q := by
+          cases h : Lynx.Term.mapLookup ie (.tuple #[.atom ln, .atom sn, .atom tn, d]) <;>
+            simp [Erlang.erlang.«is_map_key/2», h] at hk
+          exact ⟨_, rfl⟩
+        simp [«bundle_exact_hit:ensures/4», bundle_hit ln sn tn d ie _ _ q hln hq,
+          Erlang.erlang.«map_get/2», hq]
+      · simp at hsub
+      """
 
     # P3: under I2, the parent walk from any locale reaches the root within
     # its size plus one plus the fuel I2 was checked with, since every step
@@ -593,6 +699,11 @@ defmodule Localize.Locale.ResolutionLawsTest do
 
   def round_trip?(_maximized, _minimized, _likely_subtags) do
     true
+  end
+
+  # B1: a locale id the bundle walk may return.
+  def in_index?(locale_id, index) do
+    locale_id == :und or :lists.member(locale_id, :maps.values(index))
   end
 
   # P1 and P2: subtags as `Resolution.parent/4` takes them, a language,

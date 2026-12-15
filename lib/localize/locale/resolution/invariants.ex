@@ -159,6 +159,52 @@ defmodule Localize.Locale.Resolution.Invariants do
   end
 
   @doc false
+  # The shape `Resolution` reads a parent table in: a map whose values are
+  # subtags, a language, script and territory as atoms and a list of
+  # variants. The bundle walk takes one aliased step from a listed parent
+  # and carries its variants into the walk P3 bounds, which counts them,
+  # so the laws that walk the table assume it.
+  @spec parents_shaped?(term()) :: boolean()
+  def parents_shaped?(parent_locales) when is_map(parent_locales) do
+    parent_locales
+    |> Map.to_list()
+    |> all_parents_shaped?()
+  end
+
+  def parents_shaped?(_parent_locales) do
+    false
+  end
+
+  defp all_parents_shaped?([]) do
+    true
+  end
+
+  defp all_parents_shaped?([{_child, parent} | entries]) do
+    shaped_subtags?(parent) and all_parents_shaped?(entries)
+  end
+
+  defp shaped_subtags?({language, script, territory, variants})
+       when is_atom(language) and is_atom(script) and is_atom(territory) do
+    proper_list?(variants)
+  end
+
+  defp shaped_subtags?(_subtags) do
+    false
+  end
+
+  defp proper_list?([]) do
+    true
+  end
+
+  defp proper_list?([_variant | variants]) do
+    proper_list?(variants)
+  end
+
+  defp proper_list?(_variants) do
+    false
+  end
+
+  @doc false
   # I2, the parent walk ends: from every parent the component's table
   # lists, `Resolution.parent/4` reaches the root within `fuel` steps.
   #

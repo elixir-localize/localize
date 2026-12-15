@@ -109,6 +109,23 @@ defmodule Localize.Locale.ResolutionInvariantsTest do
     end
   end
 
+  describe "the parent locales shape" do
+    test "every component's parents are subtags" do
+      for component <- @components do
+        assert Invariants.parents_shaped?(Inheritance.parent_locales_by_subtags(component)),
+               "a parent in #{inspect(component)} is not subtags"
+      end
+    end
+
+    test "a parent that is not subtags is refused" do
+      refute Invariants.parents_shaped?(%{{:aa, nil, nil, []} => {:und, nil, nil, :none}})
+      refute Invariants.parents_shaped?(%{{:aa, nil, nil, []} => {:und, nil, nil, [:x | :y]}})
+      refute Invariants.parents_shaped?(%{{:aa, nil, nil, []} => {"und", nil, nil, []}})
+      refute Invariants.parents_shaped?(%{{:aa, nil, nil, []} => :und})
+      refute Invariants.parents_shaped?([])
+    end
+  end
+
   describe "I2, the parent walk ends" do
     test "from every listed parent, in every component, within the fuel" do
       likely_subtags = SupplementalData.likely_subtags()
