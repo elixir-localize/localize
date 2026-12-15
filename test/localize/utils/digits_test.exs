@@ -111,4 +111,18 @@ defmodule Localize.Utils.DigitsTest do
     assert 0 == Digits.number_of_trailing_zeros(-7)
     assert 200 == Digits.number_of_trailing_zeros(3 * Integer.pow(10, 200))
   end
+
+  describe "remove_trailing_zeros/1" do
+    test "keeps a zero before the last non-zero digit" do
+      assert Digits.remove_trailing_zeros(1203) == 1203
+      assert Digits.remove_trailing_zeros(120_300) == 1203
+      assert Digits.remove_trailing_zeros(1023) == 1023
+      assert Digits.remove_trailing_zeros(100) == 1
+    end
+
+    test "drops only the trailing zeros of a list of digits or a charlist" do
+      assert Digits.remove_trailing_zeros([1, 2, 0, 3, 0]) == [1, 2, 0, 3]
+      assert Digits.remove_trailing_zeros(~c"10200") == ~c"102"
+    end
+  end
 end

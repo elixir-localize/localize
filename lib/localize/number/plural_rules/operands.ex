@@ -22,9 +22,6 @@ defmodule Localize.Number.PluralRule.Operands do
   # * f — the visible fraction digits as an integer, with trailing zeros.
   # * t — the visible fraction digits as an integer, without trailing zeros.
 
-  alias Localize.Utils.Digits
-  alias Localize.Utils.Math
-
   @typedoc "The i, v, w, f and t operands, in that order."
   @type t :: {
           non_neg_integer(),
@@ -57,8 +54,7 @@ defmodule Localize.Number.PluralRule.Operands do
   @spec from_coefficient(non_neg_integer(), integer()) :: t()
   def from_coefficient(coef, exp) do
     {i, v, f} = integer_and_fraction(coef, exp)
-    t = Digits.remove_trailing_zeros(f)
-    w = visible_digits_without_trailing_zeros(v, f, t)
+    {t, w} = without_trailing_zeros(f, v)
 
     {i, v, w, f, t}
   end
@@ -87,20 +83,41 @@ defmodule Localize.Number.PluralRule.Operands do
   @spec integer_and_fraction(non_neg_integer(), integer()) ::
           {non_neg_integer(), non_neg_integer(), non_neg_integer()}
   def integer_and_fraction(coef, exp) when exp >= 0 do
-    {coef * Math.power_of_10(exp), 0, 0}
+    {coef * power_of_10(exp), 0, 0}
   end
 
   def integer_and_fraction(coef, exp) do
-    scale = Math.power_of_10(-exp)
+    scale = power_of_10(-exp)
     {div(coef, scale), -exp, rem(coef, scale)}
   end
 
-  # f is t followed by the trailing zeros, so w is v less their count.
-  defp visible_digits_without_trailing_zeros(_v, 0, _t) do
-    0
+  # t is f without its trailing zeros, and w is v less their count: "1.230"
+  # has f = 230 and v = 3, so t = 23 and w = 2, and "1.1203" keeps the zero
+  # inside its fraction, t = 1203 and w = 4. A zero fraction has neither.
+  defp without_trailing_zeros(0, _v) do
+    {0, 0}
   end
 
-  defp visible_digits_without_trailing_zeros(v, f, t) do
-    v - (Digits.number_of_integer_digits(f) - Digits.number_of_integer_digits(t))
+  defp without_trailing_zeros(f, v) when rem(f, 10) == 0 do
+    without_trailing_zeros(div(f, 10), v - 1)
+  end
+
+  defp without_trailing_zeros(f, v) do
+    {f, v}
+  end
+
+  # 10^exponent for a non-negative exponent, by squaring as `Integer.pow/2`
+  # does but with `div/2` and `rem/2`, so that a law can unfold it.
+  defp power_of_10(0) do
+    1
+  end
+
+  defp power_of_10(exponent) when exponent > 0 and rem(exponent, 2) == 0 do
+    half = power_of_10(div(exponent, 2))
+    half * half
+  end
+
+  defp power_of_10(exponent) when exponent > 0 do
+    10 * power_of_10(exponent - 1)
   end
 end

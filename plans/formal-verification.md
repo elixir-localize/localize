@@ -183,6 +183,8 @@ All three were reproduced on `main` at `1626920d`, with Elixir 1.20.5 on OTP 29.
 
 A fourth, latent, was found while exposing the rule sets: the parser compiled the `within` relation as `in`, though TR35 says "in only includes integers in the specified range, while within includes all values". No CLDR 49 rule uses `within`, which TR35 keeps for backwards compatibility, so the compiler now refuses it rather than compile it wrong.
 
+A fifth turned up while preparing O2: `t` was cut at the first zero of the fraction digits, not at the trailing zeros, because `Localize.Utils.Digits.remove_trailing_zeros/1` kept digits while they were non-zero. "1.1201" had `t = 12` and `w = 2`, where TR35 gives 1201 and 4, so Icelandic selected `:other` for it, not `:one`. Danish reads `t` only as `t != 0`, which the cut kept. `Operands` now strips one trailing zero at a time, and computes its powers of ten by squaring with `div/2` and `rem/2` in place of the 327 clauses of `Math.power_of_10/1`, so a law can unfold both. Fixed for 1.14.3.
+
 One more point needed a decision rather than a fix. A float took `v = 3` whatever its digits, so `plural_type(1.0, locale: :en)` was `:other` (as for "1.000"), where ICU and ECMA-402 give "one". Kip chose ICU's reading, shipped in 1.14.2: `Localize.Number.PluralRule.Operands.from_float/2` rounds a float to the rounding (3 fraction digits), takes its shortest round-trip digits through `Decimal.from_float/1`, and reads those, so `v = w` and `f = t`. A float's source number is therefore the shortest decimal string that round-trips to the rounded float: 1.0 is "1" and `:one` in English, 1.5 is "1.5", and 1.001 is "1.001" (`:one` in `hr`). A `Decimal` keeps its visible digits, so `Decimal.new("1.0")` stays `:other`.
 
 ### Properties
@@ -264,7 +266,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`.
+* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`. Started: the `t` defect above is fixed and `Operands` reshaped for the O1 and O2 proofs.
 
 ### Done
 

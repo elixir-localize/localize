@@ -180,4 +180,12 @@ defmodule Localize.Number.PluralRule.CardinalTest do
   defp operands(number) do
     Localize.Number.PluralRule.Operands.from_integer(number)
   end
+
+  # Icelandic "one" holds when t % 10 = 1 and t % 100 != 11. TR35 gives
+  # "1.1201" t = 1201, which a fraction with a zero inside it once lost.
+  test "a fraction with a zero inside it keeps that zero in t" do
+    assert Cardinal.plural_rule(Decimal.new("1.1201"), "is") == :one
+    assert Cardinal.plural_rule(Decimal.new("1.1211"), "is") == :other
+    assert Cardinal.plural_rule(1.1201, "is", 4) == :one
+  end
 end

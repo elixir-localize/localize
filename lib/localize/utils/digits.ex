@@ -263,6 +263,9 @@ defmodule Localize.Utils.Digits do
       iex> Localize.Utils.Digits.remove_trailing_zeros(1234000)
       1234
 
+      iex> Localize.Utils.Digits.remove_trailing_zeros(1203000)
+      1203
+
       iex> Localize.Utils.Digits.remove_trailing_zeros(0)
       0
 
@@ -285,11 +288,13 @@ defmodule Localize.Utils.Digits do
     to_integer({removed, length(removed), sign})
   end
 
-  # Filters either a charlist or a list of integers.
+  # Drops the zeros at the end of a list of digits, or of a charlist,
+  # keeping any zero before the last non-zero digit.
   def remove_trailing_zeros(number) when is_list(number) do
-    Enum.take_while(number, fn c ->
-      (c >= ?1 and c <= ?9) or c > 0
-    end)
+    number
+    |> Enum.reverse()
+    |> Enum.drop_while(&(&1 == 0 or &1 == ?0))
+    |> Enum.reverse()
   end
 
   @doc """
