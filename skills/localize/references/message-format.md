@@ -8,6 +8,7 @@ Most common calls:
 | Raise on error | `Localize.Message.format!(msg, bindings)` |
 | Phoenix-safe markup | `Localize.Message.format_to_safe_list(msg, bindings)` |
 | Normalize for storage | `Localize.Message.canonical_message(msg)` |
+| Variables it reads | `Localize.Message.variables(msg)` |
 | Compile-time validate | `~M"Hello {$name}!"` (import `Localize.Message.Sigils`) |
 
 MF2 puts plural/gender/select logic inside the (translatable) message instead of Elixir conditionals — translators can restructure the whole sentence per locale. Reach for it whenever a user-visible sentence contains a value.
@@ -19,7 +20,7 @@ MF2 puts plural/gender/select logic inside the (translatable) message instead of
 * A message starting with `.` or `{{` is complex: `.input` / `.local` declarations first, then a `{{...}}` pattern or `.match` variants.
 * Escapes in pattern text: `\{`, `\}`, `\\`.
 * Markup: `{#b}bold{/b}`, self-closing `{#img src=|x.jpg| /}` — carried as structure, never interpreted.
-* Bidi isolation: by TR35's Default Bidi Strategy a placeholder whose direction is unknown, such as a string, is wrapped in U+2068 … U+2069, so right-to-left text cannot reorder the sentence around it. The results below show it as `\u2068` … `\u2069`. Pass `bidi: :none` where the output is not rendered text, such as a log line.
+* Bidi isolation: by TR35's Default Bidi Strategy a placeholder whose direction is unknown, such as a string, is wrapped in U+2068 … U+2069, so right-to-left text cannot reorder the sentence around it. The results below show it as `\u2068` … `\u2069`. Pass `bidi: :none` where the output is not rendered text, such as a log line. Through Gettext, one call passes the binding `__localize_bidi__: :none` (for example a mail subject) and a whole backend uses `use Localize.Gettext.Interpolation, bidi: :none`.
 
 ```elixir
 Localize.Message.format("Hello, {$name}!", %{"name" => "Alice"})
@@ -189,7 +190,12 @@ Localize.Message.canonical_message(".input {$count :number}\n.match $count\n1   
 #=> {:ok, ".input {$count :number}\n.match $count\n1 {{one}}\n* {{other}}"}
 ```
 
-There is also `~t` (via `use Localize.Message.Sigils, backend: MyApp.Gettext`), which turns `~t"Hello, #{@user.name}!"` into a Gettext lookup whose msgid is canonical MF2 with `{$user_name}` placeholders. `jaro_distance/3` scores message similarity for near-duplicate detection.
+There is also `~t` (via `use Localize.Message.Sigils, backend: MyApp.Gettext`), which turns `~t"Hello, #{@user.name}!"` into a Gettext lookup whose msgid is canonical MF2 with `{$user_name}` placeholders. `jaro_distance/3` scores message similarity for near-duplicate detection. `variables/1` lists the bindings a message reads (all but its `.local` names), to check a stored translation against what its callers pass:
+
+```elixir
+Localize.Message.variables(".local $total = {$count :number}\n{{{$total} of {$limit}}}")
+#=> {:ok, ["count", "limit"]}
+```
 
 ## MF2 vs Gettext
 

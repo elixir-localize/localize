@@ -142,6 +142,15 @@ Localize.Locale.fallback_chain("tlh")
 #=> {:ok, []}
 ```
 
+Each step is a `:resolved_locale_id`. To find which of the app's own locale keys a step names, compare it with the key's validated `:resolved_locale_id`, never `:matched_locale_id`: with `supported_locales: [:en, :fr]`, `"pt-BR"` is matched to `:en` but resolves to `:pt`, the step its chain names.
+
+```elixir
+languages = ["fr", "pt-BR"]
+{:ok, chain} = Localize.Locale.fallback_chain("pt-AO", supported: languages)
+for step <- chain, language <- languages, {:ok, tag} <- [Localize.validate_locale(language)], tag.resolved_locale_id == step, do: language
+#=> ["pt-BR"]
+```
+
 Never build a chain by trimming subtags off a string: that gives `zh-TW` → `zh` (the wrong script) and `pt-AO` → `pt` (skipping `pt-PT`). `:component` gives the chain for a kind of data with parents of its own (`:collations`, `:plurals`, `:segmentations`, `:grammatical_features`).
 
 ## Negotiating against the locales you ship
