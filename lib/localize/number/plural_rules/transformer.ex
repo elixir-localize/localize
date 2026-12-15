@@ -136,8 +136,9 @@ defmodule Localize.Number.PluralRule.Transformer do
   end
 
   # Walk the AST and replace the variable context to that of the calling
-  # module. Also set the correct import context for `mod` and `within`
-  # functions which are provided by `Localize.Utils.Math`.
+  # module. Every operand is a non-negative integer, so TR35's remainder
+  # `x % m` is `rem(x, m)` and `x = a..b` is `x >= a and x <= b`: the
+  # compiled rules are integer arithmetic and comparison alone.
   defp set_operand_module(ast, _module) do
     Macro.prewalk(ast, [], fn expr, acc ->
       new_expr =
@@ -146,10 +147,11 @@ defmodule Localize.Number.PluralRule.Transformer do
             {var, [], nil}
 
           {:mod, _context, [operand, value]} ->
-            {:mod, [context: Elixir, import: Elixir.Localize.Utils.Math], [operand, value]}
+            {:rem, @kernel_context, [operand, value]}
 
-          {:within, _context, [operand, range]} ->
-            {:within, [context: Elixir, import: Elixir.Localize.Utils.Math], [operand, range]}
+          {:within, _context, [operand, {:.., _range_context, [first, last]}]} ->
+            {:and, @kernel_context,
+             [{:>=, @kernel_context, [operand, first]}, {:<=, @kernel_context, [operand, last]}]}
 
           _ ->
             expr

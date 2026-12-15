@@ -217,7 +217,7 @@ theorem tuple_first_ne (b0 x y kt ks kr : Term)
       (.tuple #[b0, x, y]) (.tuple #[kt, ks, kr]) ≠ .eq := by
   rw [Term.compareExact_tuple]
   intro h
-  simp only [List.compareLex_cons_cons, Array.toList] at h
+  simp only [List.compareLex_cons_cons] at h
   rw [Ordering.then_eq_eq, Ordering.then_eq_eq] at h
   exact hne (Term.compareExact_eq_symm h.2.1)
 
@@ -255,7 +255,7 @@ theorem subtags_for_put (ln sn tn : String) (b0 kt ks kr v : Term) (e : List (Te
   simp only [hb, h1, h2, «candidates/3», Lynx.Except.ok_bind, pure, Except.pure]
   rw [first_match_put _ _ _ _ (by
     intro c hc
-    simp only [Term.list, List.mem_cons, List.not_mem_nil, or_false] at hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl <;> exact tuple_first_ne _ _ _ _ _ _ hne)]
 
 /-- Putting a key for another language leaves `maximize/2`'s answer

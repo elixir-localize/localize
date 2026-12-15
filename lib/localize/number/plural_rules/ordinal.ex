@@ -16,7 +16,6 @@ defmodule Localize.Number.PluralRule.Ordinal do
   alias Localize.Number.PluralRule.Operands
   alias Localize.Utils.Math
 
-  import Math, only: [mod: 2, within: 2]
   import Localize.Number.PluralRule.Transformer
 
   alias Localize.LanguageTag

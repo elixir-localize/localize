@@ -144,7 +144,7 @@ defmodule Localize.Locale.ResolutionLawsTest do
       obtain ⟨tn, rfl⟩ : ∃ n, territory = .atom n := by
         cases territory <;> simp [Erlang.erlang.«is_atom/1», Lynx.Term.false] at ht ⊢
       obtain ⟨entries, rfl⟩ : ∃ entries, likely_subtags = .map entries := by
-        cases likely_subtags <;> simp [Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1», Lynx.Term.true] at shaped; exact ⟨_, rfl⟩
+        cases likely_subtags <;> simp [Elixir.Localize.Locale.Resolution.Invariants.«likely_shaped?/1»] at shaped; exact ⟨_, rfl⟩
       have hf : ln ≠ "false" := by
         intro h; subst h
         simp [«absent_language?/1», Lynx.Term.isMember, Erlang.erlang.«not/1», Lynx.Except.orElse] at present

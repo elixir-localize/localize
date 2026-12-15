@@ -169,7 +169,7 @@ Formalising the section turns up one error in TR35 itself. Step 4 of the relatio
 
 * `Localize.Number.PluralRule.Transformer.rules_to_condition_statement/2`, which compiles each locale's rules into a `cond` in TR35's semantic order. The output is one clause per rule set of the private `locale_plural_rule/8`.
 
-* `Localize.Utils.Math.mod/2` and `within/2`, which the compiled rules call. `Localize.Utils.Digits.remove_trailing_zeros/1`, `number_of_integer_digits/1` and `fraction_as_integer/2` compute `t`, `w` and the float path's `t`.
+* `Localize.Utils.Math.mod/2` and `within/2`, which the compiled rules called until task 7 compiled them to `rem/2` and comparisons. `Localize.Utils.Digits.remove_trailing_zeros/1`, `number_of_integer_digits/1` and `fraction_as_integer/2` compute `t`, `w` and the float path's `t`.
 
 ### Three defects found while surveying
 
@@ -203,7 +203,7 @@ Write `ops(d, c)` for the operands of a finite `Decimal` `d = {sign, coef, exp}`
 
 * **O6, totality and range** — for every rule set `R` and every operand tuple that meets O1 to O3, `sel_R` returns one of `R`'s categories, never an error, and `other` exactly when no earlier rule in semantic order holds. NaN and ±Infinity give `:other`.
 
-* **O7, compiled equals specified** — for every rule set `R`, the generated `cond` agrees with a small evaluator of TR35's rule syntax over `R`'s parsed rules, for every operand tuple. This is the "equivalence" law pattern from Lynx's README. It catches defects in the yecc parser's output, in `Transformer`'s ordering, and in `mod/2` and `within/2`.
+* **O7, compiled equals specified** — for every rule set `R`, the generated `cond` agrees with a small evaluator of TR35's rule syntax over `R`'s parsed rules, for every operand tuple. This is the "equivalence" law pattern from Lynx's README. It catches defects in the yecc parser's output, in `Transformer`'s ordering, and in its compilation of `%` and ranges.
 
 ### How Lynx would express them
 
@@ -266,7 +266,7 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * [ ] **Prove L4's candidate half** — that `:error` and `:no_data` come only when none of the four candidate keys is in the table. The law would restate `candidates/3`; waiting on Kip's decision whether to prove it or restate L4 as its language half, which is proven.
 
-* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`. O1 and O2 are proven as `decomposition/2` and `trailing_zeros/2` in `laws/localize/number/plural_rule_laws_test.exs`, over `Operands.from_coefficient/2` for every non-negative coefficient and every exponent, with lemmas in `plural_lemmas/operands`; finding the `t` defect above was part of that work. O3 holds by construction. Next: O4 to O6, then O7.
+* [ ] **Prove O1 to O6, then O7** — operands first, then compiled rules against a TR35 evaluator, rule set by rule set with `omega`. O1 and O2 are proven as `decomposition/2` and `trailing_zeros/2` in `laws/localize/number/plural_rule_laws_test.exs`, over `Operands.from_coefficient/2` for every non-negative coefficient and every exponent, with lemmas in `plural_lemmas/operands`; finding the `t` defect above was part of that work. O3 holds by construction. O4 is `integer_and_decimal_agree/1`: an integer and the `Decimal` of its digits have the same operands. `Transformer` now compiles `%` to `rem/2` and a range to two comparisons, since every operand is a non-negative integer, so the compiled rules call no `Math` function. O6's totality and range are `cardinal_total/7` and `ordinal_total/7`, over all 39 cardinal and 28 ordinal rule sets at once, with lemmas in `plural_lemmas/rule_sets` that name no rule set; O6's "`other` exactly when no earlier rule holds" is part of O7. Next: O7.
 
 ### Done
 

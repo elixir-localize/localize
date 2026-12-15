@@ -26,6 +26,23 @@ defmodule Localize.Number.PluralRule.TransformerTest do
     end
   end
 
+  test "a rule compiles to integer remainders and comparisons alone" do
+    {:ok, rule} = Compiler.parse("i % 10 = 2..4 and i % 100 != 12..14")
+
+    {_ast, calls} =
+      [few: rule, other: [integer: [0]]]
+      |> Transformer.rules_to_condition_statement(__MODULE__)
+      |> Macro.prewalk([], fn
+        {name, _meta, arguments} = call, acc when is_atom(name) and is_list(arguments) ->
+          {call, [name | acc]}
+
+        expression, acc ->
+          {expression, acc}
+      end)
+
+    assert calls |> Enum.uniq() |> Enum.sort() == [:!, :->, :<=, :>=, :and, :cond, :rem]
+  end
+
   test "a relation on n holds only for a number without fraction digits" do
     # The operands {i, f} of 1, 1.5, 21, 21.5, 15 and 15.5.
     one = fn i, f -> select("n % 10 = 1 and n % 100 != 11..19", i: i, f: f) end
@@ -92,14 +109,7 @@ defmodule Localize.Number.PluralRule.TransformerTest do
     condition =
       Transformer.rules_to_condition_statement([one: rule, other: [integer: [0]]], __MODULE__)
 
-    # The compiled rules call `mod/2` and `within/2`, which the modules that
-    # compile them import.
-    {category, _binding} =
-      quote do
-        import Localize.Utils.Math, only: [mod: 2, within: 2]
-        unquote(condition)
-      end
-      |> Code.eval_quoted(operands)
+    {category, _binding} = Code.eval_quoted(condition, operands)
 
     category
   end

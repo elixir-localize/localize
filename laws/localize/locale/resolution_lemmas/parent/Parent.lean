@@ -30,7 +30,7 @@ theorem without_last_same : ∀ l : List Term,
     | nil => simp [Elixir.Localize.Locale.Resolution.«without_last/1», «without_last/1»]
     | cons w more =>
       rw [Elixir.Localize.Locale.Resolution.«without_last/1».eq_def, «without_last/1».eq_def]
-      simp only [Term.list_cons] at ih ⊢
+      simp only at ih ⊢
       simp [ih]
 
 /-- A term `proper_list?/1` accepts is a proper list. -/
@@ -94,7 +94,7 @@ theorem truncated_same (ln sn tn : String) (l : List Term) :
       «truncation/1» (.tuple #[.atom ln, .atom sn, .atom tn, Term.list l]) := by
   cases l with
   | cons x rest =>
-    simp only [«truncated/1», «truncation/1», Term.list_cons]
+    simp only [«truncated/1», «truncation/1»]
     rw [← without_last_same (x :: rest)]
   | nil =>
     by_cases ht : tn = "nil" <;> by_cases hs : sn = "nil" <;>
@@ -132,7 +132,7 @@ theorem without_last_ok : ∀ (x : Term) (rest : List Term),
     obtain ⟨r, hr⟩ := ih y
     refine ⟨.cons x r, ?_⟩
     rw [«without_last/1».eq_def]
-    simp only [Term.list_cons] at hr ⊢
+    simp only at hr ⊢
     simp [hr]
 
 /-- The law's `truncation/1` does not raise on subtags with a proper list
@@ -143,7 +143,7 @@ theorem truncation_ok (ln sn tn : String) (l : List Term) :
   | cons x rest =>
     obtain ⟨r, hr⟩ := without_last_ok x rest
     exact ⟨.tuple #[.atom ln, .atom sn, .atom tn, r],
-      by simp only [«truncation/1», Term.list_cons] at hr ⊢; simp [hr]⟩
+      by simp only [«truncation/1»] at hr ⊢; simp [hr]⟩
   | nil =>
     by_cases ht : tn = "nil" <;> by_cases hs : sn = "nil" <;>
       exact ⟨_, by simp [«truncation/1», Elixir.Localize.Locale.Resolution.«root/0», ht, hs,

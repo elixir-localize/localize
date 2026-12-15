@@ -9,7 +9,8 @@ Lemmas about `Localize.Number.PluralRule.Operands.from_coefficient/2`, for
 O1 and O2 in `Localize.Number.PluralRuleLawsTest`: `power_of_10/1` is
 10^k, `integer_and_fraction/2` splits a coefficient at its exponent by
 Euclidean division, and `without_trailing_zeros/2` takes from f the zeros
-at its end and no others, never more than v of them.
+at its end and no others, never more than v of them. O4 follows: an integer
+and the Decimal of its digits have the same operands.
 -/
 
 open Lynx
@@ -232,5 +233,31 @@ theorem trailing_zeros_hold (coef exp : Term)
     simp [without_trailing_zeros_zero, «trailing_zeros_removed?/1»,
       Erlang.erlang.«==/2», Erlang.erlang.«>=/2», Erlang.erlang.«=</2», Lynx.Except.andAlso,
       Lynx.Except.orElse, ten_to_zero]
+
+/-- `Decimal.new/3` builds the struct for a sign, a natural coefficient and
+an exponent. -/
+theorem decimal_new_integer (sign : Int) (hs : sign = 1 ∨ sign = -1) (coef : Nat) (exp : Int) :
+    Elixir.Decimal.«new/3» (.integer sign) (.integer coef) (.integer exp) =
+      .ok (.map [(.atom "__struct__", .atom "Elixir.Decimal"), (.atom "sign", .integer sign),
+        (.atom "coef", .integer coef), (.atom "exp", .integer exp)]) := by
+  have hge : (compare (coef : Int) 0).isGE = true := by
+    rw [int_isGE]; simp
+  rcases hs with rfl | rfl <;>
+    simp [Elixir.Decimal.«new/3», Lynx.Except.andAlso, Lynx.Except.orElse,
+      Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Erlang.erlang.«=:=/2», hge]
+
+/-- O4: an integer and the Decimal of its digits have the same operands. -/
+theorem integer_and_decimal_agree_holds (k : Term)
+    (hreq : «integer_and_decimal_agree:requires/1» k = .ok Term.true) :
+    «integer_and_decimal_agree:ensures/1» k = .ok Term.true := by
+  cases k <;> simp [«integer_and_decimal_agree:requires/1», Erlang.erlang.«is_integer/1»] at hreq
+  rename_i a
+  have h := integer_and_fraction_nonneg (a.natAbs : Int) 0
+  simp at h
+  simp [«integer_and_decimal_agree:ensures/1», «from_integer/1», «from_decimal/1», «from_coefficient/2»,
+    Erlang.erlang.«abs/1», «sign/1»]
+  by_cases hn : a < 0 <;>
+    simp [hn, decimal_new_integer, Term.getMapKeys, List.find?, h, without_trailing_zeros_zero,
+      Erlang.erlang.«=:=/2»]
 
 end Elixir.Localize.Number.PluralRuleLawsTest
