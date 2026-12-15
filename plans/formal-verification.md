@@ -278,11 +278,11 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `Math.coef_exponent/1`** — the scientific formatter's normalisation: for an integer or a `Decimal`, the mantissa is in `[1, 10)` and the mantissa times `10^exponent` is the value.
-
 * [ ] **Prove `Math.power/2` and `Digits.fraction_as_integer/1`** — the power the decimal and short formatters scale by, and the fraction RBNF reads as an integer.
 
 ### Done
+
+* [x] **Prove `Math.coef_exponent/1`** — `decimal_normal_form/3`, group "normal form" in `laws/localize/utils/math_laws_test.exs`, postlude `coef_exponent_lemmas`: for every finite `Decimal` other than zero the mantissa keeps the sign, lies in `[1, 10)` and, times ten to the exponent, is the value; zero is a zero mantissa at exponent zero. The scientific formatter promotes every number to a `Decimal` first, so it is covered; an integer's float mantissa and a float are not. The doc claimed `0 < m < 10`, and now states the sign and `1 <= |m| < 10`. 2026-12-15.
 
 * [x] **Prove digit counting** — `integer_digit_count/1` and `decimal_digit_count/3`, group "digit tuple to integer" in `laws/localize/utils/digits_laws_test.exs`, postlude `digit_count_lemmas`: for every integer, `Digits.number_of_digits/1` and `number_of_integer_digits/1` agree and give the `d` with `10^(d-1) <= |n| < 10^d` (one for zero); for every finite `Decimal`, `number_of_digits/1` counts the coefficient's digits once its trailing zeros are gone, and `number_of_integer_digits/1` is the `d` with `10^(d-1) <= |value| < 10^d`, or none below one. Floats read their shortest digits through `String` and are not covered; the digit-tuple clauses are covered through the `Decimal` law. 2026-12-15.
 

@@ -271,6 +271,95 @@ defmodule Localize.Utils.MathLawsTest do
       """
   end
 
+  # `coef_exponent/1` writes a number as a mantissa and a power of ten,
+  # which `log/1` and the scientific formatter read. For every finite
+  # `Decimal` other than zero the mantissa keeps the sign, lies in
+  # `[1, 10)` and, times ten to the exponent, is the value; zero is a
+  # zero mantissa at exponent zero. The values are compared in integers:
+  # `same_value?/4` scales the coefficient at the larger exponent down.
+  # An integer's mantissa is a float and a float reads its shortest
+  # digits through `String`, so neither is covered.
+  laws "normal form" do
+    postlude ["coef_exponent_lemmas"]
+
+    cutoff Enum
+    cutoff String
+    cutoff ArgumentError
+    cutoff String.Chars
+    cutoff &Kernel.inspect/1
+    cutoff &Kernel.inspect/2
+    cutoff &Localize.Utils.Digits.to_float/1
+
+    termination_suffix &Localize.Utils.Digits.to_digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.undigits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Digits.integer_value/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+
+    law decimal_normal_form(sign, coef, exp),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp),
+      ensures: normalized?(Math.coef_exponent(Decimal.new(sign, coef, exp)), sign, coef, exp),
+      proof: ~LEAN"""
+      simp only [«decimal_normal_form:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨signed, unit⟩, integral⟩, nonneg⟩, exponent⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ n, sign = .integer n := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at signed ⊢
+      obtain ⟨c, rfl⟩ : ∃ n, coef = .integer n := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨e, rfl⟩ : ∃ n, exp = .integer n := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at exponent ⊢
+      have unit' : s = 1 ∨ s = -1 := by
+        simp [Lynx.Except.orElse, Erlang.erlang.«==/2»] at unit
+        by_cases one : s = 1
+        · exact Or.inl one
+        · simp [one] at unit
+          exact Or.inr unit
+      obtain ⟨m, rfl⟩ : ∃ m : Nat, c = m := by
+        simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg
+        exact ⟨c.toNat, by omega⟩
+      exact normal_form_holds s unit' m e
+      """
+  end
+
+  def normalized?({%Decimal{sign: mantissa_sign, coef: 0, exp: 0}, 0}, sign, 0, _exp) do
+    mantissa_sign == sign
+  end
+
+  def normalized?(
+        {%Decimal{sign: mantissa_sign, coef: mantissa, exp: shift}, exponent},
+        sign,
+        coef,
+        exp
+      )
+      when coef > 0 do
+    mantissa_sign == sign and unit?(mantissa, shift) and
+      same_value?(mantissa, shift + exponent, coef, exp)
+  end
+
+  def normalized?(_normal_form, _sign, _coef, _exp) do
+    false
+  end
+
+  def unit?(mantissa, shift) when shift >= 0 do
+    value = mantissa * ten_to(shift)
+    1 <= value and value < 10
+  end
+
+  def unit?(mantissa, shift) do
+    ten_to(-shift) <= mantissa and mantissa < 10 * ten_to(-shift)
+  end
+
+  def same_value?(left, left_exp, right, right_exp) when left_exp >= right_exp do
+    left * ten_to(left_exp - right_exp) == right
+  end
+
+  def same_value?(left, left_exp, right, right_exp) do
+    left == right * ten_to(right_exp - left_exp)
+  end
+
   # The kept digits spell the digits up to the rounding position plus one
   # when the mode rounds away from zero, and a carry past the first digit
   # makes them one digit longer, exactly when they reach `10^count`.

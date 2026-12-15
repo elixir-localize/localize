@@ -1191,7 +1191,7 @@ defmodule Localize.Utils.Math do
 
   @doc """
   Returns a tuple representing a number in normalized form with
-  the mantissa in the range `0 < m < 10` and a base 10 exponent.
+  the mantissa in the range `1 <= |m| < 10` and a base 10 exponent.
 
   ### Arguments
 
@@ -1199,13 +1199,19 @@ defmodule Localize.Utils.Math do
 
   ### Returns
 
-  * A tuple `{mantissa, exponent}` where the mantissa is in the
-    range `0 < m < 10`.
+  * A tuple `{mantissa, exponent}` where the mantissa has the
+    number's sign, lies in the range `1 <= |m| < 10` and, times
+    ten to the exponent, is the number. Zero is a zero mantissa
+    at exponent zero. The mantissa of an integer is a float; that
+    of a float or a `Decimal` is the same type as the number.
 
   ### Examples
 
       iex> Localize.Utils.Math.coef_exponent(Decimal.new(465))
       {Decimal.new("4.65"), 2}
+
+      iex> Localize.Utils.Math.coef_exponent(Decimal.new("-0.00123"))
+      {Decimal.new("-1.23"), -3}
 
   """
   # An integer should be returned as a float mantissa
