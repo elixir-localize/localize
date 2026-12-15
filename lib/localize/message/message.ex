@@ -532,6 +532,83 @@ defmodule Localize.Message do
   end
 
   @doc """
+  Returns the variables a message reads from its bindings.
+
+  These are the names a caller must bind for the message to format: every variable the message refers to, in a placeholder, a selector, a declaration, a function option or a markup option, except those it declares itself with `.local`. A variable declared with `.input` is read from the bindings, so it is listed. An application that keeps translations as data uses this to check, when a translation is saved, that it reads only the bindings its callers pass.
+
+  ### Arguments
+
+  * `message` is an MF2 message string, or a message parsed by `parse/2`.
+
+  ### Returns
+
+  * `{:ok, names}`, where `names` is a list of variable names as strings, without the `$`, in the order each first appears in the message, or
+
+  * `{:error, exception}` for a message string that `parse/2` refuses, or for an argument that is not a message.
+
+  ### Examples
+
+      iex> Localize.Message.variables("Read {$count} posts by {$name}")
+      {:ok, ["count", "name"]}
+
+      iex> Localize.Message.variables(".input {$count :number}\\n.local $total = {$count :number minimumFractionDigits=$digits}\\n{{{$total} items}}")
+      {:ok, ["count", "digits"]}
+
+      iex> Localize.Message.variables("Hello")
+      {:ok, []}
+
+  """
+  @doc since: "1.14.3"
+  @spec variables(String.t() | Parsed.t()) :: {:ok, [String.t()]} | {:error, Exception.t()}
+  def variables(%Parsed{ast: ast}) do
+    {referenced, declared} = collect_variables(ast, {[], []})
+
+    names =
+      referenced
+      |> Enum.reverse()
+      |> Enum.uniq()
+      |> Enum.reject(&(&1 in declared))
+
+    {:ok, names}
+  end
+
+  def variables(message) when is_binary(message) do
+    with {:ok, parsed} <- parse(message) do
+      variables(parsed)
+    end
+  end
+
+  def variables(message) do
+    {:error,
+     Localize.Utils.Helpers.invalid_value(message, "an MF2 message string or a parsed message")}
+  end
+
+  # Walks the AST in source order, collecting each variable it refers to
+  # and each name a `.local` declaration binds. The declared name of a
+  # `.local` is not a reference; its expression is walked for those.
+  defp collect_variables({:local, {:variable, name}, expression}, {referenced, declared}) do
+    collect_variables(expression, {referenced, [name | declared]})
+  end
+
+  defp collect_variables({:variable, name}, {referenced, declared}) when is_binary(name) do
+    {[name | referenced], declared}
+  end
+
+  defp collect_variables(node, accumulator) when is_tuple(node) do
+    node
+    |> Tuple.to_list()
+    |> collect_variables(accumulator)
+  end
+
+  defp collect_variables(nodes, accumulator) when is_list(nodes) do
+    Enum.reduce(nodes, accumulator, &collect_variables/2)
+  end
+
+  defp collect_variables(_leaf, accumulator) do
+    accumulator
+  end
+
+  @doc """
   Formats a message and returns the result or raises on error.
 
   Same as `format/3` but returns the formatted string directly

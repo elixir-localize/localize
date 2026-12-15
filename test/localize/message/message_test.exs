@@ -135,6 +135,48 @@ defmodule Localize.MessageTest do
     end
   end
 
+  describe "variables/1" do
+    test "lists each variable once, in the order it first appears" do
+      assert Localize.Message.variables("{$b} {$a} {$b}") == {:ok, ["b", "a"]}
+    end
+
+    test "reads a selector, a function option and a markup option" do
+      message =
+        ".input {$count :number}\n.match $count\n" <>
+          "one {{{#link href=$url}one{/link}}}\n" <>
+          "* {{{$count :number style=$style} items}}"
+
+      assert Localize.Message.variables(message) == {:ok, ["count", "url", "style"]}
+    end
+
+    test "leaves out a .local declaration but keeps what its expression reads" do
+      message = ".local $total = {$count :number}\n{{{$total} of {$limit}}}"
+      assert Localize.Message.variables(message) == {:ok, ["count", "limit"]}
+    end
+
+    test "reads a namespaced option's variable" do
+      assert Localize.Message.variables("{|x| :string u:id=$id}") == {:ok, ["id"]}
+    end
+
+    test "takes a parsed message" do
+      {:ok, parsed} = Localize.Message.parse("Hello {$name}")
+      assert Localize.Message.variables(parsed) == {:ok, ["name"]}
+    end
+
+    test "is an error for a message that does not parse" do
+      assert {:error, %Localize.ParseError{}} = Localize.Message.variables("Hello {$")
+
+      assert {:error, %Localize.FormatError{}} =
+               Localize.Message.variables(".input {$n :number}\n.match $n\none {{One}}")
+    end
+
+    test "is an error for an argument that is not a message" do
+      for value <- [nil, 42, :message, %{}] do
+        assert {:error, %Localize.InvalidValueError{}} = Localize.Message.variables(value)
+      end
+    end
+  end
+
   describe "number match selector" do
     test "match with :number selector" do
       msg = ".input {$count :number}\n.match $count\n1 {{one item}}\n* {{other items}}"

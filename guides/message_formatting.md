@@ -546,6 +546,15 @@ Parses an MF2 message and checks it against TR35's data-model rules once, return
 
 * `{:error, exception}`, where the exception is a `Localize.ParseError` for invalid syntax or a `Localize.FormatError` for a data-model error.
 
+### `Localize.Message.variables/1`
+
+Returns the variables a message reads from its bindings, in the order each first appears: every variable it refers to except those it declares with `.local`. It takes a message string or a parsed message, so an application that keeps translations as data can check, when one is saved, that it reads only the bindings its callers pass.
+
+```elixir
+iex> Localize.Message.variables(".local $total = {$count :number}\n{{{$total} of {$limit}}}")
+{:ok, ["count", "limit"]}
+```
+
 ### `Localize.Message.canonical_message/2`
 
 Returns a message in its canonical MF2 form: the source printed back from the parsed message, with a literal left unquoted only when it is an MF2 name. Literals keep all their code points, as TR35 requires, so the canonical form of a message parses back to the same message.
