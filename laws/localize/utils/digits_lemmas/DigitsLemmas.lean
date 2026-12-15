@@ -11,7 +11,9 @@ reads `spell` of the digits before the decimal point and a zero for each
 place past the last digit, and the law's `integer_part/3` is the same
 integer by division, so `to_integer_integer_part` splits on where the
 decimal point falls: at or past the last digit, inside the digits, or
-before them.
+before them. `to_digits/1` on an integer spells its absolute value with
+`Integer.digits/1` and puts the point after the last digit, so the round
+trip `to_digits_round_trip` reads it back.
 -/
 
 open Lynx
@@ -180,5 +182,75 @@ theorem to_integer_integer_part (digits : List Int) (bounds : ∀ d ∈ digits, 
         Int.ne_of_gt hpow]
       rw [Int.tdiv_eq_ediv_of_nonneg lo, Int.ediv_eq_zero_of_lt lo (by omega)]
       simp
+
+/-- The guard `integer == 0.0` that opens `to_digits/1` fails for any other integer. -/
+theorem integer_ne_float_zero (n : Int) (h : n ≠ 0) :
+    Erlang.erlang.«==/2» (.integer n) (.float ⟨false, 0, 0⟩) = .ok Term.false := by
+  simp [Erlang.erlang.«==/2», h]
+
+/-- `Integer.digits/3` puts the digits of `n` in front of `acc`. -/
+theorem digits_spell (n : Nat) : ∀ (acc : List Int), ∃ front : List Int,
+    Elixir.Integer.«digits/3» (.integer n) (.integer 10) (Term.list (acc.map .integer)) =
+      .ok (Term.list ((front ++ acc).map .integer)) ∧
+    spell front 0 = n ∧ ∀ d ∈ front, 0 ≤ d ∧ d ≤ 9 := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    intro acc
+    by_cases zero : n = 0
+    · subst zero
+      refine ⟨[], ?_, rfl, by simp⟩
+      rw [Elixir.Integer.«digits/3».eq_def]; simp
+    · obtain ⟨front, hf, hs, hb⟩ := ih (n / 10) (by omega) ((n % 10 : Nat) :: acc)
+      refine ⟨front ++ [((n % 10 : Nat) : Int)], ?_, ?_, ?_⟩
+      · rw [Elixir.Integer.«digits/3».eq_def]
+        split
+        · rename_i heq; simp at heq; omega
+        · have hmod : ((n : Int)).tmod 10 = ((n % 10 : Nat) : Int) := by
+            rw [Int.tmod_eq_emod_of_nonneg (by omega)]; omega
+          simp [hmod, Erlang.erlang.«rem/2»]
+          simpa using hf
+      · rw [spell_append, hs]; simp [spell]; omega
+      · intro d member
+        rcases List.mem_append.mp member with member | member
+        · exact hb d member
+        · simp at member; subst member; omega
+
+theorem integer_digits_spell (m : Nat) (h : m ≠ 0) : ∃ digits : List Int,
+    «integer_digits/1» (.integer m) = .ok (Term.list (digits.map .integer)) ∧
+    spell digits 0 = m ∧ ∀ d ∈ digits, 0 ≤ d ∧ d ≤ 9 := by
+  obtain ⟨front, hf, hs, hb⟩ := digits_spell m []
+  refine ⟨front, ?_, hs, hb⟩
+  simp only [List.append_nil, List.map_nil] at hf
+  simp [«integer_digits/1», Elixir.Integer.«digits/1», Elixir.Integer.«digits/2», hf]
+  split
+  · rename_i heq; simp at heq; omega
+  · rfl
+
+theorem round_trip_digits (digits : List Int) (m : Int) (sign : Int) (hs : spell digits 0 = m) :
+    «to_integer/1» (.tuple #[Term.list (digits.map .integer), .integer digits.length, .integer sign]) =
+      .ok (.integer (m * sign)) := by
+  simp [«to_integer/1», value_digits, hs]
+
+/-- `to_integer/1` reverses `to_digits/1` on every integer. -/
+theorem to_digits_round_trip (n : Int) :
+    ∃ r, «to_digits/1» (.integer n) = .ok r ∧ «to_integer/1» r = .ok (.integer n) := by
+  by_cases zero : n = 0
+  · subst zero
+    have zero_digits := round_trip_digits [0] 0 1 rfl
+    rw [«to_digits/1».eq_def]
+    simp [Erlang.erlang.«==/2»]
+    simpa using zero_digits
+  · rw [«to_digits/1».eq_def]
+    simp [integer_ne_float_zero n zero, zero, Term.getMapKeys]
+    by_cases positive : 0 ≤ n
+    · obtain ⟨m, rfl⟩ : ∃ m : Nat, n = m := ⟨n.toNat, by omega⟩
+      obtain ⟨digits, hd, hs, -⟩ := integer_digits_spell m (by omega)
+      simp [positive, hd, round_trip_digits digits m 1 hs]
+    · obtain ⟨m, hm⟩ : ∃ m : Nat, -n = m := ⟨(-n).toNat, by omega⟩
+      obtain ⟨digits, hd, hs, -⟩ := integer_digits_spell m (by omega)
+      have habs : Erlang.erlang.«abs/1» (.integer n) = .ok (.integer m) := by
+        simp [Erlang.erlang.«abs/1»]; omega
+      simp [positive, habs, hd, round_trip_digits digits m (-1) hs]
+      omega
 
 end Elixir.Localize.Utils.DigitsLawsTest

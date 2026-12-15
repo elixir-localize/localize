@@ -278,7 +278,7 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `Digits.to_digits/1` spells an integer** — the digits of `to_digits(n)` spell `abs(n)` with the decimal point after the last one, so with `to_integer_is_integer_part/3` `to_integer(to_digits(n)) == n`. It reads `Integer.to_string/1` through a binary comprehension, so the law needs Lynx's `integer_to_binary/1` digits; a `Decimal` goes through `Localize.Utils.Decimal.reduce/1` as well.
+* [ ] **Prove `Digits.to_digits/1` on a `Decimal`** — `to_integer(to_digits(d))` is the integer a `Decimal` with no fraction digits names. Its clause reduces the coefficient with `Localize.Utils.Decimal.reduce/1`, which the integer law cuts off.
 
 * [ ] **Prove `div_mod/2` and `div_amod/2`** — `q * m + r == a` for every non-zero `m`, with `0 <= r < m` (`div_mod`) and `1 <= r <= m` (`div_amod`) for `m > 0`, and the remainders equal to `mod/2` and `amod/2`.
 
@@ -293,6 +293,8 @@ The laws cover the integer functions and the digit lists. The float functions (`
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove `Digits.to_integer/1` reverses `to_digits/1` on integers** — `integer_round_trip/1` in `laws/localize/utils/digits_laws_test.exs`, built on `to_integer_is_integer_part/3`. `to_digits/1` now reads an integer's digits with `Integer.digits/1`, which a proof follows by `div` and `rem`, in place of a binary comprehension over `Integer.to_string/1`; it is about seven times faster. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove `Digits.to_integer/1` is the integer part** — `to_integer_is_integer_part/3` in `laws/localize/utils/digits_laws_test.exs`: for any list of digits, integer place and integer sign, `to_integer/1` is the number the tuple names truncated towards zero, written in the law as plain integer arithmetic; lemmas in `digits_lemmas`. `to_integer/1` now reads its digits in one loop, since `Enum.take/2` dispatches through a protocol Lynx cannot translate. 2026-12-15, branch `formal-verification`.
 

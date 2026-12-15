@@ -454,7 +454,7 @@ defmodule Localize.Utils.Digits do
   # `Integer.digits/1` divides by ten once per digit, which is quadratic in
   # the length of a big integer; its decimal string is not.
   defp integer_digits(integer) do
-    for <<character <- Integer.to_string(integer)>>, do: character - ?0
+    Integer.digits(integer)
   end
 
   @doc """
