@@ -11,10 +11,14 @@ defmodule Localize.Utils.DecimalLawsTest do
   # the discarded amount and its scale, as the rounding table law in
   # `math_laws_test.exs` does for digit lists.
   laws "round" do
-    postlude ["decimal_round_lemmas"]
+    postlude ["decimal_round_lemmas", "decimal_fraction_lemmas"]
 
     cutoff &Decimal.new/2
-    cutoff Localize.Utils.Digits
+    # `Math.fraction_digits/5` splits and pads with `Digits.to_tuple/1` and
+    # `Digits.pad_fraction/3`; a float reaches the rest of `Digits`.
+    cutoff &Localize.Utils.Digits.to_digits/1
+    cutoff &Localize.Utils.Digits.to_number/2
+    cutoff &:lists.duplicate/2
     cutoff List
     cutoff &Decimal.from_float/1
     cutoff &Decimal.compare/2
@@ -27,6 +31,11 @@ defmodule Localize.Utils.DecimalLawsTest do
     termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
     termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
     termination_suffix &Localize.Utils.Math.round_significant/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Digits.split_digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Digits.zeros/3, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.undigits/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.last_nonzero?/1, ~LEAN"partial_fixpoint"
 
     law round_chooses_neighbour(sign, coef, exp, places, mode),
       requires:
@@ -255,6 +264,60 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact round_reduce_holds s n e p m named hs padded unsigned
       """
+
+    # The formatter's fraction digit step, `Math.fraction_digits/5` on a
+    # `Decimal`: at most `maximum` fraction digits, at least `minimum`
+    # unless an integer's are stripped (and with `strip` an integer has
+    # none), ending in a zero only to make up the minimum, and the digits,
+    # followed by zeros to `maximum` places, spell the coefficient
+    # `round/3` gives at `maximum` places.
+    law fraction_digits_rounded(sign, coef, exp, minimum, maximum, mode, strip),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp) and is_integer(minimum) and minimum >= 0 and is_integer(maximum) and
+          minimum <= maximum and exp + maximum <= 6178 and mode?(mode) and is_boolean(strip),
+      ensures:
+        fraction_padded?(
+          Localize.Utils.Math.fraction_digits(
+            Decimal.new(sign, coef, exp),
+            maximum,
+            minimum,
+            mode,
+            strip
+          ),
+          Localize.Utils.Decimal.round(Decimal.new(sign, coef, exp), maximum, mode),
+          minimum,
+          maximum,
+          strip
+        ),
+      proof: ~LEAN"""
+      simp only [«fraction_digits_rounded:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+        at requires
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, integer_minimum⟩,
+        unsigned⟩, integer_maximum⟩, ordered⟩, padded⟩, moded⟩, boolean⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ s, sign = .integer s := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+      obtain ⟨c, rfl⟩ : ∃ c, coef = .integer c := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_coef ⊢
+      obtain ⟨e, rfl⟩ : ∃ e, exp = .integer e := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exp ⊢
+      obtain ⟨m, rfl⟩ : ∃ m, minimum = .integer m := by
+        cases minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_minimum ⊢
+      obtain ⟨x, rfl⟩ : ∃ x, maximum = .integer x := by
+        cases maximum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_maximum ⊢
+      have hs : s = 1 ∨ s = -1 := by
+        by_cases one : s = 1
+        · exact Or.inl one
+        · by_cases minus : s = -1
+          · exact Or.inr minus
+          · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+      simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide,
+        isLE_decide] at nonneg unsigned ordered padded
+      obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+      obtain ⟨mo, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      obtain ⟨b, rfl⟩ := boolean_of strip (by simpa [Lynx.Term.true] using boolean)
+      exact fraction_digits_holds s n e m x mo b named hs padded unsigned ordered
+      """
   end
 
   def increment_rounded?(
@@ -365,6 +428,49 @@ defmodule Localize.Utils.DecimalLawsTest do
   end
 
   def reduced_within?(_decimal, _places) do
+    false
+  end
+
+  def fraction_padded?(
+        {integer, fraction, _sign},
+        %Decimal{coef: rounded},
+        minimum,
+        maximum,
+        strip
+      ) do
+    places = length(fraction)
+
+    places_bounded?(fraction, places, minimum, maximum, strip) and
+      (not strip or rem(rounded, ten_to(maximum)) != 0 or places == 0) and
+      undigits(integer ++ fraction, 0) * ten_to(maximum - places) == rounded
+  end
+
+  def fraction_padded?(_digits, _rounded, _minimum, _maximum, _strip) do
+    false
+  end
+
+  def places_bounded?(fraction, places, minimum, maximum, strip) do
+    places <= maximum and (places >= minimum or (strip and places == 0)) and
+      (places <= minimum or last_nonzero?(fraction))
+  end
+
+  def undigits([], value) do
+    value
+  end
+
+  def undigits([digit | digits], value) do
+    undigits(digits, value * 10 + digit)
+  end
+
+  def last_nonzero?([digit]) do
+    digit != 0
+  end
+
+  def last_nonzero?([_digit | digits]) do
+    last_nonzero?(digits)
+  end
+
+  def last_nonzero?([]) do
     false
   end
 

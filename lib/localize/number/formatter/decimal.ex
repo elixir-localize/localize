@@ -335,10 +335,9 @@ defmodule Localize.Number.Formatter.Decimal do
       |> round_to_significant_digits(meta, rounding_options)
       |> round_to_nearest(meta, rounding_options)
       |> set_exponent(meta, rounding_options)
-      |> round_fractional_digits(meta, rounding_options)
+      |> fraction_digits(meta, rounding_options)
       |> output_to_tuple()
       |> adjust_leading_zeros(meta)
-      |> adjust_trailing_zeros(meta, rounding_options)
       |> set_max_integer_digits(meta)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
@@ -382,10 +381,9 @@ defmodule Localize.Number.Formatter.Decimal do
       |> round_to_significant_digits(meta, rounding_options)
       |> round_to_nearest(meta, rounding_options)
       |> set_exponent(meta, rounding_options)
-      |> round_fractional_digits(meta, rounding_options)
+      |> fraction_digits(meta, rounding_options)
       |> output_to_tuple()
       |> adjust_leading_zeros(meta)
-      |> adjust_trailing_zeros(meta, rounding_options)
       |> set_max_integer_digits(meta)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
@@ -996,7 +994,7 @@ defmodule Localize.Number.Formatter.Decimal do
   # through `Math.coef_exponent/1` directly would surface IEEE 754
   # representation noise once the mantissa is shifted into the visible
   # range — e.g. 12345 → 1.2345 (float) → 12.344999999999999E3 — which
-  # the scientific short-circuit in `round_fractional_digits/3` can no
+  # the scientific short-circuit in `fraction_maximum/3` can no
   # longer mask.
   defp set_exponent(number, meta, options) do
     {coef, exponent} =
@@ -1061,9 +1059,24 @@ defmodule Localize.Number.Formatter.Decimal do
     %{decimal | exp: decimal.exp + shift}
   end
 
-  defp round_fractional_digits({number, exponent}, _meta, _options)
-       when is_integer(number) do
-    {number, exponent}
+  # Rounds to the maximum fraction digits, drops the trailing zeros
+  # rounding leaves, splits at the point and pads to the minimum fraction
+  # digits, in `Math.fraction_digits/5`.
+  defp fraction_digits({number, exponent}, meta, options) do
+    digits =
+      Math.fraction_digits(
+        number,
+        fraction_maximum(number, meta, options),
+        meta.fractional_digits[:min],
+        options.rounding_mode,
+        Map.get(options, :trailing_zero_display) == :strip_if_integer
+      )
+
+    {digits, exponent}
+  end
+
+  defp fraction_maximum(number, _meta, _options) when is_integer(number) do
+    nil
   end
 
   # Scientific notation carries its fraction digits on the mantissa, and the
@@ -1075,52 +1088,21 @@ defmodule Localize.Number.Formatter.Decimal do
   # made with six fraction digits on the mantissa, and without this the
   # mantissa carried the input's full float precision
   # (`-1.5000000000000002E-1` for `-1.5E-1`).
-  defp round_fractional_digits({number, exponent}, %{exponent_digits: exp_digits}, options)
-       when exp_digits > 0 do
-    case options.max_fractional_digits || options.fractional_digits do
-      nil ->
-        {number, exponent}
-
-      max ->
-        number =
-          number
-          |> Math.round(max, options.rounding_mode)
-          |> strip_trailing_zeros()
-
-        {number, exponent}
-    end
-  end
-
-  defp round_fractional_digits({number, exponent}, %{fractional_digits: %{max: max}}, %{
-         rounding_mode: rounding_mode
-       }) do
-    number =
-      number
-      |> Math.round(max, rounding_mode)
-      |> strip_trailing_zeros()
-
-    {number, exponent}
+  defp fraction_maximum(_number, %{exponent_digits: exp_digits}, options) when exp_digits > 0 do
+    options.max_fractional_digits || options.fractional_digits
   end
 
   # `Decimal.round/3` returns a value with exactly the requested scale
-  # (e.g., rounding `Decimal.new("1234.56")` to 3 places yields
-  # `Decimal<1234.560>`). That surfaces later as a trailing `0` in the
-  # fraction tuple and diverges from float behaviour, where the rounding
-  # path preserves only the digits actually needed. Normalizing here
-  # drops the synthetic trailing zeros; `adjust_trailing_zeros/2` still
-  # pads back up to `fractional_digits[:min]` for formats (like
-  # currency) that mandate a minimum scale.
-  defp strip_trailing_zeros(%Decimal{} = number) do
-    Localize.Utils.Decimal.reduce(number)
+  # (rounding `Decimal.new("1234.56")` to 3 places yields
+  # `Decimal<1234.560>`), which would surface as a trailing `0` and diverge
+  # from float behaviour; `Math.fraction_digits/5` reduces it, and still
+  # pads back up to the minimum for formats (like currency) that mandate a
+  # minimum scale.
+  defp fraction_maximum(_number, %{fractional_digits: %{max: max}}, _options) do
+    max
   end
 
-  defp strip_trailing_zeros(number) do
-    number
-  end
-
-  defp output_to_tuple({coef, exponent}) do
-    {integer, fraction, sign} = Digits.to_tuple(coef)
-
+  defp output_to_tuple({{integer, fraction, sign}, exponent}) do
     exponent_sign =
       if exponent >= 0 do
         1
@@ -1153,26 +1135,6 @@ defmodule Localize.Number.Formatter.Decimal do
         integer
       end
 
-    {sign, integer, fraction, exp_sign, exponent}
-  end
-
-  # ECMA-402 `trailingZeroDisplay: "stripIfInteger"`: when the
-  # rounded value is an integer (its fraction has stripped to
-  # nothing), suppress the minimum-fraction padding entirely —
-  # 1000 with a fraction minimum of 2 renders "1,000" while
-  # 1000.5 still renders "1,000.50".
-  defp adjust_trailing_zeros({_sign, _integer, [], _exp_sign, _exponent} = digit_tuple, _meta, %{
-         trailing_zero_display: :strip_if_integer
-       }) do
-    digit_tuple
-  end
-
-  defp adjust_trailing_zeros(
-         {sign, integer, fraction, exp_sign, exponent},
-         %{fractional_digits: fraction_digits},
-         _options
-       ) do
-    fraction = Digits.pad_fraction(fraction, fraction_digits[:min], ?0)
     {sign, integer, fraction, exp_sign, exponent}
   end
 

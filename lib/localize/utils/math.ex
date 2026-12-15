@@ -1516,6 +1516,50 @@ defmodule Localize.Utils.Math do
   end
 
   @doc false
+  # The fraction digit step of number formatting. `number` is rounded to
+  # `maximum` fraction digits with `mode` (an integer, or any number when
+  # `maximum` is `nil`, is left as it is), a `Decimal` loses the trailing
+  # zeros rounding leaves, and the digits are split at the point by
+  # `Digits.to_tuple/1`. The fraction is padded with zeros up to `minimum`
+  # digits, except that an empty fraction stays empty when
+  # `strip_if_integer?` is true (ECMA-402 `trailingZeroDisplay:
+  # "stripIfInteger"`).
+  def fraction_digits(number, maximum, minimum, mode, strip_if_integer?) do
+    {integer, fraction, sign} =
+      number
+      |> round_fraction(maximum, mode)
+      |> Digits.to_tuple()
+
+    {integer, pad_fraction(fraction, minimum, strip_if_integer?), sign}
+  end
+
+  defp round_fraction(number, _maximum, _mode) when is_integer(number) do
+    number
+  end
+
+  defp round_fraction(number, nil, _mode) do
+    number
+  end
+
+  defp round_fraction(%Decimal{} = number, maximum, mode) do
+    number
+    |> round(maximum, mode)
+    |> Localize.Utils.Decimal.reduce()
+  end
+
+  defp round_fraction(number, maximum, mode) do
+    round(number, maximum, mode)
+  end
+
+  defp pad_fraction([], _minimum, true) do
+    []
+  end
+
+  defp pad_fraction(fraction, minimum, _strip_if_integer?) do
+    Digits.pad_fraction(fraction, minimum, 0)
+  end
+
+  @doc false
   def round_scientific(number, places, mode) when is_float(number) do
     number
     |> Digits.to_digits()
