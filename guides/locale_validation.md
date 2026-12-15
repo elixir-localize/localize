@@ -225,6 +225,15 @@ iex> Localize.Locale.fallback_chain("en-AU", supported: [:en, :fr])
 {:ok, [:en]}
 ```
 
+Each locale of a chain is a `resolved_locale_id`, the CLDR locale a request resolves to, so a step names one of an application's own locales when it equals the `resolved_locale_id` of that locale's validated tag. Compare with `resolved_locale_id`, never `matched_locale_id`: with only `en` and `fr` configured, `"pt-BR"` is matched to `:en` but resolves to `:pt`, the step its chain names.
+
+```elixir
+iex> languages = ["fr", "pt-BR"]
+iex> {:ok, chain} = Localize.Locale.fallback_chain("pt-AO", supported: languages)
+iex> for step <- chain, language <- languages, {:ok, tag} <- [Localize.validate_locale(language)], tag.resolved_locale_id == step, do: language
+["pt-BR"]
+```
+
 Some kinds of CLDR data inherit along parents of their own, which TR35 reads apart from the main ones: collations, grammatical features, plurals and segmentations. The `:component` option gives such a chain, and `Localize.Locale.parent/2` takes it too. Traditional Chinese, whose main parent is the root, takes its collation from `zh`:
 
 ```elixir

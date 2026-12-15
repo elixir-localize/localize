@@ -380,6 +380,8 @@ defmodule Localize.Locale do
 
   Each step up is `parent/2`'s. The chains of all CLDR locales are built once for each component, when Localize starts, and kept in `:persistent_term` (about 40 KiB each). A CLDR locale id atom is then looked up directly; any other locale is resolved first.
 
+  Each locale of a chain is the `resolved_locale_id` of a validated tag, the CLDR locale a request resolves to. To find which of your own locales, such as the `"pt-BR"` a table of translations is keyed by, a step of the chain names, compare the step with the `resolved_locale_id` of that locale's validated tag. Never compare it with `matched_locale_id`, which is the configured locale chosen to serve a request: with only `en` and `fr` configured, `"pt-BR"` is matched to `:en` and resolves to `:pt`, so a comparison with `matched_locale_id` finds no step for it.
+
   ### Arguments
 
   * `locale` is a locale identifier string or atom, or a `t:Localize.LanguageTag.t/0`.
@@ -394,7 +396,7 @@ defmodule Localize.Locale do
 
   ### Returns
 
-  * `{:ok, chain}`, where `chain` is a list of CLDR locale id atoms, nearest first, or
+  * `{:ok, chain}`, where `chain` is a list of CLDR locale id atoms, nearest first, each the `resolved_locale_id` of a locale it names, or
 
   * `{:error, Localize.InvalidLocaleError.t()}` when `locale`, or an entry of `:supported`, is not a valid locale, or
 
@@ -413,6 +415,17 @@ defmodule Localize.Locale do
 
       iex> Localize.Locale.fallback_chain("en-AU", supported: [:en, :fr])
       {:ok, [:en]}
+
+      iex> languages = ["fr", "pt-BR"]
+      iex> {:ok, chain} = Localize.Locale.fallback_chain("pt-AO", supported: languages)
+      iex> chain
+      [:pt]
+      iex> for step <- chain,
+      ...>     language <- languages,
+      ...>     {:ok, tag} <- [Localize.validate_locale(language)],
+      ...>     tag.resolved_locale_id == step,
+      ...>     do: language
+      ["pt-BR"]
 
   """
   @doc since: "1.10.0"
