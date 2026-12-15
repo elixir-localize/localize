@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.4] — Unreleased
+
+### Fixed
+
+* A plural `t` operand keeps a zero inside the fraction digits, so Icelandic "1.1201" is `:one`: `t` was cut at the first zero, 12 rather than 1201. `Localize.Utils.Digits.remove_trailing_zeros/1` likewise drops only trailing zeros.
+
+* `Localize.Utils.Math.div_mod/2` and `div_amod/2` divide with floor, as `mod/2` and `amod/2` do, so `div_mod(-7, 3)` is `{-3, 2}`, not `{-2, -1}`.
+
+* `Localize.Utils.Digits.to_integer/1` reads a compact digit tuple's trailing zeros and a tuple below one as zero: `{[1, 2], 4, 1}` was 12, not 1200.
+
 ## [1.14.3] — December 15th, 2026
 
 ### Added
@@ -15,10 +25,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 * `Localize.Locale.gettext_locale_id/2` caches a locale that matches no catalogue as well as one that does, so a miss costs 0.4 µs rather than 15 µs on every request in a language a backend does not translate.
-
-* `Localize.Utils.Math.div_mod/2` and `div_amod/2` divide with floor, as `mod/2` and `amod/2` do, so `div_mod(-7, 3)` is `{-3, 2}`, not `{-2, -1}`.
-
-* `Localize.Utils.Digits.to_integer/1` reads a compact digit tuple's trailing zeros and a tuple below one as zero: `{[1, 2], 4, 1}` was 12, not 1200.
 
 ## [1.14.2] — December 14th, 2026
 
