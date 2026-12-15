@@ -1539,34 +1539,82 @@ defmodule Localize.Utils.Math do
   defp round_digits({digits, place, sign}, %{decimals: dp} = options) when dp + place <= 0 do
     pad = 1 - dp - place
     padded_digits_t = {List.duplicate(0, pad) ++ digits, place + pad, sign}
-    {rounded_digits, place, sign} = do_round(padded_digits_t, 0, options)
-    {List.flatten(rounded_digits), place, sign}
+    do_round(padded_digits_t, 0, options)
   end
 
   defp round_digits({_, place, _} = digits_t, %{decimals: dp} = options) do
-    {digits, place, sign} = do_round(digits_t, dp + place - 1, options)
-    {List.flatten(digits), place, sign}
+    do_round(digits_t, dp + place - 1, options)
   end
 
   defp round_digits(digits_t, %{scientific: dp} = options) do
-    {digits, place, sign} = do_round(digits_t, dp, options)
-    {List.flatten(digits), place, sign}
+    do_round(digits_t, dp, options)
   end
 
   defp do_round({digits, place, sign}, round_at, %{rounding: rounding}) do
-    case Enum.split(digits, round_at) do
-      {l, [least_sig | [tie | rest]]} ->
-        case do_incr(l, least_sig, increment?(sign == 1, least_sig, tie, rest, rounding)) do
-          [:rollover | digits] -> {digits, place + 1, sign}
-          digits -> {digits, place, sign}
-        end
-
-      {l, [least_sig | []]} ->
-        {[l, least_sig], place, sign}
-
-      {l, []} ->
-        {l, place, sign}
+    case round_digit_list(digits, round_at, sign == 1, rounding) do
+      {rounded, true} -> {rounded, place + 1, sign}
+      {rounded, false} -> {rounded, place, sign}
     end
+  end
+
+  @doc false
+  # Keeps the digits up to and including the one at index `round_at`, and
+  # adds one in the last kept place when the mode chooses the neighbour
+  # away from zero. Returns the kept digits and whether a carry added a
+  # new leading digit.
+  @spec round_digit_list([0..9], integer(), boolean(), atom()) :: {[0..9], boolean()}
+  def round_digit_list(digits, round_at, positive, mode) do
+    {reversed_kept, discarded} = split_digits(digits, round_at + 1, [])
+    round_kept(reversed_kept, discarded, positive, mode)
+  end
+
+  # Takes `count` digits off the front, kept in reverse.
+  defp split_digits(digits, count, reversed) when count <= 0 do
+    {reversed, digits}
+  end
+
+  defp split_digits([], _count, reversed) do
+    {reversed, []}
+  end
+
+  defp split_digits([digit | digits], count, reversed) do
+    split_digits(digits, count - 1, [digit | reversed])
+  end
+
+  defp round_kept([least_sig | _kept] = reversed_kept, [tie | rest], positive, mode) do
+    if increment?(positive, least_sig, tie, rest, mode) do
+      {incremented, carried} = increment_reversed(reversed_kept)
+      {reverse_digits(incremented, []), carried}
+    else
+      {reverse_digits(reversed_kept, []), false}
+    end
+  end
+
+  defp round_kept(reversed_kept, _discarded, _positive, _mode) do
+    {reverse_digits(reversed_kept, []), false}
+  end
+
+  # Adds one to digits held least significant first, carrying through
+  # nines; a carry past the last digit adds a new leading 1.
+  defp increment_reversed([9 | digits]) do
+    {incremented, carried} = increment_reversed(digits)
+    {[0 | incremented], carried}
+  end
+
+  defp increment_reversed([digit | digits]) do
+    {[digit + 1 | digits], false}
+  end
+
+  defp increment_reversed([]) do
+    {[1], true}
+  end
+
+  defp reverse_digits([], reversed) do
+    reversed
+  end
+
+  defp reverse_digits([digit | digits], reversed) do
+    reverse_digits(digits, [digit | reversed])
   end
 
   @doc """
@@ -1777,35 +1825,6 @@ defmodule Localize.Utils.Math do
   #
   # Helper functions for round/2-3
   #
-  defp do_incr(l, least_sig, false) do
-    [l, least_sig]
-  end
-
-  defp do_incr(l, least_sig, true) when least_sig < 9 do
-    [l, least_sig + 1]
-  end
-
-  # else need to cascade the increment
-  defp do_incr(l, 9, true) do
-    l
-    |> Enum.reverse()
-    |> cascade_incr
-    |> Enum.reverse([0])
-  end
-
-  # cascade an increment of decimal digits which could be rolling over 9 -> 0
-  defp cascade_incr([9 | rest]) do
-    [0 | cascade_incr(rest)]
-  end
-
-  defp cascade_incr([d | rest]) do
-    [d + 1 | rest]
-  end
-
-  defp cascade_incr([]) do
-    [1, :rollover]
-  end
-
   @doc false
   # Whether rounding increments the least significant kept digit: the
   # mode's choice between the two neighbours of the value, decided by how

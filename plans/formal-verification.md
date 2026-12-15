@@ -278,11 +278,11 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove the carry in `do_round/3`** — when `increment?/5` chooses the neighbour away from zero, `do_incr/3` and `cascade_incr/1` add one unit in the kept place, including the carry through nines and the rollover to a new leading digit.
-
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove the carry in `do_round/3`** — `round_digit_list_carries/4`, group "rounding table": `round_digit_list/4` (`@doc false` public) keeps the digits up to the rounding position, and they spell the kept value plus one exactly when `increment?/5` chooses it, one digit longer exactly when that sum is a power of ten. The carry now runs on the kept digits in reverse (`split_digits/3`, `increment_reversed/1`, `reverse_digits/2`) in place of `Enum.split/2`, nested lists and `List.flatten/1`. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove the rounding table** — `increment_follows_mode/5`, group "rounding table" in `laws/localize/utils/math_laws_test.exs`: for every mode, sign, kept digit and list of discarded digits, `increment?/5` (now `@doc false` public) chooses the neighbour away from zero exactly as the mode's numeric definition does, reading the discarded digits as a fraction compared with one half. Found and fixed: `do_round/3` passed a tie of 0 for a single kept digit with nothing discarded, so `round(5.0, 0, :up)` was 6.0; `increment?/5` is now the standard table over the class of the discarded digits. 2026-12-15, branch `formal-verification`.
 

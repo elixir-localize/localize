@@ -190,6 +190,35 @@ defmodule Localize.Utils.MathLawsTest do
 
     termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
 
+    law round_digit_list_carries(digits, round_at, positive, mode),
+      requires:
+        digits?(digits) and is_integer(round_at) and round_at >= 0 and is_boolean(positive) and
+          mode?(mode),
+      ensures:
+        carried?(
+          Math.round_digit_list(digits, round_at, positive, mode),
+          take(digits, round_at + 1),
+          drop(digits, round_at + 1),
+          positive,
+          mode
+        ),
+      proof: ~LEAN"""
+      simp only [«round_digit_list_carries:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨listed, integer⟩, nonneg⟩, boolean⟩, moded⟩ := requires
+      obtain ⟨d, rfl, bounds⟩ := digits_of digits (by simpa [Lynx.Term.true] using listed)
+      obtain ⟨n, rfl⟩ : ∃ n, round_at = .integer n := by
+        cases round_at <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer ⊢
+      simp [Erlang.erlang.«>=/2»] at nonneg
+      have positive_place : 0 ≤ n := by
+        rcases Int.lt_or_le n 0 with lt | le
+        · exact absurd (Int.compare_eq_lt.mpr lt) nonneg
+        · exact le
+      obtain ⟨c, rfl⟩ := Int.eq_ofNat_of_zero_le positive_place
+      obtain ⟨b, rfl⟩ := boolean_of positive (by simpa [Lynx.Term.true] using boolean)
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact carries_holds d c b m bounds named
+      """
+
     law increment_follows_mode(positive, least_sig, tie, rest, mode),
       requires:
         is_boolean(positive) and digit?(least_sig) and digit?(tie) and digits?(rest) and
@@ -213,6 +242,69 @@ defmodule Localize.Utils.MathLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact increment_holds b ls t r m ⟨tlo, thi⟩ bounds named
       """
+  end
+
+  # The kept digits spell the digits up to the rounding position plus one
+  # when the mode rounds away from zero, and a carry past the first digit
+  # makes them one digit longer, exactly when they reach `10^count`.
+  def carried?({rounded, carried}, kept, discarded, positive, mode) do
+    value = digits_value(kept, 0) + bump(kept, discarded, positive, mode)
+
+    digits?(rounded) and digits_value(rounded, 0) == value and
+      length(rounded) == length(kept) + carry_digit(carried) and
+      carried == (value == ten_to(length(kept)))
+  end
+
+  def bump(kept, [tie | rest], positive, mode) do
+    if Math.increment?(positive, last(kept), tie, rest, mode) do
+      1
+    else
+      0
+    end
+  end
+
+  def bump(_kept, [], _positive, _mode) do
+    0
+  end
+
+  def carry_digit(true) do
+    1
+  end
+
+  def carry_digit(false) do
+    0
+  end
+
+  def last([digit]) do
+    digit
+  end
+
+  def last([_digit | digits]) do
+    last(digits)
+  end
+
+  def take(_digits, count) when count <= 0 do
+    []
+  end
+
+  def take([], _count) do
+    []
+  end
+
+  def take([digit | digits], count) do
+    [digit | take(digits, count - 1)]
+  end
+
+  def drop(digits, count) when count <= 0 do
+    digits
+  end
+
+  def drop([], _count) do
+    []
+  end
+
+  def drop([_digit | digits], count) do
+    drop(digits, count - 1)
   end
 
   def digit?(digit) do
