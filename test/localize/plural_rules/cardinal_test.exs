@@ -79,6 +79,13 @@ defmodule Localize.Number.PluralRule.CardinalTest do
     end
   end
 
+  test "NaN and both infinities select :other" do
+    for number <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")],
+        locale <- ["en", "fr", "ru", "ar", "lv"] do
+      assert Cardinal.plural_rule(number, locale) == :other
+    end
+  end
+
   test "a Decimal from 2^53 up selects as the same integer does" do
     for {digits, locale} <- [
           {"12345678901234567891", "lv"},

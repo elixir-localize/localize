@@ -30,6 +30,13 @@ defmodule Localize.Number.PluralRule.OrdinalTest do
     assert Ordinal.pluralize(4, "en", substitutions) == "th"
   end
 
+  test "NaN and both infinities select :other" do
+    for number <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")],
+        locale <- ["en", "cy", "it", "kk"] do
+      assert Ordinal.plural_rule(number, locale) == :other
+    end
+  end
+
   test "a Decimal from 2^53 up selects as the same integer does" do
     for digits <- [
           "12345678901234567891",
