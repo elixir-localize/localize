@@ -1205,44 +1205,21 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp apply_grouping(
-         {sign, integer, [] = fraction, exp_sign, exponent},
-         %{grouping: groups},
-         options
-       ) do
-    integer =
-      do_grouping(
-        integer,
-        groups[:integer],
-        length(integer),
-        minimum_group_size(groups[:integer], options),
-        :reverse
-      )
-
-    {sign, integer, fraction, exp_sign, exponent}
-  end
-
-  defp apply_grouping(
          {sign, integer, fraction, exp_sign, exponent},
-         %{grouping: groups},
+         %{grouping: %{integer: integer_groups, fraction: fraction_groups}},
          options
        ) do
     integer =
-      do_grouping(
+      Localize.Utils.Digits.group_integer(
         integer,
-        groups[:integer],
-        length(integer),
-        minimum_group_size(groups[:integer], options),
-        :reverse
+        integer_groups.first,
+        integer_groups.rest,
+        minimum_group_size(integer_groups, options),
+        @group_separator
       )
 
     fraction =
-      do_grouping(
-        fraction,
-        groups[:fraction],
-        length(fraction),
-        minimum_group_size(groups[:fraction], options),
-        :forward
-      )
+      Localize.Utils.Digits.group_fraction(fraction, fraction_groups.first, @group_separator)
 
     {sign, integer, fraction, exp_sign, exponent}
   end
@@ -1271,92 +1248,6 @@ defmodule Localize.Number.Formatter.Decimal do
       {:ok, digits} -> digits
       _no_digits -> 1
     end
-  end
-
-  defp do_grouping(number, _, length, min_grouping, :reverse) when length < min_grouping do
-    number
-  end
-
-  defp do_grouping(number, %{first: first, rest: first}, length, _, _) when length <= first do
-    number
-  end
-
-  defp do_grouping(number, %{first: 0, rest: 0}, _, _, _) do
-    number
-  end
-
-  defp do_grouping(number, %{first: 3, rest: 3} = grouping, length, min, :reverse) do
-    number
-    |> Enum.reverse()
-    |> do_grouping(grouping, length, min, :forward)
-    |> Enum.reverse()
-  end
-
-  # The length is carried down rather than measured again for each group,
-  # which made grouping quadratic in the number of digits.
-  defp do_grouping([a, b, c | rest], %{first: 3, rest: 3} = grouping, length, min, :forward) do
-    [a, b, c, @group_separator | do_grouping(rest, grouping, length - 3, min, :forward)]
-  end
-
-  defp do_grouping(number, %{first: first, rest: first}, length, _, :forward) do
-    split_point = div(length, first) * first
-    {rest, last_group} = Enum.split(number, split_point)
-
-    add_separator(rest, first, @group_separator)
-    |> add_last_group(last_group, @group_separator)
-  end
-
-  defp do_grouping(number, %{first: first, rest: first}, length, _, :reverse) do
-    split_point = length - div(length, first) * first
-    {first_group, rest} = Enum.split(number, split_point)
-
-    add_separator(rest, first, @group_separator)
-    |> add_first_group(first_group, @group_separator)
-  end
-
-  defp do_grouping(number, %{first: first, rest: rest}, length, _min, :reverse) do
-    {others, first_group} = Enum.split(number, length - first)
-
-    do_grouping(others, %{first: rest, rest: rest}, length(others), 1, :reverse)
-    |> add_last_group(first_group, @group_separator)
-  end
-
-  defp add_separator([], _every, _separator) do
-    []
-  end
-
-  defp add_separator(group, every, separator) do
-    {_, [_ | rest]} =
-      Enum.reduce(group, {1, []}, fn elem, {counter, list} ->
-        list = [elem | list]
-
-        list =
-          if rem(counter, every) == 0 do
-            [separator | list]
-          else
-            list
-          end
-
-        {counter + 1, list}
-      end)
-
-    Enum.reverse(rest)
-  end
-
-  defp add_first_group(groups, [], _separator) do
-    groups
-  end
-
-  defp add_first_group(groups, first, separator) do
-    [first, separator, groups]
-  end
-
-  defp add_last_group(groups, [], _separator) do
-    groups
-  end
-
-  defp add_last_group(groups, last, separator) do
-    [groups, separator, last]
   end
 
   defp reassemble_number_string(

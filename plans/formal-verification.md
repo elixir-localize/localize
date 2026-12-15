@@ -274,9 +274,13 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Open questions
 
-* Should Localize carry a `lean-toolchain` file and a Lean CI job at all, or should the laws live in a separate repository that depends on Localize, as `lynx_stt` does for Elixir's type system? A separate repository keeps the toolchain out of Localize, and it can call the same public `@doc false` entry points the laws in Localize would.
+* Settled in practice: Localize carries the root `lean-toolchain` file and the `laws` job in `.github/workflows/ci.yml`, which proves every law on the lint row's toolchain. The laws stay in this repository rather than one that depends on Localize, as `lynx_stt` does for Elixir's type system, because they call `@doc false` entry points that move with the code.
 
 ## Tasks
+
+* [ ] **Prove digit grouping** — TR35's integer grouping: reading the separators out gives the digits back, the groups from the right have the primary size and then the secondary size, the leftmost holds what is left, and nothing is grouped below the primary size plus the minimum grouping digits (Spanish and Polish leave 1234 ungrouped); fraction digits group from the left. Grouping first moves out of the formatter's `do_grouping/5`, which works through `Enum` and nested lists, into plain recursion a law can reach.
+
+* [ ] **Prove fraction digit padding and cutting** — after rounding, trailing zeros are kept up to the minimum fraction digits and dropped beyond it, and no digit is cut past the maximum; this extends the `round/3` laws.
 
 ### Done
 

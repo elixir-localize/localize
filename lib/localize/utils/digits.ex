@@ -829,4 +829,57 @@ defmodule Localize.Utils.Digits do
   defp bitwise_length(value, n) do
     bitwise_length(bsr(value, 1), n + 1)
   end
+
+  # TR35 grouping. The integer digits are grouped from the right: the
+  # first (primary) group has `first` digits and every group to its left
+  # `rest` (the secondary size), with the leftmost holding what is left.
+  # A `first` of zero is a pattern without grouping, and fewer than
+  # `minimum` digits (the primary size plus the minimum grouping digits)
+  # are left ungrouped. A `rest` of zero leaves everything left of the
+  # primary group as one group.
+  @doc false
+  def group_integer(digits, 0, _rest, _minimum, _separator) do
+    digits
+  end
+
+  def group_integer(digits, first, rest, minimum, separator) do
+    if length(digits) < minimum do
+      digits
+    else
+      digits
+      |> :lists.reverse()
+      |> place_separators(first, rest, separator, [])
+    end
+  end
+
+  # Fraction digits are grouped from the left in groups of `size`.
+  @doc false
+  def group_fraction(digits, 0, _separator) do
+    digits
+  end
+
+  def group_fraction(digits, size, separator) do
+    digits
+    |> place_separators(size, size, separator, [])
+    |> :lists.reverse()
+  end
+
+  # Moves `digits` onto `placed` one at a time, which reverses them, and
+  # puts a separator between groups: `left` counts down the digits still
+  # to place in the current group. No separator goes after the last digit.
+  defp place_separators([], _left, _rest, _separator, placed) do
+    placed
+  end
+
+  defp place_separators(digits, 0, 0, separator, placed) do
+    :lists.reverse(digits, [separator | placed])
+  end
+
+  defp place_separators(digits, 0, rest, separator, placed) do
+    place_separators(digits, rest, rest, separator, [separator | placed])
+  end
+
+  defp place_separators([digit | digits], left, rest, separator, placed) do
+    place_separators(digits, left - 1, rest, separator, [digit | placed])
+  end
 end
