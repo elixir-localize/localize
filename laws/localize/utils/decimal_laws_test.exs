@@ -163,6 +163,88 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact integer_significant_holds z n m least named
       """
+
+    # `round_to_increment/3`: at the smaller of the two exponents the value
+    # and the increment are integers, and the result's coefficient is a
+    # multiple of the increment whose quotient is the one the mode chooses
+    # of the two around the value, by `multiple?/5`.
+    law increment_chooses_multiple(sign, coef, exp, step_coef, step_exp, mode),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp) and is_integer(step_coef) and step_coef >= 1 and is_integer(step_exp) and
+          mode?(mode),
+      ensures:
+        increment_rounded?(
+          Localize.Utils.Decimal.round_to_increment(
+            Decimal.new(sign, coef, exp),
+            Decimal.new(1, step_coef, step_exp),
+            mode
+          ),
+          sign,
+          coef,
+          exp,
+          step_coef,
+          step_exp,
+          mode
+        ),
+      proof: ~LEAN"""
+      simp only [«increment_chooses_multiple:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+        at requires
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, integer_step⟩, positive⟩,
+        integer_step_exp⟩, moded⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ s, sign = .integer s := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+      obtain ⟨c, rfl⟩ : ∃ c, coef = .integer c := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_coef ⊢
+      obtain ⟨e, rfl⟩ : ∃ e, exp = .integer e := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exp ⊢
+      obtain ⟨d, rfl⟩ : ∃ d, step_coef = .integer d := by
+        cases step_coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_step ⊢
+      obtain ⟨f, rfl⟩ : ∃ f, step_exp = .integer f := by
+        cases step_exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_step_exp ⊢
+      have hs : s = 1 ∨ s = -1 := by
+        by_cases one : s = 1
+        · exact Or.inl one
+        · by_cases minus : s = -1
+          · exact Or.inr minus
+          · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+      simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg positive
+      obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact increment_holds s k e d f m positive named hs
+      """
+  end
+
+  def increment_rounded?(
+        %Decimal{sign: rounded_sign, coef: rounded, exp: rounded_exp},
+        sign,
+        coef,
+        exp,
+        step_coef,
+        step_exp,
+        mode
+      ) do
+    common = min(exp, step_exp)
+    value = coef * ten_to(exp - common)
+    step = step_coef * ten_to(step_exp - common)
+
+    rounded_sign == sign and rounded_exp == common and is_integer(rounded) and
+      rem(rounded, step) == 0 and multiple?(div(rounded, step), value, step, sign == 1, mode)
+  end
+
+  def increment_rounded?(_rounded, _sign, _coef, _exp, _step_coef, _step_exp, _mode) do
+    false
+  end
+
+  # `multiple` times `step` is the floor of `value` to a multiple of `step`
+  # when the mode keeps it, and the ceiling when the mode rounds away.
+  def multiple?(multiple, value, step, positive, mode) do
+    floor = multiple * step
+
+    (floor <= value and value < floor + step and
+       not away?(mode, positive, multiple, value - floor, step)) or
+      (multiple >= 1 and floor - step < value and value < floor and
+         away?(mode, positive, multiple - 1, value - (floor - step), step))
   end
 
   # The number of digits of a magnitude: it lies between ten to one less

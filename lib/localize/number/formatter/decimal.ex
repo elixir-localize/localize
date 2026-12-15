@@ -917,14 +917,14 @@ defmodule Localize.Number.Formatter.Decimal do
   # `Decimal.div/2` and `Decimal.mult/2` round to 34 digits, and dividing an
   # integer as a float overflows past the float range.
   defp round_to_nearest(%Decimal{} = number, %{round_nearest: rounding}, options) do
-    round_to_multiple(number, increment(rounding), rounding_mode(options))
+    Localize.Utils.Decimal.round_to_increment(number, increment(rounding), rounding_mode(options))
   end
 
   defp round_to_nearest(number, %{round_nearest: rounding}, options)
        when is_integer(number) and is_integer(rounding) do
     number
     |> Decimal.new()
-    |> round_to_multiple(Decimal.new(rounding), rounding_mode(options))
+    |> Localize.Utils.Decimal.round_to_increment(Decimal.new(rounding), rounding_mode(options))
     |> Decimal.to_integer()
   end
 
@@ -948,7 +948,7 @@ defmodule Localize.Number.Formatter.Decimal do
   defp round_to_nearest(number, %{round_nearest: rounding}, options) do
     number
     |> to_decimal()
-    |> round_to_multiple(increment(rounding), rounding_mode(options))
+    |> Localize.Utils.Decimal.round_to_increment(increment(rounding), rounding_mode(options))
   end
 
   defp increment(rounding) when is_integer(rounding) do
@@ -965,80 +965,6 @@ defmodule Localize.Number.Formatter.Decimal do
 
   defp to_decimal(number) when is_float(number) do
     Decimal.from_float(number)
-  end
-
-  # Both are brought to the smaller exponent, so the value and the
-  # increment are integers and the multiple is found by integer division.
-  defp round_to_multiple(
-         %Decimal{sign: sign, coef: coef, exp: exp} = number,
-         %Decimal{coef: step_coef, exp: step_exp},
-         mode
-       )
-       when is_integer(coef) and is_integer(step_coef) and step_coef > 0 do
-    common = min(exp, step_exp)
-    value = coef * Integer.pow(10, exp - common)
-    step = step_coef * Integer.pow(10, step_exp - common)
-    quotient = div(value, step)
-    remainder = rem(value, step)
-    multiple = rounded_quotient(quotient, remainder, step, magnitude_mode(mode, sign))
-
-    %{number | coef: multiple * step, exp: common}
-  end
-
-  defp round_to_multiple(number, _increment, _mode) do
-    number
-  end
-
-  # The quotient of a magnitude, rounded by a mode that applies to
-  # magnitudes: `:down` toward zero, `:up` away from it.
-  defp rounded_quotient(quotient, 0, _step, _mode) do
-    quotient
-  end
-
-  defp rounded_quotient(quotient, _remainder, _step, :down) do
-    quotient
-  end
-
-  defp rounded_quotient(quotient, _remainder, _step, :up) do
-    quotient + 1
-  end
-
-  defp rounded_quotient(quotient, remainder, step, :half_even) when 2 * remainder == step do
-    quotient + rem(quotient, 2)
-  end
-
-  defp rounded_quotient(quotient, remainder, step, :half_up) when 2 * remainder == step do
-    quotient + 1
-  end
-
-  defp rounded_quotient(quotient, remainder, step, _half) when 2 * remainder > step do
-    quotient + 1
-  end
-
-  defp rounded_quotient(quotient, _remainder, _step, _half) do
-    quotient
-  end
-
-  # `:floor` and `:ceiling` round toward an infinity, so on a magnitude
-  # they are `:down` or `:up` according to the sign.
-  defp magnitude_mode(:floor, -1) do
-    :up
-  end
-
-  defp magnitude_mode(:floor, _sign) do
-    :down
-  end
-
-  defp magnitude_mode(:ceiling, -1) do
-    :down
-  end
-
-  defp magnitude_mode(:ceiling, _sign) do
-    :up
-  end
-
-  defp magnitude_mode(mode, _sign) do
-    mode
   end
 
   defp set_exponent(number, %{exponent_digits: 0}, _options) do

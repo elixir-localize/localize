@@ -278,9 +278,9 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove rounding to an increment** — the first step of the number-formatting candidate, such as a currency rounded to 0.05. `Math.power/2`, `to_tuple/1`, `to_number/2` and `fraction_as_integer/1` are proven when a law here needs them, not as tasks of their own.
-
 ### Done
+
+* [x] **Prove rounding to an increment** — `increment_chooses_multiple/6`, group "round" in `laws/localize/utils/decimal_laws_test.exs`: at the smaller of the two exponents, the result's coefficient is a multiple of the increment whose quotient is the floor or ceiling of the value's the mode chooses, keeping the sign and that exponent. The exact rounding moved from the formatter's private `round_to_multiple/3` to `Localize.Utils.Decimal.round_to_increment/3`, which `round_to_nearest/3` calls for a `Decimal`, an integer to an integer increment, and a float past 2^53. A float below 2^53 is still rounded with float division and is not covered. 2026-12-15.
 
 * [x] **Prove `round_significant/3` on `Decimal`s and integers** — `significant_chooses_neighbour/5` and `integer_significant_chooses_neighbour/3`, group "round" in `laws/localize/utils/decimal_laws_test.exs`: on a `Decimal` the result has no trailing zero in its coefficient and, scaled to the place that keeps `n` digits, is the neighbour the mode chooses; on an integer it is `round/3` at that place, by the integer law. Both check the width they round at against the powers of ten the coefficient lies between. `round_significant/3` now counts digits with `Localize.Utils.Decimal.coefficient_digits/1`, not `Digits.number_of_digits/1`, and rounds an integer with `round/3` rather than through `Decimal.to_integer/1`. `round_scientific/3` takes only floats and stays out of scope, as does `round_significant/2` on a float. 2026-12-15.
 

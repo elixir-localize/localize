@@ -199,6 +199,113 @@ defmodule Localize.Utils.Decimal do
   end
 
   @doc """
+  Rounds a `Decimal` to a multiple of an increment, exactly.
+
+  The value and the increment are brought to the smaller of their two
+  exponents, so both are integers and the multiple is found by integer
+  division. A currency rounded to 0.05 or a measure rounded to 25 is
+  rounded this way.
+
+  ### Arguments
+
+  * `number` — a `Decimal.t()`. NaN and ±Infinity are returned
+    unchanged.
+
+  * `increment` — a positive `Decimal.t()`, the step the result is a
+    multiple of. Its sign is ignored; a zero increment returns `number`
+    unchanged.
+
+  * `mode` — one of `:down`, `:up`, `:ceiling`, `:floor`, `:half_up`,
+    `:half_down` or `:half_even`.
+
+  ### Returns
+
+  * A `Decimal.t()` that is a multiple of `increment`, with the exponent
+    of whichever of `number` and `increment` has the smaller one.
+
+  ### Examples
+
+      iex> Localize.Utils.Decimal.round_to_increment(Decimal.new("1.23"), Decimal.new("0.05"), :half_even)
+      Decimal.new("1.25")
+
+      iex> Localize.Utils.Decimal.round_to_increment(Decimal.new("-1.23"), Decimal.new("0.05"), :floor)
+      Decimal.new("-1.25")
+
+  """
+  @spec round_to_increment(Decimal.t(), Decimal.t(), atom()) :: Decimal.t()
+  def round_to_increment(
+        %Decimal{sign: sign, coef: coef, exp: exp} = number,
+        %Decimal{coef: step_coef, exp: step_exp},
+        mode
+      )
+      when is_integer(coef) and is_integer(step_coef) and step_coef > 0 do
+    common = min(exp, step_exp)
+    value = coef * Integer.pow(10, exp - common)
+    step = step_coef * Integer.pow(10, step_exp - common)
+    quotient = div(value, step)
+    remainder = rem(value, step)
+    multiple = rounded_quotient(quotient, remainder, step, magnitude_mode(mode, sign))
+
+    %{number | coef: multiple * step, exp: common}
+  end
+
+  def round_to_increment(number, _increment, _mode) do
+    number
+  end
+
+  # The quotient of a magnitude, rounded by a mode that applies to
+  # magnitudes: `:down` toward zero, `:up` away from it.
+  defp rounded_quotient(quotient, 0, _step, _mode) do
+    quotient
+  end
+
+  defp rounded_quotient(quotient, _remainder, _step, :down) do
+    quotient
+  end
+
+  defp rounded_quotient(quotient, _remainder, _step, :up) do
+    quotient + 1
+  end
+
+  defp rounded_quotient(quotient, remainder, step, :half_even) when 2 * remainder == step do
+    quotient + rem(quotient, 2)
+  end
+
+  defp rounded_quotient(quotient, remainder, step, :half_up) when 2 * remainder == step do
+    quotient + 1
+  end
+
+  defp rounded_quotient(quotient, remainder, step, _half) when 2 * remainder > step do
+    quotient + 1
+  end
+
+  defp rounded_quotient(quotient, _remainder, _step, _half) do
+    quotient
+  end
+
+  # `:floor` and `:ceiling` round toward an infinity, so on a magnitude
+  # they are `:down` or `:up` according to the sign.
+  defp magnitude_mode(:floor, -1) do
+    :up
+  end
+
+  defp magnitude_mode(:floor, _sign) do
+    :down
+  end
+
+  defp magnitude_mode(:ceiling, -1) do
+    :down
+  end
+
+  defp magnitude_mode(:ceiling, _sign) do
+    :up
+  end
+
+  defp magnitude_mode(mode, _sign) do
+    mode
+  end
+
+  @doc """
   Converts a `Decimal` to a float without raising for a value outside the
   float range.
 
