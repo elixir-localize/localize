@@ -105,6 +105,9 @@ defmodule Localize.Utils.DigitsLawsTest do
     termination_suffix &Digits.number_of_leading_zeros/1, ~LEAN"partial_fixpoint"
     termination_suffix &Digits.strip_trailing_zeros/1, ~LEAN"partial_fixpoint"
     termination_suffix &Digits.count_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    # `to_tuple/1` splits a `Decimal`'s digits at the point with these.
+    termination_suffix &Digits.split_digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.zeros/3, ~LEAN"partial_fixpoint"
 
     law trailing_zeros_dropped(list),
       requires: integers?(list),
@@ -201,6 +204,100 @@ defmodule Localize.Utils.DigitsLawsTest do
       obtain ⟨s, rfl⟩ := Int.eq_ofNat_of_zero_le size_nonneg
       exact fraction_grouping_holds ds s
       """
+  end
+
+  # The fraction digits a formatter shows for a reduced `Decimal` (no
+  # trailing zero in a non-zero coefficient, exponent 0 for zero) rounded
+  # to at most `maximum` places: `to_tuple/1` splits the digits at the
+  # point and `pad_fraction/3` pads up to `minimum`. The digits read back
+  # as the value, and a zero ends the fraction only to make up the minimum.
+  laws "fraction digits" do
+    postlude ["fraction_digits_lemmas"]
+
+    cutoff Enum
+    cutoff String
+    cutoff List
+
+    # The float clause of `to_tuple/1` pads with this.
+    cutoff &:lists.duplicate/2
+
+    termination_suffix &Digits.to_digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.split_digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.zeros/3, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.undigits/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.last_nonzero?/1, ~LEAN"partial_fixpoint"
+
+    law fraction_digits_bounded(coef, exp, minimum, maximum),
+      requires:
+        is_integer(coef) and coef >= 0 and is_integer(exp) and reduced?(coef, exp) and
+          is_integer(minimum) and minimum >= 0 and is_integer(maximum) and minimum <= maximum and
+          exp >= -maximum,
+      ensures:
+        fraction_bounded?(Digits.to_tuple(Decimal.new(1, coef, exp)), coef, exp, minimum, maximum),
+      proof: ~LEAN"""
+      simp only [«fraction_digits_bounded:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨coefs, nonneg⟩, exps⟩, reduced⟩, minimums⟩, unsigned⟩, maximums⟩, ordered⟩, bound⟩ := requires
+      obtain ⟨c, rfl⟩ : ∃ n, coef = .integer n := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at coefs ⊢
+      obtain ⟨e, rfl⟩ : ∃ n, exp = .integer n := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at exps ⊢
+      obtain ⟨m, rfl⟩ : ∃ n, minimum = .integer n := by
+        cases minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at minimums ⊢
+      obtain ⟨x, rfl⟩ : ∃ n, maximum = .integer n := by
+        cases maximum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at maximums ⊢
+      simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», Erlang.erlang.«-/1», isGE_decide,
+        isLE_decide] at nonneg unsigned ordered bound
+      obtain ⟨c, rfl⟩ : ∃ k : Nat, c = k := ⟨c.toNat, by omega⟩
+      obtain ⟨m, rfl⟩ : ∃ k : Nat, m = k := ⟨m.toNat, by omega⟩
+      obtain ⟨x, rfl⟩ : ∃ k : Nat, x = k := ⟨x.toNat, by omega⟩
+      have hr : (c = 0 ∧ e = 0) ∨ (0 < c ∧ c % 10 ≠ 0) := by
+        by_cases zero : c = 0
+        · subst zero
+          simp [«reduced?/2», Erlang.erlang.«==/2», Erlang.erlang.«>/2»] at reduced
+          exact Or.inl ⟨rfl, reduced⟩
+        · have hgt : compare (c : Int) 0 = Ordering.gt := Int.compare_eq_gt.mpr (by omega)
+          have hmod : ((c : Int)).tmod 10 = ((c % 10 : Nat) : Int) := by
+            rw [Int.tmod_eq_emod_of_nonneg (by omega)]; omega
+          simp [«reduced?/2», Erlang.erlang.«==/2», Erlang.erlang.«>/2», Erlang.erlang.«rem/2»,
+            Erlang.erlang.«/=/2», hgt, hmod] at reduced
+          exact Or.inr ⟨by omega, by omega⟩
+      exact fraction_holds c e m x hr (by omega) bound
+      """
+  end
+
+  def reduced?(coef, exp) do
+    (coef == 0 and exp == 0) or (coef > 0 and rem(coef, 10) != 0)
+  end
+
+  def fraction_bounded?({integer, fraction, _sign}, coef, exp, minimum, maximum) do
+    padded = Digits.pad_fraction(fraction, minimum, 0)
+    places = length(padded)
+
+    places >= minimum and places <= maximum and (places == minimum or last_nonzero?(padded)) and
+      undigits(integer ++ padded, 0) == coef * ten_to(places + exp)
+  end
+
+  def undigits([], value) do
+    value
+  end
+
+  def undigits([digit | digits], value) do
+    undigits(digits, value * 10 + digit)
+  end
+
+  def last_nonzero?([digit]) do
+    digit != 0
+  end
+
+  def last_nonzero?([_digit | digits]) do
+    last_nonzero?(digits)
+  end
+
+  def last_nonzero?([]) do
+    false
   end
 
   def integer_grouped?(grouped, digits, first, rest, minimum) do
