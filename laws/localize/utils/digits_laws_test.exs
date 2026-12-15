@@ -12,7 +12,7 @@ defmodule Localize.Utils.DigitsLawsTest do
   # `to_digits/1` reads a float's shortest digits through `Enum` and
   # `String`, which an integer and a `Decimal` never reach.
   laws "digit tuple to integer" do
-    postlude ["digits_lemmas"]
+    postlude ["digits_lemmas", "digit_count_lemmas"]
 
     cutoff Enum
     cutoff String
@@ -24,6 +24,9 @@ defmodule Localize.Utils.DigitsLawsTest do
     termination_suffix &Digits.to_digits/1, ~LEAN"partial_fixpoint"
     termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
     termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.number_of_digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.number_of_integer_digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.without_zeros/1, ~LEAN"partial_fixpoint"
 
     law to_integer_is_integer_part(digits, place, sign),
       requires: digits?(digits) and is_integer(place) and is_integer(sign),
@@ -79,6 +82,56 @@ defmodule Localize.Utils.DigitsLawsTest do
       obtain ⟨r, v, digits, read, truncation⟩ := decimal_round_trip_value s m e
       simp [«decimal_round_trip:ensures/3», decimal_new_integer s unit' m e, digits, read, truncation,
         Erlang.erlang.«==/2»]
+      """
+
+    # Digit counting, which the decimal and short formatters use for the
+    # magnitude of a coefficient, for minimum integer digits and for
+    # significant digits. An integer `n` other than zero has `d` digits
+    # when `10^(d-1) <= |n| < 10^d`, and zero has one, both counted by
+    # `number_of_digits/1` and `number_of_integer_digits/1`.
+    law integer_digit_count(integer),
+      requires: is_integer(integer),
+      ensures:
+        counted?(abs(integer), Digits.number_of_digits(integer)) and
+          Digits.number_of_integer_digits(integer) == Digits.number_of_digits(integer),
+      proof: ~LEAN"""
+      obtain ⟨n, rfl⟩ : ∃ n, integer = .integer n := by
+        cases integer <;>
+          simp [«integer_digit_count:requires/1», Erlang.erlang.«is_integer/1», Lynx.Term.false] at requires ⊢
+      exact integer_count_holds n
+      """
+
+    # A `Decimal` has as many digits as its coefficient once its trailing
+    # zeros are gone (its significant digits), and as many integer digits
+    # as the `d` with `10^(d-1) <= |value| < 10^d`, or none below one.
+    # Zero has one of each. The magnitude is written in integers: with
+    # `exp = up - down`, `|value| * 10^down` is `coef * 10^up`.
+    law decimal_digit_count(sign, coef, exp),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp),
+      ensures:
+        counted?(without_zeros(coef), Digits.number_of_digits(Decimal.new(sign, coef, exp))) and
+          magnitude?(coef, exp, Digits.number_of_integer_digits(Decimal.new(sign, coef, exp))),
+      proof: ~LEAN"""
+      simp only [«decimal_digit_count:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨signed, unit⟩, integral⟩, nonneg⟩, exponent⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ n, sign = .integer n := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at signed ⊢
+      obtain ⟨c, rfl⟩ : ∃ n, coef = .integer n := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨e, rfl⟩ : ∃ n, exp = .integer n := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at exponent ⊢
+      have unit' : s = 1 ∨ s = -1 := by
+        simp [Lynx.Except.orElse, Erlang.erlang.«==/2»] at unit
+        by_cases one : s = 1
+        · exact Or.inl one
+        · simp [one] at unit
+          exact Or.inr unit
+      obtain ⟨m, rfl⟩ : ∃ m : Nat, c = m := by
+        simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg
+        exact ⟨c.toNat, by omega⟩
+      exact decimal_count_holds s unit' m e
       """
   end
 
@@ -266,6 +319,42 @@ defmodule Localize.Utils.DigitsLawsTest do
           exact Or.inr ⟨by omega, by omega⟩
       exact fraction_holds c e m x hr (by omega) bound
       """
+  end
+
+  def counted?(0, count) do
+    count == 1
+  end
+
+  def counted?(number, count) do
+    count >= 1 and ten_to(count - 1) <= number and number < ten_to(count)
+  end
+
+  def magnitude?(0, _exp, count) do
+    count == 1
+  end
+
+  def magnitude?(coef, exp, count) when exp >= 0 do
+    scaled?(coef * ten_to(exp), 0, count)
+  end
+
+  def magnitude?(coef, exp, count) do
+    scaled?(coef, -exp, count)
+  end
+
+  def scaled?(value, down, 0) do
+    value < ten_to(down)
+  end
+
+  def scaled?(value, down, count) do
+    count >= 1 and ten_to(count - 1 + down) <= value and value < ten_to(count + down)
+  end
+
+  def without_zeros(coef) when coef > 0 and rem(coef, 10) == 0 do
+    without_zeros(div(coef, 10))
+  end
+
+  def without_zeros(coef) do
+    coef
   end
 
   def reduced?(coef, exp) do

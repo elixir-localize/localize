@@ -278,13 +278,13 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove digit counting** — `Digits.number_of_digits/1` and `number_of_integer_digits/1`, which the decimal and short formatters use for minimum integer digits, significant digits and the compact magnitude: the count is the `d` with `10^(d-1) <= |n| < 10^d`, for integers, `Decimal`s and digit tuples.
-
 * [ ] **Prove `Math.coef_exponent/1`** — the scientific formatter's normalisation: for an integer or a `Decimal`, the mantissa is in `[1, 10)` and the mantissa times `10^exponent` is the value.
 
 * [ ] **Prove `Math.power/2` and `Digits.fraction_as_integer/1`** — the power the decimal and short formatters scale by, and the fraction RBNF reads as an integer.
 
 ### Done
+
+* [x] **Prove digit counting** — `integer_digit_count/1` and `decimal_digit_count/3`, group "digit tuple to integer" in `laws/localize/utils/digits_laws_test.exs`, postlude `digit_count_lemmas`: for every integer, `Digits.number_of_digits/1` and `number_of_integer_digits/1` agree and give the `d` with `10^(d-1) <= |n| < 10^d` (one for zero); for every finite `Decimal`, `number_of_digits/1` counts the coefficient's digits once its trailing zeros are gone, and `number_of_integer_digits/1` is the `d` with `10^(d-1) <= |value| < 10^d`, or none below one. Floats read their shortest digits through `String` and are not covered; the digit-tuple clauses are covered through the `Decimal` law. 2026-12-15.
 
 * [x] **Prove the formatter's fraction digit step as one function** — `fraction_digits_rounded/7`, group "round" in `laws/localize/utils/decimal_laws_test.exs`, postlude `decimal_fraction_lemmas`: for every finite `Decimal`, place bounds and mode, `Localize.Utils.Math.fraction_digits/5` gives between `minimum` and `maximum` fraction digits (none for a whole number under `:strip_if_integer`, which strips nothing else), ending in a zero only to make up the minimum, that with the integer digits spell `round/3`'s coefficient at `maximum` places. The formatter's private chain (`round_fractional_digits/3`, the reduce, `Digits.to_tuple/1`, `adjust_trailing_zeros/3`) is now that one function, so the composition the two earlier laws left out is covered for a `Decimal`. 2026-12-15.
 
