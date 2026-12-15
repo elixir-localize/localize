@@ -12,6 +12,9 @@ says so (`round_frac`). `inc_away` and `inc_away_zero` show that choice is
 the law's `away?/5`, and `chosen_cond` that the result is then the floor or
 the ceiling as `chosen?/5` requires. The `Kernel.integer_pow/3` lemmas are
 the ones in `power_lemmas`, which a group of another test module cannot import.
+`round_at_places` reads either result as a non-negative coefficient at
+exponent `-p`, and `reduce_within` shows `reduce/1` then leaves a
+coefficient with no trailing zero, or zero at exponent 0, within `p` places.
 -/
 
 open Lynx
@@ -882,5 +885,56 @@ theorem increment_holds (s : Int) (c : Nat) (a sc b : Int) (mode : String) (hsc 
     Erlang.erlang.«div/2», Erlang.erlang.«rem/2», Erlang.erlang.«==/2», Erlang.erlang.«is_map/1»,
     Erlang.maps.«update/3», Lynx.Except.andAlso, Term.compare, hau, hbv, hpu, hpv, htu, htv, hdiv, hmod, hmm,
     hrq, hdivM, hmodM, hsg, hch, hgt, hD0]
+
+/-- `reduce/1` gives a zero coefficient the exponent 0. -/
+theorem reduce_zero (s e : Int) : «reduce/1» (dec s 0 e) = .ok (dec s 0 0) := by
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+    Term.mapPut]
+
+/-- `reduced_within?/2` of a reduced `Decimal` with at most `p` places. -/
+theorem within_eval (s r e p : Int) (h : (r = 0 ∧ e = 0) ∨ (0 < r ∧ r % 10 ≠ 0)) (he : -p ≤ e) :
+    «reduced_within?/2» (dec s r e) (.integer p) = .ok Term.true := by
+  have hge : (compare e (-p)).isGE = true := by rw [isGE_decide]; simp; omega
+  rcases h with ⟨rfl, rfl⟩ | ⟨hr, hz⟩
+  · simp [«reduced_within?/2», dec, Term.getMapKeys, Erlang.erlang.«==/2», Erlang.erlang.«-/1»,
+      Erlang.erlang.«>=/2», hge, Term.true]
+  · have hgt : compare r 0 = Ordering.gt := Int.compare_eq_gt.mpr hr
+    have hmod : r.tmod 10 = r % 10 := Int.tmod_eq_emod_of_nonneg (by omega)
+    simp [«reduced_within?/2», dec, Term.getMapKeys, Erlang.erlang.«==/2», Erlang.erlang.«-/1»,
+      Erlang.erlang.«>=/2», Erlang.erlang.«>/2», Erlang.erlang.«rem/2», Erlang.erlang.«/=/2», hge, hgt,
+      hmod, hz, Term.true]
+
+/-- A `Decimal` at `-p` places, reduced, has at most `p` places and no trailing zero. -/
+theorem reduce_within (s c p : Int) (hc : 0 ≤ c) (hp : 0 ≤ p) :
+    ∃ t, «reduce/1» (dec s c (-p)) = .ok t ∧ «reduced_within?/2» t (.integer p) = .ok Term.true := by
+  by_cases zero : c = 0
+  · subst zero
+    exact ⟨_, reduce_zero s (-p), within_eval s 0 0 p (Or.inl ⟨rfl, rfl⟩) (by omega)⟩
+  · obtain ⟨r, j, hr, _, hz, hpos⟩ := reduce_int s c (-p) (by omega)
+    exact ⟨_, hr, within_eval s r (-p + j) p (Or.inr ⟨hpos, hz⟩) (by omega)⟩
+
+/-- `round/3` to `p` places gives a non-negative coefficient at exponent `-p`. -/
+theorem round_at_places (s : Int) (n : Nat) (e p : Int) (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (hs : s = 1 ∨ s = -1) (hp : e + p ≤ 6178) :
+    ∃ c, 0 ≤ c ∧ «round/3» (dec s n e) (.integer p) (.atom mode) = .ok (dec s c (-p)) := by
+  by_cases hl : 0 ≤ e + p
+  · exact ⟨_, Int.mul_nonneg (by omega) (Int.pow_nonneg (by decide)), round_whole s n e p mode hs (by omega) hp hl⟩
+  · refine ⟨_, ?_, round_frac s n e p mode (dec s n e) (Or.inl rfl) hm hs (by omega)⟩
+    have hq : (0 : Int) ≤ (n : Int) / 10 ^ (-(e + p)).toNat :=
+      Int.ediv_nonneg (by omega) (Int.pow_nonneg (by decide))
+    split <;> omega
+
+/-- The law's `ensures`. -/
+theorem round_reduce_holds (s : Int) (n : Nat) (e p : Int) (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (hs : s = 1 ∨ s = -1) (hp : e + p ≤ 6178) (hp0 : 0 ≤ p) :
+    «round_then_reduce_bounded:ensures/5» (.integer s) (.integer n) (.integer e) (.integer p) (.atom mode) =
+      .ok Term.true := by
+  obtain ⟨c, hc, hr⟩ := round_at_places s n e p mode hm hs hp
+  obtain ⟨t, ht, hw⟩ := reduce_within s c p hc hp0
+  simp [«round_then_reduce_bounded:ensures/5», new3_eval s n e hs (by omega), hr, ht, hw]
 
 end Elixir.Localize.Utils.DecimalLawsTest

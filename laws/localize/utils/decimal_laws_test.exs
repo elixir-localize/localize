@@ -213,6 +213,48 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact increment_holds s k e d f m positive named hs
       """
+
+    # What the formatter does before it splits the digits: rounded to
+    # `places` and reduced, a `Decimal` has no trailing zero in its
+    # coefficient (or is zero with exponent 0) and at most `places` decimal
+    # places, which is what `fraction_digits_bounded/4` in
+    # `digits_laws_test.exs` requires.
+    law round_then_reduce_bounded(sign, coef, exp, places, mode),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp) and is_integer(places) and places >= 0 and exp + places <= 6178 and
+          mode?(mode),
+      ensures:
+        reduced_within?(
+          Localize.Utils.Decimal.reduce(
+            Localize.Utils.Decimal.round(Decimal.new(sign, coef, exp), places, mode)
+          ),
+          places
+        ),
+      proof: ~LEAN"""
+      simp only [«round_then_reduce_bounded:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+        at requires
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, integer_places⟩,
+        unsigned⟩, padded⟩, moded⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ s, sign = .integer s := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+      obtain ⟨c, rfl⟩ : ∃ c, coef = .integer c := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_coef ⊢
+      obtain ⟨e, rfl⟩ : ∃ e, exp = .integer e := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exp ⊢
+      obtain ⟨p, rfl⟩ : ∃ p, places = .integer p := by
+        cases places <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_places ⊢
+      have hs : s = 1 ∨ s = -1 := by
+        by_cases one : s = 1
+        · exact Or.inl one
+        · by_cases minus : s = -1
+          · exact Or.inr minus
+          · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+      simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide, isLE_decide] at nonneg unsigned padded
+      obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact round_reduce_holds s n e p m named hs padded unsigned
+      """
   end
 
   def increment_rounded?(
@@ -315,6 +357,14 @@ defmodule Localize.Utils.DecimalLawsTest do
   end
 
   def rounded?(_rounded, _sign, _coef, _exp, _places, _mode) do
+    false
+  end
+
+  def reduced_within?(%Decimal{coef: coef, exp: exp}, places) do
+    ((coef == 0 and exp == 0) or (coef > 0 and rem(coef, 10) != 0)) and exp >= -places
+  end
+
+  def reduced_within?(_decimal, _places) do
     false
   end
 
