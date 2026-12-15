@@ -278,8 +278,6 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove the digit-list helpers** — `remove_trailing_zeros/1` drops exactly the trailing zeros, and `number_of_trailing_zeros/1` and `number_of_leading_zeros/1` count them, so `n == m * 10^k` with `m` not divisible by 10.
-
 * [ ] **Prove `within/2` agrees across types** — a `Decimal` is within a range exactly when the integer it names is, and never when it has a non-zero fraction digit.
 
 * [ ] **Prove the rounding table** — `increment?/5` and `do_round/3` implement each rounding mode of `round/3`: the rounded digits are the mode's choice between the two neighbours of the value at the rounding position.
@@ -287,6 +285,8 @@ The laws cover the integer functions and the digit lists. The float functions (`
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove the digit-list helpers** — group "digit list zeros" in `laws/localize/utils/digits_laws_test.exs`: on any list of integers, `remove_trailing_zeros/1` keeps a prefix followed only by zeros (0 or `?0`) that ends in a non-zero, `number_of_trailing_zeros/1` counts the zeros dropped, and `number_of_leading_zeros/1` counts the zeros before the first non-zero; for every non-zero integer, `remove_trailing_zeros(n) * 10^number_of_trailing_zeros(n) == n` and the result does not end in zero. The list clauses are now plain recursion in place of `Enum`, and an integer's zeros are always counted by division (no slower than the digit list by more than twice, and far faster when few digits are zero). 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove `mod/2` and `amod/2` on integers** — `mod_floors/2` and `amod_adjusts/2`: for every integer and non-zero divisor, the remainder differs from the dividend by a multiple of the divisor and lies in the floored range (`mod/2`) or the range with the divisor in place of zero (`amod/2`), which fixes it uniquely, without reference to `Integer.floor_div/2`. 2026-12-15, branch `formal-verification`.
 

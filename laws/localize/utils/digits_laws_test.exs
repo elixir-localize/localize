@@ -82,6 +82,131 @@ defmodule Localize.Utils.DigitsLawsTest do
       """
   end
 
+  # `remove_trailing_zeros/1` and the two zero counters. A list holds the
+  # digits of a number or the characters of a charlist, so 0 and ?0 are
+  # both zeros. An integer loses its trailing zeros by division, so it is
+  # what is left times a power of ten that `number_of_trailing_zeros/1`
+  # counts. The float and `Decimal` clauses reach `to_digits/1`.
+  laws "digit list zeros" do
+    postlude ["digit_zeros_lemmas"]
+
+    cutoff Enum
+    cutoff String
+    cutoff List
+    cutoff &:lists.duplicate/2
+
+    termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.to_digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.integer_value/3, ~LEAN"partial_fixpoint"
+    # The number clauses of these call them on the digits `to_tuple/1` returns.
+    termination_suffix &Digits.remove_trailing_zeros/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.number_of_leading_zeros/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.strip_trailing_zeros/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.count_trailing_zeros/2, ~LEAN"partial_fixpoint"
+
+    law trailing_zeros_dropped(list),
+      requires: integers?(list),
+      ensures:
+        trailing_split?(list, Digits.remove_trailing_zeros(list)) and
+          ends_in_non_zero?(Digits.remove_trailing_zeros(list)) and
+          Digits.number_of_trailing_zeros(list) ==
+            length(list) - length(Digits.remove_trailing_zeros(list)),
+      proof: ~LEAN"""
+      obtain ⟨l, rfl⟩ := integers_of list (by simpa [«trailing_zeros_dropped:requires/1»] using requires)
+      exact trailing_dropped l
+      """
+
+    law leading_zeros_counted(list),
+      requires: integers?(list),
+      ensures: leading_split?(list, Digits.number_of_leading_zeros(list)),
+      proof: ~LEAN"""
+      obtain ⟨l, rfl⟩ := integers_of list (by simpa [«leading_zeros_counted:requires/1»] using requires)
+      simp [«leading_zeros_counted:ensures/1», leading_count_list, leading_split_eval]
+      """
+
+    law trailing_zeros_factor(integer),
+      requires: is_integer(integer) and integer != 0,
+      ensures:
+        factored?(
+          integer,
+          Digits.remove_trailing_zeros(integer),
+          Digits.number_of_trailing_zeros(integer)
+        ),
+      proof: ~LEAN"""
+      simp only [«trailing_zeros_factor:requires/1», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨integral, nonzero⟩ := requires
+      obtain ⟨n, rfl⟩ : ∃ n, integer = .integer n := by
+        cases integer <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      exact trailing_factor n (by simpa [Erlang.erlang.«/=/2»] using nonzero)
+      """
+  end
+
+  def integers?([]) do
+    true
+  end
+
+  def integers?([value | values]) do
+    is_integer(value) and integers?(values)
+  end
+
+  def zero?(digit) do
+    digit == 0 or digit == ?0
+  end
+
+  def zeros?([]) do
+    true
+  end
+
+  def zeros?([digit | digits]) do
+    zero?(digit) and zeros?(digits)
+  end
+
+  # `list` is `kept` followed by nothing but zeros.
+  def trailing_split?(list, []) do
+    zeros?(list)
+  end
+
+  def trailing_split?([digit | digits], [kept | rest]) do
+    digit == kept and trailing_split?(digits, rest)
+  end
+
+  def trailing_split?([], [_kept | _rest]) do
+    false
+  end
+
+  def ends_in_non_zero?([]) do
+    true
+  end
+
+  def ends_in_non_zero?([digit]) do
+    not zero?(digit)
+  end
+
+  def ends_in_non_zero?([_digit | digits]) do
+    ends_in_non_zero?(digits)
+  end
+
+  # `list` starts with `count` zeros, and no more.
+  def leading_split?([], count) do
+    count == 0
+  end
+
+  def leading_split?([digit | digits], count) when count > 0 do
+    zero?(digit) and leading_split?(digits, count - 1)
+  end
+
+  def leading_split?([digit | _digits], count) do
+    count == 0 and not zero?(digit)
+  end
+
+  # `integer` is `kept` times ten to the `count`, and `kept` ends in a
+  # digit other than zero.
+  def factored?(integer, kept, count) do
+    kept * ten_to(count) == integer and rem(kept, 10) != 0
+  end
+
   # The integer part of `sign * coef * 10^exp`, truncated towards zero.
   def truncated(sign, coef, exp) do
     if exp >= 0 do

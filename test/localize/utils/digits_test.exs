@@ -134,6 +134,17 @@ defmodule Localize.Utils.DigitsTest do
     assert 3 == Digits.number_of_trailing_zeros(1000)
     assert 0 == Digits.number_of_trailing_zeros(-7)
     assert 200 == Digits.number_of_trailing_zeros(3 * Integer.pow(10, 200))
+    assert 64 == Digits.number_of_trailing_zeros(-Integer.pow(10, 64))
+  end
+
+  test "number_of_trailing_zeros/1 and number_of_leading_zeros/1 count list zeros" do
+    assert 2 == Digits.number_of_trailing_zeros([1, 0, 2, 0, 0])
+    assert 2 == Digits.number_of_trailing_zeros(~c"1200")
+    assert 3 == Digits.number_of_trailing_zeros([0, 0, 0])
+    assert 0 == Digits.number_of_trailing_zeros([])
+    assert 2 == Digits.number_of_leading_zeros([0, 0, 1, 0])
+    assert 1 == Digits.number_of_leading_zeros(~c"012")
+    assert 0 == Digits.number_of_leading_zeros([])
   end
 
   describe "remove_trailing_zeros/1" do
@@ -142,6 +153,8 @@ defmodule Localize.Utils.DigitsTest do
       assert Digits.remove_trailing_zeros(120_300) == 1203
       assert Digits.remove_trailing_zeros(1023) == 1023
       assert Digits.remove_trailing_zeros(100) == 1
+      assert Digits.remove_trailing_zeros(-12_000) == -12
+      assert Digits.remove_trailing_zeros(1200.0) == 12
     end
 
     test "drops only the trailing zeros of a list of digits or a charlist" do

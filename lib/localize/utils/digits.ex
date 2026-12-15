@@ -24,10 +24,6 @@ defmodule Localize.Utils.Digits do
   # 10^0 to 10^22, each a float exactly.
   @float_powers_of_ten List.to_tuple(for power <- 0..22, do: :math.pow(10, power))
 
-  # Below this an integer's trailing zeros are counted by division, above
-  # it from its decimal string, which is linear in its length.
-  @small_integer Integer.pow(10, 64)
-
   @typedoc """
   Defines a number in a tuple form of three parts:
 
@@ -276,7 +272,11 @@ defmodule Localize.Utils.Digits do
     0
   end
 
-  def remove_trailing_zeros(number) when is_number(number) do
+  def remove_trailing_zeros(number) when is_integer(number) do
+    strip_trailing_zeros(number)
+  end
+
+  def remove_trailing_zeros(number) when is_float(number) do
     {integer_digits, _fraction_digits, sign} = to_tuple(number)
     removed = remove_trailing_zeros(integer_digits)
     to_integer({removed, length(removed), sign})
@@ -290,11 +290,31 @@ defmodule Localize.Utils.Digits do
 
   # Drops the zeros at the end of a list of digits, or of a charlist,
   # keeping any zero before the last non-zero digit.
-  def remove_trailing_zeros(number) when is_list(number) do
+  def remove_trailing_zeros([]) do
+    []
+  end
+
+  def remove_trailing_zeros([digit | digits]) do
+    kept = remove_trailing_zeros(digits)
+    prepend_digit(digit, kept)
+  end
+
+  # A zero is kept only when a digit after it was kept.
+  defp prepend_digit(digit, []) when digit == 0 or digit == ?0 do
+    []
+  end
+
+  defp prepend_digit(digit, kept) do
+    [digit | kept]
+  end
+
+  # Divides a non-zero integer by ten while it ends in a zero.
+  defp strip_trailing_zeros(number) when rem(number, 10) == 0 do
+    strip_trailing_zeros(div(number, 10))
+  end
+
+  defp strip_trailing_zeros(number) do
     number
-    |> Enum.reverse()
-    |> Enum.drop_while(&(&1 == 0 or &1 == ?0))
-    |> Enum.reverse()
   end
 
   @doc """
@@ -327,8 +347,15 @@ defmodule Localize.Utils.Digits do
   end
 
   def number_of_leading_zeros(number) when is_list(number) do
-    Enum.take_while(number, fn c -> c == ?0 or c == 0 end)
-    |> length()
+    count_leading_zeros(number, 0)
+  end
+
+  defp count_leading_zeros([digit | digits], count) when digit == 0 or digit == ?0 do
+    count_leading_zeros(digits, count + 1)
+  end
+
+  defp count_leading_zeros(_digits, count) do
+    count
   end
 
   @doc """
@@ -353,20 +380,12 @@ defmodule Localize.Utils.Digits do
     1
   end
 
-  def number_of_trailing_zeros(number) when is_integer(number) and abs(number) < @small_integer do
+  def number_of_trailing_zeros(number) when is_integer(number) do
     count_trailing_zeros(abs(number), 0)
   end
 
-  def number_of_trailing_zeros(number) when is_integer(number) do
-    {integer_digits, _fraction_digits, _sign} = to_tuple(number)
-    number_of_trailing_zeros(integer_digits)
-  end
-
   def number_of_trailing_zeros(number) when is_list(number) do
-    number
-    |> Enum.reverse()
-    |> Enum.take_while(fn c -> c == ?0 or c == 0 end)
-    |> length()
+    length(number) - length(remove_trailing_zeros(number))
   end
 
   defp count_trailing_zeros(number, count) when rem(number, 10) == 0 do
