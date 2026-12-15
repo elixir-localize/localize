@@ -158,6 +158,7 @@ defmodule Localize.Utils.DigitsLawsTest do
     termination_suffix &Digits.place_separators/5, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.integers?/1, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.separated?/5, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.fraction_separated?/4, ~LEAN"partial_fixpoint"
 
     law integer_grouping(digits, first, rest, minimum),
       requires:
@@ -185,6 +186,20 @@ defmodule Localize.Utils.DigitsLawsTest do
       obtain ⟨f, rfl⟩ := Int.eq_ofNat_of_zero_le first_nonneg
       obtain ⟨r, rfl⟩ := Int.eq_ofNat_of_zero_le rest_nonneg
       exact grouping_holds ds f r m
+      """
+
+    law fraction_grouping(digits, size),
+      requires: integers?(digits) and is_integer(size) and size >= 0,
+      ensures: fraction_grouped?(Digits.group_fraction(digits, size, :separator), digits, size),
+      proof: ~LEAN"""
+      simp only [«fraction_grouping:requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨listed, integer_size⟩, size_nonneg⟩ := requires
+      obtain ⟨ds, rfl⟩ := integers_of digits (by simpa [Lynx.Term.true] using listed)
+      obtain ⟨s, rfl⟩ : ∃ s, size = .integer s := by
+        cases size <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_size ⊢
+      simp [Erlang.erlang.«>=/2», isGE_decide] at size_nonneg
+      obtain ⟨s, rfl⟩ := Int.eq_ofNat_of_zero_le size_nonneg
+      exact fraction_grouping_holds ds s
       """
   end
 
@@ -216,6 +231,36 @@ defmodule Localize.Utils.DigitsLawsTest do
 
   def boundary?(right, first, rest) do
     right >= first and (right == first or (rest > 0 and rem(right - first, rest) == 0))
+  end
+
+  def fraction_grouped?(grouped, digits, size) do
+    if size == 0 do
+      grouped == digits
+    else
+      fraction_separated?(grouped, digits, 0, size)
+    end
+  end
+
+  # `grouped` is `digits` with a separator before each digit that has a
+  # positive multiple of `size` digits to its left, `left` of them read.
+  def fraction_separated?([], [], _left, _size) do
+    true
+  end
+
+  def fraction_separated?([:separator, digit | grouped], [digit | digits], left, size) do
+    fraction_boundary?(left, size) and fraction_separated?(grouped, digits, left + 1, size)
+  end
+
+  def fraction_separated?([digit | grouped], [digit | digits], left, size) do
+    not fraction_boundary?(left, size) and fraction_separated?(grouped, digits, left + 1, size)
+  end
+
+  def fraction_separated?(_grouped, _digits, _left, _size) do
+    false
+  end
+
+  def fraction_boundary?(left, size) do
+    left > 0 and rem(left, size) == 0
   end
 
   def integers?([]) do

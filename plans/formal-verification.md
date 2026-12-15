@@ -278,11 +278,11 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove digit grouping** — TR35's integer grouping: reading the separators out gives the digits back, the groups from the right have the primary size and then the secondary size, the leftmost holds what is left, and nothing is grouped below the primary size plus the minimum grouping digits (Spanish and Polish leave 1234 ungrouped); fraction digits group from the left. Landed: grouping moved out of the formatter's `do_grouping/5` into `Localize.Utils.Digits.group_integer/5` and `group_fraction/3`, and `integer_grouping/4` (group "grouping" in `laws/localize/utils/digits_laws_test.exs`, postlude `grouping_lemmas`) proves the integer half for every digit list, both sizes and any minimum. Left: the fraction law for `group_fraction/3`.
-
 * [ ] **Prove fraction digit padding and cutting** — after rounding, trailing zeros are kept up to the minimum fraction digits and dropped beyond it, and no digit is cut past the maximum; this extends the `round/3` laws.
 
 ### Done
+
+* [x] **Prove digit grouping** — `integer_grouping/4` and `fraction_grouping/2`, group "grouping" in `laws/localize/utils/digits_laws_test.exs`, postlude `grouping_lemmas`: for every digit list, both sizes and any minimum, an integer separator follows a digit exactly when the digits to its right number the primary size or the primary size plus a multiple of the secondary size, a fraction separator precedes a digit exactly when a positive multiple of the size stands to its left, the digits come back in order, and below the minimum or with a size of zero nothing is grouped. Grouping moved out of the formatter's `do_grouping/5` into `Localize.Utils.Digits.group_integer/5` and `group_fraction/3`. 2026-12-15.
 
 * [x] **Prove rounding to an increment** — `increment_chooses_multiple/6`, group "round" in `laws/localize/utils/decimal_laws_test.exs`: at the smaller of the two exponents, the result's coefficient is a multiple of the increment whose quotient is the floor or ceiling of the value's the mode chooses, keeping the sign and that exponent. The exact rounding moved from the formatter's private `round_to_multiple/3` to `Localize.Utils.Decimal.round_to_increment/3`, which `round_to_nearest/3` calls for a `Decimal`, an integer to an integer increment, and a float past 2^53. A float below 2^53 is still rounded with float division and is not covered. 2026-12-15.
 

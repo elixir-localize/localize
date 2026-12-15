@@ -11,6 +11,9 @@ the right. `tModel` places a separator before a digit once a boundary
 count of digits has been read, and a phase invariant (`Phase`) shows the
 two agree. Reversed, `tModel` over the reversed digits is `leftModel`, the
 specification's reading from the left, and `separated?/5` holds of it.
+`group_fraction/3` is `placeM` over the digits as they come, so it is
+`tModel` with both sizes equal, whose boundaries are the positive
+multiples of the size `fraction_separated?/4` expects.
 -/
 
 open Lynx
@@ -302,5 +305,67 @@ theorem grouping_holds (ds : List Int) (f r : Nat) (m : Int) :
       rw [«integer_grouping:ensures/4»]
       simp [«group_integer/5», «integer_grouped?/5», Erlang.erlang.«==/2», Erlang.erlang.«</2»,
         Lynx.Except.orElse, Term.compare, hnlt, reverse1_eval, hp, hs, show ((f : Int) + 1) ≠ 0 by omega]
+
+/-- `fraction_boundary?/2`: a positive count of digits to the left that is a multiple of `s`. -/
+def fb (c s : Int) : Bool := decide (0 < c) && decide (c.tmod s = 0)
+
+set_option linter.unusedSimpArgs false in
+/-- `fraction_boundary?/2` on integers is `fb`. -/
+theorem fraction_boundary_eval (c s : Int) (hs : 0 < s) :
+    «fraction_boundary?/2» (.integer c) (.integer s) = .ok (boolAtom (fb c s)) := by
+  have hs0 : s ≠ 0 := by omega
+  by_cases a : 0 < c <;> by_cases d : c.tmod s = 0 <;>
+    simp [«fraction_boundary?/2», fb, boolAtom, Erlang.erlang.«==/2», Erlang.erlang.«>/2»,
+      Erlang.erlang.«rem/2», Lynx.Except.andAlso, Term.compare, gt_decide, a, d, hs0]
+
+/-- With both sizes `s`, a boundary of `tModel` is a fraction boundary. -/
+theorem bnd_fraction (c s : Int) (hc : 0 ≤ c) (hs : 0 < s) : bnd c s s = fb c s := by
+  by_cases h : s ≤ c
+  · have hm : (c - s).tmod s = c.tmod s := by
+      rw [Int.tmod_eq_emod_of_nonneg (by omega), Int.tmod_eq_emod_of_nonneg hc,
+        show c - s = c + (-1) * s by omega, Int.add_mul_emod_self_right]
+    by_cases e : c = s
+    · subst e; simp [bnd, fb, hs, Int.tmod_self]
+    · simp [bnd, fb, hm, hs, e, h]; omega
+  · have hm : c.tmod s = c := by
+      rw [Int.tmod_eq_emod_of_nonneg hc]; exact Int.emod_eq_of_lt hc (by omega)
+    simp [bnd, fb, h, hm]; omega
+
+set_option linter.unusedSimpArgs false in
+/-- `fraction_separated?/4` holds of `tModel` with both sizes `s`, from any count. -/
+theorem fraction_separated_t (s : Int) (hs : 0 < s) : ∀ (ds : List Int) (c : Int), 0 ≤ c →
+    «fraction_separated?/4» (Term.list (tModel (.atom "separator") s s (ds.map .integer) c))
+      (Term.list (ds.map .integer)) (.integer c) (.integer s) = .ok (.atom "true") := by
+  intro ds
+  induction ds with
+  | nil => intro c _; rw [«fraction_separated?/4».eq_def]; simp [tModel]
+  | cons d ds ih =>
+    intro c hc
+    have hb := fraction_boundary_eval c s hs
+    have ih' := ih (c + 1) (by omega)
+    by_cases b : fb c s
+    · rw [«fraction_separated?/4».eq_def]
+      simp [tModel, bnd_fraction c s hc hs, b, boolAtom] at hb ⊢
+      simp [Erlang.erlang.«=:=/2», Erlang.erlang.«+/2», hb, ih', Lynx.Except.andAlso]
+    · rw [«fraction_separated?/4».eq_def]
+      simp [tModel, bnd_fraction c s hc hs, b, boolAtom] at hb ⊢
+      simp [Erlang.erlang.«=:=/2», Erlang.erlang.«+/2», hb, ih']
+
+set_option linter.unusedSimpArgs false in
+/-- The fraction grouping law. -/
+theorem fraction_grouping_holds (ds : List Int) (s : Nat) :
+    «fraction_grouping:ensures/2» (Term.list (ds.map .integer)) (.integer s) = .ok (.atom "true") := by
+  rcases s with _ | s
+  · rw [«fraction_grouping:ensures/2»]
+    simp [«group_fraction/3», «fraction_grouped?/3», Erlang.erlang.«==/2», Term.compare]
+  · have hp := place_eval (.atom "separator") (s + 1) (ds.map Term.integer) (s + 1) []
+    rw [place_phase (.atom "separator") (s + 1) (s + 1) _ 0 (s + 1) (by omega) (Or.inl (by simp))] at hp
+    have hnil : Term.list [] = Term.nil := rfl
+    rw [hnil] at hp
+    have hf := fraction_separated_t ((s + 1 : Nat) : Int) (by omega) ds 0 (by omega)
+    push_cast at hp hf
+    rw [«fraction_grouping:ensures/2»]
+    simp [«group_fraction/3», «fraction_grouped?/3», Erlang.erlang.«==/2», Term.compare, hp, reverse1_eval,
+      hf, show ((s : Int) + 1) ≠ 0 by omega]
 
 end Elixir.Localize.Utils.DigitsLawsTest
