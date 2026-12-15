@@ -1172,15 +1172,7 @@ defmodule Localize.Number.Formatter.Decimal do
          %{fractional_digits: fraction_digits},
          _options
        ) do
-    count = fraction_digits[:min] - length(fraction)
-
-    fraction =
-      if count > 0 do
-        fraction ++ :lists.duplicate(count, ?0)
-      else
-        fraction
-      end
-
+    fraction = Digits.pad_fraction(fraction, fraction_digits[:min], ?0)
     {sign, integer, fraction, exp_sign, exponent}
   end
 

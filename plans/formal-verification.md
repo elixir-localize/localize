@@ -278,7 +278,7 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove fraction digit padding and cutting** — after rounding, trailing zeros are kept up to the minimum fraction digits and dropped beyond it, and no digit is cut past the maximum; this extends the `round/3` laws.
+* [ ] **Prove fraction digit padding and cutting** — after rounding, trailing zeros are kept up to the minimum fraction digits and dropped beyond it, and no digit is cut past the maximum; this extends the `round/3` laws. Two laws: `fraction_digits_bounded/4` (group "fraction digits" in `laws/localize/utils/digits_laws_test.exs`) says that for a reduced `Decimal` with at most `maximum` places, `Digits.to_tuple/1` and `Digits.pad_fraction/3` give between `minimum` and `maximum` fraction digits, ending in a zero only to make up the minimum, that read back as the value; a second law in group "round" of `decimal_laws_test.exs` says `reduce/1` after `round/3` to `maximum` places leaves such a `Decimal`. The formatter runs these steps in `round_fractional_digits/3`, `output_to_tuple/1` and `adjust_trailing_zeros/3`; the laws cover the steps, not that composition, and only a `Decimal` (an integer and a float reach `to_tuple/1` through `to_digits/1`). Landed: the `Decimal` clause of `to_tuple/1` splits by plain recursion (`split_at_point/2`), the padding moved to `Digits.pad_fraction/3`, and the first law is stated.
 
 ### Done
 

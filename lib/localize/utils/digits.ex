@@ -512,28 +512,12 @@ defmodule Localize.Utils.Digits do
         -1
       end
 
-    all_digits = integer_digits(coef)
+    {integer, fraction} =
+      coef
+      |> integer_digits()
+      |> split_at_point(exp)
 
-    cond do
-      exp == 0 ->
-        {all_digits, [], sign_val}
-
-      exp < 0 ->
-        split_point = length(all_digits) + exp
-
-        if split_point <= 0 do
-          # All digits are fractional, need leading zeros
-          padding = List.duplicate(0, abs(split_point))
-          {[0], padding ++ all_digits, sign_val}
-        else
-          {int_digits, frac_digits} = Enum.split(all_digits, split_point)
-          {int_digits, frac_digits, sign_val}
-        end
-
-      exp > 0 ->
-        trailing = List.duplicate(0, exp)
-        {all_digits ++ trailing, [], sign_val}
-    end
+    {integer, fraction, sign_val}
   end
 
   def to_tuple(number) do
@@ -881,5 +865,50 @@ defmodule Localize.Utils.Digits do
 
   defp place_separators([digit | digits], left, rest, separator, placed) do
     place_separators(digits, left - 1, rest, separator, [digit | placed])
+  end
+
+  # Splits a coefficient's digits into the integer and fraction digits of
+  # the value they have at exponent `exp`. A fraction with no integer digit
+  # gets a leading zero, and a positive exponent fills the integer with
+  # zeros.
+  defp split_at_point(digits, exp) when exp >= 0 do
+    {digits ++ zeros(exp, []), []}
+  end
+
+  defp split_at_point(digits, exp) do
+    point = length(digits) + exp
+
+    if point <= 0 do
+      {[0], zeros(-point, digits)}
+    else
+      split_digits(digits, point, [])
+    end
+  end
+
+  defp split_digits(digits, 0, taken) do
+    {:lists.reverse(taken), digits}
+  end
+
+  defp split_digits([digit | digits], count, taken) do
+    split_digits(digits, count - 1, [digit | taken])
+  end
+
+  # Pads `fraction` with `zero` up to `minimum` digits; a longer fraction is
+  # returned as it is.
+  @doc false
+  def pad_fraction(fraction, minimum, zero) do
+    fraction ++ zeros(minimum - length(fraction), [], zero)
+  end
+
+  defp zeros(count, tail) do
+    zeros(count, tail, 0)
+  end
+
+  defp zeros(count, tail, zero) when count > 0 do
+    zeros(count - 1, [zero | tail], zero)
+  end
+
+  defp zeros(_count, tail, _zero) do
+    tail
   end
 end
