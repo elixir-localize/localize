@@ -186,11 +186,24 @@ defmodule Localize.Utils.MathLawsTest do
   # place, so they are below, at or above one half as `2 * discarded` is
   # below, equal to or above `scale`; each mode is defined on that.
   # `power_of_10/1` is ten to every non-negative power, across its table
-  # and the `Integer.pow/2` past it.
+  # and the `Integer.pow/2` past it. `power/2` on an integer and a
+  # non-negative integer power, which the short formatter scales by, is
+  # the product of `power` copies of the base. A negative power is the
+  # float `1 / Integer.pow(base, -power)`, which raises past the float
+  # range, so it is not covered; nor is a `Decimal` base, which rounds
+  # each product to the `Decimal` context Lynx cannot read, or a float.
   laws "power of ten" do
     postlude ["power_lemmas"]
 
+    cutoff Decimal
+    cutoff Localize.Utils.Decimal
+    cutoff Float
+
     termination_suffix &Math.power_of_10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Math.power/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Math.do_power/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Math.mod/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.product/2, ~LEAN"partial_fixpoint"
     termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
 
@@ -209,6 +222,25 @@ defmodule Localize.Utils.MathLawsTest do
         · exact le
       obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le positive_power
       simp [«power_of_10_is_power:ensures/1», power_of_10_eval, ten_to_power, Erlang.erlang.«==/2»]
+      """
+
+    law integer_power(base, power),
+      requires: is_integer(base) and is_integer(power) and power >= 0,
+      ensures: Math.power(base, power) == product(base, power),
+      proof: ~LEAN"""
+      simp only [«integer_power:requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨integral, powered⟩, nonneg⟩ := requires
+      obtain ⟨b, rfl⟩ : ∃ n, base = .integer n := by
+        cases base <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨n, rfl⟩ : ∃ n, power = .integer n := by
+        cases power <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at powered ⊢
+      simp [Erlang.erlang.«>=/2»] at nonneg
+      have positive_power : 0 ≤ n := by
+        rcases Int.lt_or_le n 0 with lt | le
+        · exact absurd (Int.compare_eq_lt.mpr lt) nonneg
+        · exact le
+      obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le positive_power
+      simp [«integer_power:ensures/2», power_nonneg, product_eval, Erlang.erlang.«==/2»]
       """
   end
 
@@ -322,6 +354,14 @@ defmodule Localize.Utils.MathLawsTest do
         exact ⟨c.toNat, by omega⟩
       exact normal_form_holds s unit' m e
       """
+  end
+
+  def product(base, count) when count > 0 do
+    base * product(base, count - 1)
+  end
+
+  def product(_base, _count) do
+    1
   end
 
   def normalized?({%Decimal{sign: mantissa_sign, coef: 0, exp: 0}, 0}, sign, 0, _exp) do

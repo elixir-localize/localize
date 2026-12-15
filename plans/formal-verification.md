@@ -278,9 +278,9 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `Math.power/2` and `Digits.fraction_as_integer/1`** — the power the decimal and short formatters scale by, and the fraction RBNF reads as an integer.
-
 ### Done
+
+* [x] **Prove `Math.power/2` and `Digits.fraction_as_integer/1`** — `integer_power/2` (group "power of ten", postlude `power_lemmas`): an integer to a non-negative integer power is the product of that many copies of the base; the integer clauses now call `Integer.pow/2` rather than recursing through the float `n / 2`, and a negative power is its float reciprocal, not covered. `fraction_as_integer_below_point/3` (group "fraction digits" in `digits_laws_test.exs`, postlude `fraction_integer_lemmas`): on a `Decimal` of either sign it is the coefficient's remainder by ten to the places below the point, so leading zeros are lost. A `Decimal` base and a float are not covered. The doc's claim that a `Decimal` power of ten shifts the exponent was wrong and is gone. 2026-12-15.
 
 * [x] **Prove `Math.coef_exponent/1`** — `decimal_normal_form/3`, group "normal form" in `laws/localize/utils/math_laws_test.exs`, postlude `coef_exponent_lemmas`: for every finite `Decimal` other than zero the mantissa keeps the sign, lies in `[1, 10)` and, times ten to the exponent, is the value; zero is a zero mantissa at exponent zero. The scientific formatter promotes every number to a `Decimal` first, so it is covered; an integer's float mantissa and a float are not. The doc claimed `0 < m < 10`, and now states the sign and `1 <= |m| < 10`. 2026-12-15.
 

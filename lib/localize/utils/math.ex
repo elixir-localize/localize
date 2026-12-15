@@ -970,9 +970,9 @@ defmodule Localize.Utils.Math do
   @doc """
   Raises a number to an integer power.
 
-  Uses the binary exponentiation method. For Decimal numbers
-  raising 10 to a power, the exponent is shifted directly for
-  efficiency.
+  Uses the binary exponentiation method. An integer raised to a
+  non-negative integer power is the exact integer; to a negative
+  integer power it is the float reciprocal.
 
   ### Arguments
 
@@ -994,6 +994,9 @@ defmodule Localize.Utils.Math do
 
       iex> Localize.Utils.Math.power(2, 10)
       1024
+
+      iex> Localize.Utils.Math.power(10, -2)
+      0.01
 
   """
   # Decimal number and decimal n
@@ -1034,6 +1037,16 @@ defmodule Localize.Utils.Math do
   # n is between 0 and 1
   def power(%Decimal{} = number, n) do
     do_power(number, n, mod(n, 2))
+  end
+
+  # An integer to an integer power is exact. A negative power is the
+  # reciprocal of the positive one, a float as `/` gives.
+  def power(number, n) when is_integer(number) and is_integer(n) and n >= 0 do
+    Integer.pow(number, n)
+  end
+
+  def power(number, n) when is_integer(number) and is_integer(n) do
+    1 / Integer.pow(number, -n)
   end
 
   # For integers and floats

@@ -9,6 +9,10 @@ Lemmas for the group "power of ten" of `Localize.Utils.MathLawsTest`.
 `power_of_10/1` reads powers 0 to 326 from a tuple and computes larger ones
 with `Integer.pow/2`, which squares the base and halves the exponent in
 `Kernel.integer_pow/3`; `power_of_10_eval` shows both give ten to the power.
+`power/2` on an integer and a non-negative integer power falls through
+its `Decimal` clauses to `Integer.pow/2` (`power_nonneg`), the law's
+`product/2` multiplies as many copies of the base (`product_eval`), and
+`integer_pow_any` reads `Integer.pow/2` for any base.
 -/
 
 open Lynx
@@ -113,5 +117,38 @@ theorem power_of_10_eval (k : Nat) : «power_of_10/1» (.integer k) = .ok (.inte
     have hge : compare (k : Int) 0 = .gt := Int.compare_eq_gt.mpr (by omega)
     simp [Lynx.Except.andAlso, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Erlang.erlang.«=</2»,
       Erlang.erlang.«>/2», hgt, hge, integer_pow_ten k (by omega)]
+
+/-- `Integer.pow/2` raises any integer to a non-negative power. -/
+theorem integer_pow_any (b : Int) (k : Nat) :
+    Elixir.Integer.«pow/2» (.integer b) (.integer k) = .ok (.integer (b ^ k)) := by
+  have hpow := integer_pow_eval k b 1
+  by_cases nz : k = 0
+  · subst nz
+    simp at hpow
+    simp [Elixir.Integer.«pow/2», Elixir.Kernel.«**/2», Lynx.Except.andAlso, Erlang.erlang.«is_integer/1»,
+      Erlang.erlang.«>=/2», Erlang.erlang.«</2», hpow]
+  · simp only [nz, ↓reduceIte, Int.one_mul] at hpow
+    have hge : compare (k : Int) 0 = .gt := Int.compare_eq_gt.mpr (by omega)
+    simp [Elixir.Integer.«pow/2», Elixir.Kernel.«**/2», Lynx.Except.andAlso, Erlang.erlang.«is_integer/1»,
+      Erlang.erlang.«>=/2», Erlang.erlang.«</2», hge, hpow]
+
+/-- The law's `product/2` multiplies `k` copies of the base. -/
+theorem product_eval (b : Int) (k : Nat) : «product/2» (.integer b) (.integer k) = .ok (.integer (b ^ k)) := by
+  induction k with
+  | zero => rw [«product/2».eq_def]; simp [Erlang.erlang.«>/2»]
+  | succ k ih =>
+    have hgt : compare ((k : Int) + 1) 0 = Ordering.gt := Int.compare_eq_gt.mpr (by omega)
+    rw [«product/2».eq_def]
+    simp [Erlang.erlang.«>/2», hgt, ih, Int.pow_succ']
+
+theorem power_nonneg (b : Int) (k : Nat) :
+    «power/2» (.integer b) (.integer k) = .ok (.integer (b ^ k)) := by
+  have hge : (compare (k : Int) 0).isGE = true := by
+    rcases Nat.eq_zero_or_pos k with h | h
+    · subst h; rfl
+    · rw [Int.compare_eq_gt.mpr (by omega)]; rfl
+  rw [«power/2».eq_def]
+  simp [hge, Term.getMapKeys, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Lynx.Except.andAlso, Term.true,
+    integer_pow_any]
 
 end Elixir.Localize.Utils.MathLawsTest

@@ -265,7 +265,7 @@ defmodule Localize.Utils.DigitsLawsTest do
   # point and `pad_fraction/3` pads up to `minimum`. The digits read back
   # as the value, and a zero ends the fraction only to make up the minimum.
   laws "fraction digits" do
-    postlude ["fraction_digits_lemmas"]
+    postlude ["fraction_digits_lemmas", "fraction_integer_lemmas"]
 
     cutoff Enum
     cutoff String
@@ -273,6 +273,12 @@ defmodule Localize.Utils.DigitsLawsTest do
 
     # The float clause of `to_tuple/1` pads with this.
     cutoff &:lists.duplicate/2
+
+    # `Integer.undigits/1` formats its error message with these.
+    cutoff ArgumentError
+    cutoff String.Chars
+    cutoff &Kernel.inspect/1
+    cutoff &Kernel.inspect/2
 
     termination_suffix &Digits.to_digits/1, ~LEAN"partial_fixpoint"
     termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
@@ -282,6 +288,8 @@ defmodule Localize.Utils.DigitsLawsTest do
     termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.undigits/2, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.last_nonzero?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.undigits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &Digits.fraction_as_integer/1, ~LEAN"partial_fixpoint"
 
     law fraction_digits_bounded(coef, exp, minimum, maximum),
       requires:
@@ -319,6 +327,33 @@ defmodule Localize.Utils.DigitsLawsTest do
           exact Or.inr ⟨by omega, by omega⟩
       exact fraction_holds c e m x hr (by omega) bound
       """
+
+    # `fraction_as_integer/1` reads a number's fraction digits as one
+    # integer, so leading zeros are lost ("1.05" gives 5) and trailing
+    # ones kept ("1.50" gives 50): on a `Decimal` it is the part of the
+    # coefficient below the point, whatever the sign.
+    law fraction_as_integer_below_point(sign, coef, exp),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp),
+      ensures: Digits.fraction_as_integer(Decimal.new(sign, coef, exp)) == below_point(coef, exp),
+      proof: ~LEAN"""
+      simp only [«fraction_as_integer_below_point:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at requires
+      obtain ⟨⟨⟨⟨signs, signed⟩, coefs⟩, nonneg⟩, exps⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ n, sign = .integer n := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at signs ⊢
+      obtain ⟨c, rfl⟩ : ∃ n, coef = .integer n := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at coefs ⊢
+      obtain ⟨e, rfl⟩ : ∃ n, exp = .integer n := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at exps ⊢
+      simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg
+      obtain ⟨c, rfl⟩ : ∃ k : Nat, c = k := ⟨c.toNat, by omega⟩
+      have hs : s = 1 ∨ s = -1 := by
+        simp [Erlang.erlang.«==/2»] at signed
+        omega
+      exact below_point_holds s hs c e
+      """
   end
 
   def counted?(0, count) do
@@ -355,6 +390,14 @@ defmodule Localize.Utils.DigitsLawsTest do
 
   def without_zeros(coef) do
     coef
+  end
+
+  def below_point(_coef, exp) when exp >= 0 do
+    0
+  end
+
+  def below_point(coef, exp) do
+    rem(coef, ten_to(-exp))
   end
 
   def reduced?(coef, exp) do
