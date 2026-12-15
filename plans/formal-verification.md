@@ -278,8 +278,6 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `div_mod/2` and `div_amod/2`** — `q * m + r == a` for every non-zero `m`, with `0 <= r < m` (`div_mod`) and `1 <= r <= m` (`div_amod`) for `m > 0`, and the remainders equal to `mod/2` and `amod/2`.
-
 * [ ] **Prove `mod/2` and `amod/2` on integers** — `mod/2` decomposes `a` as `floor_div(a, m) * m + r`, and `amod/2` lands in `1..m` congruent to `a`.
 
 * [ ] **Prove the digit-list helpers** — `remove_trailing_zeros/1` drops exactly the trailing zeros, and `number_of_trailing_zeros/1` and `number_of_leading_zeros/1` count them, so `n == m * 10^k` with `m` not divisible by 10.
@@ -291,6 +289,8 @@ The laws cover the integer functions and the digit lists. The float functions (`
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove `div_mod/2` and `div_amod/2`** — `div_mod_floors/2` and `div_amod_adjusts/2` in `laws/localize/utils/math_laws_test.exs`: for every integer and non-zero divisor of either sign, the quotient and remainder rebuild the dividend, the remainders are `mod/2`'s and `amod/2`'s, and they lie in `[0, m)` and `(0, m]` (mirrored for a negative divisor); lemmas in `math_lemmas`. Both fail with the truncating `Kernel.div/2` the fix replaced. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove `Digits.to_digits/1` on a `Decimal`** — `decimal_round_trip/3`: for every finite `Decimal.new(sign, coef, exp)`, `to_integer(to_digits(d))` is its value truncated towards zero, so a `Decimal` with no fraction digits comes back whole. `Localize.Utils.Decimal.reduce/1` now strips trailing zeros in one `rem`/`div` loop, in place of `number_of_trailing_zeros/1`, which reads a coefficient of 10^64 or more through `Enum`, and `Integer.pow/2`. 2026-12-15, branch `formal-verification`.
 

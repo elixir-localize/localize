@@ -11,6 +11,8 @@ defmodule Localize.Utils.MathLawsTest do
   # clauses are cut off, so a proof must show the integer inputs never
   # reach them.
   laws "integer modulo" do
+    postlude ["math_lemmas"]
+
     cutoff Decimal
     cutoff Localize.Utils.Decimal
     cutoff Float
@@ -62,6 +64,67 @@ defmodule Localize.Utils.MathLawsTest do
       rw [«integer_remainder_in_range:ensures/2», Elixir.Localize.Utils.Math.«mod/2».eq_def]
       simp [floorDiv, «in_range?/2», remainder, lower, upper, Lynx.Except.andAlso]
       """
+
+    law div_mod_floors(dividend, divisor),
+      requires: is_integer(dividend) and is_integer(divisor) and divisor != 0,
+      ensures: floored?(Math.div_mod(dividend, divisor), dividend, divisor),
+      proof: ~LEAN"""
+      simp only [«div_mod_floors:requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨integral, divisible⟩, nonzero⟩ := requires
+      obtain ⟨a, rfl⟩ : ∃ n, dividend = .integer n := by
+        cases dividend <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨m, rfl⟩ : ∃ n, divisor = .integer n := by
+        cases divisor <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at divisible ⊢
+      have h : m ≠ 0 := by simpa [Erlang.erlang.«/=/2»] using nonzero
+      obtain ⟨r, divided, checked⟩ := div_mod_floored a m h
+      simp [«div_mod_floors:ensures/2», divided, checked]
+      """
+
+    law div_amod_adjusts(dividend, divisor),
+      requires: is_integer(dividend) and is_integer(divisor) and divisor != 0,
+      ensures: adjusted?(Math.div_amod(dividend, divisor), dividend, divisor),
+      proof: ~LEAN"""
+      simp only [«div_amod_adjusts:requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨integral, divisible⟩, nonzero⟩ := requires
+      obtain ⟨a, rfl⟩ : ∃ n, dividend = .integer n := by
+        cases dividend <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨m, rfl⟩ : ∃ n, divisor = .integer n := by
+        cases divisor <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at divisible ⊢
+      have h : m ≠ 0 := by simpa [Erlang.erlang.«/=/2»] using nonzero
+      obtain ⟨r, divided, checked⟩ := div_amod_adjusted a m h
+      simp [«div_amod_adjusts:ensures/2», divided, checked]
+      """
+  end
+
+  # `div_mod/2` divides with floor: the quotient and remainder rebuild the
+  # dividend, and the remainder is `mod/2`'s, so it takes the sign of the
+  # divisor.
+  def floored?({quotient, remainder}, dividend, divisor) do
+    quotient * divisor + remainder == dividend and remainder == Math.mod(dividend, divisor) and
+      floored_range?(remainder, divisor)
+  end
+
+  def floored_range?(remainder, divisor) when divisor > 0 do
+    remainder >= 0 and remainder < divisor
+  end
+
+  def floored_range?(remainder, divisor) do
+    remainder <= 0 and remainder > divisor
+  end
+
+  # `div_amod/2` gives the divisor in place of a zero remainder, and one
+  # less in the quotient, so the remainder is `amod/2`'s.
+  def adjusted?({quotient, remainder}, dividend, divisor) do
+    quotient * divisor + remainder == dividend and remainder == Math.amod(dividend, divisor) and
+      adjusted_range?(remainder, divisor)
+  end
+
+  def adjusted_range?(remainder, divisor) when divisor > 0 do
+    remainder > 0 and remainder <= divisor
+  end
+
+  def adjusted_range?(remainder, divisor) do
+    remainder < 0 and remainder >= divisor
   end
 
   def in_range?(remainder, modulus) do
