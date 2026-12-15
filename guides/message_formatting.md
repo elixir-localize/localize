@@ -493,6 +493,8 @@ end
 
 `bidi: :none` suits a backend whose messages are shown only in left-to-right languages, or whose output is not displayed as text. A count written `{$count :number}` is a number, so it is not isolated in a left-to-right message under either strategy.
 
+One call chooses its own strategy with the `__localize_bidi__` binding, `:none` or `:default`, over the backend's. A backend whose messages are shown in a page keeps the default and passes `__localize_bidi__: :none` for text that is not shown in a page, such as a mail subject or a plain-text mail, where the isolates would be characters of the value: `gettext("Test email from {$site}", site: name, __localize_bidi__: :none)`. The binding is not passed to the message.
+
 Gettext's own `%{name}` placeholder is read as the MF2 variable `{$name}`, so messages that arrive in Gettext's syntax, such as Ecto's and Ash's validation messages and the `errors.po` translations of them, interpolate as they did before the backend changed.
 
 `mix localize.gettext.mf2` converts an existing application's catalogs, and the msgids of its `gettext` calls, HEEx templates included, from `%{name}` to MF2, and with `--plurals` writes each `ngettext` entry it can as one `.match` message. It converts an entry only where every lookup of it changes with it, so a domain looked up with msgids computed at runtime, as `errors` is, keeps its msgids. Run it on a clean working tree and review the diff; the task's documentation describes its options.

@@ -55,6 +55,20 @@ defmodule Localize.Gettext.Interpolation do
   end
   ```
 
+  A single call chooses its own strategy with the `__localize_bidi__`
+  binding, `:none` or `:default`, which takes precedence over the
+  backend's and is not passed to the message. A backend whose messages
+  are shown in a page keeps the default strategy and passes
+  `__localize_bidi__: :none` where the text is not shown in a page, such
+  as a mail subject, a plain-text mail or a log line, where the isolates
+  would be characters of the value:
+
+      gettext("Test email from {$site}", site: "Acme", __localize_bidi__: :none)
+      #=> "Test email from Acme"
+
+  A value other than `:none` or `:default` is ignored, with a warning,
+  and the backend's strategy is used.
+
   """
 
   @behaviour Gettext.Interpolation
@@ -71,8 +85,10 @@ defmodule Localize.Gettext.Interpolation do
   # A message in MF2's complex form, or a quoted pattern.
   @mf2_shaped ~r/\A\s*(?:\.(?:input|local|match)(?=[\s{$])|\{\{)/u
 
-  # The bidi strategies of `Localize.Message.format/3`.
+  # The bidi strategies of `Localize.Message.format/3`, and the binding
+  # that chooses one for a single call.
   @bidi_strategies [:default, :none]
+  @bidi_binding :__localize_bidi__
 
   @doc """
   Defines a Gettext interpolation module that formats MF2 messages as
@@ -205,6 +221,7 @@ defmodule Localize.Gettext.Interpolation do
   end
 
   def interpolate(message, bindings, format_options) do
+    {bindings, format_options} = call_bidi(bindings, format_options)
     string_bindings = normalize_gettext_bindings(bindings)
 
     case Localize.Message.format(mf2_source(message), string_bindings, format_options) do
@@ -406,6 +423,7 @@ defmodule Localize.Gettext.Interpolation do
           {:ok, String.t()}
           | {:missing_bindings, String.t(), [atom() | String.t()]}
   def do_interpolate(parsed_ast, bindings, format_options \\ []) do
+    {bindings, format_options} = call_bidi(bindings, format_options)
     string_bindings = normalize_gettext_bindings(bindings)
 
     case Localize.Message.Interpreter.format_list(parsed_ast, string_bindings, format_options) do
@@ -424,6 +442,37 @@ defmodule Localize.Gettext.Interpolation do
 
         {:ok, Localize.Message.Print.to_string(parsed_ast)}
     end
+  end
+
+  # The `__localize_bidi__` binding chooses the bidi strategy for one call,
+  # over the backend's. It is taken out of the bindings, so the message
+  # never sees it. A value that is not a strategy leaves the backend's in
+  # place and is logged, since an interpolation must not raise.
+  defp call_bidi(bindings, format_options) when is_map(bindings) do
+    case Map.pop(bindings, @bidi_binding) do
+      {nil, bindings} -> {bindings, format_options}
+      {strategy, bindings} -> {bindings, bidi_option(strategy, format_options)}
+    end
+  end
+
+  defp call_bidi(bindings, format_options) when is_list(bindings) do
+    case Keyword.pop(bindings, @bidi_binding) do
+      {nil, bindings} -> {bindings, format_options}
+      {strategy, bindings} -> {bindings, bidi_option(strategy, format_options)}
+    end
+  end
+
+  defp bidi_option(strategy, format_options) when strategy in @bidi_strategies do
+    Keyword.put(format_options, :bidi, strategy)
+  end
+
+  defp bidi_option(strategy, format_options) do
+    Logger.warning(
+      "Localize.Gettext.Interpolation: ignoring the #{inspect(@bidi_binding)} binding " <>
+        "#{inspect(strategy)}, which is not one of #{inspect(@bidi_strategies)}"
+    )
+
+    format_options
   end
 
   # Gettext passes bindings as `%{atom_key => value}` but MF2 uses

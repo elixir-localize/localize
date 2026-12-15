@@ -390,4 +390,85 @@ defmodule Localize.Gettext.InterpolationTest do
       end
     end
   end
+
+  describe "the __localize_bidi__ binding" do
+    defmodule CallBidiFixture do
+      require Localize.Gettext.Interpolation
+
+      def hello(bindings) do
+        Localize.Gettext.Interpolation.compile_interpolate(
+          :translation,
+          "Hello {$name}!",
+          bindings
+        )
+      end
+    end
+
+    test "chooses no isolation for a translation compiled from a catalog" do
+      translated =
+        Gettext.with_locale(Localize.Test.LegacyGettext, "fr", fn ->
+          Gettext.dgettext(Localize.Test.LegacyGettext, "errors", "must be less than %{number}",
+            number: "x",
+            __localize_bidi__: :none
+          )
+        end)
+
+      assert translated == "doit être inférieur à x"
+    end
+
+    test "chooses no isolation for a message with no translation" do
+      assert Gettext.gettext(Localize.Test.LegacyGettext, "Hello {$name}!",
+               name: "World",
+               __localize_bidi__: :none
+             ) == "Hello World!"
+    end
+
+    test "chooses the default isolation over a backend's :none" do
+      assert Gettext.gettext(
+               Localize.Gettext.InterpolationTest.NoBidiGettext,
+               "Hello {$name}!",
+               name: "World",
+               __localize_bidi__: :default
+             ) == "Hello \u2068World\u2069!"
+    end
+
+    test "is read in the compile-time and runtime interpolation, from a map or a keyword list" do
+      assert CallBidiFixture.hello(%{name: "World", __localize_bidi__: :none}) ==
+               {:ok, "Hello World!"}
+
+      assert Interpolation.runtime_interpolate("Hello {$name}!",
+               name: "World",
+               __localize_bidi__: :none
+             ) ==
+               {:ok, "Hello World!"}
+
+      assert Interpolation.runtime_interpolate("Hello {$name}!", %{
+               name: "World",
+               __localize_bidi__: :none
+             }) ==
+               {:ok, "Hello World!"}
+    end
+
+    test "still reports a missing binding" do
+      assert CallBidiFixture.hello(%{__localize_bidi__: :none}) ==
+               {:missing_bindings, "Hello !", [:name]}
+    end
+
+    test "a value that is not a strategy is ignored with a warning" do
+      log =
+        capture_log(fn ->
+          assert Interpolation.runtime_interpolate("Hello {$name}!",
+                   name: "World",
+                   __localize_bidi__: :rtl
+                 ) ==
+                   {:ok, "Hello \u2068World\u2069!"}
+
+          assert CallBidiFixture.hello(%{name: "World", __localize_bidi__: "none"}) ==
+                   {:ok, "Hello \u2068World\u2069!"}
+        end)
+
+      assert log =~ "ignoring the :__localize_bidi__ binding :rtl"
+      assert log =~ ~s(ignoring the :__localize_bidi__ binding "none")
+    end
+  end
 end
