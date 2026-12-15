@@ -143,4 +143,57 @@ theorem div_amod_adjusted (a m : Int) (h : m ≠ 0) : ∃ r, «div_amod/2» (.in
         Erlang.erlang.«</2», Erlang.erlang.«>=/2», Erlang.erlang.«==/2», rebuild, compare_gt_decide,
         compare_lt_decide, isGE_decide, sign, below, above]
 
+/-- What `mod/2` leaves differs from the dividend by a multiple of the divisor. -/
+theorem multiple_tmod (q m : Int) (a : Int) (h : a - (a - q * m) = q * m) :
+    (a - (a - q * m)).tmod m = 0 := by
+  rw [h]; exact Int.mul_tmod_left q m
+
+open Elixir.Localize.Utils.Math in
+theorem mod_floored (a m : Int) (h : m ≠ 0) : ∃ r, «mod/2» (.integer a) (.integer m) = .ok r ∧
+    «floored_remainder?/3» r (.integer a) (.integer m) = .ok (.atom "true") := by
+  obtain ⟨q, hmod, -, -, -, positive, negative⟩ := integer_division a m h
+  refine ⟨_, hmod, ?_⟩
+  have multiple : (a - (a - q * m)).tmod m = 0 := multiple_tmod q m a (by omega)
+  by_cases sign : 0 < m
+  · have ⟨lo, hi⟩ := positive sign
+    have lo' : q * m ≤ a := by omega
+    simp [«floored_remainder?/3», «floored_range?/2», Lynx.Except.andAlso, Erlang.erlang.«rem/2», h, multiple,
+      Erlang.erlang.«>/2», Erlang.erlang.«>=/2», Erlang.erlang.«</2», Erlang.erlang.«==/2»,
+      compare_gt_decide, compare_lt_decide, isGE_decide, sign, lo', hi]
+  · have ⟨lo, hi⟩ := negative (by omega)
+    simp [«floored_remainder?/3», «floored_range?/2», Lynx.Except.andAlso, Erlang.erlang.«rem/2», h, multiple,
+      Erlang.erlang.«>/2», Erlang.erlang.«=</2», Erlang.erlang.«==/2», compare_gt_decide, isLE_decide,
+      sign, lo, hi]
+
+open Elixir.Localize.Utils.Math in
+theorem amod_adjusted (a m : Int) (h : m ≠ 0) : ∃ r, «amod/2» (.integer a) (.integer m) = .ok r ∧
+    «adjusted_remainder?/3» r (.integer a) (.integer m) = .ok (.atom "true") := by
+  obtain ⟨q, -, -, hamod, -, positive, negative⟩ := integer_division a m h
+  refine ⟨_, hamod, ?_⟩
+  by_cases zero : a - q * m = 0
+  · have multiple : (a - m).tmod m = 0 := by
+      rw [show a - m = (q - 1) * m by rw [Int.sub_mul, Int.one_mul]; omega]
+      exact Int.mul_tmod_left _ m
+    by_cases sign : 0 < m
+    · simp [zero, «adjusted_remainder?/3», «adjusted_range?/2», Lynx.Except.andAlso, Erlang.erlang.«rem/2», h,
+        multiple, Erlang.erlang.«>/2», Erlang.erlang.«=</2», Erlang.erlang.«==/2», compare_gt_decide, sign]
+    · have below : m < 0 := by omega
+      simp [zero, «adjusted_remainder?/3», «adjusted_range?/2», Lynx.Except.andAlso, Erlang.erlang.«rem/2», h,
+        multiple, Erlang.erlang.«>/2», Erlang.erlang.«</2», Erlang.erlang.«>=/2», Erlang.erlang.«==/2»,
+        compare_gt_decide, compare_lt_decide, sign, below]
+  · have multiple : (a - (a - q * m)).tmod m = 0 := multiple_tmod q m a (by omega)
+    by_cases sign : 0 < m
+    · have ⟨lo, hi⟩ := positive sign
+      have lo' : q * m < a := by omega
+      simp [zero, «adjusted_remainder?/3», «adjusted_range?/2», Lynx.Except.andAlso, Erlang.erlang.«rem/2», h,
+        multiple, Erlang.erlang.«>/2», Erlang.erlang.«=</2», Erlang.erlang.«==/2», compare_gt_decide, isLE_decide,
+        sign, lo']
+      omega
+    · have ⟨lo, hi⟩ := negative (by omega)
+      have below : a - q * m < 0 := by omega
+      have above : m ≤ a - q * m := by omega
+      simp [zero, «adjusted_remainder?/3», «adjusted_range?/2», Lynx.Except.andAlso, Erlang.erlang.«rem/2», h,
+        multiple, Erlang.erlang.«>/2», Erlang.erlang.«</2», Erlang.erlang.«>=/2», Erlang.erlang.«==/2»,
+        compare_gt_decide, compare_lt_decide, isGE_decide, sign, below, above]
+
 end Elixir.Localize.Utils.MathLawsTest

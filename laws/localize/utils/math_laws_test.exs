@@ -65,6 +65,36 @@ defmodule Localize.Utils.MathLawsTest do
       simp [floorDiv, «in_range?/2», remainder, lower, upper, Lynx.Except.andAlso]
       """
 
+    law mod_floors(dividend, divisor),
+      requires: is_integer(dividend) and is_integer(divisor) and divisor != 0,
+      ensures: floored_remainder?(Math.mod(dividend, divisor), dividend, divisor),
+      proof: ~LEAN"""
+      simp only [«mod_floors:requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨integral, divisible⟩, nonzero⟩ := requires
+      obtain ⟨a, rfl⟩ : ∃ n, dividend = .integer n := by
+        cases dividend <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨m, rfl⟩ : ∃ n, divisor = .integer n := by
+        cases divisor <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at divisible ⊢
+      have h : m ≠ 0 := by simpa [Erlang.erlang.«/=/2»] using nonzero
+      obtain ⟨r, divided, checked⟩ := mod_floored a m h
+      simp [«mod_floors:ensures/2», divided, checked]
+      """
+
+    law amod_adjusts(dividend, divisor),
+      requires: is_integer(dividend) and is_integer(divisor) and divisor != 0,
+      ensures: adjusted_remainder?(Math.amod(dividend, divisor), dividend, divisor),
+      proof: ~LEAN"""
+      simp only [«amod_adjusts:requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨integral, divisible⟩, nonzero⟩ := requires
+      obtain ⟨a, rfl⟩ : ∃ n, dividend = .integer n := by
+        cases dividend <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨m, rfl⟩ : ∃ n, divisor = .integer n := by
+        cases divisor <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at divisible ⊢
+      have h : m ≠ 0 := by simpa [Erlang.erlang.«/=/2»] using nonzero
+      obtain ⟨r, divided, checked⟩ := amod_adjusted a m h
+      simp [«amod_adjusts:ensures/2», divided, checked]
+      """
+
     law div_mod_floors(dividend, divisor),
       requires: is_integer(dividend) and is_integer(divisor) and divisor != 0,
       ensures: floored?(Math.div_mod(dividend, divisor), dividend, divisor),
@@ -110,6 +140,17 @@ defmodule Localize.Utils.MathLawsTest do
 
   def floored_range?(remainder, divisor) do
     remainder <= 0 and remainder > divisor
+  end
+
+  # A remainder congruent to the dividend in the floored range is the
+  # floored remainder: no other value in that range is congruent.
+  def floored_remainder?(remainder, dividend, divisor) do
+    rem(dividend - remainder, divisor) == 0 and floored_range?(remainder, divisor)
+  end
+
+  # The same, in the range `amod/2` uses, where the divisor stands for zero.
+  def adjusted_remainder?(remainder, dividend, divisor) do
+    rem(dividend - remainder, divisor) == 0 and adjusted_range?(remainder, divisor)
   end
 
   # `div_amod/2` gives the divisor in place of a zero remainder, and one

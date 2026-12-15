@@ -278,8 +278,6 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `mod/2` and `amod/2` on integers** — `mod/2` decomposes `a` as `floor_div(a, m) * m + r`, and `amod/2` lands in `1..m` congruent to `a`.
-
 * [ ] **Prove the digit-list helpers** — `remove_trailing_zeros/1` drops exactly the trailing zeros, and `number_of_trailing_zeros/1` and `number_of_leading_zeros/1` count them, so `n == m * 10^k` with `m` not divisible by 10.
 
 * [ ] **Prove `within/2` agrees across types** — a `Decimal` is within a range exactly when the integer it names is, and never when it has a non-zero fraction digit.
@@ -289,6 +287,8 @@ The laws cover the integer functions and the digit lists. The float functions (`
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove `mod/2` and `amod/2` on integers** — `mod_floors/2` and `amod_adjusts/2`: for every integer and non-zero divisor, the remainder differs from the dividend by a multiple of the divisor and lies in the floored range (`mod/2`) or the range with the divisor in place of zero (`amod/2`), which fixes it uniquely, without reference to `Integer.floor_div/2`. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove `div_mod/2` and `div_amod/2`** — `div_mod_floors/2` and `div_amod_adjusts/2` in `laws/localize/utils/math_laws_test.exs`: for every integer and non-zero divisor of either sign, the quotient and remainder rebuild the dividend, the remainders are `mod/2`'s and `amod/2`'s, and they lie in `[0, m)` and `(0, m]` (mirrored for a negative divisor); lemmas in `math_lemmas`. Both fail with the truncating `Kernel.div/2` the fix replaced. 2026-12-15, branch `formal-verification`.
 
