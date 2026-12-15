@@ -33,7 +33,7 @@ defmodule Localize.Number.PluralRule.Operands do
 
   @doc false
   # The operands of an integer, which has no fraction digits.
-  @spec from_integer(integer()) :: t()
+  @spec from_integer(integer()) :: {non_neg_integer(), 0, 0, 0, 0}
   def from_integer(integer) when is_integer(integer) do
     {abs(integer), 0, 0, 0, 0}
   end

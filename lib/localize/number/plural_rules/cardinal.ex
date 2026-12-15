@@ -404,6 +404,10 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   @doc false
   # The rule set functions, each with the locales it serves.
+  #
+  # The map is a literal, so its success typing names every rule set and
+  # locale; the spec states the shape instead.
+  @dialyzer {:nowarn_function, rule_sets: 0}
   @spec rule_sets() :: %{atom() => [atom(), ...]}
   def rule_sets do
     @rule_set_locales
