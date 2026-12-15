@@ -608,17 +608,30 @@ defmodule Localize.Utils.Digits do
 
   ### Returns
 
-  * An integer.
+  * The integer part of the number the tuple names, truncated towards
+    zero. A compact tuple, with fewer digits than `place`, stands for
+    trailing zeros up to the decimal point.
 
   ### Examples
 
       iex> Localize.Utils.Digits.to_integer({[1, 2, 3, 4], 4, 1})
       1234
 
+      iex> Localize.Utils.Digits.to_integer({[1, 2], 4, -1})
+      -1200
+
+      iex> Localize.Utils.Digits.to_integer({[1, 2, 3], -1, 1})
+      0
+
   """
+  def to_integer({_digits, place, _sign}) when place <= 0 do
+    0
+  end
+
   def to_integer({digits, place, sign}) do
-    {int_digits, _fraction_digits} = Enum.split(digits, place)
-    Integer.undigits(int_digits) * sign
+    integer_digits = Enum.take(digits, place)
+    trailing_zeros = place - length(integer_digits)
+    Integer.undigits(integer_digits) * Integer.pow(10, trailing_zeros) * sign
   end
 
   @doc """

@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Locale.gettext_locale_id/2` caches a locale that matches no catalogue as well as one that does, so a miss costs 0.4 µs rather than 15 µs on every request in a language a backend does not translate.
 
+* `Localize.Utils.Math.div_mod/2` and `div_amod/2` divide with floor, as `mod/2` and `amod/2` do, so `div_mod(-7, 3)` is `{-3, 2}`, not `{-2, -1}`.
+
+* `Localize.Utils.Digits.to_integer/1` reads a compact digit tuple's trailing zeros and a tuple below one as zero: `{[1, 2], 4, 1}` was 12, not 1200.
+
 ## [1.14.2] — December 14th, 2026
 
 ### Changed

@@ -166,6 +166,22 @@ defmodule Localize.Utils.MathTest do
     assert div == 2
   end
 
+  test "div_mod/2 and div_amod/2 divide with floor, agreeing with mod/2 and amod/2" do
+    for dividend <- -13..13, divisor <- [-5, -3, -1, 1, 3, 5] do
+      {quotient, remainder} = Math.div_mod(dividend, divisor)
+      assert quotient * divisor + remainder == dividend
+      assert remainder == Math.mod(dividend, divisor)
+
+      {adjusted_quotient, adjusted_remainder} = Math.div_amod(dividend, divisor)
+      assert adjusted_quotient * divisor + adjusted_remainder == dividend
+      assert adjusted_remainder == Math.amod(dividend, divisor)
+    end
+
+    assert Math.div_mod(-7, 3) == {-3, 2}
+    assert Math.div_mod(7, -3) == {-3, -2}
+    assert Math.div_amod(-6, 3) == {-3, 3}
+  end
+
   describe "arithmetic with mixed number and Decimal arguments" do
     test "add/2 coerces mixed arguments to Decimal" do
       assert Math.add(Decimal.new(1), 2) == Decimal.new(3)

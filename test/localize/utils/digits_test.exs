@@ -5,6 +5,30 @@ defmodule Localize.Utils.DigitsTest do
 
   doctest Localize.Utils.Digits
 
+  test "to_integer/1 reverses to_digits/1 for integers and Decimals with no fraction" do
+    for integer <- [0, 1, -1, 7, 10, -100, 1200, 120_034, -9_000_000, 12_345_678_901_234_567_890] do
+      assert integer
+             |> Digits.to_digits()
+             |> Digits.to_integer() == integer
+
+      assert integer
+             |> Decimal.new()
+             |> Digits.to_digits()
+             |> Digits.to_integer() == integer
+    end
+  end
+
+  test "to_integer/1 reads a compact tuple's trailing zeros and truncates a fraction" do
+    assert Digits.to_integer({[1, 2], 4, 1}) == 1200
+    assert Digits.to_integer({[1, 2], 4, -1}) == -1200
+    assert Digits.to_integer({[1, 2, 5], 2, 1}) == 12
+    assert Digits.to_integer({[1, 2, 5], 2, -1}) == -12
+    assert Digits.to_integer({[1, 2, 3], 0, 1}) == 0
+    assert Digits.to_integer({[1, 2, 3], -1, 1}) == 0
+    assert Digits.to_number(Digits.to_digits(Decimal.new("1.2E+3")), :integer) == 1200
+    assert Digits.to_number(Digits.to_digits(1.0e20), 1) == 100_000_000_000_000_000_000
+  end
+
   test "test to_digits(zero)" do
     assert {[0], 1, 1} == Digits.to_digits(0.0)
   end

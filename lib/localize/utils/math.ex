@@ -545,27 +545,35 @@ defmodule Localize.Utils.Math do
   end
 
   @doc """
-  Returns the quotient and remainder of two integers.
+  Returns the floored quotient and remainder of two integers.
+
+  The quotient is rounded towards negative infinity, so the remainder
+  takes the sign of `integer_2` and equals `mod(integer_1, integer_2)`,
+  as calendar arithmetic needs.
 
   ### Arguments
 
   * `integer_1` is an integer.
 
-  * `integer_2` is an integer.
+  * `integer_2` is a non-zero integer.
 
   ### Returns
 
-  * A tuple `{quotient, remainder}`.
+  * A tuple `{quotient, remainder}` with
+    `quotient * integer_2 + remainder == integer_1`.
 
   ### Examples
 
       iex> Localize.Utils.Math.div_mod(7, 3)
       {2, 1}
 
+      iex> Localize.Utils.Math.div_mod(-7, 3)
+      {-3, 2}
+
   """
   @spec div_mod(integer, integer) :: {integer, integer}
   def div_mod(integer_1, integer_2) when is_integer(integer_1) and is_integer(integer_2) do
-    quotient = Kernel.div(integer_1, integer_2)
+    quotient = Integer.floor_div(integer_1, integer_2)
     remainder = integer_1 - quotient * integer_2
     {quotient, remainder}
   end
@@ -593,6 +601,9 @@ defmodule Localize.Utils.Math do
 
       iex> Localize.Utils.Math.div_amod(7, 3)
       {2, 1}
+
+      iex> Localize.Utils.Math.div_amod(-6, 3)
+      {-3, 3}
 
   """
   @spec div_amod(integer, integer) :: {integer, integer}
