@@ -14,6 +14,8 @@ defmodule Localize.Utils.DecimalLawsTest do
     postlude ["decimal_round_lemmas"]
 
     cutoff &Decimal.new/2
+    cutoff Localize.Utils.Digits
+    cutoff List
 
     termination_suffix &Localize.Utils.Decimal.round/3, ~LEAN"partial_fixpoint"
     termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
@@ -66,6 +68,45 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact round_holds s n e p m named hs bounded
       """
+
+    # `Math.round/3` on an integer: unchanged at zero or more places, and
+    # otherwise a multiple of the scale with the number's sign whose
+    # magnitude is the floor or ceiling `chosen?/5` allows.
+    law integer_round_chooses_neighbour(number, places, mode),
+      requires: is_integer(number) and is_integer(places) and mode?(mode),
+      ensures:
+        integer_rounded?(Localize.Utils.Math.round(number, places, mode), number, places, mode),
+      proof: ~LEAN"""
+      simp only [«integer_round_chooses_neighbour:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+        at requires
+      obtain ⟨⟨integer_number, integer_places⟩, moded⟩ := requires
+      obtain ⟨z, rfl⟩ : ∃ z, number = .integer z := by
+        cases number <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_number ⊢
+      obtain ⟨p, rfl⟩ : ∃ p, places = .integer p := by
+        cases places <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_places ⊢
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact integer_round_holds z p m named
+      """
+  end
+
+  def integer_rounded?(rounded, number, places, _mode) when places >= 0 do
+    rounded == number
+  end
+
+  def integer_rounded?(rounded, number, places, mode) do
+    scale = ten_to(-places)
+    magnitude = abs(rounded)
+
+    is_integer(rounded) and rem(magnitude, scale) == 0 and rounded == sign_of(number) * magnitude and
+      chosen?(div(magnitude, scale), abs(number), places, number >= 0, mode)
+  end
+
+  def sign_of(number) when number < 0 do
+    -1
+  end
+
+  def sign_of(_number) do
+    1
   end
 
   def rounded?(

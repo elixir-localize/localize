@@ -69,6 +69,16 @@ defmodule Localize.Utils.MathTest do
     assert Math.round(1.406, 2, :half_even) == 1.41
   end
 
+  test "rounding integers to tens and hundreds keeps the sign" do
+    assert Math.round(1250, -2, :half_even) == 1200
+    assert Math.round(1350, -2, :half_even) == 1400
+    assert Math.round(-1250, -2, :half_up) == -1300
+    assert Math.round(-1251, -2, :ceiling) == -1200
+    assert Math.round(-7, -1, :floor) == -10
+    assert Math.round(123, -5, :up) == 100_000
+    assert Math.round(12, 2, :up) == 12
+  end
+
   test "rounding floats with zero decimals" do
     assert Math.round(3.6000000000000085) == 4.0
   end

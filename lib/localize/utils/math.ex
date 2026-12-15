@@ -1485,11 +1485,17 @@ defmodule Localize.Utils.Math do
     Localize.Utils.Decimal.round(number, places, mode)
   end
 
+  # An integer is already whole at zero or more places.
+  def round(number, places, _mode)
+      when is_integer(number) and is_integer(places) and places >= 0 do
+    number
+  end
+
   def round(number, places, mode) when is_integer(number) do
     number
     |> Decimal.new()
     |> Localize.Utils.Decimal.round(places, mode)
-    |> Decimal.to_integer()
+    |> whole_number()
   end
 
   def round(number, places, _mode)
@@ -1502,6 +1508,11 @@ defmodule Localize.Utils.Math do
     |> Digits.to_digits()
     |> round_digits(%{decimals: places, rounding: mode})
     |> Digits.to_number(number)
+  end
+
+  # A Decimal rounded to fewer than zero places has a positive exponent.
+  defp whole_number(%Decimal{sign: sign, coef: coef, exp: exp}) when exp >= 0 do
+    sign * coef * Integer.pow(10, exp)
   end
 
   @doc false
