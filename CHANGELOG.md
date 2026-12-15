@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Utils.Math.within/2` honours a range's step and direction for a float, as for an integer and a `Decimal`: `within(3.0, 2..10//2)` was `true` and `within(2.0, 3..1//-1)` `false`.
 
+* `Localize.Utils.Math.round/3` leaves an exact float with one kept digit in the directed modes: `round(5.0, 0, :up)` was 6.0, and `Localize.Number.to_string(5.0, rounding_mode: :up, fractional_digits: 0)` was "6".
+
 ## [1.14.3] — December 15th, 2026
 
 ### Added

@@ -180,6 +180,94 @@ defmodule Localize.Utils.MathLawsTest do
       """
   end
 
+  # `increment?/5` decides from the digits a rounding discards whether the
+  # kept digits move to the neighbour further from zero. Read as an integer,
+  # the discarded digits are `discarded` units of `1 / scale` of the kept
+  # place, so they are below, at or above one half as `2 * discarded` is
+  # below, equal to or above `scale`; each mode is defined on that.
+  laws "rounding table" do
+    postlude ["rounding_lemmas"]
+
+    termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+
+    law increment_follows_mode(positive, least_sig, tie, rest, mode),
+      requires:
+        is_boolean(positive) and digit?(least_sig) and digit?(tie) and digits?(rest) and
+          mode?(mode),
+      ensures:
+        Math.increment?(positive, least_sig, tie, rest, mode) ==
+          away?(
+            mode,
+            positive,
+            least_sig,
+            digits_value([tie | rest], 0),
+            ten_to(length(rest) + 1)
+          ),
+      proof: ~LEAN"""
+      simp only [«increment_follows_mode:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨boolean, kept⟩, tied⟩, discarded⟩, moded⟩ := requires
+      obtain ⟨b, rfl⟩ := boolean_of positive (by simpa [Lynx.Term.true] using boolean)
+      obtain ⟨ls, rfl, -, -⟩ := digit_of least_sig (by simpa [Lynx.Term.true] using kept)
+      obtain ⟨t, rfl, tlo, thi⟩ := digit_of tie (by simpa [Lynx.Term.true] using tied)
+      obtain ⟨r, rfl, bounds⟩ := digits_of rest (by simpa [Lynx.Term.true] using discarded)
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact increment_holds b ls t r m ⟨tlo, thi⟩ bounds named
+      """
+  end
+
+  def digit?(digit) do
+    is_integer(digit) and digit >= 0 and digit <= 9
+  end
+
+  def digits?([]) do
+    true
+  end
+
+  def digits?([digit | digits]) do
+    digit?(digit) and digits?(digits)
+  end
+
+  def digits_value([], value) do
+    value
+  end
+
+  def digits_value([digit | digits], value) do
+    digits_value(digits, value * 10 + digit)
+  end
+
+  def mode?(mode) do
+    mode == :down or mode == :up or mode == :ceiling or mode == :floor or mode == :half_up or
+      mode == :half_down or mode == :half_even
+  end
+
+  def away?(:down, _positive, _least_sig, _discarded, _scale) do
+    false
+  end
+
+  def away?(:up, _positive, _least_sig, discarded, _scale) do
+    discarded > 0
+  end
+
+  def away?(:ceiling, positive, _least_sig, discarded, _scale) do
+    positive and discarded > 0
+  end
+
+  def away?(:floor, positive, _least_sig, discarded, _scale) do
+    not positive and discarded > 0
+  end
+
+  def away?(:half_up, _positive, _least_sig, discarded, scale) do
+    2 * discarded >= scale
+  end
+
+  def away?(:half_down, _positive, _least_sig, discarded, scale) do
+    2 * discarded > scale
+  end
+
+  def away?(:half_even, _positive, least_sig, discarded, scale) do
+    2 * discarded > scale or (2 * discarded == scale and rem(least_sig, 2) == 1)
+  end
+
   # `coef * 10^exp` has no fraction digit other than zero.
   def whole?(coef, exp) do
     exp >= 0 or rem(coef, ten_to(-exp)) == 0

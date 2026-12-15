@@ -440,4 +440,23 @@ defmodule Localize.Utils.MathTest do
     assert Math.within(Decimal.new(1, 2 * Integer.pow(10, 400), -400), 1..3)
     refute Math.within(Decimal.new(1, 1, -400), 0..2)
   end
+
+  test "round/3 on a float agrees with Decimal.round/3 in every mode" do
+    for hundredths <- -1200..1200,
+        places <- 0..2,
+        mode <- Math.rounding_modes() do
+      float = hundredths / 100
+      expected = Decimal.round(Decimal.from_float(float), places, mode)
+
+      assert Math.round(float, places, mode) == Decimal.to_float(expected),
+             "round(#{float}, #{places}, #{inspect(mode)})"
+    end
+  end
+
+  test "round/3 leaves an exact one-digit float in every directed mode" do
+    assert Math.round(5.0, 0, :up) == 5.0
+    assert Math.round(5.0, 0, :ceiling) == 5.0
+    assert Math.round(-5.0, 0, :floor) == -5.0
+    assert Math.round(0.5, 1, :up) == 0.5
+  end
 end

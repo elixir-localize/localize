@@ -278,11 +278,13 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove the rounding table** — `increment?/5` and `do_round/3` implement each rounding mode of `round/3`: the rounded digits are the mode's choice between the two neighbours of the value at the rounding position.
+* [ ] **Prove the carry in `do_round/3`** — when `increment?/5` chooses the neighbour away from zero, `do_incr/3` and `cascade_incr/1` add one unit in the kept place, including the carry through nines and the rollover to a new leading digit.
 
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove the rounding table** — `increment_follows_mode/5`, group "rounding table" in `laws/localize/utils/math_laws_test.exs`: for every mode, sign, kept digit and list of discarded digits, `increment?/5` (now `@doc false` public) chooses the neighbour away from zero exactly as the mode's numeric definition does, reading the discarded digits as a fraction compared with one half. Found and fixed: `do_round/3` passed a tie of 0 for a single kept digit with nothing discarded, so `round(5.0, 0, :up)` was 6.0; `increment?/5` is now the standard table over the class of the discarded digits. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove `within/2` agrees across types** — `decimal_within/6`, group "within" in `laws/localize/utils/math_laws_test.exs`: for every `Decimal` and every range of either direction and any non-zero step, `within/2` is true exactly when no fraction digit is non-zero and the integer the `Decimal` names is within the range. Found and fixed: a float ignored the step and assumed an ascending range. Membership is now `Range`'s arithmetic in a private `member?/2`, and `decimal_integer/3` uses a squaring `ten_to_the/1`; floats are covered by an exhaustive unit test, not a law. 2026-12-15, branch `formal-verification`.
 

@@ -15,7 +15,6 @@ defmodule Localize.Utils.Math do
 
   import Kernel, except: [div: 2]
   alias Localize.Utils.Digits
-  require Integer
 
   @type rounding ::
           :down
@@ -1562,12 +1561,6 @@ defmodule Localize.Utils.Math do
           digits -> {digits, place, sign}
         end
 
-      {[] = l, [least_sig | []]} ->
-        case do_incr(l, least_sig, increment?(sign == 1, least_sig, 0, [], rounding)) do
-          [:rollover | digits] -> {digits, place + 1, sign}
-          digits -> {digits, place, sign}
-        end
-
       {l, [least_sig | []]} ->
         {[l, least_sig], place, sign}
 
@@ -1813,75 +1806,89 @@ defmodule Localize.Utils.Math do
     [1, :rollover]
   end
 
-  @spec increment?(boolean, non_neg_integer | nil, non_neg_integer | nil, list(), atom()) ::
-          boolean
-  defp increment?(positive, least_sig, tie, rest, round)
-
-  # Directed rounding towards 0 (truncate)
-  defp increment?(_, _ls, _tie, _, :down) do
-    false
+  @doc false
+  # Whether rounding increments the least significant kept digit: the
+  # mode's choice between the two neighbours of the value, decided by how
+  # the discarded digits, `tie` and then `rest`, compare with half a unit
+  # in the kept place.
+  @spec increment?(boolean(), 0..9, 0..9, [0..9], atom()) :: boolean()
+  def increment?(positive, least_sig, tie, rest, mode) do
+    rounds_away?(mode, positive, least_sig, discarded(tie, rest))
   end
 
-  # Directed rounding away from 0 (non IEEE option)
-  defp increment?(_, _ls, nil, _, :up) do
-    false
+  defp discarded(0, rest) do
+    if zero_digits?(rest) do
+      :exact
+    else
+      :below_half
+    end
   end
 
-  defp increment?(_, _ls, _tie, _, :up) do
+  defp discarded(5, rest) do
+    if zero_digits?(rest) do
+      :half
+    else
+      :above_half
+    end
+  end
+
+  defp discarded(tie, _rest) when tie < 5 do
+    :below_half
+  end
+
+  defp discarded(_tie, _rest) do
+    :above_half
+  end
+
+  defp zero_digits?([]) do
     true
   end
 
-  # Directed rounding towards +infinity (rounding up / ceiling)
-  defp increment?(true, _ls, tie, _, :ceiling) when tie != nil do
+  defp zero_digits?([0 | rest]) do
+    zero_digits?(rest)
+  end
+
+  defp zero_digits?([_digit | _rest]) do
+    false
+  end
+
+  # Directed rounding towards zero, and an exact value, never increment.
+  defp rounds_away?(:down, _positive, _least_sig, _discarded) do
+    false
+  end
+
+  defp rounds_away?(_mode, _positive, _least_sig, :exact) do
+    false
+  end
+
+  # Directed rounding away from zero, towards +infinity and towards -infinity.
+  defp rounds_away?(:up, _positive, _least_sig, _discarded) do
     true
   end
 
-  defp increment?(_, _ls, _tie, _, :ceiling) do
-    false
+  defp rounds_away?(:ceiling, positive, _least_sig, _discarded) do
+    positive
   end
 
-  # Directed rounding towards -infinity (rounding down / floor)
-  defp increment?(false, _ls, tie, _, :floor) when tie != nil do
-    true
+  defp rounds_away?(:floor, positive, _least_sig, _discarded) do
+    not positive
   end
 
-  defp increment?(_, _ls, _tie, _, :floor) do
-    false
+  # Round to nearest, a tie away from zero, towards zero, or to even.
+  defp rounds_away?(:half_up, _positive, _least_sig, discarded) do
+    discarded == :half or discarded == :above_half
   end
 
-  # Round to nearest - tiebreaks by rounding to even
-  defp increment?(_, ls, 5, [], :half_even) when Integer.is_even(ls) do
-    false
+  defp rounds_away?(:half_down, _positive, _least_sig, discarded) do
+    discarded == :above_half
   end
 
-  defp increment?(_, _ls, tie, _rest, :half_even) when tie >= 5 do
-    true
+  defp rounds_away?(:half_even, _positive, least_sig, :half) do
+    rem(least_sig, 2) == 1
   end
 
-  defp increment?(_, _ls, _tie, _rest, :half_even) do
-    false
-  end
-
-  # Round to nearest - tiebreaks by rounding away from zero
-  defp increment?(_, _ls, tie, _rest, :half_up) when tie >= 5 do
-    true
-  end
-
-  defp increment?(_, _ls, _tie, _rest, :half_up) do
-    false
-  end
-
-  # Round to nearest - tiebreaks by rounding towards zero
-  defp increment?(_, _ls, 5, [], :half_down) do
-    false
-  end
-
-  defp increment?(_, _ls, tie, _rest, :half_down) when tie >= 5 do
-    true
-  end
-
-  defp increment?(_, _ls, _tie, _rest, :half_down) do
-    false
+  defp rounds_away?(:half_even, _positive, _least_sig, discarded) do
+    discarded == :above_half
   end
 
   # The integer a Decimal's coefficient and exponent name, when its fraction
