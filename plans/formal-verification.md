@@ -278,9 +278,9 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
-
 ### Done
+
+* [x] **Prove `power_of_10/1` is `10^k`** — `power_of_10_is_power/1`, group "power of ten", postlude `power_lemmas`: ten to every non-negative power, from the table and from `Integer.pow/2` past 326. Lean could not elaborate the 327 clauses (maximum recursion depth), so the table is now one tuple read with `elem/2`, as fast as the clauses (3 to 5 ns a call; `Integer.pow/2` takes 16 to 130). 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove the carry in `do_round/3`** — `round_digit_list_carries/4`, group "rounding table": `round_digit_list/4` (`@doc false` public) keeps the digits up to the rounding position, and they spell the kept value plus one exactly when `increment?/5` chooses it, one digit longer exactly when that sum is a power of ten. The carry now runs on the kept digits in reverse (`split_digits/3`, `increment_reversed/1`, `reverse_digits/2`) in place of `Enum.split/2`, nested lists and `List.flatten/1`. 2026-12-15, branch `formal-verification`.
 

@@ -185,6 +185,33 @@ defmodule Localize.Utils.MathLawsTest do
   # the discarded digits are `discarded` units of `1 / scale` of the kept
   # place, so they are below, at or above one half as `2 * discarded` is
   # below, equal to or above `scale`; each mode is defined on that.
+  # `power_of_10/1` is ten to every non-negative power, across its table
+  # and the `Integer.pow/2` past it.
+  laws "power of ten" do
+    postlude ["power_lemmas"]
+
+    termination_suffix &Math.power_of_10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+
+    law power_of_10_is_power(power),
+      requires: is_integer(power) and power >= 0,
+      ensures: Math.power_of_10(power) == ten_to(power),
+      proof: ~LEAN"""
+      simp only [«power_of_10_is_power:requires/1», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨integer, nonneg⟩ := requires
+      obtain ⟨n, rfl⟩ : ∃ n, power = .integer n := by
+        cases power <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer ⊢
+      simp [Erlang.erlang.«>=/2»] at nonneg
+      have positive_power : 0 ≤ n := by
+        rcases Int.lt_or_le n 0 with lt | le
+        · exact absurd (Int.compare_eq_lt.mpr lt) nonneg
+        · exact le
+      obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le positive_power
+      simp [«power_of_10_is_power:ensures/1», power_of_10_eval, ten_to_power, Erlang.erlang.«==/2»]
+      """
+  end
+
   laws "rounding table" do
     postlude ["rounding_lemmas"]
 

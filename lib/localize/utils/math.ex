@@ -53,6 +53,12 @@ defmodule Localize.Utils.Math do
 
   @rounding_modes [:down, :up, :ceiling, :floor, :half_even, :half_up, :half_down]
 
+  # Powers of ten 0 to 326 for `power_of_10/1`, read with `elem/2`: as
+  # fast as a clause per power, and one array that Lean can elaborate.
+  @powers_of_10 0..326
+                |> Enum.map(&Integer.pow(10, &1))
+                |> List.to_tuple()
+
   # A double carries at most 17 significant decimal digits and its smallest
   # subnormal is about 5e-324, so no finite double changes when rounded beyond
   # roughly 325 decimal places — returning it unchanged is exact, not an
@@ -1152,13 +1158,9 @@ defmodule Localize.Utils.Math do
 
   """
   @spec power_of_10(integer()) :: number()
-  Enum.reduce(0..326, 1, fn x, acc ->
-    def power_of_10(unquote(x)) do
-      unquote(acc)
-    end
-
-    acc * 10
-  end)
+  def power_of_10(n) when is_integer(n) and n >= 0 and n <= 326 do
+    elem(@powers_of_10, n)
+  end
 
   def power_of_10(n) when n > 326 do
     Integer.pow(10, n)
@@ -1926,8 +1928,8 @@ defmodule Localize.Utils.Math do
     end
   end
 
-  # Ten to a non-negative power, by squaring: unlike the table in
-  # `power_of_10/1`, a proof can unfold it for every exponent.
+  # Ten to a non-negative power, by squaring, for `decimal_integer/3`.
+  # The proofs of `within/2` unfold it for every exponent.
   defp ten_to_the(0) do
     1
   end
