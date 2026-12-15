@@ -278,7 +278,7 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `Digits.to_integer/1` reverses `to_digits/1`** — for every integer and every `Decimal` with no fraction digits, and that `to_integer/1` on any digit tuple is the integer part of the number it names.
+* [ ] **Prove `Digits.to_digits/1` spells an integer** — the digits of `to_digits(n)` spell `abs(n)` with the decimal point after the last one, so with `to_integer_is_integer_part/3` `to_integer(to_digits(n)) == n`. It reads `Integer.to_string/1` through a binary comprehension, so the law needs Lynx's `integer_to_binary/1` digits; a `Decimal` goes through `Localize.Utils.Decimal.reduce/1` as well.
 
 * [ ] **Prove `div_mod/2` and `div_amod/2`** — `q * m + r == a` for every non-zero `m`, with `0 <= r < m` (`div_mod`) and `1 <= r <= m` (`div_amod`) for `m > 0`, and the remainders equal to `mod/2` and `amod/2`.
 
@@ -293,6 +293,8 @@ The laws cover the integer functions and the digit lists. The float functions (`
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove `Digits.to_integer/1` is the integer part** — `to_integer_is_integer_part/3` in `laws/localize/utils/digits_laws_test.exs`: for any list of digits, integer place and integer sign, `to_integer/1` is the number the tuple names truncated towards zero, written in the law as plain integer arithmetic; lemmas in `digits_lemmas`. `to_integer/1` now reads its digits in one loop, since `Enum.take/2` dispatches through a protocol Lynx cannot translate. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove L4's candidate half** — `failure_only_without_key/4` in `laws/localize/locale/resolution_laws_test.exs`: on a shaped table `maximize/2` returns `:error` or `:no_data` only when none of TR35's four lookup keys for the triple, written out in the law's `lookup_keys/3`, is a key of the table, with lemmas in `resolution_lemmas/candidates`. Kip chose to prove it, since the four keys are TR35's own lookup list. 2026-12-15, branch `formal-verification`.
 

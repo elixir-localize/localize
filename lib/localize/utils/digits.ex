@@ -624,14 +624,22 @@ defmodule Localize.Utils.Digits do
       0
 
   """
-  def to_integer({_digits, place, _sign}) when place <= 0 do
-    0
+  def to_integer({digits, place, sign}) do
+    integer_value(digits, place, 0) * sign
   end
 
-  def to_integer({digits, place, sign}) do
-    integer_digits = Enum.take(digits, place)
-    trailing_zeros = place - length(integer_digits)
-    Integer.undigits(integer_digits) * Integer.pow(10, trailing_zeros) * sign
+  # Reads one digit for each place before the decimal point, and a zero for
+  # each place past the last digit.
+  defp integer_value(_digits, place, value) when place <= 0 do
+    value
+  end
+
+  defp integer_value([], place, value) do
+    integer_value([], place - 1, value * 10)
+  end
+
+  defp integer_value([digit | digits], place, value) do
+    integer_value(digits, place - 1, value * 10 + digit)
   end
 
   @doc """
