@@ -278,8 +278,6 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `Digits.to_digits/1` on a `Decimal`** — `to_integer(to_digits(d))` is the integer a `Decimal` with no fraction digits names. Its clause reduces the coefficient with `Localize.Utils.Decimal.reduce/1`, which the integer law cuts off.
-
 * [ ] **Prove `div_mod/2` and `div_amod/2`** — `q * m + r == a` for every non-zero `m`, with `0 <= r < m` (`div_mod`) and `1 <= r <= m` (`div_amod`) for `m > 0`, and the remainders equal to `mod/2` and `amod/2`.
 
 * [ ] **Prove `mod/2` and `amod/2` on integers** — `mod/2` decomposes `a` as `floor_div(a, m) * m + r`, and `amod/2` lands in `1..m` congruent to `a`.
@@ -293,6 +291,8 @@ The laws cover the integer functions and the digit lists. The float functions (`
 * [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
+
+* [x] **Prove `Digits.to_digits/1` on a `Decimal`** — `decimal_round_trip/3`: for every finite `Decimal.new(sign, coef, exp)`, `to_integer(to_digits(d))` is its value truncated towards zero, so a `Decimal` with no fraction digits comes back whole. `Localize.Utils.Decimal.reduce/1` now strips trailing zeros in one `rem`/`div` loop, in place of `number_of_trailing_zeros/1`, which reads a coefficient of 10^64 or more through `Enum`, and `Integer.pow/2`. 2026-12-15, branch `formal-verification`.
 
 * [x] **Prove `Digits.to_integer/1` reverses `to_digits/1` on integers** — `integer_round_trip/1` in `laws/localize/utils/digits_laws_test.exs`, built on `to_integer_is_integer_part/3`. `to_digits/1` now reads an integer's digits with `Integer.digits/1`, which a proof follows by `div` and `rem`, in place of a binary comprehension over `Integer.to_string/1`; it is about seven times faster. 2026-12-15, branch `formal-verification`.
 

@@ -48,8 +48,17 @@ defmodule Localize.Utils.Decimal do
   end
 
   def reduce(%Decimal{coef: coef, exp: exp} = decimal) do
-    zeros = Localize.Utils.Digits.number_of_trailing_zeros(coef)
-    %{decimal | coef: div(coef, Integer.pow(10, zeros)), exp: exp + zeros}
+    {coef, exp} = strip_trailing_zeros(coef, exp)
+    %{decimal | coef: coef, exp: exp}
+  end
+
+  # Moves each trailing zero of a non-zero coefficient into the exponent.
+  defp strip_trailing_zeros(coef, exp) when rem(coef, 10) == 0 do
+    strip_trailing_zeros(div(coef, 10), exp + 1)
+  end
+
+  defp strip_trailing_zeros(coef, exp) do
+    {coef, exp}
   end
 
   @doc """
