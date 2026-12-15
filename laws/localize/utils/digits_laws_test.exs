@@ -143,6 +143,81 @@ defmodule Localize.Utils.DigitsLawsTest do
       """
   end
 
+  # TR35 integer grouping, read from the left: a separator follows a
+  # digit exactly when the digits to its right number the primary size
+  # `first`, or `first` plus a multiple of the secondary size `rest`.
+  # Nothing is grouped when the pattern has no grouping (`first` of zero)
+  # or the number has fewer than `minimum` digits.
+  laws "grouping" do
+    postlude ["grouping_lemmas"]
+
+    cutoff Enum
+    cutoff String
+    cutoff List
+
+    termination_suffix &Digits.place_separators/5, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.integers?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.separated?/5, ~LEAN"partial_fixpoint"
+
+    law integer_grouping(digits, first, rest, minimum),
+      requires:
+        integers?(digits) and is_integer(first) and first >= 0 and is_integer(rest) and rest >= 0 and
+          is_integer(minimum),
+      ensures:
+        integer_grouped?(
+          Digits.group_integer(digits, first, rest, minimum, :separator),
+          digits,
+          first,
+          rest,
+          minimum
+        ),
+      proof: ~LEAN"""
+      simp only [«integer_grouping:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨⟨listed, integer_first⟩, first_nonneg⟩, integer_rest⟩, rest_nonneg⟩, integer_minimum⟩ := requires
+      obtain ⟨ds, rfl⟩ := integers_of digits (by simpa [Lynx.Term.true] using listed)
+      obtain ⟨f, rfl⟩ : ∃ f, first = .integer f := by
+        cases first <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_first ⊢
+      obtain ⟨r, rfl⟩ : ∃ r, rest = .integer r := by
+        cases rest <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_rest ⊢
+      obtain ⟨m, rfl⟩ : ∃ m, minimum = .integer m := by
+        cases minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_minimum ⊢
+      simp [Erlang.erlang.«>=/2», isGE_decide] at first_nonneg rest_nonneg
+      obtain ⟨f, rfl⟩ := Int.eq_ofNat_of_zero_le first_nonneg
+      obtain ⟨r, rfl⟩ := Int.eq_ofNat_of_zero_le rest_nonneg
+      exact grouping_holds ds f r m
+      """
+  end
+
+  def integer_grouped?(grouped, digits, first, rest, minimum) do
+    if first == 0 or length(digits) < minimum do
+      grouped == digits
+    else
+      separated?(grouped, digits, length(digits), first, rest)
+    end
+  end
+
+  # `grouped` is `digits`, `right` of them, with a separator after each
+  # digit that has a boundary count of digits to its right.
+  def separated?([], [], _right, _first, _rest) do
+    true
+  end
+
+  def separated?([digit, :separator | grouped], [digit | digits], right, first, rest) do
+    boundary?(right - 1, first, rest) and separated?(grouped, digits, right - 1, first, rest)
+  end
+
+  def separated?([digit | grouped], [digit | digits], right, first, rest) do
+    not boundary?(right - 1, first, rest) and separated?(grouped, digits, right - 1, first, rest)
+  end
+
+  def separated?(_grouped, _digits, _right, _first, _rest) do
+    false
+  end
+
+  def boundary?(right, first, rest) do
+    right >= first and (right == first or (rest > 0 and rem(right - first, rest) == 0))
+  end
+
   def integers?([]) do
     true
   end
