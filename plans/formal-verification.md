@@ -238,6 +238,20 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 
 * **Selection stays apart from resolution** — `rules_locale/1` reads the locale chain, so it is outside the laws. The laws take a rule-set id, and pick 1 covers how a locale reaches it.
 
+## Pick 3: the integer core of `Math` and `Digits`
+
+Kip asked on 2026-12-15 for the core functions of `Localize.Utils.Math` and `Localize.Utils.Digits` to be proven. Number formatting, rounding, plural operands and Calendrical's date arithmetic all rest on them.
+
+### Two defects found while surveying
+
+* **`Math.div_mod/2` and `div_amod/2` truncated.** They used `Kernel.div/2` while `mod/2` and `amod/2` divide with floor, so `div_mod(-7, 3)` was `{-2, -1}` and `mod(-7, 3)` is 2. `Calendrical.Julian.shift/6` carries a workaround with the comment that subtracting months could give `{2025, -2, 1}`; the workaround stays correct and is no longer taken. Kip chose floored division. Fixed for 1.14.3.
+
+* **`Digits.to_integer/1` ignored the decimal point of a compact tuple.** `{[1, 2], 4, 1}`, which `to_digits/1` gives for `Decimal.new(1200)` and `1.2e3`, was 12, and `{[1, 2, 3], -1, 1}` (0.000123) was 12 because `Enum.split/2` counts a negative position from the end. `to_number/2` with an integer target goes through it. Fixed for 1.14.3.
+
+### Scope
+
+The laws cover the integer functions and the digit lists. The float functions (`log/1`, `sqrt/1`, `root/2`, `float_to_ratio/2`, and `to_digits/1` on a float through `:erlang.float_to_binary/2`) are out of scope: a law can only treat float arithmetic as opaque.
+
 ## Infrastructure both picks need
 
 * **A separate `laws` Mix environment** — `{:lynx, "~> 0.3", only: :laws}`, declared only when `Mix.env()` is `:laws` (as the `:bench` dependencies are), with the laws in a top-level `laws/` directory that `test_paths` names for that environment alone. Under `test/` they would be loaded by `mix test` in `:test`, where Lynx is absent. `mix test` and the Elixir 1.17 matrix rows then never fetch Lynx or need Lean. Lynx's own floor is Elixir 1.18. Lynx builds its Lean library with `lake` when it compiles, so even `MIX_ENV=laws mix compile` needs Elan.
@@ -263,6 +277,20 @@ CLDR's samples (`@integer 0~15, 100, 1000, 10000, 100000, 1000000, …`, `@decim
 * Should Localize carry a `lean-toolchain` file and a Lean CI job at all, or should the laws live in a separate repository that depends on Localize, as `lynx_stt` does for Elixir's type system? A separate repository keeps the toolchain out of Localize, and it can call the same public `@doc false` entry points the laws in Localize would.
 
 ## Tasks
+
+* [ ] **Prove `Digits.to_integer/1` reverses `to_digits/1`** — for every integer and every `Decimal` with no fraction digits, and that `to_integer/1` on any digit tuple is the integer part of the number it names.
+
+* [ ] **Prove `div_mod/2` and `div_amod/2`** — `q * m + r == a` for every non-zero `m`, with `0 <= r < m` (`div_mod`) and `1 <= r <= m` (`div_amod`) for `m > 0`, and the remainders equal to `mod/2` and `amod/2`.
+
+* [ ] **Prove `mod/2` and `amod/2` on integers** — `mod/2` decomposes `a` as `floor_div(a, m) * m + r`, and `amod/2` lands in `1..m` congruent to `a`.
+
+* [ ] **Prove the digit-list helpers** — `remove_trailing_zeros/1` drops exactly the trailing zeros, and `number_of_trailing_zeros/1` and `number_of_leading_zeros/1` count them, so `n == m * 10^k` with `m` not divisible by 10.
+
+* [ ] **Prove `within/2` agrees across types** — a `Decimal` is within a range exactly when the integer it names is, and never when it has a non-zero fraction digit.
+
+* [ ] **Prove the rounding table** — `increment?/5` and `do_round/3` implement each rounding mode of `round/3`: the rounded digits are the mode's choice between the two neighbours of the value at the rounding position.
+
+* [ ] **Prove `power_of_10/1` is `10^k`** — for every `k >= 0`, across its 327 literal clauses and the `Integer.pow/2` fallback.
 
 ### Done
 
