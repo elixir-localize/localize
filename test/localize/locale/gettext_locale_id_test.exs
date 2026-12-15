@@ -3,11 +3,11 @@ defmodule Localize.Locale.GettextLocaleIdTest do
   Covers the cached Gettext locale match.
 
   `gettext_locale_id/2` matches a locale against a backend's known locales,
-  which a web application asks on every request and which costs about 18 µs.
-  The match is cached, keyed by the locale and by the backend's known locales
-  rather than by the backend module, so two backends that know different
-  locales cannot be served each other's match and a backend recompiled with
-  other locales cannot be served a stale one.
+  which a web application asks on every request and which costs about 15 µs.
+  The answer, a miss as well as a match, is cached, keyed by the locale and by
+  the backend's known locales rather than by the backend module, so two
+  backends that know different locales cannot be served each other's answer
+  and a backend recompiled with other locales cannot be served a stale one.
 
   """
 
@@ -105,9 +105,16 @@ defmodule Localize.Locale.GettextLocaleIdTest do
       assert {:ok, "de"} = Locale.gettext_locale_id("de_AT", SwissBackend)
     end
 
-    test "a miss is not cached, so it answers the same again" do
-      assert {:error, _} = Locale.gettext_locale_id("fa", SwissBackend)
-      assert {:error, _} = Locale.gettext_locale_id("fa", SwissBackend)
+    test "a miss is cached, and answers the same again" do
+      {:ok, tag} = Localize.validate_locale("fa")
+      known = Gettext.known_locales(SwissBackend)
+      key = {:localize, :gettext_locale_id, tag.canonical_locale_id, known}
+
+      assert {:error, %Localize.UnknownLocaleError{}} =
+               first = Locale.gettext_locale_id(tag, SwissBackend)
+
+      assert {:ok, ^first} = Localize.FormatCache.lookup(key)
+      assert Locale.gettext_locale_id("fa", SwissBackend) == first
     end
   end
 

@@ -1589,9 +1589,13 @@ defmodule Localize.Locale do
   end
 
   # A web application calls this on every request and matching costs about
-  # 18 µs, so a match is cached. The key is the requested locale's canonical
-  # tag and the backend's known locales, not the backend module, so a backend
-  # recompiled with other locales cannot be served a stale match.
+  # 15 µs, so the answer is cached, a miss as well as a match: a site whose
+  # backend has no catalogue for one of its languages would otherwise pay
+  # it on every request in that language. The key is the requested locale's
+  # canonical tag and the backend's known locales, not the backend module,
+  # so a backend recompiled with other locales cannot be served a stale
+  # answer. `Localize.FormatCache` is bounded, so locales from request
+  # headers cannot grow it.
   defp cached_gettext_locale_id(%LanguageTag{canonical_locale_id: canonical} = tag, known) do
     key = {:localize, :gettext_locale_id, canonical, known}
 
@@ -1604,18 +1608,20 @@ defmodule Localize.Locale do
   # Each Gettext locale name (`pt_BR`) is validated, and the requested tag
   # is matched against those tags within `LanguageTag.default_distance/0`,
   # so a language with no catalogue matches none rather than the first.
-  # The answer is the Gettext name of the matched tag. Only a match is
-  # cached, so locales from a request header that match nothing cannot
-  # grow the cache.
+  # The answer is the Gettext name of the matched tag, or an
+  # `UnknownLocaleError`, and either is cached.
   defp match_gettext_locale_id(key, tag, known) do
-    gettext_tags = gettext_tags(known)
+    result = gettext_locale_match(tag, gettext_tags(known))
+    Localize.FormatCache.store(key, result)
+    result
+  end
+
+  defp gettext_locale_match(tag, gettext_tags) do
     supported = Enum.map(gettext_tags, &elem(&1, 0))
 
     case LanguageTag.best_match(tag, supported, LanguageTag.default_distance()) do
       {:ok, matched_tag, _score} ->
-        result = {:ok, gettext_name(gettext_tags, matched_tag)}
-        Localize.FormatCache.store(key, result)
-        result
+        {:ok, gettext_name(gettext_tags, matched_tag)}
 
       {:error, _exception} ->
         {:error, Localize.UnknownLocaleError.exception(locale_id: tag.canonical_locale_id)}
