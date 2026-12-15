@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.3] — Unreleased
+
+### Added
+
+* `Localize.Message.variables/1` returns the variables a message reads from its bindings, all but those it declares with `.local`, from a string or a parsed message.
+
+* The `__localize_bidi__` binding, `:none` or `:default`, chooses the bidi strategy of one Gettext call over the backend's, for text such as a mail subject that is not shown in a page.
+
+### Fixed
+
+* `Localize.Locale.gettext_locale_id/2` caches a locale that matches no catalogue as well as one that does, so a miss costs 0.4 µs rather than 15 µs on every request in a language a backend does not translate.
+
 ## [1.14.2] — December 14th, 2026
 
 ### Changed
