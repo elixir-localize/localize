@@ -16,11 +16,17 @@ defmodule Localize.Utils.DecimalLawsTest do
     cutoff &Decimal.new/2
     cutoff Localize.Utils.Digits
     cutoff List
+    cutoff &Decimal.from_float/1
+    cutoff &Decimal.compare/2
+    cutoff &Decimal.to_integer/1
+    cutoff &Localize.Utils.Decimal.to_float/1
 
     termination_suffix &Localize.Utils.Decimal.round/3, ~LEAN"partial_fixpoint"
     termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
     termination_suffix &Localize.Utils.Decimal.digit_count/2, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Math.round_significant/3, ~LEAN"partial_fixpoint"
 
     law round_chooses_neighbour(sign, coef, exp, places, mode),
       requires:
@@ -87,6 +93,111 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact integer_round_holds z p m named
       """
+
+    # `Math.round_significant/3` on a `Decimal`: the result is reduced (no
+    # trailing zero in its coefficient), and scaled to the place that keeps
+    # `significant` digits of the coefficient it is the neighbour the mode
+    # chooses, by `chosen?/5`. The width it rounds at is checked to be the
+    # coefficient's true number of digits.
+    law significant_chooses_neighbour(sign, coef, exp, significant, mode),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp) and is_integer(significant) and significant >= 1 and
+          significant <= 6178 and mode?(mode),
+      ensures:
+        significant?(
+          Localize.Utils.Math.round_significant(Decimal.new(sign, coef, exp), significant, mode),
+          sign,
+          coef,
+          exp,
+          significant,
+          mode
+        ),
+      proof: ~LEAN"""
+      simp only [«significant_chooses_neighbour:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+        at requires
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, integer_significant⟩, least⟩,
+        most⟩, moded⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ s, sign = .integer s := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+      obtain ⟨c, rfl⟩ : ∃ c, coef = .integer c := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_coef ⊢
+      obtain ⟨e, rfl⟩ : ∃ e, exp = .integer e := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exp ⊢
+      obtain ⟨n, rfl⟩ : ∃ n, significant = .integer n := by
+        cases significant <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_significant ⊢
+      have hs : s = 1 ∨ s = -1 := by
+        by_cases one : s = 1
+        · exact Or.inl one
+        · by_cases minus : s = -1
+          · exact Or.inr minus
+          · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+      simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide, isLE_decide] at nonneg least most
+      obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact significant_holds s k e n m least most named hs
+      """
+
+    # `Math.round_significant/3` on an integer rounds it, by the integer law
+    # above, at the place that keeps `significant` of its digits. The width is
+    # checked to be the number of digits of its magnitude.
+    law integer_significant_chooses_neighbour(number, significant, mode),
+      requires:
+        is_integer(number) and is_integer(significant) and significant >= 1 and mode?(mode),
+      ensures:
+        integer_significant?(
+          Localize.Utils.Math.round_significant(number, significant, mode),
+          number,
+          significant,
+          mode
+        ),
+      proof: ~LEAN"""
+      simp only [«integer_significant_chooses_neighbour:requires/3», Lynx.Term.true,
+        Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨integer_number, integer_significant⟩, least⟩, moded⟩ := requires
+      obtain ⟨z, rfl⟩ : ∃ z, number = .integer z := by
+        cases number <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_number ⊢
+      obtain ⟨n, rfl⟩ : ∃ n, significant = .integer n := by
+        cases significant <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_significant ⊢
+      simp [Erlang.erlang.«>=/2», isGE_decide] at least
+      obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+      exact integer_significant_holds z n m least named
+      """
+  end
+
+  # The number of digits of a magnitude: it lies between ten to one less
+  # and ten to the width.
+  def width?(magnitude, width) do
+    magnitude == 0 or (ten_to(width - 1) <= magnitude and magnitude < ten_to(width))
+  end
+
+  def integer_significant?(rounded, number, significant, mode) do
+    width = Localize.Utils.Decimal.coefficient_digits(abs(number))
+
+    width?(abs(number), width) and
+      integer_rounded?(rounded, number, significant - width, mode)
+  end
+
+  def significant?(
+        %Decimal{sign: rounded_sign, coef: rounded, exp: rounded_exp},
+        sign,
+        coef,
+        exp,
+        significant,
+        mode
+      ) do
+    width = Localize.Utils.Decimal.coefficient_digits(coef)
+    places = significant - width - exp
+
+    rounded_sign == sign and is_integer(rounded) and is_integer(rounded_exp) and
+      rounded_exp + places >= 0 and
+      width?(coef, width) and
+      (rounded == 0 or rem(rounded, 10) != 0) and
+      chosen?(rounded * ten_to(rounded_exp + places), coef, significant - width, sign == 1, mode)
+  end
+
+  def significant?(_rounded, _sign, _coef, _exp, _significant, _mode) do
+    false
   end
 
   def integer_rounded?(rounded, number, places, _mode) when places >= 0 do

@@ -278,11 +278,11 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Prove `round_significant/3` on `Decimal`s and integers** — it rounds at `number_of_digits(coef) - n` places with `Localize.Utils.Decimal.round/3` and then drops trailing zeros with `reduce/1`, so it rests on the law above. Every caller in `lib` uses it. `round_scientific/3` takes only floats and is out of scope, as is `round_significant/2` on a float, which goes through `:math.log10/1` and `Float.round/1`.
-
 * [ ] **Prove rounding to an increment** — the first step of the number-formatting candidate, such as a currency rounded to 0.05. `Math.power/2`, `to_tuple/1`, `to_number/2` and `fraction_as_integer/1` are proven when a law here needs them, not as tasks of their own.
 
 ### Done
+
+* [x] **Prove `round_significant/3` on `Decimal`s and integers** — `significant_chooses_neighbour/5` and `integer_significant_chooses_neighbour/3`, group "round" in `laws/localize/utils/decimal_laws_test.exs`: on a `Decimal` the result has no trailing zero in its coefficient and, scaled to the place that keeps `n` digits, is the neighbour the mode chooses; on an integer it is `round/3` at that place, by the integer law. Both check the width they round at against the powers of ten the coefficient lies between. `round_significant/3` now counts digits with `Localize.Utils.Decimal.coefficient_digits/1`, not `Digits.number_of_digits/1`, and rounds an integer with `round/3` rather than through `Decimal.to_integer/1`. `round_scientific/3` takes only floats and stays out of scope, as does `round_significant/2` on a float. 2026-12-15.
 
 * [x] **Prove `round/3` on integers and `Decimal`s** — both reach `Localize.Utils.Decimal.round/3`, not the digit lists, which only floats use. `round_chooses_neighbour/5` in `laws/localize/utils/decimal_laws_test.exs` (postlude `decimal_round_lemmas`) proves it for every finite `Decimal` within the padding limit and every place count and mode: the coefficient at exponent `-places` is the scaled value when that is whole, and otherwise its floor or ceiling as the mode chooses, by the rounding table law's definition. `integer_round_chooses_neighbour/3`, in the same group, proves `Math.round/3` on any integer: unchanged at zero or more places, and otherwise the neighbouring multiple of ten to the places the mode chooses, with the number's sign. The integer clause now reads the rounded struct back with a private `whole_number/1` rather than `Decimal.to_integer/1`, and returns an integer at zero or more places without building a `Decimal`. 2026-12-15.
 

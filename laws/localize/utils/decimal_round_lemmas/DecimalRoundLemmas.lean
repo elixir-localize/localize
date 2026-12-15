@@ -489,4 +489,276 @@ theorem integer_round_holds (z p : Int) (mode : String)
         Erlang.erlang.«</2», Erlang.erlang.«is_integer/1», Lynx.Except.andAlso, ten_to_power, neg, hgek, hznlt,
         hzge, hdiv, hmod, hD0, hch, Term.compare, hq2, habs]
 
+/-- `strip_trailing_zeros/2` moves every trailing zero of a positive coefficient into the exponent. -/
+theorem strip_eval (c : Nat) : 0 < c → ∀ e : Int, ∃ r : Int, ∃ j : Nat,
+    «strip_trailing_zeros/2» (.integer c) (.integer e) = .ok (.tuple #[.integer r, .integer (e + j)]) ∧
+      r * 10 ^ j = c ∧ r % 10 ≠ 0 ∧ 0 < r := by
+  induction c using Nat.strongRecOn with
+  | _ c ih =>
+    intro hc e
+    rw [«strip_trailing_zeros/2».eq_def]
+    have hmod : Int.tmod (c : Int) 10 = (c : Int) % 10 := Int.tmod_eq_emod_of_nonneg (by omega)
+    by_cases z : (c : Int) % 10 = 0
+    · obtain ⟨r, j, hs, hr, hz, hp⟩ := ih (c / 10) (by omega) (by omega) (e + 1)
+      have hdiv : Int.tdiv (c : Int) 10 = (c : Int) / 10 := Int.tdiv_eq_ediv_of_nonneg (by omega)
+      push_cast at hs hr
+      refine ⟨r, j + 1, ?_, ?_, hz, hp⟩
+      · simp [Erlang.erlang.«rem/2», Erlang.erlang.«==/2», Erlang.erlang.«div/2», hmod, z, hdiv, hs]
+        omega
+      · rw [Int.pow_succ, ← Int.mul_assoc, hr]; omega
+    · refine ⟨c, 0, ?_, by simp, z, by omega⟩
+      simp [Erlang.erlang.«rem/2», Erlang.erlang.«==/2», hmod, z]
+
+/-- `reduce/1` on a positive coefficient leaves one with no trailing zero and the same value. -/
+theorem reduce_eval (s : Int) (c : Nat) (e : Int) (hc : 0 < c) : ∃ r : Int, ∃ j : Nat,
+    «reduce/1» (dec s c e) = .ok (dec s r (e + j)) ∧ r * 10 ^ j = c ∧ r % 10 ≠ 0 ∧ 0 < r := by
+  obtain ⟨r, j, hs, hr, hz, hp⟩ := strip_eval c hc e
+  refine ⟨r, j, ?_, hr, hz, hp⟩
+  have hne : c ≠ 0 := by omega
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+
+/-- `digit_count/2` on a positive coefficient counts its digits: `10^m ≤ c < 10^(m+1)`. -/
+theorem digit_count_low (c : Nat) : 0 < c → ∀ n : Int, ∃ m : Nat,
+    «digit_count/2» (.integer c) (.integer n) = .ok (.integer (n + m)) ∧ (10 : Int) ^ m ≤ c ∧
+      (c : Int) < 10 ^ (m + 1) := by
+  induction c using Nat.strongRecOn with
+  | _ c ih =>
+    intro hc n
+    rw [«digit_count/2».eq_def]
+    by_cases small : c < 10
+    · have hlt : compare (c : Int) 10 = .lt := Int.compare_eq_lt.mpr (by omega)
+      exact ⟨0, by simp [Erlang.erlang.«</2», hlt], by simp; omega, by simp; omega⟩
+    · have hnlt : ¬ compare (c : Int) 10 = .lt := fun h => small (by have := Int.compare_eq_lt.mp h; omega)
+      obtain ⟨m, hm, hl, hb⟩ := ih (c / 10) (by omega) (by omega) (n + 1)
+      have hdiv : Int.tdiv (c : Int) 10 = (c : Int) / 10 := Int.tdiv_eq_ediv_of_nonneg (by omega)
+      push_cast at hm hl hb
+      refine ⟨m + 1, ?_, ?_, ?_⟩
+      · simp [Erlang.erlang.«</2», hnlt, Erlang.erlang.«div/2», hdiv, hm]
+        omega
+      · rw [Int.pow_succ]; omega
+      · rw [Int.pow_succ]; omega
+
+/-- `coefficient_digits/1` is one more than the power of ten a positive coefficient lies between. -/
+theorem coefficient_digits_eval (c : Nat) (hc : 0 < c) : ∃ m : Nat,
+    «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m)) ∧ (10 : Int) ^ m ≤ c ∧
+      (c : Int) < 10 ^ (m + 1) := by
+  obtain ⟨m, hm, hl, hb⟩ := digit_count_low c hc 1
+  have hge : (compare (c : Int) 0).isGE = true := by rw [isGE_decide]; simp
+  exact ⟨m, by simp [«coefficient_digits/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2»,
+    Lynx.Except.andAlso, hge, hm], hl, hb⟩
+
+set_option linter.unusedSimpArgs false in
+/-- On a positive coefficient `round_significant/3` rounds at the place that keeps `n` digits, then
+reduces. -/
+theorem significant_step (s : Int) (c : Nat) (e n : Int) (mode : String) (hc : 0 < c) (hn : 1 ≤ n)
+    (m : Nat) (hm : «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m))) :
+    Elixir.Localize.Utils.Math.«round_significant/3» (dec s c e) (.integer n) (.atom mode) =
+      (do
+        let rounded ← «round/3» (dec s c e) (.integer (-(e + (1 + m) - n))) (.atom mode)
+        «reduce/1» rounded) := by
+  have hle : ¬ (compare n 0).isLE = true := by rw [isLE_decide]; simp; omega
+  have hne : c ≠ 0 := by omega
+  rw [Elixir.Localize.Utils.Math.«round_significant/3».eq_def]
+  simp [dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«=</2», Erlang.erlang.«+/2», Erlang.erlang.«-/2»,
+    Erlang.erlang.«-/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«is_float/1», Lynx.Except.andAlso, hle, hne, hm]
+
+set_option linter.unusedSimpArgs false in
+/-- A zero coefficient is returned as it is, which the law allows. -/
+theorem significant_zero (s e n : Int) (mode : String) (hn : 1 ≤ n) (hs : s = 1 ∨ s = -1) :
+    «significant_chooses_neighbour:ensures/5» (.integer s) (.integer 0) (.integer e) (.integer n) (.atom mode) =
+      .ok (.atom "true") := by
+  have hnew := new3_eval s 0 e hs (by omega)
+  have hle : ¬ (compare n 0).isLE = true := by rw [isLE_decide]; simp; omega
+  have hsg := sign_eq s hs
+  have hdc : «coefficient_digits/1» (.integer 0) = .ok (.integer 1) := by
+    have hlt : compare (0 : Int) 10 = .lt := by decide
+    have hge0 : (compare (0 : Int) 0).isGE = true := by decide
+    have h0 : «digit_count/2» (.integer 0) (.integer 1) = .ok (.integer 1) := by
+      rw [«digit_count/2».eq_def]; simp [Erlang.erlang.«</2», hlt]
+    simp [«coefficient_digits/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Lynx.Except.andAlso, hge0,
+      h0]
+  have hge : (compare (n - 1) 0).isGE = true := by rw [isGE_decide]; simp; omega
+  have hten := ten_to_power (n - 1).toNat
+  have hcast : (((n - 1).toNat : Nat) : Int) = n - 1 := by omega
+  rw [hcast] at hten
+  simp only [dec] at hnew
+  have hstep : Elixir.Localize.Utils.Math.«round_significant/3» (dec s 0 e) (.integer n) (.atom mode) =
+      .ok (dec s 0 e) := by
+    rw [Elixir.Localize.Utils.Math.«round_significant/3».eq_def]
+    simp [dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«=</2», Lynx.Except.andAlso, hle]
+  simp only [dec] at hstep
+  rw [«significant_chooses_neighbour:ensures/5»]
+  simp [hnew, hstep, Term.getMapKeys,
+    «significant?/6», «width?/2», «chosen?/5», hdc, Term.compare, Erlang.erlang.«==/2», Erlang.erlang.«-/2»,
+    Erlang.erlang.«+/2», Erlang.erlang.«*/2», Erlang.erlang.«>=/2», Erlang.erlang.«is_integer/1»,
+    Lynx.Except.orElse, hsg, hge, hten, show e + (n - 1 - e) = n - 1 by omega]
+
+/-- `reduce_eval` for a coefficient given as a positive integer. -/
+theorem reduce_int (s c e : Int) (hc : 0 < c) : ∃ r : Int, ∃ j : Nat,
+    «reduce/1» (dec s c e) = .ok (dec s r (e + j)) ∧ r * 10 ^ j = c ∧ r % 10 ≠ 0 ∧ 0 < r := by
+  obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hc)
+  exact reduce_eval s k e (by omega)
+
+set_option linter.unusedSimpArgs false in
+/-- When `significant` covers every digit, the value is kept and only reduced. -/
+theorem significant_whole (s : Int) (c : Nat) (e n : Int) (mode : String) (hc : 0 < c) (hn : 1 ≤ n)
+    (hn' : n ≤ 6178) (hs : s = 1 ∨ s = -1)
+    (m : Nat) (hdc : «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m))) (hl : (10 : Int) ^ m ≤ c)
+    (hb : (c : Int) < 10 ^ (m + 1)) (hw : (m : Int) + 1 ≤ n) :
+    «significant_chooses_neighbour:ensures/5» (.integer s) (.integer c) (.integer e) (.integer n) (.atom mode) =
+      .ok (.atom "true") := by
+  have hnew := new3_eval s c e hs (by omega)
+  have hsg := sign_eq s hs
+  have hstep := significant_step s c e n mode hc hn m hdc
+  generalize hP : -(e + (1 + (m : Int)) - n) = P at hstep
+  generalize hk : (n - 1 - m).toNat = k
+  have hkP : e + P = k := by omega
+  have hr := round_whole s c e P mode hs (by omega) (by omega) (by omega)
+  rw [show (e + P).toNat = k by omega] at hr
+  have hpos : 0 < (c : Int) * 10 ^ k := Int.mul_pos (by omega) (Int.pow_pos (by decide))
+  obtain ⟨r, j, hred, hrj, hz, hrp⟩ := reduce_int s _ (-P) hpos
+  have hmod : Int.tmod r 10 = r % 10 := Int.tmod_eq_emod_of_nonneg (by omega)
+  have hge : (compare (n - (1 + m)) 0).isGE = true := by rw [isGE_decide]; simp; omega
+  have hje : (compare (-P + j + (n - (1 + m) - e)) 0).isGE = true := by rw [isGE_decide]; simp; omega
+  have hten_m := ten_to_power m
+  have hten_w : «ten_to/1» (.integer (1 + (m : Int))) = .ok (.integer ((10 : Int) ^ (m + 1))) := by
+    rw [show (1 + (m : Int)) = ((m + 1 : Nat) : Int) by push_cast; omega]; exact ten_to_power _
+  have hten_j := ten_to_power j
+  have hten_k := ten_to_power k
+  have hne : c ≠ 0 := by omega
+  have hr0 : r ≠ 0 := by omega
+  simp only [hr, hred, bind, Except.bind] at hstep
+  simp only [dec] at hnew hstep
+  rw [«significant_chooses_neighbour:ensures/5»]
+  simp [hnew, hstep, Term.getMapKeys, «significant?/6», «width?/2», «chosen?/5», hdc, Term.compare, Erlang.erlang.«==/2»,
+    Erlang.erlang.«-/2», Erlang.erlang.«+/2», Erlang.erlang.«*/2», Erlang.erlang.«>=/2», Erlang.erlang.«=</2»,
+    Erlang.erlang.«</2», Erlang.erlang.«/=/2», Erlang.erlang.«rem/2», Erlang.erlang.«is_integer/1»,
+    Lynx.Except.andAlso, Lynx.Except.orElse, hsg, hge, hje, hmod, hz, hne, hr0, isLE_decide, lt_decide, hl, hb,
+    hten_m, hten_w, hten_j, hten_k, hrj, show 1 + (m : Int) - 1 = m by omega,
+    show -P + (j : Int) + (n - (1 + m) - e) = j by omega, show n - (1 + (m : Int)) = k by omega,
+    show -P + (j : Int) + ((k : Int) - e) = j by omega, isGE_decide]
+  done
+
+set_option linter.unusedSimpArgs false in
+/-- When digits are discarded, the reduced result scales back to the neighbour `round/3` chose. -/
+theorem significant_frac (s : Int) (c : Nat) (e n : Int) (mode : String) (hc : 0 < c) (hn : 1 ≤ n)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1)
+    (m : Nat) (hdc : «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m))) (hl : (10 : Int) ^ m ≤ c)
+    (hb : (c : Int) < 10 ^ (m + 1)) (hw : n < (m : Int) + 1) :
+    «significant_chooses_neighbour:ensures/5» (.integer s) (.integer c) (.integer e) (.integer n) (.atom mode) =
+      .ok (.atom "true") := by
+  have hnew := new3_eval s c e hs (by omega)
+  have hsg := sign_eq s hs
+  have hstep := significant_step s c e n mode hc hn m hdc
+  generalize hP : -(e + (1 + (m : Int)) - n) = P at hstep
+  have hr := round_frac s c e P mode (dec s c e) (Or.inl rfl) hm hs (by omega)
+  generalize hk : (-(e + P)).toNat = k at hr
+  have hk0 : 0 < k := by omega
+  have hkm : k ≤ m := by omega
+  have hD : (0 : Int) < 10 ^ k := Int.pow_pos (by decide)
+  have hDm : (10 : Int) ^ k ≤ 10 ^ m := by
+    have := Nat.pow_le_pow_right (show 0 < 10 by decide) hkm
+    exact_mod_cast this
+  have hq : 1 ≤ (c : Int) / 10 ^ k := by
+    have hdef := Int.emod_def (c : Int) (10 ^ k)
+    have hlt := Int.emod_lt_of_pos (c : Int) hD
+    have hq0 := Int.ediv_nonneg (a := (c : Int)) (b := 10 ^ k) (by omega) (by omega)
+    by_cases z : (c : Int) / 10 ^ k = 0
+    · rw [z, Int.mul_zero, Int.sub_zero] at hdef; omega
+    · omega
+  have cond := chosen_cond mode (decide (s = 1)) c (10 ^ k) ((c : Int) / 10 ^ k) ((c : Int) % 10 ^ k) hD
+    (by omega) (Int.emod_nonneg _ (by omega)) (Int.emod_lt_of_pos _ hD)
+    (by rw [Int.emod_def, Int.mul_comm (10 ^ k)]; omega)
+  generalize hR : ((c : Int) / 10 ^ k + if awayB mode (decide (s = 1)) ((c : Int) / 10 ^ k) ((c : Int) % 10 ^ k)
+    (10 ^ k) then 1 else 0) = R at hr cond
+  have hRp : 0 < R := by rw [← hR]; split <;> omega
+  have hch := chosen_true R c k hk0 _ mode hm cond
+  simp only [boolAtom, decide_eq_true_eq] at hch
+  obtain ⟨r, j, hred, hrj, hz, hrp⟩ := reduce_int s R (-P) hRp
+  have hmod : Int.tmod r 10 = r % 10 := Int.tmod_eq_emod_of_nonneg (by omega)
+  have hne : c ≠ 0 := by omega
+  have hr0 : r ≠ 0 := by omega
+  have hten_m := ten_to_power m
+  have hten_w : «ten_to/1» (.integer (1 + (m : Int))) = .ok (.integer ((10 : Int) ^ (m + 1))) := by
+    rw [show (1 + (m : Int)) = ((m + 1 : Nat) : Int) by push_cast; omega]; exact ten_to_power _
+  have hten_j := ten_to_power j
+  simp only [hr, hred, bind, Except.bind] at hstep
+  simp only [dec] at hnew hstep
+  rw [«significant_chooses_neighbour:ensures/5»]
+  simp [hnew, hstep, Term.getMapKeys, «significant?/6», «width?/2», hdc, Term.compare, Erlang.erlang.«==/2»,
+    Erlang.erlang.«-/2», Erlang.erlang.«+/2», Erlang.erlang.«*/2», Erlang.erlang.«>=/2», Erlang.erlang.«=</2»,
+    Erlang.erlang.«</2», Erlang.erlang.«/=/2», Erlang.erlang.«rem/2», Erlang.erlang.«is_integer/1»,
+    Lynx.Except.andAlso, Lynx.Except.orElse, hsg, hmod, hz, hne, hr0, isLE_decide, lt_decide, hl, hb,
+    hten_m, hten_w, hten_j, hrj, hch, isGE_decide, show 1 + (m : Int) - 1 = m by omega,
+    show -P + (j : Int) + (n - (1 + m) - e) = j by omega, show n - (1 + (m : Int)) = -(k : Int) by omega,
+    show -P + (j : Int) + (-(k : Int) - e) = j by omega]
+  done
+
+/-- The `Decimal` law of `round_significant/3`. -/
+theorem significant_holds (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n) (hn' : n ≤ 6178)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
+    «significant_chooses_neighbour:ensures/5» (.integer s) (.integer c) (.integer e) (.integer n) (.atom mode) =
+      .ok (.atom "true") := by
+  rcases Nat.eq_zero_or_pos c with rfl | hc
+  · exact significant_zero s e n mode hn hs
+  · obtain ⟨m, hdc, hl, hb⟩ := coefficient_digits_eval c hc
+    by_cases hw : (m : Int) + 1 ≤ n
+    · exact significant_whole s c e n mode hc hn hn' hs m hdc hl hb hw
+    · exact significant_frac s c e n mode hc hn hm hs m hdc hl hb (by omega)
+
+/-- Zero has one digit. -/
+theorem coefficient_digits_zero : «coefficient_digits/1» (.integer 0) = .ok (.integer 1) := by
+  have hlt : compare (0 : Int) 10 = .lt := by decide
+  have h0 : «digit_count/2» (.integer 0) (.integer 1) = .ok (.integer 1) := by
+    rw [«digit_count/2».eq_def]; simp [Erlang.erlang.«</2», hlt]
+  simp [«coefficient_digits/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Lynx.Except.andAlso, h0]
+
+set_option linter.unusedSimpArgs false in
+/-- On a nonzero integer `round_significant/3` is `round/3` at `n` less the width. -/
+theorem significant_integer_step (z n : Int) (mode : String) (hz : z ≠ 0) (hn : 1 ≤ n) (w : Int)
+    (hw : «coefficient_digits/1» (.integer z.natAbs) = .ok (.integer w)) :
+    Elixir.Localize.Utils.Math.«round_significant/3» (.integer z) (.integer n) (.atom mode) =
+      Elixir.Localize.Utils.Math.«round/3» (.integer z) (.integer (n - w)) (.atom mode) := by
+  have hle : ¬ (compare n 0).isLE = true := by rw [isLE_decide]; simp; omega
+  rw [Elixir.Localize.Utils.Math.«round_significant/3».eq_def]
+  simp [Term.getMapKeys, Term.isMember, Erlang.erlang.«=</2», Erlang.erlang.«-/2», Erlang.erlang.«abs/1»,
+    Erlang.erlang.«==/2», Erlang.erlang.«is_integer/1», Erlang.erlang.«is_number/1», Lynx.Except.andAlso,
+    Term.compare, hle, hz, hw]
+
+set_option linter.unusedSimpArgs false in
+/-- The integer law of `round_significant/3`, from the integer law of `round/3`. -/
+theorem integer_significant_holds (z n : Int) (mode : String) (hn : 1 ≤ n)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even") :
+    «integer_significant_chooses_neighbour:ensures/3» (.integer z) (.integer n) (.atom mode) =
+      .ok (.atom "true") := by
+  by_cases hz : z = 0
+  · subst hz
+    have hle : ¬ (compare n 0).isLE = true := by rw [isLE_decide]; simp; omega
+    have hge : (compare (n - 1) 0).isGE = true := by rw [isGE_decide]; simp; omega
+    rw [«integer_significant_chooses_neighbour:ensures/3», Elixir.Localize.Utils.Math.«round_significant/3».eq_def]
+    simp [Term.getMapKeys, Term.isMember, Erlang.erlang.«=</2», Erlang.erlang.«==/2», Erlang.erlang.«-/2»,
+      Erlang.erlang.«abs/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«is_number/1», Erlang.erlang.«>=/2»,
+      Lynx.Except.andAlso, Lynx.Except.orElse, Term.compare, hle, hge, coefficient_digits_zero,
+      «integer_significant?/4», «width?/2», «integer_rounded?/4»]
+  · obtain ⟨m, hdc, hl, hb⟩ := coefficient_digits_eval z.natAbs (by omega)
+    have hstep := significant_integer_step z n mode hz hn (1 + m) hdc
+    have h := integer_round_holds z (n - (1 + m)) mode hm
+    rw [«integer_round_chooses_neighbour:ensures/3»] at h
+    generalize hres : Elixir.Localize.Utils.Math.«round/3» (.integer z) (.integer (n - (1 + m))) (.atom mode) = res
+      at h hstep
+    have hten_m := ten_to_power m
+    have hten_w : «ten_to/1» (.integer (1 + (m : Int))) = .ok (.integer ((10 : Int) ^ (m + 1))) := by
+      rw [show (1 + (m : Int)) = ((m + 1 : Nat) : Int) by push_cast; omega]; exact ten_to_power _
+    cases res with
+    | error x => simp at h
+    | ok x =>
+      simp at h
+      rw [«integer_significant_chooses_neighbour:ensures/3»]
+      simp [hstep, «integer_significant?/4», «width?/2», Erlang.erlang.«==/2», Erlang.erlang.«-/2», Erlang.erlang.«abs/1»,
+        Erlang.erlang.«=</2», Erlang.erlang.«</2», Lynx.Except.andAlso, Lynx.Except.orElse, Term.compare, hz,
+        hdc, isLE_decide, lt_decide, hl, hb, hten_m, hten_w, h, show 1 + (m : Int) - 1 = m by omega]
+
 end Elixir.Localize.Utils.DecimalLawsTest

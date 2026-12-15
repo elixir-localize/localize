@@ -839,7 +839,7 @@ defmodule Localize.Utils.Math do
     # right of the coefficient keeps `n` significant digits exactly. Rounding
     # pads the coefficient to those places, so the trailing zeros it adds are
     # dropped again: 1.2345 to seven digits is 1.2345, not 1.234500.
-    digits = Localize.Utils.Digits.number_of_digits(number.coef)
+    digits = Localize.Utils.Decimal.coefficient_digits(number.coef)
     places = -(number.exp + digits - n)
 
     number
@@ -851,11 +851,11 @@ defmodule Localize.Utils.Math do
     number
   end
 
+  # Keeping `n` digits of an integer is rounding it at the place `n` digits
+  # from its left: tens, hundreds and so on when it has more.
   def round_significant(number, n, rounding_mode) when is_integer(number) do
-    number
-    |> Decimal.new()
-    |> round_significant(n, rounding_mode)
-    |> Decimal.to_integer()
+    width = Localize.Utils.Decimal.coefficient_digits(abs(number))
+    round(number, n - width, rounding_mode)
   end
 
   def round_significant(number, n, rounding_mode) when is_float(number) do

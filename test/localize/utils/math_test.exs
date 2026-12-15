@@ -346,6 +346,14 @@ defmodule Localize.Utils.MathTest do
       assert Math.round_significant(0.001234, 2) == 0.0012
     end
 
+    test "round_significant/3 rounds an integer at the place that keeps the digits" do
+      assert Math.round_significant(-12_350, 3, :floor) == -12_400
+      assert Math.round_significant(-12_350, 3, :half_even) == -12_400
+      assert Math.round_significant(99_950, 3, :half_up) == 100_000
+      assert Math.round_significant(42, 5, :up) == 42
+      assert Math.round_significant(0, 2, :up) == 0
+    end
+
     test "an integer wider than a float rounds exactly, half away from zero" do
       assert Math.round_significant(123_456_789_012_345_678_901, 20) ==
                123_456_789_012_345_678_900

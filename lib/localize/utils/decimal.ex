@@ -142,6 +142,11 @@ defmodule Localize.Utils.Decimal do
 
   # The number of decimal digits in a non-negative integer, by division:
   # as cheap as `Integer.digits/1` without building the list.
+  @doc false
+  def coefficient_digits(coef) when is_integer(coef) and coef >= 0 do
+    digit_count(coef, 1)
+  end
+
   defp digit_count(coef, count) when coef < 10 do
     count
   end
