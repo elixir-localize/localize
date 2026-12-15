@@ -336,6 +336,16 @@ defmodule Localize.Utils.MathTest do
       assert Math.round_significant(0.001234, 2) == 0.0012
     end
 
+    test "an integer wider than a float rounds exactly, half away from zero" do
+      assert Math.round_significant(123_456_789_012_345_678_901, 20) ==
+               123_456_789_012_345_678_900
+
+      assert Math.round_significant(9_007_199_254_740_993, 16) == 9_007_199_254_740_993
+      assert Math.round_significant(1235, 3) == 1240
+      assert Math.round_significant(-1235, 3) == -1240
+      assert Math.round_significant(1234, 3) == 1230
+    end
+
     test "negative Decimals round preserving sign" do
       result = Math.round_significant(Decimal.new(-1234), 2)
       assert Decimal.equal?(result, Decimal.new(-1200))

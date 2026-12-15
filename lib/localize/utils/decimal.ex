@@ -119,7 +119,7 @@ defmodule Localize.Utils.Decimal do
   def round(%Decimal{sign: sign, coef: coef, exp: exp}, places, mode) do
     shift = -places - exp
 
-    if shift > Localize.Utils.Digits.number_of_digits(coef) do
+    if shift > digit_count(coef, 1) do
       # Every digit is discarded: the quotient is zero, the remainder is the
       # whole coefficient and it is below half the divisor, so only the
       # direction of the mode decides, and no power of ten is built.
@@ -138,6 +138,16 @@ defmodule Localize.Utils.Decimal do
     number
     |> Decimal.new()
     |> round(places, mode)
+  end
+
+  # The number of decimal digits in a non-negative integer, by division:
+  # as cheap as `Integer.digits/1` without building the list.
+  defp digit_count(coef, count) when coef < 10 do
+    count
+  end
+
+  defp digit_count(coef, count) do
+    digit_count(div(coef, 10), count + 1)
   end
 
   # How much to add to the truncated coefficient. `twice` is twice the

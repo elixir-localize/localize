@@ -278,6 +278,12 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
+* [ ] **Prove `round/3` on integers and `Decimal`s** — both reach `Localize.Utils.Decimal.round/3`, not the digit lists, which only floats use. Landed: `round_chooses_neighbour/5` in `laws/localize/utils/decimal_laws_test.exs` (postlude `decimal_round_lemmas`) proves it for every finite `Decimal` within the padding limit and every place count and mode: the coefficient at exponent `-places` is the scaled value when that is whole, and otherwise its floor or ceiling as the mode chooses, by the rounding table law's definition. Left: the integer clause of `Math.round/3`, which reads the result back with `Decimal.to_integer/1` and its `strip_trailing_zeros/2`.
+
+* [ ] **Prove `round_significant/3` on `Decimal`s and integers** — it rounds at `number_of_digits(coef) - n` places with `Localize.Utils.Decimal.round/3` and then drops trailing zeros with `reduce/1`, so it rests on the law above. Every caller in `lib` uses it. `round_scientific/3` takes only floats and is out of scope, as is `round_significant/2` on a float, which goes through `:math.log10/1` and `Float.round/1`.
+
+* [ ] **Prove rounding to an increment** — the first step of the number-formatting candidate, such as a currency rounded to 0.05. `Math.power/2`, `to_tuple/1`, `to_number/2` and `fraction_as_integer/1` are proven when a law here needs them, not as tasks of their own.
+
 ### Done
 
 * [x] **Prove `power_of_10/1` is `10^k`** — `power_of_10_is_power/1`, group "power of ten", postlude `power_lemmas`: ten to every non-negative power, from the table and from `Integer.pow/2` past 326. Lean could not elaborate the 327 clauses (maximum recursion depth), so the table is now one tuple read with `elem/2`, as fast as the clauses (3 to 5 ns a call; `Integer.pow/2` takes 16 to 130). 2026-12-15, branch `formal-verification`.

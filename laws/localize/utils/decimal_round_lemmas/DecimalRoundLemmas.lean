@@ -1,0 +1,395 @@
+module
+
+public import Elixir.Localize.Utils.DecimalLawsTest
+
+@[expose] public section
+
+/-!
+Lemmas for the group "round" of `Localize.Utils.DecimalLawsTest`.
+`round/3` keeps a whole scaled value exactly (`round_whole`), and otherwise
+returns the floor of the scaled value plus one exactly when `increment/5`
+says so (`round_frac`). `inc_away` and `inc_away_zero` show that choice is
+the law's `away?/5`, and `chosen_cond` that the result is then the floor or
+the ceiling as `chosen?/5` requires. The `Kernel.integer_pow/3` lemmas are
+the ones in `power_lemmas`, which a group of another test module cannot import.
+-/
+
+open Lynx
+open Elixir.Localize.Utils.Decimal
+
+namespace Elixir.Localize.Utils.DecimalLawsTest
+
+/-- The map `Decimal.new/3` builds. -/
+def dec (s c e : Int) : Term :=
+  .map [(.atom "__struct__", .atom "Elixir.Decimal"), (.atom "sign", .integer s), (.atom "coef", .integer c),
+    (.atom "exp", .integer e)]
+
+theorem new3_eval (s c e : Int) (hs : s = 1 ∨ s = -1) (hc : 0 ≤ c) :
+    Elixir.Decimal.«new/3» (.integer s) (.integer c) (.integer e) = .ok (dec s c e) := by
+  have hge : (compare c 0).isGE = true := by
+    by_cases lt : 0 < c
+    · rw [Int.compare_eq_gt.mpr lt]; rfl
+    · rw [Int.compare_eq_eq.mpr (by omega)]; rfl
+  rcases hs with rfl | rfl <;>
+    simp [Elixir.Decimal.«new/3», dec, Lynx.Except.andAlso, Lynx.Except.orElse,
+      Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Erlang.erlang.«=:=/2», hge, Term.isMember]
+
+theorem keys_eval (s c e : Int) :
+    Term.getMapKeys [.atom "__struct__", .atom "coef", .atom "exp", .atom "sign"] (dec s c e) =
+      [.atom "Elixir.Decimal", .integer c, .integer e, .integer s] := by
+  simp [dec, Term.getMapKeys]
+
+/-- `increment/5` as a Bool: whether the code adds one to the truncated coefficient. -/
+def incB (mode : String) (positive : Bool) (q t d : Int) : Bool :=
+  if t = 0 then false
+  else if mode = "down" then false
+  else if mode = "up" then true
+  else if mode = "ceiling" then positive
+  else if mode = "floor" then !positive
+  else if mode = "half_up" then decide (d ≤ t)
+  else if mode = "half_down" then decide (d < t)
+  else decide (d < t) || (decide (t = d) && decide (q.tmod 2 = 1))
+
+theorem isGE_decide (a b : Int) : (compare a b).isGE = decide (b ≤ a) := by
+  by_cases h : a < b
+  · rw [Int.compare_eq_lt.mpr h]; simp; omega
+  · by_cases h2 : a = b
+    · subst h2; rw [Int.compare_eq_eq.mpr rfl]; simp
+    · rw [Int.compare_eq_gt.mpr (by omega)]; simp; omega
+
+theorem gt_decide (a b : Int) : (compare a b = .gt) = (b < a) := by
+  by_cases h : b < a
+  · simp [Int.compare_eq_gt.mpr h, h]
+  · simp [h]; intro hc; exact h (Int.compare_eq_gt.mp hc)
+
+set_option linter.unusedSimpArgs false in
+theorem increment_eval (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (s : Int) (hs : s = 1 ∨ s = -1) (q t d : Int) :
+    «increment/5» (.atom mode) (.integer s) (.integer q) (.integer t) (.integer d) =
+      .ok (.integer (if incB mode (s = 1) q t d then 1 else 0)) := by
+  by_cases ht : t = 0
+  · subst ht
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [«increment/5», incB]
+  · rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases hs with rfl | rfl <;>
+      simp [«increment/5», incB, ht, Erlang.erlang.«>=/2», Erlang.erlang.«>/2», Erlang.erlang.«==/2»,
+        Erlang.erlang.«rem/2», Lynx.Except.andAlso, isGE_decide, gt_decide] <;>
+      by_cases h1 : d ≤ t <;> by_cases h2 : d < t <;> by_cases h3 : t = d <;> by_cases h4 : q.tmod 2 = 1 <;>
+      simp [h1, h2, h3, h4, Lynx.Except.tryWith]
+
+/-- `digit_count/2` adds to its count one less than the digits of `c`, so `c` is below ten to that many digits. -/
+theorem digit_count_eval (c : Nat) : ∀ n : Int, ∃ m : Nat,
+    «digit_count/2» (.integer c) (.integer n) = .ok (.integer (n + m)) ∧ (c : Int) < 10 ^ (m + 1) := by
+  induction c using Nat.strongRecOn with
+  | _ c ih =>
+    intro n
+    rw [«digit_count/2».eq_def]
+    by_cases small : c < 10
+    · have hlt : compare (c : Int) 10 = .lt := Int.compare_eq_lt.mpr (by omega)
+      exact ⟨0, by simp [Erlang.erlang.«</2», hlt], by simp; omega⟩
+    · have hnlt : ¬ compare (c : Int) 10 = .lt := fun h => small (by have := Int.compare_eq_lt.mp h; omega)
+      obtain ⟨m, hm, hb⟩ := ih (c / 10) (by omega) (n + 1)
+      have hdiv : Int.tdiv (c : Int) 10 = (c : Int) / 10 := Int.tdiv_eq_ediv_of_nonneg (by omega)
+      push_cast at hm
+      refine ⟨m + 1, ?_, ?_⟩
+      · simp [Erlang.erlang.«</2», hnlt, Erlang.erlang.«div/2», hdiv, hm]
+        omega
+      · rw [Int.pow_succ]; push_cast at hb; omega
+
+theorem sq_pow (b : Int) (n : Nat) : (b * b) ^ n = b ^ (2 * n) := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [Int.pow_succ, ih, show 2 * (n + 1) = 2 * n + 1 + 1 by omega, Int.pow_succ, Int.pow_succ, Int.mul_assoc]
+
+/-- `Kernel.integer_pow/3` multiplies the accumulator by the base raised to the exponent, squaring the base and halving the exponent at each step. -/
+theorem integer_pow_eval (e : Nat) : ∀ b a : Int,
+    Elixir.Kernel.«integer_pow/3» (.integer b) (.integer a) (.integer e) =
+      .ok (.integer (if e = 0 then 1 else a * b ^ e)) := by
+  induction e using Nat.strongRecOn with
+  | _ e ih =>
+    intro b a
+    rw [Elixir.Kernel.«integer_pow/3».eq_def]
+    rcases Nat.lt_or_ge e 2 with small | big
+    · rcases (by omega : e = 0 ∨ e = 1) with rfl | rfl
+      · simp
+      · simp only [Erlang.erlang.«*/2», Int.pow_one, Int.mul_comm]; simp
+    · generalize hn : (e : Int) = n
+      split
+      · rename_i heq; simp at heq; omega
+      · rename_i heq; simp at heq; omega
+      · have ih2 := ih (e / 2) (by omega)
+        have hhalf : (e : Int) >>> 1 = ((e / 2 : Nat) : Int) := by
+          rw [Int.shiftRight_eq_div_pow]; omega
+        subst hn
+        have band_eval : Erlang.erlang.«band/2» (.integer (e : Int)) (.integer 1) = .ok (.integer ((e % 2 : Nat) : Int)) := by
+          simp [Erlang.erlang.«band/2», Nat.and_one_is_mod]
+        have bsr_eval : Erlang.erlang.«bsr/2» (.integer (e : Int)) (.integer 1) = .ok (.integer ((e / 2 : Nat) : Int)) := by
+          simp only [Erlang.erlang.«bsr/2»]; rw [hhalf]
+        have ih3 : ∀ b a : Int, Elixir.Kernel.«integer_pow/3» (.integer b) (.integer a) (.integer ((e : Int) / 2)) =
+            .ok (.integer (a * b ^ (e / 2))) := by
+          intro b a
+          have := ih2 b a
+          have nz : ¬ e / 2 = 0 := by omega
+          simp only [nz, ↓reduceIte] at this
+          simpa using this
+        have ne : e ≠ 0 := by omega
+        rcases Nat.mod_two_eq_zero_or_one e with ev | od
+        · have hm : (e : Int) % 2 = 0 := by omega
+          simp [band_eval, bsr_eval, Erlang.erlang.«==/2», hm, ih3, ne, sq_pow]
+          congr 2; omega
+        · have hm : ¬ (e : Int) % 2 = 0 := by omega
+          simp [band_eval, bsr_eval, Erlang.erlang.«==/2», hm, ih3, ne, sq_pow]
+          rw [Int.mul_assoc, ← Int.pow_succ', show 2 * (e / 2) + 1 = e by omega]
+
+theorem pow_ten (k : Nat) :
+    Elixir.Integer.«pow/2» (.integer 10) (.integer k) = .ok (.integer ((10 : Int) ^ k)) := by
+  have hpow := integer_pow_eval k 10 1
+  have hk : (if k = 0 then (1 : Int) else 1 * 10 ^ k) = 10 ^ k := by split <;> simp_all
+  rw [hk] at hpow
+  have hnlt : ¬ compare (k : Int) 0 = .lt := fun h => by have := Int.compare_eq_lt.mp h; omega
+  have hge : (compare (k : Int) 0).isGE = true := by rw [isGE_decide]; simp
+  simp [Elixir.Integer.«pow/2», Elixir.Kernel.«**/2», Lynx.Except.andAlso, Erlang.erlang.«is_integer/1»,
+    Erlang.erlang.«>=/2», Erlang.erlang.«</2», hge, hnlt, hpow]
+
+
+def boolAtom (b : Bool) : Term := if b then .atom "true" else .atom "false"
+
+/-- The law's `away?/5` as a Bool. -/
+def awayB (mode : String) (positive : Bool) (f d D : Int) : Bool :=
+  if mode = "down" then false
+  else if mode = "up" then decide (0 < d)
+  else if mode = "ceiling" then positive && decide (0 < d)
+  else if mode = "floor" then !positive && decide (0 < d)
+  else if mode = "half_up" then decide (D ≤ 2 * d)
+  else if mode = "half_down" then decide (D < 2 * d)
+  else decide (D < 2 * d) || (decide (2 * d = D) && decide (f.tmod 2 = 1))
+
+set_option linter.unusedSimpArgs false in
+theorem away_eval (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (positive : Bool) (f d D : Int) :
+    «away?/5» (.atom mode) (boolAtom positive) (.integer f) (.integer d) (.integer D) =
+      .ok (boolAtom (awayB mode positive f d D)) := by
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases positive <;>
+    simp [«away?/5», awayB, boolAtom, Erlang.erlang.«>/2», Erlang.erlang.«>=/2», Erlang.erlang.«==/2»,
+      Erlang.erlang.«*/2», Erlang.erlang.«rem/2», Erlang.erlang.«not/1», Lynx.Except.andAlso, Lynx.Except.orElse,
+      isGE_decide, gt_decide] <;>
+    by_cases h1 : D ≤ 2 * d <;> by_cases h2 : D < 2 * d <;> by_cases h3 : 2 * d = D <;>
+      by_cases h4 : f.tmod 2 = 1 <;> by_cases h5 : 0 < d <;> simp [h1, h2, h3, h4, h5]
+
+theorem ten_to_power (k : Nat) : «ten_to/1» (.integer k) = .ok (.integer ((10 : Int) ^ k)) := by
+  induction k with
+  | zero => rw [«ten_to/1».eq_def]; simp [Erlang.erlang.«>/2»]
+  | succ k ih =>
+    have hgt : compare ((k : Int) + 1) 0 = Ordering.gt := Int.compare_eq_gt.mpr (by omega)
+    rw [«ten_to/1».eq_def]
+    simp [Erlang.erlang.«>/2», hgt, ih, Int.pow_succ']
+
+theorem isLE_decide (a b : Int) : (compare a b).isLE = decide (a ≤ b) := by
+  by_cases h : a < b
+  · rw [Int.compare_eq_lt.mpr h]; simp; omega
+  · by_cases h2 : a = b
+    · subst h2; rw [Int.compare_eq_eq.mpr rfl]; simp
+    · rw [Int.compare_eq_gt.mpr (by omega)]; simp; omega
+
+theorem lt_decide (a b : Int) : (compare a b = .lt) = (a < b) := by
+  by_cases h : a < b
+  · simp [Int.compare_eq_lt.mpr h, h]
+  · simp [h]; intro hc; exact h (Int.compare_eq_lt.mp hc)
+
+set_option linter.unusedSimpArgs false in
+theorem chosen_true (r c : Int) (k : Nat) (hk : 0 < k) (positive : Bool) (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (h : (r * 10 ^ k ≤ c ∧ c < r * 10 ^ k + 10 ^ k ∧ awayB mode positive r (c - r * 10 ^ k) (10 ^ k) = false) ∨
+      (1 ≤ r ∧ (r - 1) * 10 ^ k < c ∧ c < r * 10 ^ k ∧
+        awayB mode positive (r - 1) (c - (r - 1) * 10 ^ k) (10 ^ k) = true)) :
+    «chosen?/5» (.integer r) (.integer c) (.integer (-(k : Int))) (boolAtom positive) (.atom mode) =
+      .ok (.atom "true") := by
+  have hge : (compare (-(k : Int)) 0).isGE = false := by rw [isGE_decide]; simp; omega
+  have aw := away_eval mode hm positive
+  have bf : boolAtom false = .atom "false" := rfl
+  have bt : boolAtom true = .atom "true" := rfl
+  rw [«chosen?/5»]
+  rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3, h4⟩
+  · simp [Erlang.erlang.«>=/2», hge, Erlang.erlang.«-/1», Erlang.erlang.«*/2», Erlang.erlang.«-/2»,
+      Erlang.erlang.«+/2», Erlang.erlang.«=</2», Erlang.erlang.«</2», ten_to_power, aw, h3, bf,
+      isLE_decide, lt_decide, h1, h2, Lynx.Except.andAlso, Lynx.Except.orElse, Erlang.erlang.«not/1»]
+  · have n1 : ¬ r * 10 ^ k ≤ c := by omega
+    simp [Erlang.erlang.«>=/2», hge, Erlang.erlang.«-/1», Erlang.erlang.«*/2», Erlang.erlang.«-/2»,
+      Erlang.erlang.«+/2», Erlang.erlang.«=</2», Erlang.erlang.«</2», ten_to_power, aw, h4, bt,
+      isLE_decide, isGE_decide, lt_decide, h1, h2, h3, n1, Lynx.Except.andAlso, Lynx.Except.orElse]
+
+/-- With the remainder below the divisor, the code's increment is the law's choice. -/
+theorem inc_away (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (positive : Bool) (q rr D : Int) (hr : 0 ≤ rr) (hrD : rr < D) :
+    incB mode positive q (2 * rr) D = awayB mode positive q rr D := by
+  by_cases h0 : rr = 0
+  · subst h0
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [incB, awayB] <;> omega
+  · have h2 : ¬ 2 * rr = 0 := by omega
+    have hp : 0 < rr := by omega
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [incB, awayB, h2, hp] <;> omega
+
+/-- When every digit is discarded the code compares `2c` with `4c + 1`, which agrees with the law's comparison with the scale. -/
+theorem inc_away_zero (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (positive : Bool) (c D : Int) (hc : 0 ≤ c) (hcD : 2 * c < D) :
+    incB mode positive 0 (2 * c) (4 * c + 1) = awayB mode positive 0 c D := by
+  by_cases h0 : c = 0
+  · subst h0
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [incB, awayB] <;> omega
+  · have h2 : ¬ 2 * c = 0 := by omega
+    have hp : 0 < c := by omega
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [incB, awayB, h2, hp] <;> omega
+
+/-- A value that is whole at the kept place is scaled exactly. -/
+theorem round_whole (s c e p : Int) (mode : String) (hs : s = 1 ∨ s = -1) (hc : 0 ≤ c)
+    (hp : e + p ≤ 6178) (hl : 0 ≤ e + p) :
+    «round/3» (dec s c e) (.integer p) (.atom mode) = .ok (dec s (c * 10 ^ (e + p).toNat) (-p)) := by
+  have hgt : ¬ compare (e + p) 6178 = .gt := by rw [gt_decide]; omega
+  have hge : (compare e (-p)).isGE = true := by rw [isGE_decide]; simp; omega
+  have hpow := pow_ten (e + p).toNat
+  have hcast : (((e + p).toNat : Nat) : Int) = e + p := by omega
+  rw [hcast] at hpow
+  have hnew := new3_eval s (c * 10 ^ (e + p).toNat) (-p) hs (Int.mul_nonneg hc (Int.pow_nonneg (by decide)))
+  simp only [dec] at hnew
+  rw [«round/3».eq_def]
+  simp [dec, Term.getMapKeys, Term.isMember, Term.mapLookup, Erlang.erlang.«map_get/2», Erlang.erlang.«>/2»,
+    Erlang.erlang.«>=/2», Erlang.erlang.«-/1», hgt, hge, hpow, hnew]
+  done
+
+theorem away_pos (mode : String) (positive : Bool) (f d D : Int) (hD : 0 < D) (hd : 0 ≤ d)
+    (h : awayB mode positive f d D = true) : 0 < d := by
+  unfold awayB at h
+  repeat' split at h
+  all_goals simp at h
+  all_goals omega
+
+/-- The floor plus the mode's step is the floor or the ceiling, as `chosen?/5` requires. -/
+theorem chosen_cond (mode : String) (positive : Bool) (c D q rr : Int) (hD : 0 < D) (hq : 0 ≤ q)
+    (hr : 0 ≤ rr) (hrD : rr < D) (hc : c = q * D + rr) :
+    let r := q + if awayB mode positive q rr D then 1 else 0
+    (r * D ≤ c ∧ c < r * D + D ∧ awayB mode positive r (c - r * D) D = false) ∨
+      (1 ≤ r ∧ (r - 1) * D < c ∧ c < r * D ∧ awayB mode positive (r - 1) (c - (r - 1) * D) D = true) := by
+  intro r
+  by_cases ha : awayB mode positive q rr D = true
+  · have hpos := away_pos mode positive q rr D hD hr ha
+    have hr1 : r = q + 1 := by simp [r, ha]
+    right
+    refine ⟨by omega, by rw [hr1, Int.add_sub_cancel, hc]; omega, by rw [hr1, Int.add_mul, hc]; omega, ?_⟩
+    rw [hr1, Int.add_sub_cancel, hc, show q * D + rr - q * D = rr by omega]
+    exact ha
+  · have hr0 : r = q := by simp [r, ha]
+    left
+    refine ⟨by rw [hr0, hc]; omega, by rw [hr0, hc]; omega, ?_⟩
+    rw [hr0, hc, show q * D + rr - q * D = rr by omega]
+    simpa using ha
+
+set_option linter.unusedSimpArgs false in
+/-- Otherwise `round/3` returns the floor plus the mode's step, in both of its branches. -/
+theorem round_frac (s : Int) (n : Nat) (e p : Int) (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (hs : s = 1 ∨ s = -1) (hl : e + p < 0) :
+    «round/3» (dec s n e) (.integer p) (.atom mode) =
+      .ok (dec s ((n : Int) / 10 ^ (-(e + p)).toNat +
+        if awayB mode (decide (s = 1)) ((n : Int) / 10 ^ (-(e + p)).toNat) ((n : Int) % 10 ^ (-(e + p)).toNat)
+            (10 ^ (-(e + p)).toNat) then 1 else 0) (-p)) := by
+  generalize hk : (-(e + p)).toNat = k
+  have hkp : -p - e = (k : Int) := by omega
+  have hk0 : 0 < k := by omega
+  have hD : (0 : Int) < 10 ^ k := Int.pow_pos (by decide)
+  have hgt : ¬ compare (e + p) 6178 = .gt := by rw [gt_decide]; omega
+  have hge : (compare e (-p)).isGE = false := by rw [isGE_decide]; simp; omega
+  obtain ⟨m, hdc, hb⟩ := digit_count_eval n 1
+  have q_nonneg : 0 ≤ (n : Int) / 10 ^ k := Int.ediv_nonneg (by omega) (by omega)
+  have r_nonneg : 0 ≤ (n : Int) % 10 ^ k := Int.emod_nonneg _ (by omega)
+  have r_lt : (n : Int) % 10 ^ k < 10 ^ k := Int.emod_lt_of_pos _ hD
+  rw [«round/3».eq_def]
+  by_cases big : (1 + m : Int) < k
+  · have hcmp : compare (k : Int) (1 + m) = .gt := Int.compare_eq_gt.mpr big
+    have mono : (10 : Int) ^ (m + 1) * 10 ≤ 10 ^ k := by
+      rw [← Int.pow_succ]
+      exact_mod_cast Nat.pow_le_pow_right (by decide) (by omega)
+    have small : 2 * (n : Int) < 10 ^ k := by omega
+    have hq : (n : Int) / 10 ^ k = 0 := Int.ediv_eq_zero_of_lt (by omega) (by omega)
+    have hr : (n : Int) % 10 ^ k = n := Int.emod_eq_of_lt (by omega) (by omega)
+    have hinc := increment_eval mode hm s hs 0 (2 * n) (4 * n + 1)
+    rw [inc_away_zero mode hm _ n (10 ^ k) (by omega) small] at hinc
+    have hnew := new3_eval s (if awayB mode (decide (s = 1)) 0 (n : Int) (10 ^ k) then 1 else 0) (-p) hs
+      (by split <;> omega)
+    simp only [dec] at hnew
+    simp [dec, Term.getMapKeys, Term.isMember, Term.mapLookup, Term.compare, Erlang.erlang.«map_get/2»,
+      Erlang.erlang.«+/2», Erlang.erlang.«-/2», Erlang.erlang.«>/2», Erlang.erlang.«>=/2», Erlang.erlang.«-/1»,
+      Erlang.erlang.«*/2», Lynx.Except.tryWith, hgt, hge, hdc, hkp, hcmp, hinc, hnew, hq, hr]
+  · have hcmp : ¬ compare (k : Int) (1 + m) = .gt := by rw [gt_decide]; omega
+    have hpow := pow_ten k
+    have hD0 : ¬ (10 : Int) ^ k = 0 := by omega
+    have hdiv : Int.tdiv (n : Int) (10 ^ k) = (n : Int) / 10 ^ k := Int.tdiv_eq_ediv_of_nonneg (by omega)
+    have hmod : Int.tmod (n : Int) (10 ^ k) = (n : Int) % 10 ^ k := Int.tmod_eq_emod_of_nonneg (by omega)
+    have hinc := increment_eval mode hm s hs ((n : Int) / 10 ^ k) (2 * ((n : Int) % 10 ^ k)) (10 ^ k)
+    rw [inc_away mode hm _ _ _ _ r_nonneg r_lt] at hinc
+    have hnew := new3_eval s ((n : Int) / 10 ^ k +
+      if awayB mode (decide (s = 1)) ((n : Int) / 10 ^ k) ((n : Int) % 10 ^ k) (10 ^ k) then 1 else 0) (-p) hs
+      (by split <;> omega)
+    simp only [dec] at hnew
+    simp [dec, Term.getMapKeys, Term.isMember, Term.mapLookup, Term.compare, Erlang.erlang.«map_get/2»,
+      Erlang.erlang.«+/2», Erlang.erlang.«-/2», Erlang.erlang.«>/2», Erlang.erlang.«>=/2», Erlang.erlang.«-/1»,
+      Erlang.erlang.«*/2», Erlang.erlang.«div/2», Erlang.erlang.«rem/2», Lynx.Except.tryWith, hgt, hge, hdc, hkp,
+      hcmp, hpow, hdiv, hmod, hinc, hnew, hD0]
+
+theorem sign_eq (s : Int) (hs : s = 1 ∨ s = -1) :
+    Erlang.erlang.«==/2» (.integer s) (.integer 1) = .ok (boolAtom (decide (s = 1))) := by
+  rcases hs with rfl | rfl <;> simp [Erlang.erlang.«==/2», boolAtom]
+
+set_option linter.unusedSimpArgs false in
+/-- The law's `ensures` for every sign, coefficient, exponent, place count and mode. -/
+theorem round_holds (s : Int) (n : Nat) (e p : Int) (mode : String)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (hs : s = 1 ∨ s = -1) (hp : e + p ≤ 6178) :
+    «round_chooses_neighbour:ensures/5» (.integer s) (.integer n) (.integer e) (.integer p) (.atom mode) =
+      .ok (.atom "true") := by
+  have hnew := new3_eval s n e hs (by omega)
+  have hsg := sign_eq s hs
+  by_cases hl : 0 ≤ e + p
+  · have hr := round_whole s n e p mode hs (by omega) hp hl
+    have hge : (compare (e + p) 0).isGE = true := by rw [isGE_decide]; simp; omega
+    have hten := ten_to_power (e + p).toNat
+    have hcast : (((e + p).toNat : Nat) : Int) = e + p := by omega
+    rw [hcast] at hten
+    simp only [dec] at hr hnew
+    simp [«round_chooses_neighbour:ensures/5», «rounded?/6», «chosen?/5», hnew, hr, dec, Term.getMapKeys,
+      Term.compare, Erlang.erlang.«==/2», Erlang.erlang.«-/1», Erlang.erlang.«+/2», Erlang.erlang.«>=/2»,
+      Erlang.erlang.«*/2», Erlang.erlang.«is_integer/1», Lynx.Except.andAlso, hge, hten, hsg]
+  · have hr := round_frac s n e p mode hm hs (by omega)
+    generalize hk : (-(e + p)).toNat = k at hr
+    have hep : e + p = -(k : Int) := by omega
+    have hD : (0 : Int) < 10 ^ k := Int.pow_pos (by decide)
+    have cond := chosen_cond mode (decide (s = 1)) n (10 ^ k) ((n : Int) / 10 ^ k) ((n : Int) % 10 ^ k) hD
+      (Int.ediv_nonneg (by omega) (by omega)) (Int.emod_nonneg _ (by omega)) (Int.emod_lt_of_pos _ hD)
+      (by rw [Int.emod_def, Int.mul_comm (10 ^ k)]; omega)
+    have hch := chosen_true _ n k (by omega) (decide (s = 1)) mode hm cond
+    simp only [boolAtom, decide_eq_true_eq] at hch
+    simp only [dec] at hr hnew
+    simp [«round_chooses_neighbour:ensures/5», «rounded?/6», hnew, hr, dec, Term.getMapKeys,
+      Term.compare, Erlang.erlang.«==/2», Erlang.erlang.«-/1», Erlang.erlang.«+/2», Erlang.erlang.«is_integer/1»,
+      Lynx.Except.andAlso, hsg, hep, hch]
+
+/-- A term `mode?/1` accepts is one of the seven mode atoms. -/
+theorem mode_of (t : Term) (h : «mode?/1» t = .ok Term.true) : ∃ m, t = .atom m ∧
+    (m = "down" ∨ m = "up" ∨ m = "ceiling" ∨ m = "floor" ∨ m = "half_up" ∨ m = "half_down" ∨ m = "half_even") := by
+  cases t <;> simp [«mode?/1», Lynx.Except.orElse, Erlang.erlang.«==/2», Term.true] at h
+  rename_i a
+  refine ⟨a, rfl, ?_⟩
+  by_cases h1 : a = "down" <;> by_cases h2 : a = "up" <;> by_cases h3 : a = "ceiling" <;>
+    by_cases h4 : a = "floor" <;> by_cases h5 : a = "half_up" <;> by_cases h6 : a = "half_down" <;>
+    simp_all
+
+end Elixir.Localize.Utils.DecimalLawsTest

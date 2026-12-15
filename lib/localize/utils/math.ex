@@ -750,13 +750,10 @@ defmodule Localize.Utils.Math do
     number
   end
 
-  # An integer too large for a float is rounded as a Decimal.
-  def round_significant(number, n)
-      when is_integer(number) and n > 0 and abs(number) >= @float_safe_limit do
-    number
-    |> Decimal.new()
-    |> round_significant(n)
-    |> Decimal.to_integer()
+  # An integer is rounded exactly, half away from zero as `Float.round/1`
+  # rounds a float: through a float it would lose digits past 2^53.
+  def round_significant(number, n) when is_integer(number) and n > 0 do
+    round_significant(number, n, :half_up)
   end
 
   def round_significant(number, n) when is_number(number) and n > 0 do
