@@ -193,37 +193,40 @@ defmodule Localize.Number.Formatter.Decimal do
   # fraction digits.
   defp resolve_rounding_priority(%{rounding_priority: priority} = options, number, defaults)
        when priority in [:more_precision, :less_precision] do
-    min_sd = options.min_significant_digits || 1
-    max_sd = options.max_significant_digits || 21
-    # A minimum the caller gave raises the defaulted maximum to it, and a
-    # maximum caps the defaulted minimum, as ECMA-402's defaults do.
-    max_fd =
-      options.max_fractional_digits || options.fractional_digits ||
-        max(defaults.max, options.min_fractional_digits || 0)
+    significant = {options.min_significant_digits, options.max_significant_digits}
 
-    min_fd =
-      options.min_fractional_digits || options.fractional_digits || min(defaults.min, max_fd)
+    fraction =
+      {options.min_fractional_digits, options.max_fractional_digits, options.fractional_digits}
 
-    significant_magnitude = significant_rounding_magnitude(number, max_sd, options.rounding_mode)
+    mode = options.rounding_mode || :half_even
 
-    if significant_wins?(priority, significant_magnitude, -max_fd) do
-      %{
-        options
-        | min_significant_digits: min_sd,
-          max_significant_digits: max_sd,
-          fractional_digits: nil,
-          min_fractional_digits: nil,
-          max_fractional_digits: nil
-      }
-    else
-      %{
-        options
-        | min_significant_digits: nil,
-          max_significant_digits: nil,
-          fractional_digits: nil,
-          min_fractional_digits: min_fd,
-          max_fractional_digits: max_fd
-      }
+    case priority_digits(
+           priority,
+           significant,
+           fraction,
+           {defaults.min, defaults.max},
+           number,
+           mode
+         ) do
+      {:significant, min_sd, max_sd} ->
+        %{
+          options
+          | min_significant_digits: min_sd,
+            max_significant_digits: max_sd,
+            fractional_digits: nil,
+            min_fractional_digits: nil,
+            max_fractional_digits: nil
+        }
+
+      {:fraction, min_fd, max_fd} ->
+        %{
+          options
+          | min_significant_digits: nil,
+            max_significant_digits: nil,
+            fractional_digits: nil,
+            min_fractional_digits: min_fd,
+            max_fractional_digits: max_fd
+        }
     end
   end
 
@@ -248,6 +251,32 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
+  @doc false
+  # The bounds `:more_precision` or `:less_precision` choose for `number`:
+  # `{:significant, minimum, maximum}` or `{:fraction, minimum, maximum}`.
+  # `significant` is the `{minimum, maximum}` significant digits given,
+  # `fraction` the `{minimum, maximum, both}` fraction digits given (`both`
+  # being `:fractional_digits`), each `nil` when not given, and `defaults`
+  # the pattern's `{minimum, maximum}` fraction digits.
+  def priority_digits(priority, significant, fraction, defaults, number, mode) do
+    {min_significant, max_significant} = significant
+    {min_fraction, max_fraction, both_fraction} = fraction
+    {default_min, default_max} = defaults
+    min_sd = min_significant || 1
+    max_sd = max_significant || 21
+    # A minimum the caller gave raises the defaulted maximum to it, and a
+    # maximum caps the defaulted minimum, as ECMA-402's defaults do.
+    max_fd = max_fraction || both_fraction || max(default_max, min_fraction || 0)
+    min_fd = min_fraction || both_fraction || min(default_min, max_fd)
+    significant_magnitude = significant_rounding_magnitude(number, max_sd, mode)
+
+    if significant_wins?(priority, significant_magnitude, -max_fd) do
+      {:significant, min_sd, max_sd}
+    else
+      {:fraction, min_fd, max_fd}
+    end
+  end
+
   defp significant_wins?(:more_precision, significant_magnitude, fraction_magnitude) do
     significant_magnitude <= fraction_magnitude
   end
@@ -260,7 +289,7 @@ defmodule Localize.Number.Formatter.Decimal do
   # significant digit kept, taken from the value once rounded, so 999.5 at
   # three significant digits (1000) rounds at the tens.
   defp significant_rounding_magnitude(number, max_sd, rounding_mode) do
-    rounded = Math.round_significant(number, max_sd, rounding_mode || :half_even)
+    rounded = Math.round_significant(number, max_sd, rounding_mode)
     magnitude(rounded) - (max_sd - 1)
   end
 
@@ -276,10 +305,14 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp magnitude(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
-    Localize.Utils.Digits.number_of_digits(coef) + exp - 1
+    Localize.Utils.Decimal.coefficient_digits(coef) + exp - 1
   end
 
-  defp magnitude(number) when is_number(number) do
+  defp magnitude(number) when is_integer(number) do
+    Localize.Utils.Decimal.coefficient_digits(abs(number)) - 1
+  end
+
+  defp magnitude(number) when is_float(number) do
     absolute = abs(number)
 
     cond do

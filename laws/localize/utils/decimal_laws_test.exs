@@ -11,7 +11,12 @@ defmodule Localize.Utils.DecimalLawsTest do
   # the discarded amount and its scale, as the rounding table law in
   # `math_laws_test.exs` does for digit lists.
   laws "round" do
-    postlude ["decimal_round_lemmas", "decimal_fraction_lemmas", "digit_tuple_lemmas"]
+    postlude [
+      "decimal_round_lemmas",
+      "decimal_fraction_lemmas",
+      "digit_tuple_lemmas",
+      "priority_lemmas"
+    ]
 
     cutoff &Decimal.new/2
     # `Math.fraction_digits/5` splits and pads with `Digits.to_tuple/1` and
@@ -24,6 +29,9 @@ defmodule Localize.Utils.DecimalLawsTest do
     cutoff &Decimal.compare/2
     cutoff &Decimal.to_integer/1
     cutoff &Localize.Utils.Decimal.to_float/1
+    # The formatter's `magnitude/1` reads a float's order with these.
+    cutoff &Localize.Utils.Digits.number_of_integer_digits/1
+    cutoff &:math.log10/1
 
     termination_suffix &Localize.Utils.Decimal.round/3, ~LEAN"partial_fixpoint"
     termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
@@ -176,6 +184,89 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
       exact integer_significant_holds z n m least named
       """
+
+    # ECMA-402 `roundingPriority`. `priority_digits/6` defaults the bounds not
+    # given as `SetNumberFormatDigitOptions` does, written out in
+    # `fraction_bounds/2`, `minimum_significant/1` and `maximum_significant/1`,
+    # and takes the fraction digits exactly when `FormatNumericToString` does:
+    # under `:more_precision` when `ToRawFixed`'s rounding magnitude
+    # (`-maximum`) is less than `ToRawPrecision`'s, and under
+    # `:less_precision` when it is not. `ToRawPrecision`'s is that of the value
+    # rounded to the maximum significant digits, by `precision_magnitude/2`.
+    law priority_chooses_bounds(
+          sign,
+          coef,
+          exp,
+          priority,
+          min_sd,
+          max_sd,
+          min_fd,
+          max_fd,
+          both_fd,
+          default_min,
+          default_max,
+          mode
+        ),
+        requires:
+          is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+            is_integer(exp) and (priority == :more_precision or priority == :less_precision) and
+            bound?(min_sd, 1, 21) and bound?(max_sd, 1, 21) and bound?(min_fd, 0, 100) and
+            bound?(max_fd, 0, 100) and bound?(both_fd, 0, 100) and is_integer(default_min) and
+            is_integer(default_max) and 0 <= default_min and default_min <= default_max and
+            mode?(mode),
+        ensures:
+          priority_chosen?(
+            Localize.Number.Formatter.Decimal.priority_digits(
+              priority,
+              {min_sd, max_sd},
+              {min_fd, max_fd, both_fd},
+              {default_min, default_max},
+              Decimal.new(sign, coef, exp),
+              mode
+            ),
+            Localize.Utils.Math.round_significant(
+              Decimal.new(sign, coef, exp),
+              maximum_significant({min_sd, max_sd}),
+              mode
+            ),
+            priority,
+            {min_sd, max_sd},
+            {min_fd, max_fd, both_fd},
+            {default_min, default_max}
+          ),
+        proof: ~LEAN"""
+        simp only [«priority_chooses_bounds:requires/12», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+          at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, prioritised⟩,
+          least_significant⟩, most_significant⟩, least_fraction⟩, most_fraction⟩, both_fraction⟩,
+          integer_low⟩, integer_high⟩, low_nonneg⟩, ordered⟩, moded⟩ := requires
+        obtain ⟨s, rfl⟩ : ∃ s, sign = .integer s := by
+          cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+        obtain ⟨c, rfl⟩ : ∃ c, coef = .integer c := by
+          cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_coef ⊢
+        obtain ⟨e, rfl⟩ : ∃ e, exp = .integer e := by
+          cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exp ⊢
+        obtain ⟨l, rfl⟩ : ∃ l, default_min = .integer l := by
+          cases default_min <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_low ⊢
+        obtain ⟨u, rfl⟩ : ∃ u, default_max = .integer u := by
+          cases default_max <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_high ⊢
+        have hs : s = 1 ∨ s = -1 := by
+          by_cases one : s = 1
+          · exact Or.inl one
+          · by_cases minus : s = -1
+            · exact Or.inr minus
+            · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+        obtain ⟨p, rfl, hp⟩ := priority_of priority prioritised
+        simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide, isLE_decide] at nonneg low_nonneg ordered
+        obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+        obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+        obtain ⟨a, rfl, _⟩ := bound_opt _ 1 21 least_significant
+        obtain ⟨b, rfl, hb⟩ := bound_opt _ 1 21 most_significant
+        obtain ⟨f, rfl, _⟩ := bound_opt _ 0 100 least_fraction
+        obtain ⟨g, rfl, _⟩ := bound_opt _ 0 100 most_fraction
+        obtain ⟨h, rfl, _⟩ := bound_opt _ 0 100 both_fraction
+        exact priority_holds s k e p hp a b f g h l u m named hs hb ⟨low_nonneg, ordered⟩
+        """
 
     # `round_to_increment/3`: at the smaller of the two exponents the value
     # and the increment are integers, and the result's coefficient is a
@@ -477,6 +568,116 @@ defmodule Localize.Utils.DecimalLawsTest do
 
   def digits?([digit | digits]) do
     is_integer(digit) and digit >= 0 and digit <= 9 and digits?(digits)
+  end
+
+  def priority_chosen?(
+        result,
+        %Decimal{coef: coef} = rounded,
+        priority,
+        significant,
+        fraction,
+        defaults
+      )
+      when is_integer(coef) do
+    {minimum, maximum} = fraction_bounds(fraction, defaults)
+    precision = maximum_significant(significant)
+    fixed_more_precise = -maximum < precision_magnitude(rounded, precision)
+
+    if fixed_chosen?(priority, fixed_more_precise) do
+      width?(coef, Localize.Utils.Decimal.coefficient_digits(coef)) and
+        result == {:fraction, minimum, maximum}
+    else
+      width?(coef, Localize.Utils.Decimal.coefficient_digits(coef)) and
+        result == {:significant, minimum_significant(significant), precision}
+    end
+  end
+
+  def priority_chosen?(_result, _rounded, _priority, _significant, _fraction, _defaults) do
+    false
+  end
+
+  # `ToRawPrecision`'s rounding magnitude `e - p + 1`, where `10^e` is the
+  # power of ten at or below the rounded value, and `e` is 0 for zero.
+  def precision_magnitude(%Decimal{coef: 0}, precision) do
+    1 - precision
+  end
+
+  def precision_magnitude(%Decimal{coef: coef, exp: exp}, precision) do
+    Localize.Utils.Decimal.coefficient_digits(coef) - 1 + exp - precision + 1
+  end
+
+  def fixed_chosen?(:more_precision, fixed_more_precise) do
+    fixed_more_precise
+  end
+
+  def fixed_chosen?(:less_precision, fixed_more_precise) do
+    not fixed_more_precise
+  end
+
+  # `SetNumberFormatDigitOptions`: with neither fraction bound given both
+  # take the defaults; with one given, a missing minimum is the lesser of its
+  # default and the maximum, and a missing maximum the greater of its default
+  # and the minimum. `:fractional_digits` gives both bounds where they are
+  # not given themselves.
+  def fraction_bounds({minimum, maximum, both}, {default_minimum, default_maximum}) do
+    fraction_defaults(
+      given(minimum, both),
+      given(maximum, both),
+      default_minimum,
+      default_maximum
+    )
+  end
+
+  def fraction_defaults(nil, nil, default_minimum, default_maximum) do
+    {default_minimum, default_maximum}
+  end
+
+  def fraction_defaults(nil, maximum, default_minimum, _default_maximum) do
+    if default_minimum < maximum do
+      {default_minimum, maximum}
+    else
+      {maximum, maximum}
+    end
+  end
+
+  def fraction_defaults(minimum, nil, _default_minimum, default_maximum) do
+    if default_maximum < minimum do
+      {minimum, minimum}
+    else
+      {minimum, default_maximum}
+    end
+  end
+
+  def fraction_defaults(minimum, maximum, _default_minimum, _default_maximum) do
+    {minimum, maximum}
+  end
+
+  def given(nil, both) do
+    both
+  end
+
+  def given(value, _both) do
+    value
+  end
+
+  def minimum_significant({nil, _maximum}) do
+    1
+  end
+
+  def minimum_significant({minimum, _maximum}) do
+    minimum
+  end
+
+  def maximum_significant({_minimum, nil}) do
+    21
+  end
+
+  def maximum_significant({_minimum, maximum}) do
+    maximum
+  end
+
+  def bound?(value, low, high) do
+    is_nil(value) or (is_integer(value) and low <= value and value <= high)
   end
 
   def increment_rounded?(
