@@ -1,12 +1,15 @@
 defmodule Localize.Collation.SortKeyTest do
-  # `Localize.Collation.SortKey.build/3` writes each weight as a 16-bit
-  # word, or with its sub-weight as two, and separates the levels with the
-  # word `0x0000`. Comparing two keys byte by byte orders them level by
-  # level only if every weight fits its word and no written word is
-  # `0x0000`: a word is written when its weight or its sub-weight is not
-  # zero, so a zero weight must have a zero sub-weight. These tests check
-  # that of every element the root table, the root contexts and every
-  # tailoring hold, and of the implicit weights.
+  # `Localize.Collation.SortKey.build/3` writes each element's weight at a
+  # level as a 16-bit word, or in a tailored or numeric collation as two
+  # words, the weight and its sub-weight, and separates the levels with the
+  # word `0x0000`. An element writes its words when the weight or the
+  # sub-weight is not zero. Comparing two keys byte by byte orders them
+  # level by level only if every weight fits its word and the first word
+  # each element writes is not `0x0000`, so that the end of a level sorts
+  # before any element that follows it; a sub-weight word may be zero. So
+  # a zero weight must have a zero sub-weight. These tests check that of
+  # every element the root table, the root contexts and every tailoring
+  # hold, and of the implicit weights.
   #
   # Numeric collation's digit elements (`Element.numeric_weight/1`) are
   # the one exception by design: a zero primary weight with a sub-weight.
@@ -25,7 +28,7 @@ defmodule Localize.Collation.SortKeyTest do
   end
 
   describe "weight words" do
-    test "every root table element writes no zero word" do
+    test "every root table element writes a non-zero first word" do
       elements =
         @table_key
         |> :persistent_term.get()
@@ -36,7 +39,7 @@ defmodule Localize.Collation.SortKeyTest do
       assert Enum.reject(elements, &writable?/1) == []
     end
 
-    test "every root context element writes no zero word" do
+    test "every root context element writes a non-zero first word" do
       elements =
         Table.contexts()
         |> context_elements()
@@ -45,7 +48,7 @@ defmodule Localize.Collation.SortKeyTest do
       assert Enum.reject(elements, &writable?/1) == []
     end
 
-    test "every tailored element writes no zero word" do
+    test "every tailored element writes a non-zero first word" do
       elements =
         for {locale, type} <- Tailoring.supported_locales(),
             {:ok, language_tag} = Localize.validate_locale(locale),
@@ -80,9 +83,10 @@ defmodule Localize.Collation.SortKeyTest do
 
   # The weights `SortKey.build/3` writes for an element: each level's
   # weight and sub-weight within a word, and a zero weight with a zero
-  # sub-weight. The tertiary level may carry a case weight in its two
-  # highest bits, so the tertiary weight is below `0x4000`; the quaternary
-  # level adds a tailoring's steps to `0xFF00`.
+  # sub-weight, so that the first word the element writes is not zero.
+  # The tertiary level may carry a case weight in its two highest bits,
+  # so the tertiary weight is below `0x4000`; the quaternary level adds a
+  # tailoring's steps to `0xFF00`.
   defp writable?(element) do
     {primary_sub, secondary_sub, tertiary_sub} = Element.subweights(element)
 
