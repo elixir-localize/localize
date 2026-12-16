@@ -298,12 +298,11 @@ defmodule Localize.Utils.Math do
       5
 
   """
+  @spec maybe_integer(number_or_decimal) :: number_or_decimal
   def maybe_integer(%Decimal{} = number) do
-    if Decimal.integer?(number) do
-      Decimal.to_integer(number)
-    else
-      number
-    end
+    number
+    |> Localize.Utils.Decimal.reduce()
+    |> integral_or(number)
   end
 
   def maybe_integer(number) when is_float(number) do
@@ -314,6 +313,17 @@ defmodule Localize.Utils.Math do
   end
 
   def maybe_integer(number) when is_integer(number) do
+    number
+  end
+
+  # A reduced `Decimal` has no trailing zero, so it is an integer exactly
+  # when its exponent is not negative. NaN and ±Infinity are not.
+  defp integral_or(%Decimal{coef: coef, exp: exp} = reduced, _number)
+       when is_integer(coef) and exp >= 0 do
+    whole_number(reduced)
+  end
+
+  defp integral_or(_reduced, number) do
     number
   end
 

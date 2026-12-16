@@ -312,7 +312,7 @@ defmodule Localize.Utils.MathLawsTest do
   # An integer's mantissa is a float and a float reads its shortest
   # digits through `String`, so neither is covered.
   laws "normal form" do
-    postlude ["coef_exponent_lemmas"]
+    postlude ["coef_exponent_lemmas", "maybe_integer_lemmas"]
 
     cutoff Enum
     cutoff String
@@ -328,6 +328,7 @@ defmodule Localize.Utils.MathLawsTest do
     termination_suffix &Localize.Utils.Digits.integer_value/3, ~LEAN"partial_fixpoint"
     termination_suffix &Localize.Utils.Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.ten_to/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
 
     law decimal_normal_form(sign, coef, exp),
       requires:
@@ -354,6 +355,47 @@ defmodule Localize.Utils.MathLawsTest do
         exact ⟨c.toNat, by omega⟩
       exact normal_form_holds s unit' m e
       """
+
+    # `maybe_integer/1` turns a `Decimal` whose value is a whole number into
+    # that integer, and returns any other `Decimal` as it is.
+    law maybe_integer_value(sign, coef, exp),
+      requires:
+        is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+          is_integer(exp),
+      ensures:
+        Math.maybe_integer(Decimal.new(sign, coef, exp)) == integral_value(sign, coef, exp),
+      proof: ~LEAN"""
+      simp only [«maybe_integer_value:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨⟨⟨signed, unit⟩, integral⟩, nonneg⟩, exponent⟩ := requires
+      obtain ⟨s, rfl⟩ : ∃ n, sign = .integer n := by
+        cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at signed ⊢
+      obtain ⟨c, rfl⟩ : ∃ n, coef = .integer n := by
+        cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      obtain ⟨e, rfl⟩ : ∃ n, exp = .integer n := by
+        cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at exponent ⊢
+      have unit' : s = 1 ∨ s = -1 := by
+        simp [Lynx.Except.orElse, Erlang.erlang.«==/2»] at unit
+        by_cases one : s = 1
+        · exact Or.inl one
+        · simp [one] at unit
+          exact Or.inr unit
+      obtain ⟨m, rfl⟩ : ∃ m : Nat, c = m := by
+        simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg
+        exact ⟨c.toNat, by omega⟩
+      exact maybe_integer_holds s unit' m e
+      """
+  end
+
+  def integral_value(sign, coef, exp) when exp >= 0 do
+    sign * coef * ten_to(exp)
+  end
+
+  def integral_value(sign, coef, exp) do
+    if rem(coef, ten_to(-exp)) == 0 do
+      sign * div(coef, ten_to(-exp))
+    else
+      Decimal.new(sign, coef, exp)
+    end
   end
 
   def product(base, count) when count > 0 do
