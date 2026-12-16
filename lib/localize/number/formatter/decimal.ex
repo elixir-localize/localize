@@ -337,7 +337,7 @@ defmodule Localize.Number.Formatter.Decimal do
       |> set_exponent(meta, rounding_options)
       |> fraction_digits(meta, rounding_options)
       |> Digits.output_tuple()
-      |> adjust_leading_zeros(meta)
+      |> Digits.pad_integer(meta.integer_digits.min)
       |> set_max_integer_digits(meta)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
@@ -383,7 +383,7 @@ defmodule Localize.Number.Formatter.Decimal do
       |> set_exponent(meta, rounding_options)
       |> fraction_digits(meta, rounding_options)
       |> Digits.output_tuple()
-      |> adjust_leading_zeros(meta)
+      |> Digits.pad_integer(meta.integer_digits.min)
       |> set_max_integer_digits(meta)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
@@ -1102,21 +1102,6 @@ defmodule Localize.Number.Formatter.Decimal do
     max
   end
 
-  defp adjust_leading_zeros({sign, integer, fraction, exp_sign, exponent}, %{
-         integer_digits: integer_digits
-       }) do
-    count = integer_digits[:min] - length(integer)
-
-    integer =
-      if count > 0 do
-        :lists.duplicate(count, ?0) ++ integer
-      else
-        integer
-      end
-
-    {sign, integer, fraction, exp_sign, exponent}
-  end
-
   defp set_max_integer_digits(number, %{integer_digits: %{max: 0}}) do
     number
   end
@@ -1750,7 +1735,7 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ECMA-402 `minimumIntegerDigits`: zero-pad the integer part to
   # the requested width. The pipeline pads via
-  # `adjust_leading_zeros/2` before grouping is applied, so the
+  # `Digits.pad_integer/2` before grouping is applied, so the
   # padding digits group like ordinary digits ("00,123").
   defp adjust_for_minimum_integer_digits(meta, nil) do
     meta

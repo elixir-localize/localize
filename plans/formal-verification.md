@@ -278,7 +278,7 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Pick 4: the decimal formatter's digit pipeline** — move `output_to_tuple/1`, `adjust_leading_zeros/2` (minimum integer digits) and `set_max_integer_digits/2` from `Formatter.Decimal.do_to_string/3` into `Digits`, as the fraction step became `Math.fraction_digits/5`, and prove each; then prove the composed chain: for every `Decimal` and every set of format options, the digit tuple reads back as the rounded value with integer and fraction lengths within their minimums and maximums. Landed: `output_tuple/1` is now `Digits.output_tuple/1`, proven by `output_tuple_reads_back/4` (group "output tuple" in `laws/localize/utils/digits_laws_test.exs`, postlude `output_tuple_lemmas`).
+* [ ] **Pick 4: the decimal formatter's digit pipeline** — move `output_to_tuple/1`, `adjust_leading_zeros/2` (minimum integer digits) and `set_max_integer_digits/2` from `Formatter.Decimal.do_to_string/3` into `Digits`, as the fraction step became `Math.fraction_digits/5`, and prove each; then prove the composed chain: for every `Decimal` and every set of format options, the digit tuple reads back as the rounded value with integer and fraction lengths within their minimums and maximums. Landed: `output_tuple/1` is now `Digits.output_tuple/1`, proven by `output_tuple_reads_back/4` (group "output tuple" in `laws/localize/utils/digits_laws_test.exs`, postlude `output_tuple_lemmas`). `adjust_leading_zeros/2` is now `Digits.pad_integer/2`, proven by `integer_padded/6` (group "pad integer", postlude `pad_integer_lemmas`).
 
 ### Done
 

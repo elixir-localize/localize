@@ -835,6 +835,14 @@ defmodule Localize.Utils.Digits do
     {sign, characters(integer), characters(fraction), exponent_sign, characters(exponent_digits)}
   end
 
+  # Pads the integer characters of an output tuple with leading zeros up
+  # to `minimum` digits (ECMA-402 `minimumIntegerDigits`); a longer integer
+  # is returned as it is.
+  @doc false
+  def pad_integer({sign, integer, fraction, exponent_sign, exponent}, minimum) do
+    {sign, zeros(minimum - length(integer), integer, ?0), fraction, exponent_sign, exponent}
+  end
+
   defp characters([]) do
     []
   end

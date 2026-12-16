@@ -435,6 +435,56 @@ defmodule Localize.Utils.DigitsLawsTest do
     false
   end
 
+  # `pad_integer/2` puts zeros in front of the integer characters until
+  # there are `minimum` of them, and leaves the rest of the tuple alone.
+  laws "pad integer" do
+    postlude ["pad_integer_lemmas"]
+
+    termination_suffix &Digits.zeros/3, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.integers?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.zero_padded?/3, ~LEAN"partial_fixpoint"
+
+    law integer_padded(sign, integer, fraction, exponent_sign, exponent, minimum),
+      requires: integers?(integer) and is_integer(minimum),
+      ensures:
+        padded?(
+          Digits.pad_integer({sign, integer, fraction, exponent_sign, exponent}, minimum),
+          {sign, integer, fraction, exponent_sign, exponent},
+          minimum
+        ),
+      proof: ~LEAN"""
+      simp only [«integer_padded:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨listed, integral⟩ := requires
+      obtain ⟨digits, rfl⟩ := integers_of integer listed
+      obtain ⟨m, rfl⟩ : ∃ n, minimum = .integer n := by
+        cases minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      exact integer_padded_holds sign fraction exponent_sign exponent _ m
+      """
+  end
+
+  def padded?(
+        {sign, padded, fraction, exponent_sign, exponent},
+        {input_sign, integer, input_fraction, input_exponent_sign, input_exponent},
+        minimum
+      ) do
+    sign == input_sign and fraction == input_fraction and
+      exponent_sign == input_exponent_sign and exponent == input_exponent and
+      length(padded) == max(minimum, length(integer)) and
+      zero_padded?(padded, integer, length(padded) - length(integer))
+  end
+
+  def zero_padded?(padded, integer, 0) do
+    padded == integer
+  end
+
+  def zero_padded?([?0 | padded], integer, count) when count > 0 do
+    zero_padded?(padded, integer, count - 1)
+  end
+
+  def zero_padded?(_padded, _integer, _count) do
+    false
+  end
+
   def counted?(0, count) do
     count == 1
   end
