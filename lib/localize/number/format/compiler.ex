@@ -414,8 +414,8 @@ defmodule Localize.Number.Format.Compiler do
   end
 
   # For non-scientific patterns we leave `max_integer_digits` at 0 — the
-  # sentinel meaning "no upper limit", consumed by the formatter's
-  # `set_max_integer_digits/2` (see `Localize.Number.Formatter.Decimal`).
+  # sentinel meaning "no upper limit", consumed by
+  # `Localize.Utils.Digits.truncate_integer/2` in the decimal formatter.
   #
   # For scientific patterns (`E` present) TR35 uses the count of integer
   # placeholders in the pattern to drive both the mantissa width and the

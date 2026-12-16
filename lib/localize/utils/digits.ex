@@ -843,12 +843,31 @@ defmodule Localize.Utils.Digits do
     {sign, zeros(minimum - length(integer), integer, ?0), fraction, exponent_sign, exponent}
   end
 
+  # Keeps the last `maximum` integer characters of an output tuple (TR35
+  # maximum integer digits); a `maximum` of zero means no maximum.
+  @doc false
+  def truncate_integer(output_tuple, 0) do
+    output_tuple
+  end
+
+  def truncate_integer({sign, integer, fraction, exponent_sign, exponent}, maximum) do
+    {sign, drop_leading(integer, length(integer) - maximum), fraction, exponent_sign, exponent}
+  end
+
   defp characters([]) do
     []
   end
 
   defp characters([digit | digits]) do
     [digit + ?0 | characters(digits)]
+  end
+
+  defp drop_leading([_digit | digits], count) when count > 0 do
+    drop_leading(digits, count - 1)
+  end
+
+  defp drop_leading(digits, _count) do
+    digits
   end
 
   # TR35 grouping. The integer digits are grouped from the right: the

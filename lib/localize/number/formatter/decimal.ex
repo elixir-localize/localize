@@ -338,7 +338,7 @@ defmodule Localize.Number.Formatter.Decimal do
       |> fraction_digits(meta, rounding_options)
       |> Digits.output_tuple()
       |> Digits.pad_integer(meta.integer_digits.min)
-      |> set_max_integer_digits(meta)
+      |> Digits.truncate_integer(meta.integer_digits.max)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
 
@@ -384,7 +384,7 @@ defmodule Localize.Number.Formatter.Decimal do
       |> fraction_digits(meta, rounding_options)
       |> Digits.output_tuple()
       |> Digits.pad_integer(meta.integer_digits.min)
-      |> set_max_integer_digits(meta)
+      |> Digits.truncate_integer(meta.integer_digits.max)
 
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
     grouped_tuple = apply_grouping(digit_tuple, meta, options)
@@ -1100,26 +1100,6 @@ defmodule Localize.Number.Formatter.Decimal do
   # minimum scale.
   defp fraction_maximum(_number, %{fractional_digits: %{max: max}}, _options) do
     max
-  end
-
-  defp set_max_integer_digits(number, %{integer_digits: %{max: 0}}) do
-    number
-  end
-
-  defp set_max_integer_digits({sign, integer, fraction, exp_sign, exponent}, %{
-         integer_digits: %{max: max}
-       }) do
-    over = length(integer) - max
-
-    integer =
-      if over > 0 do
-        {_rest, kept} = Enum.split(integer, over)
-        kept
-      else
-        integer
-      end
-
-    {sign, integer, fraction, exp_sign, exponent}
   end
 
   defp apply_grouping(

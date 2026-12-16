@@ -485,6 +485,71 @@ defmodule Localize.Utils.DigitsLawsTest do
     false
   end
 
+  # `truncate_integer/2` keeps the last `maximum` integer characters, or
+  # all of them when `maximum` is zero, and leaves the rest of the tuple
+  # alone.
+  laws "truncate integer" do
+    postlude ["truncate_integer_lemmas"]
+
+    termination_suffix &Digits.drop_leading/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.integers?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.dropped?/3, ~LEAN"partial_fixpoint"
+
+    law integer_truncated(sign, integer, fraction, exponent_sign, exponent, maximum),
+      requires: integers?(integer) and is_integer(maximum) and maximum >= 0,
+      ensures:
+        truncated?(
+          Digits.truncate_integer({sign, integer, fraction, exponent_sign, exponent}, maximum),
+          {sign, integer, fraction, exponent_sign, exponent},
+          maximum
+        ),
+      proof: ~LEAN"""
+      simp only [«integer_truncated:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨listed, integral⟩, nonneg⟩ := requires
+      obtain ⟨digits, rfl⟩ := integers_of integer listed
+      obtain ⟨m, rfl⟩ : ∃ n, maximum = .integer n := by
+        cases maximum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      simp [Erlang.erlang.«>=/2»] at nonneg
+      have positive : 0 ≤ m := by
+        rcases Int.lt_or_le m 0 with lt | le
+        · exact absurd (Int.compare_eq_lt.mpr lt) nonneg
+        · exact le
+      obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le positive
+      exact integer_truncated_holds sign fraction exponent_sign exponent _ k
+      """
+  end
+
+  def truncated?(
+        {sign, kept, fraction, exponent_sign, exponent},
+        {input_sign, integer, input_fraction, input_exponent_sign, input_exponent},
+        maximum
+      ) do
+    sign == input_sign and fraction == input_fraction and
+      exponent_sign == input_exponent_sign and exponent == input_exponent and
+      length(kept) == kept_length(length(integer), maximum) and
+      dropped?(integer, kept, length(integer) - length(kept))
+  end
+
+  def kept_length(length, 0) do
+    length
+  end
+
+  def kept_length(length, maximum) do
+    min(length, maximum)
+  end
+
+  def dropped?(integer, kept, 0) do
+    integer == kept
+  end
+
+  def dropped?([_digit | integer], kept, count) when count > 0 do
+    dropped?(integer, kept, count - 1)
+  end
+
+  def dropped?(_integer, _kept, _count) do
+    false
+  end
+
   def counted?(0, count) do
     count == 1
   end
