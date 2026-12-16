@@ -11,7 +11,7 @@ defmodule Localize.Utils.DecimalLawsTest do
   # the discarded amount and its scale, as the rounding table law in
   # `math_laws_test.exs` does for digit lists.
   laws "round" do
-    postlude ["decimal_round_lemmas", "decimal_fraction_lemmas"]
+    postlude ["decimal_round_lemmas", "decimal_fraction_lemmas", "digit_tuple_lemmas"]
 
     cutoff &Decimal.new/2
     # `Math.fraction_digits/5` splits and pads with `Digits.to_tuple/1` and
@@ -36,6 +36,10 @@ defmodule Localize.Utils.DecimalLawsTest do
     termination_suffix &Localize.Utils.Digits.zeros/3, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.undigits/2, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.last_nonzero?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Digits.characters/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Utils.Digits.drop_leading/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.uncharacters/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.digits?/1, ~LEAN"partial_fixpoint"
 
     law round_chooses_neighbour(sign, coef, exp, places, mode),
       requires:
@@ -318,6 +322,161 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨b, rfl⟩ := boolean_of strip (by simpa [Lynx.Term.true] using boolean)
       exact fraction_digits_holds s n e m x mo b named hs padded unsigned ordered
       """
+
+    # The decimal formatter's digit pipeline from the fraction step on:
+    # `Math.fraction_digits/5`, `Digits.output_tuple/1`,
+    # `Digits.pad_integer/2` and `Digits.truncate_integer/2`, in the order
+    # `Localize.Number.Formatter.Decimal` applies them.
+    # The tuple reads back as the coefficient `round/3` gives at `maximum`
+    # places, kept to its last `integer_maximum` integer digits when that
+    # is not zero: the fraction as `fraction_digits_rounded/7` has it, at
+    # least `integer_minimum` integer digits and at most
+    # `integer_maximum`, every one a digit, and the exponent with its
+    # sign.
+    law digit_tuple_rounded(
+          sign,
+          coef,
+          exp,
+          minimum,
+          maximum,
+          mode,
+          strip,
+          exponent,
+          integer_minimum,
+          integer_maximum
+        ),
+        requires:
+          is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+            is_integer(exp) and is_integer(minimum) and minimum >= 0 and is_integer(maximum) and
+            minimum <= maximum and exp + maximum <= 6178 and mode?(mode) and is_boolean(strip) and
+            is_integer(exponent) and is_integer(integer_minimum) and integer_minimum >= 0 and
+            is_integer(integer_maximum) and integer_maximum >= 0 and
+            (integer_maximum == 0 or integer_minimum <= integer_maximum),
+        ensures:
+          digit_tuple?(
+            Localize.Utils.Digits.truncate_integer(
+              Localize.Utils.Digits.pad_integer(
+                Localize.Utils.Digits.output_tuple(
+                  {Localize.Utils.Math.fraction_digits(
+                     Decimal.new(sign, coef, exp),
+                     maximum,
+                     minimum,
+                     mode,
+                     strip
+                   ), exponent}
+                ),
+                integer_minimum
+              ),
+              integer_maximum
+            ),
+            sign,
+            Localize.Utils.Decimal.round(Decimal.new(sign, coef, exp), maximum, mode),
+            minimum,
+            maximum,
+            strip,
+            exponent,
+            {integer_minimum, integer_maximum}
+          ),
+        proof: ~LEAN"""
+        simp only [«digit_tuple_rounded:requires/10», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+          at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩,
+          minimum_integer⟩, unsigned⟩, maximum_integer⟩, ordered⟩, padded⟩, moded⟩, boolean⟩,
+          integer_exponent⟩, integer_imin⟩, imin_nonneg⟩, integer_imax⟩, imax_nonneg⟩, bounded⟩ := requires
+        obtain ⟨s, rfl⟩ : ∃ s, sign = .integer s := by
+          cases sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+        obtain ⟨c, rfl⟩ : ∃ c, coef = .integer c := by
+          cases coef <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_coef ⊢
+        obtain ⟨e, rfl⟩ : ∃ e, exp = .integer e := by
+          cases exp <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exp ⊢
+        obtain ⟨m, rfl⟩ : ∃ m, minimum = .integer m := by
+          cases minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at minimum_integer ⊢
+        obtain ⟨x, rfl⟩ : ∃ x, maximum = .integer x := by
+          cases maximum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at maximum_integer ⊢
+        obtain ⟨k, rfl⟩ : ∃ k, exponent = .integer k := by
+          cases exponent <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_exponent ⊢
+        obtain ⟨i, rfl⟩ : ∃ i, integer_minimum = .integer i := by
+          cases integer_minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_imin ⊢
+        obtain ⟨j, rfl⟩ : ∃ j, integer_maximum = .integer j := by
+          cases integer_maximum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_imax ⊢
+        have hs : s = 1 ∨ s = -1 := by
+          by_cases one : s = 1
+          · exact Or.inl one
+          · by_cases minus : s = -1
+            · exact Or.inr minus
+            · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+        simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide,
+          isLE_decide] at nonneg unsigned ordered padded imin_nonneg imax_nonneg
+        have hle : j = 0 ∨ i ≤ j := by
+          by_cases zero : j = 0
+          · exact Or.inl zero
+          · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», Erlang.erlang.«=</2», isLE_decide, zero]
+              at bounded
+            exact Or.inr bounded
+        obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+        obtain ⟨mo, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+        obtain ⟨b, rfl⟩ := boolean_of strip (by simpa [Lynx.Term.true] using boolean)
+        exact digit_tuple_holds s n e m x mo b k i j named hs padded unsigned ordered imin_nonneg
+          imax_nonneg hle
+        """
+  end
+
+  def digit_tuple?(
+        {output_sign, integer_characters, fraction_characters, exponent_sign,
+         exponent_characters},
+        sign,
+        rounded,
+        minimum,
+        maximum,
+        strip,
+        exponent,
+        {integer_minimum, integer_maximum}
+      ) do
+    integer = uncharacters(integer_characters)
+    fraction = uncharacters(fraction_characters)
+
+    output_sign == sign and digits?(integer) and digits?(fraction) and
+      integer_bounded?(length(integer), integer_minimum, integer_maximum) and
+      fraction_padded?(
+        {integer, fraction, sign},
+        kept(rounded, maximum, integer_maximum),
+        minimum,
+        maximum,
+        strip
+      ) and
+      exponent_sign * undigits(uncharacters(exponent_characters), 0) == exponent
+  end
+
+  def integer_bounded?(count, minimum, 0) do
+    count >= minimum
+  end
+
+  def integer_bounded?(count, minimum, maximum) do
+    count >= minimum and count <= maximum
+  end
+
+  def kept(rounded, _maximum, 0) do
+    rounded
+  end
+
+  def kept(%Decimal{coef: coef} = rounded, maximum, integer_maximum) do
+    %{rounded | coef: rem(coef, ten_to(integer_maximum + maximum))}
+  end
+
+  def uncharacters([]) do
+    []
+  end
+
+  def uncharacters([character | characters]) do
+    [character - ?0 | uncharacters(characters)]
+  end
+
+  def digits?([]) do
+    true
+  end
+
+  def digits?([digit | digits]) do
+    is_integer(digit) and digit >= 0 and digit <= 9 and digits?(digits)
   end
 
   def increment_rounded?(

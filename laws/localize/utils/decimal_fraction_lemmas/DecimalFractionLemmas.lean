@@ -150,16 +150,17 @@ theorem point_inside (digits : List Term) (exp : Nat) (positive : 0 < exp) (h : 
 theorem digits_spell (n : Nat) : ∀ (acc : List Int), ∃ front : List Int,
     Elixir.Integer.«digits/3» (.integer n) (.integer 10) (Term.list (acc.map .integer)) =
       .ok (Term.list ((front ++ acc).map .integer)) ∧
-    spell front 0 = n ∧ (n ≠ 0 → ∃ init, front = init ++ [((n % 10 : Nat) : Int)]) := by
+    spell front 0 = n ∧ (∀ d ∈ front, 0 ≤ d ∧ d ≤ 9) ∧
+    (n ≠ 0 → ∃ init, front = init ++ [((n % 10 : Nat) : Int)]) := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
     intro acc
     by_cases zero : n = 0
     · subst zero
-      refine ⟨[], ?_, rfl, by simp⟩
+      refine ⟨[], ?_, rfl, by simp, by simp⟩
       rw [Elixir.Integer.«digits/3».eq_def]; simp
-    · obtain ⟨front, hf, hs, _⟩ := ih (n / 10) (by omega) ((n % 10 : Nat) :: acc)
-      refine ⟨front ++ [((n % 10 : Nat) : Int)], ?_, ?_, fun _ => ⟨front, rfl⟩⟩
+    · obtain ⟨front, hf, hs, hb, _⟩ := ih (n / 10) (by omega) ((n % 10 : Nat) :: acc)
+      refine ⟨front ++ [((n % 10 : Nat) : Int)], ?_, ?_, ?_, fun _ => ⟨front, rfl⟩⟩
       · rw [Elixir.Integer.«digits/3».eq_def]
         split
         · rename_i heq; simp at heq; omega
@@ -168,14 +169,19 @@ theorem digits_spell (n : Nat) : ∀ (acc : List Int), ∃ front : List Int,
           simp [hmod, Erlang.erlang.«rem/2»]
           simpa using hf
       · rw [spell_append, hs]; simp [spell]; omega
+      · intro d member
+        rcases List.mem_append.mp member with member | member
+        · exact hb d member
+        · simp at member; subst member; omega
 
 /-- The digits of a positive coefficient, the last of them its last digit. -/
 theorem integer_digits_positive (m : Nat) (h : m ≠ 0) : ∃ init : List Int,
     «integer_digits/1» (.integer m) = .ok (Term.list ((init ++ [((m % 10 : Nat) : Int)]).map .integer)) ∧
-    spell (init ++ [((m % 10 : Nat) : Int)]) 0 = m := by
-  obtain ⟨front, hf, hs, hl⟩ := digits_spell m []
+    spell (init ++ [((m % 10 : Nat) : Int)]) 0 = m ∧
+    (∀ d ∈ init ++ [((m % 10 : Nat) : Int)], 0 ≤ d ∧ d ≤ 9) := by
+  obtain ⟨front, hf, hs, hb, hl⟩ := digits_spell m []
   obtain ⟨init, rfl⟩ := hl h
-  refine ⟨init, ?_, hs⟩
+  refine ⟨init, ?_, hs, hb⟩
   simp only [List.append_nil, List.map_nil] at hf
   simp [«integer_digits/1», Elixir.Integer.«digits/1», Elixir.Integer.«digits/2», hf]
   split
@@ -190,12 +196,13 @@ theorem integer_digits_zero :
 
 /-- The digits of any coefficient. -/
 theorem integer_digits_any (coef : Nat) : ∃ digits : List Int,
-    «integer_digits/1» (.integer coef) = .ok (Term.list (digits.map .integer)) ∧ spell digits 0 = coef := by
+    «integer_digits/1» (.integer coef) = .ok (Term.list (digits.map .integer)) ∧ spell digits 0 = coef ∧
+    (∀ d ∈ digits, 0 ≤ d ∧ d ≤ 9) := by
   by_cases zero : coef = 0
   · subst zero
-    exact ⟨[0], by simpa using integer_digits_zero, rfl⟩
-  · obtain ⟨init, hd, hs⟩ := integer_digits_positive coef zero
-    exact ⟨_, hd, hs⟩
+    exact ⟨[0], by simpa using integer_digits_zero, rfl, by simp⟩
+  · obtain ⟨init, hd, hs, hb⟩ := integer_digits_positive coef zero
+    exact ⟨_, hd, hs, hb⟩
 
 /-- `to_tuple/1` on a `Decimal` splits its coefficient's digits at the point and keeps its sign. -/
 theorem to_tuple_eval (s : Int) (hs : s = 1 ∨ s = -1) (coef : Nat) (exp : Int) (digits whole fraction : Term)
@@ -213,18 +220,23 @@ theorem split_facts (s : Int) (hs : s = 1 ∨ s = -1) (coef : Nat) (exp : Int)
       «to_tuple/1» (dec s coef exp) = .ok (.tuple #[Term.list whole, Term.list fraction, .integer s]) ∧
       whole ++ fraction = digits.map .integer ∧ fraction.length = (-exp).toNat ∧
       spell digits 0 = coef * 10 ^ (fraction.length + exp).toNat ∧
-      (fraction = [] ∨ «last_nonzero?/1» (Term.list fraction) = .ok Term.true) := by
+      (fraction = [] ∨ «last_nonzero?/1» (Term.list fraction) = .ok Term.true) ∧
+      (∀ d ∈ digits, 0 ≤ d ∧ d ≤ 9) := by
   by_cases after : 0 ≤ exp
   · obtain ⟨e, rfl⟩ : ∃ e : Nat, exp = e := ⟨exp.toNat, by omega⟩
-    obtain ⟨digits, hd, hsp⟩ := integer_digits_any coef
+    obtain ⟨digits, hd, hsp, hb⟩ := integer_digits_any coef
     refine ⟨digits.map .integer ++ List.replicate e (.integer 0), [], digits ++ List.replicate e 0,
-      to_tuple_eval s hs coef e _ _ _ hd (point_after _ e), by simp, by simp, ?_, Or.inl rfl⟩
-    simp [spell_append, spell_zeros, hsp]
+      to_tuple_eval s hs coef e _ _ _ hd (point_after _ e), by simp, by simp, ?_, Or.inl rfl, ?_⟩
+    · simp [spell_append, spell_zeros, hsp]
+    · intro d member
+      rcases List.mem_append.mp member with member | member
+      · exact hb d member
+      · simp [List.mem_replicate] at member; omega
   · obtain ⟨e, rfl⟩ : ∃ e : Nat, exp = -e := ⟨(-exp).toNat, by omega⟩
     have positive : coef ≠ 0 ∧ coef % 10 ≠ 0 := by omega
-    obtain ⟨init, hd, hsp⟩ := integer_digits_positive coef positive.1
+    obtain ⟨init, hd, hsp, hb⟩ := integer_digits_positive coef positive.1
     have hlast : ((coef % 10 : Nat) : Int) ≠ 0 := by omega
-    generalize hl : ((coef % 10 : Nat) : Int) = last at hd hsp hlast
+    generalize hl : ((coef % 10 : Nat) : Int) = last at hd hsp hlast hb
     have hpos : 0 < e := by omega
     have hzeros : ∀ n, «last_nonzero?/1» (Term.list (List.replicate n (.integer 0) ++ (init ++ [last]).map .integer)) =
         .ok Term.true := by
@@ -237,23 +249,30 @@ theorem split_facts (s : Int) (hs : s = 1 ∨ s = -1) (coef : Nat) (exp : Int)
       intro n hn
       rw [← List.map_drop, List.drop_append_of_le_length hn]
       exact last_nonzero_eval _ _ hlast
-    generalize hD : init ++ [last] = digits at hd hsp hzeros hdrop
+    generalize hD : init ++ [last] = digits at hd hsp hzeros hdrop hb
     have hk : digits.length = init.length + 1 := by rw [← hD]; simp
     by_cases before : digits.length ≤ e
     · have hp := point_before (digits.map .integer) e hpos (by simpa using before)
       have hF : (List.replicate (e - digits.length) (Term.integer 0) ++ digits.map Term.integer).length = e := by
         simp; omega
       refine ⟨[.integer 0], List.replicate (e - digits.length) (.integer 0) ++ digits.map .integer,
-        0 :: (List.replicate (e - digits.length) 0 ++ digits), ?_, by simp, by rw [hF]; omega, ?_, Or.inr (hzeros _)⟩
+        0 :: (List.replicate (e - digits.length) 0 ++ digits), ?_, by simp, by rw [hF]; omega, ?_, Or.inr (hzeros _),
+        ?_⟩
       · simpa using to_tuple_eval s hs coef (-e) _ _ _ hd hp
       · rw [hF]; simp [spell, spell_append, spell_zeros, hsp, show ((e : Int) + -e).toNat = 0 by omega]
+      · intro d member
+        simp only [List.mem_cons, List.mem_append, List.mem_replicate] at member
+        rcases member with rfl | ⟨_, rfl⟩ | member
+        · omega
+        · omega
+        · exact hb d member
     · have hp := point_inside (digits.map .integer) e hpos (by simp; omega)
       have hF : ((digits.map Term.integer).drop ((digits.map Term.integer).length - e)).length = e := by
         simp; omega
       refine ⟨(digits.map Term.integer).take ((digits.map Term.integer).length - e),
         (digits.map Term.integer).drop ((digits.map Term.integer).length - e), digits,
         to_tuple_eval s hs coef (-e) _ _ _ hd hp, by rw [List.take_append_drop], by rw [hF]; omega, ?_,
-        Or.inr (hdrop _ (by simp; omega))⟩
+        Or.inr (hdrop _ (by simp; omega)), hb⟩
       rw [hF]; simp [hsp, show ((e : Int) + -e).toNat = 0 by omega]
 
 /-- `Math.round/3` hands a `Decimal` to `Localize.Utils.Decimal.round/3`. -/
@@ -360,15 +379,24 @@ theorem round_reduce_eval (s : Int) (n : Nat) (e p : Int) (mode : String)
     obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hpos)
     exact ⟨c, m, j, hr, hred, hrj.symm, Or.inr ⟨by omega, by omega⟩⟩
 
-/-- The law's `ensures`. -/
-theorem fraction_digits_holds (s : Int) (n : Nat) (e minimum maximum : Int) (mode : String) (strip : Bool)
+/-- `Math.fraction_digits/5` on a `Decimal`: the integer and fraction digits it returns, the coefficient
+`round/3` gives at `maximum` places, and the facts `padded_core` needs about them. -/
+theorem fraction_digits_facts (s : Int) (n : Nat) (e minimum maximum : Int) (mode : String) (strip : Bool)
     (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
       mode = "half_down" ∨ mode = "half_even")
     (hs : s = 1 ∨ s = -1) (hp : e + maximum ≤ 6178) (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum) :
-    «fraction_digits_rounded:ensures/7» (.integer s) (.integer n) (.integer e) (.integer minimum)
-      (.integer maximum) (.atom mode) (boolAtom strip) = .ok Term.true := by
+    ∃ (c : Int) (whole padded : List Term) (digits : List Int),
+      «round/3» (dec s n e) (.integer maximum) (.atom mode) = .ok (dec s c (-maximum)) ∧
+      Elixir.Localize.Utils.Math.«fraction_digits/5» (dec s n e) (.integer maximum) (.integer minimum)
+        (.atom mode) (boolAtom strip) = .ok (.tuple #[Term.list whole, Term.list padded, .integer s]) ∧
+      whole ++ padded = digits.map .integer ∧ (∀ d ∈ digits, 0 ≤ d ∧ d ≤ 9) ∧
+      spell digits 0 * 10 ^ (maximum - padded.length).toNat = c ∧
+      padded.length ≤ maximum ∧ 0 ≤ c ∧
+      (minimum ≤ padded.length ∨ (strip = true ∧ padded = [])) ∧
+      (padded.length ≤ minimum ∨ «last_nonzero?/1» (Term.list padded) = .ok Term.true) ∧
+      (strip = false ∨ c % 10 ^ maximum.toNat ≠ 0 ∨ padded = []) := by
   obtain ⟨c, r, j, hround, hred, hcr, reduced⟩ := round_reduce_eval s n e maximum mode hm hs hp (by omega)
-  obtain ⟨whole, fraction, digits, htuple, split, hlen, value, last⟩ :=
+  obtain ⟨whole, fraction, digits, htuple, split, hlen, value, last, bounds⟩ :=
     split_facts s hs r (-maximum + j) (by simpa using reduced)
   have hpad := math_pad_eval fraction minimum strip
   have hF : (fraction.length : Int) ≤ maximum := by omega
@@ -377,47 +405,58 @@ theorem fraction_digits_holds (s : Int) (n : Nat) (e minimum maximum : Int) (mod
     omega
   by_cases stripped : strip = true ∧ fraction = []
   · obtain ⟨rfl, rfl⟩ := stripped
-    have hc := padded_core whole [] digits s s c (-maximum) minimum maximum true (by simpa using split)
-      (by simp at value ⊢; rw [value, hcr, Int.mul_assoc, ← Int.pow_add]; congr 2; simp at hlen; omega)
-      (by simp; omega) hc0 h0 (Or.inr ⟨rfl, rfl⟩) (Or.inl (by simp; omega)) (Or.inr (Or.inr rfl))
     simp at hpad
-    simp [«fraction_digits_rounded:ensures/7», new3_eval s n e hs (by omega), Elixir.Localize.Utils.Math.«fraction_digits/5»,
-      round_fraction_eval, hround, hred, htuple, hpad, hc]
+    refine ⟨c, whole, [], digits, hround, ?_, by simpa using split, bounds,
+      by simp at value ⊢; rw [value, hcr, Int.mul_assoc, ← Int.pow_add]; congr 2; simp at hlen; omega,
+      by simp; omega, hc0, Or.inr ⟨rfl, rfl⟩, Or.inl (by simp; omega), Or.inr (Or.inr rfl)⟩
+    simp [Elixir.Localize.Utils.Math.«fraction_digits/5», round_fraction_eval, hround, hred, htuple, hpad]
   · simp only [stripped, ↓reduceIte] at hpad
     generalize hq : (minimum - fraction.length).toNat = q at hpad
     have hP : (fraction ++ List.replicate q (Term.integer 0)).length = fraction.length + q := by simp
-    have hc := padded_core whole (fraction ++ List.replicate q (.integer 0)) (digits ++ List.replicate q 0)
-      s s c (-maximum) minimum maximum strip
-      (by rw [← List.append_assoc, split]; simp)
-      (by
-        rw [hP, spell_append, spell_zeros, value, hcr, Int.mul_assoc, Int.mul_assoc, ← Int.pow_add, ← Int.pow_add]
-        push_cast
-        rw [show (fraction.length + (-maximum + j)).toNat + (q + (maximum - (fraction.length + q)).toNat) = j by
-          omega])
-      (by rw [hP]; push_cast; omega) hc0 h0 (Or.inl (by rw [hP]; push_cast; omega))
-      (by
-        rw [hP]
-        by_cases small : (fraction.length : Int) ≤ minimum
-        · exact Or.inl (by push_cast; omega)
-        · have hq0 : q = 0 := by omega
-          subst hq0
-          rcases last with empty | nonzero
-          · subst empty; simp at small; omega
-          · exact Or.inr (by simpa using nonzero))
-      (by
-        by_cases hst : strip = true
-        · have hne : fraction ≠ [] := fun h => stripped ⟨hst, h⟩
-          have hlt : j < maximum.toNat := by
-            have : fraction.length ≠ 0 := by simpa using hne
-            omega
-          have hr : ((r : Nat) : Int) % 10 ≠ 0 := by
-            rcases reduced with ⟨rfl, hz⟩ | ⟨_, hz⟩
-            · exfalso; apply hne; exact List.eq_nil_of_length_eq_zero (by omega)
-            · omega
-          exact Or.inr (Or.inl (by rw [hcr]; exact not_multiple r j maximum.toNat hr hlt))
-        · exact Or.inl (by simpa using hst))
-    simp [«fraction_digits_rounded:ensures/7», new3_eval s n e hs (by omega), Elixir.Localize.Utils.Math.«fraction_digits/5»,
-      round_fraction_eval, hround, hred, htuple, hpad, hc]
+    refine ⟨c, whole, fraction ++ List.replicate q (.integer 0), digits ++ List.replicate q 0, hround, ?_,
+      by rw [← List.append_assoc, split]; simp, ?_, ?_, by rw [hP]; push_cast; omega, hc0,
+      Or.inl (by rw [hP]; push_cast; omega), ?_, ?_⟩
+    · simp [Elixir.Localize.Utils.Math.«fraction_digits/5», round_fraction_eval, hround, hred, htuple, hpad]
+    · intro d member
+      rcases List.mem_append.mp member with member | member
+      · exact bounds d member
+      · simp [List.mem_replicate] at member; omega
+    · rw [hP, spell_append, spell_zeros, value, hcr, Int.mul_assoc, Int.mul_assoc, ← Int.pow_add, ← Int.pow_add]
+      push_cast
+      rw [show (fraction.length + (-maximum + j)).toNat + (q + (maximum - (fraction.length + q)).toNat) = j by
+        omega]
+    · rw [hP]
+      by_cases small : (fraction.length : Int) ≤ minimum
+      · exact Or.inl (by push_cast; omega)
+      · have hq0 : q = 0 := by omega
+        subst hq0
+        rcases last with empty | nonzero
+        · subst empty; simp at small; omega
+        · exact Or.inr (by simpa using nonzero)
+    · by_cases hst : strip = true
+      · have hne : fraction ≠ [] := fun h => stripped ⟨hst, h⟩
+        have hlt : j < maximum.toNat := by
+          have : fraction.length ≠ 0 := by simpa using hne
+          omega
+        have hr : ((r : Nat) : Int) % 10 ≠ 0 := by
+          rcases reduced with ⟨rfl, hz⟩ | ⟨_, hz⟩
+          · exfalso; apply hne; exact List.eq_nil_of_length_eq_zero (by omega)
+          · omega
+        exact Or.inr (Or.inl (by rw [hcr]; exact not_multiple r j maximum.toNat hr hlt))
+      · exact Or.inl (by simpa using hst)
+
+/-- The law's `ensures`. -/
+theorem fraction_digits_holds (s : Int) (n : Nat) (e minimum maximum : Int) (mode : String) (strip : Bool)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (hs : s = 1 ∨ s = -1) (hp : e + maximum ≤ 6178) (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum) :
+    «fraction_digits_rounded:ensures/7» (.integer s) (.integer n) (.integer e) (.integer minimum)
+      (.integer maximum) (.atom mode) (boolAtom strip) = .ok Term.true := by
+  obtain ⟨c, whole, padded, digits, hround, hfd, split, -, value, long, hc0, short, last, integral⟩ :=
+    fraction_digits_facts s n e minimum maximum mode strip hm hs hp h0 ordered
+  have hc := padded_core whole padded digits s s c (-maximum) minimum maximum strip split value long hc0 h0
+    short last integral
+  simp [«fraction_digits_rounded:ensures/7», new3_eval s n e hs (by omega), hfd, hround, hc]
 
 /-- A term `is_boolean/1` accepts is `true` or `false`. -/
 theorem boolean_of (t : Term) (h : Erlang.erlang.«is_boolean/1» t = .ok Term.true) : ∃ b, t = boolAtom b := by

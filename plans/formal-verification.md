@@ -1,6 +1,6 @@
 # Formal verification with Lynx
 
-**Status:** in progress, 2026-12-15
+**Status:** in progress, 2026-12-16
 
 This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and were fixed in 1.14.2, together with the float reading below.
 
@@ -278,9 +278,9 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
-* [ ] **Pick 4: the decimal formatter's digit pipeline** — move `output_to_tuple/1`, `adjust_leading_zeros/2` (minimum integer digits) and `set_max_integer_digits/2` from `Formatter.Decimal.do_to_string/3` into `Digits`, as the fraction step became `Math.fraction_digits/5`, and prove each; then prove the composed chain: for every `Decimal` and every set of format options, the digit tuple reads back as the rounded value with integer and fraction lengths within their minimums and maximums. Landed: `output_tuple/1` is now `Digits.output_tuple/1`, proven by `output_tuple_reads_back/4` (group "output tuple" in `laws/localize/utils/digits_laws_test.exs`, postlude `output_tuple_lemmas`). `adjust_leading_zeros/2` is now `Digits.pad_integer/2`, proven by `integer_padded/6` (group "pad integer", postlude `pad_integer_lemmas`). `set_max_integer_digits/2` is now `Digits.truncate_integer/2`, proven by `integer_truncated/6` (group "truncate integer", postlude `truncate_integer_lemmas`).
-
 ### Done
+
+* [x] **Pick 4: the decimal formatter's digit pipeline** — move `output_to_tuple/1`, `adjust_leading_zeros/2` (minimum integer digits) and `set_max_integer_digits/2` from `Formatter.Decimal.do_to_string/3` into `Digits`, as the fraction step became `Math.fraction_digits/5`, and prove each; then prove the composed chain: for every `Decimal` and every set of format options, the digit tuple reads back as the rounded value with integer and fraction lengths within their minimums and maximums. Landed: `output_tuple/1` is now `Digits.output_tuple/1`, proven by `output_tuple_reads_back/4` (group "output tuple" in `laws/localize/utils/digits_laws_test.exs`, postlude `output_tuple_lemmas`). `adjust_leading_zeros/2` is now `Digits.pad_integer/2`, proven by `integer_padded/6` (group "pad integer", postlude `pad_integer_lemmas`). `set_max_integer_digits/2` is now `Digits.truncate_integer/2`, proven by `integer_truncated/6` (group "truncate integer", postlude `truncate_integer_lemmas`). The chain is proven by `digit_tuple_rounded/10` (group "round" in `laws/localize/utils/decimal_laws_test.exs`, postlude `digit_tuple_lemmas`): for every `Decimal` and every set of fraction and integer digit options, the tuple holds digits only, has at least the minimum and at most the maximum integer digits, carries the exponent and its sign, and reads back as the coefficient `round/3` gives, kept to its last integer maximum digits when that is not zero. 2026-12-16.
 
 * [x] **Prove `Math.maybe_integer/1`** — `maybe_integer_value/3`, group "normal form" in `laws/localize/utils/math_laws_test.exs`, postlude `maybe_integer_lemmas`: for every finite `Decimal`, a whole value becomes that integer and any other comes back unchanged. The `Decimal` clause now reduces with `Localize.Utils.Decimal.reduce/1` and reads the result with `whole_number/1` instead of `Decimal.integer?/1` and `Decimal.to_integer/1`, with the same results; this closes Pick 3. 2026-12-15.
 
