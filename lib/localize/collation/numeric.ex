@@ -135,31 +135,44 @@ defmodule Localize.Collation.Numeric do
 
   defp encode_digits(codepoints, lead) do
     codepoints
-    |> Enum.map(&numeric_digit_value/1)
-    |> segments()
-    |> Enum.flat_map(&segment_elements(&1, lead))
+    |> digit_values()
+    |> digit_elements(lead)
   end
 
-  defp segments(digits) do
-    {segment, rest} =
-      digits
-      |> strip_leading_zeros()
-      |> Enum.split(@max_segment_digits)
-
-    [segment | more_segments(rest)]
+  defp digit_values([codepoint | codepoints]) do
+    [numeric_digit_value(codepoint) | digit_values(codepoints)]
   end
 
-  defp more_segments([]) do
+  defp digit_values([]) do
     []
   end
 
-  defp more_segments(digits) do
-    segments(digits)
+  @doc false
+  # The elements of a run of digit values: for each segment of at most
+  # 254 digits, each with its own leading zeros dropped, the `lead`
+  # element, the segment's length and one element per digit.
+  @spec digit_elements([0..9], Element.t()) :: [Element.t()]
+  def digit_elements(digits, lead) do
+    {weights, count, rest} =
+      digits
+      |> strip_leading_zeros()
+      |> segment_digits(@max_segment_digits)
+
+    case rest do
+      [] -> [lead, Element.numeric_weight(count) | weights]
+      [_ | _] -> [lead, Element.numeric_weight(count) | weights ++ digit_elements(rest, lead)]
+    end
   end
 
-  defp segment_elements(digits, lead) do
-    digit_elements = Enum.map(digits, &Element.numeric_weight(&1 + 1))
-    [lead, Element.numeric_weight(length(digits)) | digit_elements]
+  # The digit elements of the first `left` digits, how many there are,
+  # and the digits after them.
+  defp segment_digits([digit | digits], left) when left > 0 do
+    {weights, count, rest} = segment_digits(digits, left - 1)
+    {[Element.numeric_weight(digit + 1) | weights], count + 1, rest}
+  end
+
+  defp segment_digits(digits, _left) do
+    {[], 0, digits}
   end
 
   # The first element of a segment, before the root primary weight of

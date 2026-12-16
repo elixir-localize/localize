@@ -276,10 +276,18 @@ defmodule Localize.Collation.SortKey do
   # element with a primary weight, and at secondary strength or above of
   # each element with a secondary weight too. A continuation element,
   # which has no tertiary weight, writes nothing.
-  defp case_level_words(elements, options) do
-    for {element, _q} <- elements, case_level_element?(element, options.strength) do
-      case_weight(element, options.case_first)
+  defp case_level_words([{element, _q} | elements], options) do
+    words = case_level_words(elements, options)
+
+    if case_level_element?(element, options.strength) do
+      [case_weight(element, options.case_first) | words]
+    else
+      words
     end
+  end
+
+  defp case_level_words([], _options) do
+    []
   end
 
   defp case_level_element?(element, strength) do
