@@ -13,6 +13,9 @@ defmodule Localize.Collation.SortKey do
   alias Localize.Collation.{Element, Options}
 
   @level_separator <<0x00, 0x00>>
+  @secondary_strengths [:secondary, :tertiary, :quaternary, :identical]
+  @tertiary_strengths [:tertiary, :quaternary, :identical]
+  @quaternary_strengths [:quaternary, :identical]
 
   @doc """
   Build a binary sort key from processed collation elements.
@@ -46,56 +49,111 @@ defmodule Localize.Collation.SortKey do
           String.t() | nil
         ) :: binary()
   def build(processed_elements, %Options{} = options, original_string \\ nil) do
+    key =
+      processed_elements
+      |> levels(options)
+      |> encode()
+
+    if options.strength == :identical do
+      key <> @level_separator <> identical_level(original_string)
+    else
+      key
+    end
+  end
+
+  @doc false
+  # The weight levels of a sort key, in order, each a list of 16-bit
+  # words: primary; secondary from secondary strength; the case level when
+  # `case_level` is set; tertiary from tertiary strength; and quaternary
+  # from quaternary strength. The identical level is not among them.
+  @spec levels(
+          [{Element.t(), non_neg_integer() | {non_neg_integer(), pos_integer()}}],
+          Options.t()
+        ) :: [[non_neg_integer()]]
+  def levels(processed_elements, %Options{strength: strength} = options) do
     wide? = wide?(options)
-    key = build_primary(processed_elements, wide?)
 
-    key =
-      if options.strength in [:secondary, :tertiary, :quaternary, :identical] do
-        key <> @level_separator <> build_secondary(processed_elements, options, wide?)
+    levels =
+      if strength in @quaternary_strengths do
+        [quaternary_words(processed_elements, wide?)]
       else
-        key
+        []
       end
 
-    key =
-      if options.strength in [:tertiary, :quaternary, :identical] do
-        key =
-          if options.case_level do
-            key <> @level_separator <> build_case_level(processed_elements, options)
-          else
-            key
-          end
-
-        key <> @level_separator <> build_tertiary(processed_elements, options, wide?)
+    levels =
+      if strength in @tertiary_strengths do
+        [tertiary_words(processed_elements, options, wide?) | levels]
       else
-        if options.case_level do
-          key <> @level_separator <> build_case_level(processed_elements, options)
-        else
-          key
-        end
+        levels
       end
 
-    key =
-      if options.strength in [:quaternary, :identical] do
-        key <> @level_separator <> build_quaternary(processed_elements, wide?)
+    levels =
+      if options.case_level do
+        [case_level_words(processed_elements, options) | levels]
       else
-        key
+        levels
       end
 
-    key =
-      if options.strength == :identical do
-        nfd =
-          if original_string do
-            :unicode.characters_to_nfd_binary(original_string)
-          else
-            <<>>
-          end
-
-        key <> @level_separator <> nfd
+    levels =
+      if strength in @secondary_strengths do
+        [secondary_words(processed_elements, options, wide?) | levels]
       else
-        key
+        levels
       end
 
-    key
+    [primary_words(processed_elements, wide?) | levels]
+  end
+
+  @doc false
+  # Writes levels of 16-bit words as a binary, each word big-endian and
+  # the levels separated by the word `0x0000`. The words are written in
+  # runs of up to eight as small binaries and joined once: appending each
+  # word to one binary costs six times as much for a short key, which
+  # most sort keys are, and no less for a long one.
+  @spec encode([[non_neg_integer()]]) :: binary()
+  def encode(levels) do
+    levels
+    |> level_runs()
+    |> :erlang.iolist_to_binary()
+  end
+
+  defp level_runs([]) do
+    []
+  end
+
+  defp level_runs([words]) do
+    word_runs(words, [])
+  end
+
+  defp level_runs([words | levels]) do
+    word_runs(words, [<<0::16>> | level_runs(levels)])
+  end
+
+  defp word_runs([a, b, c, d, e, f, g, h | words], runs) do
+    [
+      <<a::16, b::16, c::16, d::16, e::16, f::16, g::16, h::16>>
+      | word_runs(words, runs)
+    ]
+  end
+
+  defp word_runs([a, b, c, d | words], runs) do
+    [<<a::16, b::16, c::16, d::16>> | word_runs(words, runs)]
+  end
+
+  defp word_runs([word | words], runs) do
+    [<<word::16>> | word_runs(words, runs)]
+  end
+
+  defp word_runs([], runs) do
+    runs
+  end
+
+  defp identical_level(nil) do
+    <<>>
+  end
+
+  defp identical_level(original_string) do
+    :unicode.characters_to_nfd_binary(original_string)
   end
 
   # A collation with a tailoring writes each weight with its sub-weight
@@ -115,57 +173,84 @@ defmodule Localize.Collation.SortKey do
     true
   end
 
-  defp weight_word(weight, sub, false) when weight > 0 or sub > 0 do
-    <<weight::16>>
+  # The words a weight writes, in front of `words`. Each level function
+  # recurses on the elements and passes the words of the rest as `words`,
+  # so no list is made per element.
+  defp weight_words(weight, sub, false, words) when weight > 0 or sub > 0 do
+    [weight | words]
   end
 
-  defp weight_word(weight, sub, true) when weight > 0 or sub > 0 do
-    <<weight::16, sub::16>>
+  defp weight_words(weight, sub, true, words) when weight > 0 or sub > 0 do
+    [weight, sub | words]
   end
 
-  defp weight_word(_weight, _sub, _wide?) do
-    <<>>
+  defp weight_words(_weight, _sub, _wide?, words) do
+    words
   end
 
-  defp build_primary(elements, wide?) do
-    for {element, _q} <- elements, into: <<>> do
-      {sub, _secondary_sub, _tertiary_sub} = Element.subweights(element)
-      weight_word(Element.primary(element), sub, wide?)
-    end
+  defp primary_words([{element, _q} | elements], wide?) do
+    {sub, _secondary_sub, _tertiary_sub} = Element.subweights(element)
+    weight_words(Element.primary(element), sub, wide?, primary_words(elements, wide?))
   end
 
-  defp build_secondary(elements, options, wide?) do
-    words =
-      for {element, _q} <- elements do
-        {_primary_sub, sub, _tertiary_sub} = Element.subweights(element)
-        weight_word(Element.secondary(element), sub, wide?)
-      end
+  defp primary_words([], _wide?) do
+    []
+  end
 
-    words =
-      if options.backwards do
-        Enum.reverse(words)
-      else
-        words
-      end
+  # Backwards secondary reverses the order of the elements, not of the
+  # words each writes: each element's words go in front of those of the
+  # elements before it.
+  defp secondary_words(elements, %Options{backwards: true}, wide?) do
+    backwards_secondary_words(elements, wide?, [])
+  end
 
-    IO.iodata_to_binary(words)
+  defp secondary_words(elements, _options, wide?) do
+    forwards_secondary_words(elements, wide?)
+  end
+
+  defp forwards_secondary_words([{element, _q} | elements], wide?) do
+    {_primary_sub, sub, _tertiary_sub} = Element.subweights(element)
+
+    weight_words(
+      Element.secondary(element),
+      sub,
+      wide?,
+      forwards_secondary_words(elements, wide?)
+    )
+  end
+
+  defp forwards_secondary_words([], _wide?) do
+    []
+  end
+
+  defp backwards_secondary_words([{element, _q} | elements], wide?, words) do
+    {_primary_sub, sub, _tertiary_sub} = Element.subweights(element)
+    words = weight_words(Element.secondary(element), sub, wide?, words)
+    backwards_secondary_words(elements, wide?, words)
+  end
+
+  defp backwards_secondary_words([], _wide?, words) do
+    words
   end
 
   # TR35 Case Parameters: with case first and no case level, the tertiary
   # level combines a case weight with the tertiary weight, the case weight
   # more significant. A tertiary element takes the case weight 3 whatever
   # the case first, and an element with no tertiary weight writes nothing.
-  defp build_tertiary(elements, options, wide?) do
-    for {element, _q} <- elements, into: <<>> do
-      {_primary_sub, _secondary_sub, sub} = Element.subweights(element)
-      tertiary = Element.tertiary(element)
+  defp tertiary_words([{element, _q} | elements], options, wide?) do
+    {_primary_sub, _secondary_sub, sub} = Element.subweights(element)
+    tertiary = Element.tertiary(element)
+    words = tertiary_words(elements, options, wide?)
 
-      if tertiary == 0 and sub == 0 do
-        <<>>
-      else
-        weight_word(tertiary_weight(element, tertiary, options), sub, wide?)
-      end
+    if tertiary > 0 or sub > 0 do
+      weight_words(tertiary_weight(element, tertiary, options), sub, wide?, words)
+    else
+      words
     end
+  end
+
+  defp tertiary_words([], _options, _wide?) do
+    []
   end
 
   defp tertiary_weight(_element, tertiary, %Options{case_level: true}) do
@@ -191,9 +276,9 @@ defmodule Localize.Collation.SortKey do
   # element with a primary weight, and at secondary strength or above of
   # each element with a secondary weight too. A continuation element,
   # which has no tertiary weight, writes nothing.
-  defp build_case_level(elements, options) do
-    for {element, _q} <- elements, case_level_element?(element, options.strength), into: <<>> do
-      <<case_weight(element, options.case_first)::16>>
+  defp case_level_words(elements, options) do
+    for {element, _q} <- elements, case_level_element?(element, options.strength) do
+      case_weight(element, options.case_first)
     end
   end
 
@@ -225,21 +310,19 @@ defmodule Localize.Collation.SortKey do
 
   # A quaternary weight is written with its sub-weight where weights are
   # (see `wide?/1`): a shifted tailored element's carries its primary's.
-  defp build_quaternary(elements, wide?) do
-    for {_elem, quaternary} <- elements, into: <<>> do
-      quaternary_word(quaternary, wide?)
-    end
+  defp quaternary_words([{_element, quaternary} | elements], wide?) do
+    quaternary_word(quaternary, wide?, quaternary_words(elements, wide?))
   end
 
-  defp quaternary_word({weight, sub}, _wide?) do
-    <<weight::16, sub::16>>
+  defp quaternary_words([], _wide?) do
+    []
   end
 
-  defp quaternary_word(weight, wide?) when weight > 0 do
-    weight_word(weight, 0, wide?)
+  defp quaternary_word({weight, sub}, _wide?, words) do
+    [weight, sub | words]
   end
 
-  defp quaternary_word(_weight, _wide?) do
-    <<>>
+  defp quaternary_word(weight, wide?, words) do
+    weight_words(weight, 0, wide?, words)
   end
 end
