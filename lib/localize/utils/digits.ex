@@ -870,6 +870,39 @@ defmodule Localize.Utils.Digits do
     digits
   end
 
+  # Groups the integer and fraction characters of an output tuple, the
+  # integer by `group_integer/5` with its `{first, rest, minimum}` sizes and
+  # the fraction by `group_fraction/3` with `fraction_size`.
+  @doc false
+  def group_output(
+        {sign, integer, fraction, exponent_sign, exponent},
+        {first, rest, minimum},
+        fraction_size,
+        separator
+      ) do
+    {sign, group_integer(integer, first, rest, minimum, separator),
+     group_fraction(fraction, fraction_size, separator), exponent_sign, exponent}
+  end
+
+  # The characters of the number a grouped output tuple shows: the integer
+  # characters, or `0` when there are none; the decimal separator and the
+  # fraction characters when there is a fraction; and, when
+  # `exponent_format` is `{width, separator, minus, plus}`, the exponent
+  # separator, `minus` for a negative exponent or else `plus` unless it is
+  # `nil`, and the exponent characters padded with leading zeros to
+  # `width`. An `exponent_format` of `nil` shows no exponent. The result is
+  # a flat list of characters and whatever the separators are.
+  @doc false
+  def number_characters(
+        {_sign, integer, fraction, exponent_sign, exponent},
+        decimal,
+        exponent_format
+      ) do
+    integer_characters(integer) ++
+      fraction_characters(fraction, decimal) ++
+      exponent_characters(exponent_sign, exponent, exponent_format)
+  end
+
   # TR35 grouping. The integer digits are grouped from the right: the
   # first (primary) group has `first` digits and every group to its left
   # `rest` (the secondary size), with the leftmost holding what is left.
@@ -927,6 +960,46 @@ defmodule Localize.Utils.Digits do
   # the value they have at exponent `exp`. A fraction with no integer digit
   # gets a leading zero, and a positive exponent fills the integer with
   # zeros.
+  defp integer_characters([]) do
+    [?0]
+  end
+
+  defp integer_characters(integer) do
+    integer
+  end
+
+  defp fraction_characters([], _decimal) do
+    []
+  end
+
+  defp fraction_characters(fraction, decimal) do
+    [decimal | fraction]
+  end
+
+  defp exponent_characters(_exponent_sign, _exponent, nil) do
+    []
+  end
+
+  defp exponent_characters(exponent_sign, exponent, {width, separator, minus, plus}) do
+    [
+      separator
+      | exponent_sign_characters(exponent_sign, minus, plus) ++
+          zeros(width - length(exponent), exponent, ?0)
+    ]
+  end
+
+  defp exponent_sign_characters(exponent_sign, minus, _plus) when exponent_sign < 0 do
+    [minus]
+  end
+
+  defp exponent_sign_characters(_exponent_sign, _minus, nil) do
+    []
+  end
+
+  defp exponent_sign_characters(_exponent_sign, _minus, plus) do
+    [plus]
+  end
+
   defp split_at_point(digits, exp) when exp >= 0 do
     {digits ++ zeros(exp, []), []}
   end

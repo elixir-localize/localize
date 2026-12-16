@@ -1136,23 +1136,16 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp apply_grouping(
-         {sign, integer, fraction, exp_sign, exponent},
+         digit_tuple,
          %{grouping: %{integer: integer_groups, fraction: fraction_groups}},
          options
        ) do
-    integer =
-      Localize.Utils.Digits.group_integer(
-        integer,
-        integer_groups.first,
-        integer_groups.rest,
-        minimum_group_size(integer_groups, options),
-        @group_separator
-      )
-
-    fraction =
-      Localize.Utils.Digits.group_fraction(fraction, fraction_groups.first, @group_separator)
-
-    {sign, integer, fraction, exp_sign, exponent}
+    Digits.group_output(
+      digit_tuple,
+      {integer_groups.first, integer_groups.rest, minimum_group_size(integer_groups, options)},
+      fraction_groups.first,
+      @group_separator
+    )
   end
 
   defp minimum_group_size(%{first: group_size}, %{minimum_grouping_digits: min_digits} = options) do
@@ -1181,53 +1174,44 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  defp reassemble_number_string(
-         {_sign, integer, fraction, exponent_sign, exponent},
-         meta,
-         options
-       ) do
-    integer =
-      if integer == [] do
-        [~c"0"]
-      else
-        integer
-      end
+  # The number's characters come from `Digits.number_characters/3`; only the
+  # superscript exponent is written here.
+  defp reassemble_number_string(grouped_tuple, %{exponent_digits: digits} = meta, options)
+       when digits > 0 do
+    if Map.get(options, :exponent_style) == :superscript do
+      {_sign, _integer, _fraction, exponent_sign, exponent} = grouped_tuple
 
-    fraction =
-      if fraction == [] do
-        fraction
-      else
-        [@decimal_separator, fraction]
-      end
+      exponent_digits =
+        exponent
+        |> List.to_string()
+        |> String.pad_leading(digits, "0")
 
-    exponent_part =
-      if meta.exponent_digits > 0 do
-        digits =
-          exponent
-          |> List.to_string()
-          |> String.pad_leading(meta.exponent_digits, "0")
+      characters = Digits.number_characters(grouped_tuple, @decimal_separator, nil)
+      superscript = superscript_exponent_part(exponent_sign, exponent_digits, meta, options)
+      :erlang.iolist_to_binary([characters, superscript])
+    else
+      grouped_tuple
+      |> Digits.number_characters(@decimal_separator, exponent_format(meta, options))
+      |> :erlang.iolist_to_binary()
+    end
+  end
 
-        case Map.get(options, :exponent_style) do
-          :superscript -> superscript_exponent_part(exponent_sign, digits, meta, options)
-          _ -> default_exponent_part(exponent_sign, digits, meta, options)
-        end
-      else
-        []
-      end
-
-    [integer, fraction, exponent_part]
+  defp reassemble_number_string(grouped_tuple, _meta, _options) do
+    grouped_tuple
+    |> Digits.number_characters(@decimal_separator, nil)
     |> :erlang.iolist_to_binary()
   end
 
-  defp default_exponent_part(exponent_sign, digits, meta, options) do
-    exp_sign =
-      cond do
-        exponent_sign < 0 -> exponent_minus_symbol(options)
-        meta.exponent_sign -> exponent_plus_symbol(options)
-        true -> ~c""
+  defp exponent_format(meta, options) do
+    plus =
+      if meta.exponent_sign do
+        exponent_plus_symbol(options)
+      else
+        nil
       end
 
-    [exponent_separator_symbol(options), exp_sign, digits]
+    {meta.exponent_digits, exponent_separator_symbol(options), exponent_minus_symbol(options),
+     plus}
   end
 
   # `:exponent_style => :superscript` renders the `1.23 × 10⁴` form

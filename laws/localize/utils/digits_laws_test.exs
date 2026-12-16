@@ -205,7 +205,7 @@ defmodule Localize.Utils.DigitsLawsTest do
   # Nothing is grouped when the pattern has no grouping (`first` of zero)
   # or the number has fewer than `minimum` digits.
   laws "grouping" do
-    postlude ["grouping_lemmas"]
+    postlude ["grouping_lemmas", "assembly_lemmas"]
 
     cutoff Enum
     cutoff String
@@ -215,6 +215,13 @@ defmodule Localize.Utils.DigitsLawsTest do
     termination_suffix &__MODULE__.integers?/1, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.separated?/5, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.fraction_separated?/4, ~LEAN"partial_fixpoint"
+
+    # `number_characters/3` pads the exponent with `zeros/3`; the read-back
+    # helpers walk the characters it writes.
+    termination_suffix &Digits.zeros/3, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.integer_run/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.exponent_run/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.zero_padded?/3, ~LEAN"partial_fixpoint"
 
     law integer_grouping(digits, first, rest, minimum),
       requires:
@@ -257,6 +264,75 @@ defmodule Localize.Utils.DigitsLawsTest do
       obtain ⟨s, rfl⟩ := Int.eq_ofNat_of_zero_le size_nonneg
       exact fraction_grouping_holds ds s
       """
+
+    # The characters of a number, from a digit tuple grouped by
+    # `group_output/4`: the integer digits grouped as `integer_grouping/4`
+    # has them, or a single `0`; the decimal separator and the grouped
+    # fraction exactly when there is a fraction; and the exponent when one
+    # is shown, its sign and its digits with leading zeros up to `width`.
+    law number_assembled(
+          sign,
+          integer,
+          fraction,
+          exponent_sign,
+          exponent,
+          first,
+          rest,
+          minimum,
+          size,
+          shown,
+          width,
+          signed
+        ),
+        requires:
+          integers?(integer) and integers?(fraction) and is_integer(exponent_sign) and
+            integers?(exponent) and is_integer(first) and first >= 0 and is_integer(rest) and
+            rest >= 0 and is_integer(minimum) and is_integer(size) and size >= 0 and
+            is_boolean(shown) and is_integer(width) and is_boolean(signed),
+        ensures:
+          assembled?(
+            Digits.number_characters(
+              Digits.group_output(
+                {sign, integer, fraction, exponent_sign, exponent},
+                {first, rest, minimum},
+                size,
+                :separator
+              ),
+              :decimal,
+              exponent_format(shown, width, signed)
+            ),
+            {integer, fraction, exponent_sign, exponent},
+            {first, rest, minimum, size},
+            exponent_format(shown, width, signed)
+          ),
+        proof: ~LEAN"""
+        simp only [«number_assembled:requires/12», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_list, fraction_list⟩, integer_sign⟩, exponent_list⟩, integer_first⟩,
+          first_nonneg⟩, integer_rest⟩, rest_nonneg⟩, integer_minimum⟩, integer_size⟩, size_nonneg⟩,
+          boolean_shown⟩, integer_width⟩, boolean_signed⟩ := requires
+        obtain ⟨ds, rfl⟩ := integers_of integer (by simpa [Lynx.Term.true] using integer_list)
+        obtain ⟨fs, rfl⟩ := integers_of fraction (by simpa [Lynx.Term.true] using fraction_list)
+        obtain ⟨e, rfl⟩ := integers_of exponent (by simpa [Lynx.Term.true] using exponent_list)
+        obtain ⟨es, rfl⟩ : ∃ n, exponent_sign = .integer n := by
+          cases exponent_sign <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_sign ⊢
+        obtain ⟨f, rfl⟩ : ∃ n, first = .integer n := by
+          cases first <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_first ⊢
+        obtain ⟨r, rfl⟩ : ∃ n, rest = .integer n := by
+          cases rest <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_rest ⊢
+        obtain ⟨m, rfl⟩ : ∃ n, minimum = .integer n := by
+          cases minimum <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_minimum ⊢
+        obtain ⟨s, rfl⟩ : ∃ n, size = .integer n := by
+          cases size <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_size ⊢
+        obtain ⟨w, rfl⟩ : ∃ n, width = .integer n := by
+          cases width <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integer_width ⊢
+        simp [Erlang.erlang.«>=/2», isGE_decide] at first_nonneg rest_nonneg size_nonneg
+        obtain ⟨f, rfl⟩ := Int.eq_ofNat_of_zero_le first_nonneg
+        obtain ⟨r, rfl⟩ := Int.eq_ofNat_of_zero_le rest_nonneg
+        obtain ⟨s, rfl⟩ := Int.eq_ofNat_of_zero_le size_nonneg
+        obtain ⟨shown_value, rfl⟩ := boolean_of shown boolean_shown
+        obtain ⟨signed_value, rfl⟩ := boolean_of signed boolean_signed
+        exact assembly_holds sign ds fs es e f r m s shown_value signed_value w
+        """
   end
 
   # The fraction digits a formatter shows for a reduced `Decimal` (no
@@ -684,6 +760,145 @@ defmodule Localize.Utils.DigitsLawsTest do
 
   def fraction_boundary?(left, size) do
     left > 0 and rem(left, size) == 0
+  end
+
+  # The characters of a number read back: the integer part runs to the
+  # first decimal or exponent symbol, the fraction part from a decimal
+  # symbol to the exponent symbol, and the exponent part is what is left.
+  def assembled?(
+        characters,
+        {integer, fraction, exponent_sign, exponent},
+        {first, rest, minimum, size},
+        exponent_format
+      ) do
+    {integer_part, after_integer} = integer_run(characters)
+    {fraction_part, exponent_part} = fraction_run(after_integer)
+
+    integer_shown?(integer_part, integer, first, rest, minimum) and
+      fraction_shown?(fraction_part, fraction, size) and
+      exponent_shown?(exponent_part, exponent_sign, exponent, exponent_format)
+  end
+
+  def integer_run([:decimal | _characters] = characters) do
+    {[], characters}
+  end
+
+  def integer_run([:exponent | _characters] = characters) do
+    {[], characters}
+  end
+
+  def integer_run([character | characters]) do
+    {run, left} = integer_run(characters)
+    {[character | run], left}
+  end
+
+  def integer_run(characters) do
+    {[], characters}
+  end
+
+  def fraction_run([:decimal | characters]) do
+    exponent_run(characters)
+  end
+
+  def fraction_run(characters) do
+    {:none, characters}
+  end
+
+  def exponent_run([:exponent | _characters] = characters) do
+    {[], characters}
+  end
+
+  def exponent_run([character | characters]) do
+    {run, left} = exponent_run(characters)
+    {[character | run], left}
+  end
+
+  def exponent_run(characters) do
+    {[], characters}
+  end
+
+  def integer_shown?(part, [], _first, _rest, _minimum) do
+    part == [?0]
+  end
+
+  def integer_shown?(part, integer, first, rest, minimum) do
+    integer_grouped?(part, integer, first, rest, minimum)
+  end
+
+  def fraction_shown?(:none, [], _size) do
+    true
+  end
+
+  def fraction_shown?(:none, _fraction, _size) do
+    false
+  end
+
+  def fraction_shown?(_part, [], _size) do
+    false
+  end
+
+  def fraction_shown?(part, fraction, size) do
+    fraction_grouped?(part, fraction, size)
+  end
+
+  def exponent_shown?(part, _exponent_sign, _exponent, nil) do
+    part == []
+  end
+
+  def exponent_shown?(
+        [separator | part],
+        exponent_sign,
+        exponent,
+        {width, separator, minus, plus}
+      ) do
+    padded_exponent?(unsigned(part, exponent_sign, minus, plus), exponent, width)
+  end
+
+  def exponent_shown?(_part, _exponent_sign, _exponent, _exponent_format) do
+    false
+  end
+
+  # The exponent digits after the sign the exponent calls for: `minus` for
+  # a negative exponent, otherwise `plus` unless there is none.
+  def unsigned(part, exponent_sign, minus, _plus) when exponent_sign < 0 do
+    without_sign(part, minus)
+  end
+
+  def unsigned(digits, _exponent_sign, _minus, plus) when is_nil(plus) do
+    {:ok, digits}
+  end
+
+  def unsigned(part, _exponent_sign, _minus, plus) do
+    without_sign(part, plus)
+  end
+
+  def without_sign([sign | digits], sign) do
+    {:ok, digits}
+  end
+
+  def without_sign(_part, _sign) do
+    :error
+  end
+
+  def padded_exponent?({:ok, padded}, exponent, width) do
+    length(padded) == max(width, length(exponent)) and
+      zero_padded?(padded, exponent, length(padded) - length(exponent))
+  end
+
+  def padded_exponent?(:error, _exponent, _width) do
+    false
+  end
+
+  def exponent_format(false, _width, _signed) do
+    nil
+  end
+
+  def exponent_format(true, width, false) do
+    {width, :exponent, :minus, nil}
+  end
+
+  def exponent_format(true, width, true) do
+    {width, :exponent, :minus, :plus}
   end
 
   def integers?([]) do
