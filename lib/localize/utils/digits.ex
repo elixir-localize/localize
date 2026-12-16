@@ -814,6 +814,35 @@ defmodule Localize.Utils.Digits do
     bitwise_length(bsr(value, 1), n + 1)
   end
 
+  # The digit tuple the decimal formatter assembles from the integer and
+  # fraction digits of the mantissa and its exponent: the sign, both digit
+  # lists as characters, the exponent's sign (1 when it is not negative)
+  # and the digits of its magnitude as characters.
+  @doc false
+  def output_tuple({{integer, fraction, sign}, exponent}) do
+    exponent_sign =
+      if exponent >= 0 do
+        1
+      else
+        -1
+      end
+
+    exponent_digits =
+      exponent
+      |> abs()
+      |> Integer.digits()
+
+    {sign, characters(integer), characters(fraction), exponent_sign, characters(exponent_digits)}
+  end
+
+  defp characters([]) do
+    []
+  end
+
+  defp characters([digit | digits]) do
+    [digit + ?0 | characters(digits)]
+  end
+
   # TR35 grouping. The integer digits are grouped from the right: the
   # first (primary) group has `first` digits and every group to its left
   # `rest` (the secondary size), with the leftmost holding what is left.

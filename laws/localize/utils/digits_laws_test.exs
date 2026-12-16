@@ -356,6 +356,85 @@ defmodule Localize.Utils.DigitsLawsTest do
       """
   end
 
+  # `output_tuple/1` writes each integer and fraction digit as its
+  # character, and the exponent as its sign and the digits of its
+  # magnitude, with no leading zero.
+  laws "output tuple" do
+    postlude ["output_tuple_lemmas"]
+
+    termination_suffix &Digits.characters/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Integer.digits/3, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.integers?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.uncharacters/1, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.undigits/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.digits?/1, ~LEAN"partial_fixpoint"
+
+    law output_tuple_reads_back(integer, fraction, sign, exponent),
+      requires: integers?(integer) and integers?(fraction) and is_integer(exponent),
+      ensures:
+        read_back?(
+          Digits.output_tuple({{integer, fraction, sign}, exponent}),
+          integer,
+          fraction,
+          sign,
+          exponent
+        ),
+      proof: ~LEAN"""
+      simp only [«output_tuple_reads_back:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨listed, fractional⟩, integral⟩ := requires
+      obtain ⟨digits, rfl⟩ := integers_of integer listed
+      obtain ⟨fraction_digits, rfl⟩ := integers_of fraction fractional
+      obtain ⟨e, rfl⟩ : ∃ n, exponent = .integer n := by
+        cases exponent <;> simp [Erlang.erlang.«is_integer/1», Lynx.Term.false] at integral ⊢
+      exact output_tuple_holds digits fraction_digits sign e
+      """
+  end
+
+  def read_back?(
+        {output_sign, integer_characters, fraction_characters, exponent_sign,
+         exponent_characters},
+        integer,
+        fraction,
+        sign,
+        exponent
+      ) do
+    exponent_digits = uncharacters(exponent_characters)
+
+    output_sign == sign and uncharacters(integer_characters) == integer and
+      uncharacters(fraction_characters) == fraction and
+      exponent_sign == exponent_sign(exponent) and
+      exponent_sign * undigits(exponent_digits, 0) == exponent and
+      digits?(exponent_digits) and no_leading_zero?(exponent_digits)
+  end
+
+  def exponent_sign(exponent) when exponent >= 0 do
+    1
+  end
+
+  def exponent_sign(_exponent) do
+    -1
+  end
+
+  def uncharacters([]) do
+    []
+  end
+
+  def uncharacters([character | characters]) do
+    [character - ?0 | uncharacters(characters)]
+  end
+
+  def no_leading_zero?([0]) do
+    true
+  end
+
+  def no_leading_zero?([digit | _digits]) do
+    digit != 0
+  end
+
+  def no_leading_zero?([]) do
+    false
+  end
+
   def counted?(0, count) do
     count == 1
   end

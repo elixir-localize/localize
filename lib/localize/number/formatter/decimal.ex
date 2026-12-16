@@ -336,7 +336,7 @@ defmodule Localize.Number.Formatter.Decimal do
       |> round_to_nearest(meta, rounding_options)
       |> set_exponent(meta, rounding_options)
       |> fraction_digits(meta, rounding_options)
-      |> output_to_tuple()
+      |> Digits.output_tuple()
       |> adjust_leading_zeros(meta)
       |> set_max_integer_digits(meta)
 
@@ -382,7 +382,7 @@ defmodule Localize.Number.Formatter.Decimal do
       |> round_to_nearest(meta, rounding_options)
       |> set_exponent(meta, rounding_options)
       |> fraction_digits(meta, rounding_options)
-      |> output_to_tuple()
+      |> Digits.output_tuple()
       |> adjust_leading_zeros(meta)
       |> set_max_integer_digits(meta)
 
@@ -1100,27 +1100,6 @@ defmodule Localize.Number.Formatter.Decimal do
   # minimum scale.
   defp fraction_maximum(_number, %{fractional_digits: %{max: max}}, _options) do
     max
-  end
-
-  defp output_to_tuple({{integer, fraction, sign}, exponent}) do
-    exponent_sign =
-      if exponent >= 0 do
-        1
-      else
-        -1
-      end
-
-    integer = Enum.map(integer, &Kernel.+(&1, ?0))
-    fraction = Enum.map(fraction, &Kernel.+(&1, ?0))
-
-    exponent =
-      if exponent == 0 do
-        [?0]
-      else
-        Integer.to_charlist(abs(exponent))
-      end
-
-    {sign, integer, fraction, exponent_sign, exponent}
   end
 
   defp adjust_leading_zeros({sign, integer, fraction, exp_sign, exponent}, %{
