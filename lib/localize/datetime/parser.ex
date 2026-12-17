@@ -352,30 +352,53 @@ defmodule Localize.DateTime.Parser do
     # `Localize.Date.parse/2` / `Localize.Time.parse/2`, and
     # `Date.parse/2` already runs the ordinal-fallback retry per
     # endpoint.
-    normalised = Localize.Date.Parser.normalise_input(input)
-    stripped = Localize.Date.Parser.preprocess_safe(normalised, locale, calendar_module)
-    candidates = Enum.uniq([normalised, stripped])
-
-    # ISO 8601 writes a Gregorian date and time, which is converted into
-    # the calendar asked for. The locale's patterns read the date half
-    # through `Localize.Date.parse/2`, in the calendar asked for. A date
-    # and time in the calendar's own formats comes before either.
     #
-    # Where a format names how the text was written, each half is read
-    # with its part of it and with nothing else, ISO 8601 included, as
-    # `Localize.Date.parse/2` and `Localize.Time.parse/2` read with one.
-    case half_formats(options, locale) do
-      {:ok, nil} ->
-        with nil <- own_format_datetime(candidates, locale, options, as) do
-          iso_or_locale_datetime(candidates, locale, options, calendar_module, as)
-        end
+    # A date and time read from the input with its leading weekday taken
+    # off must fall on that weekday, or the input is read as given alone
+    # (`Localize.Date.Parser.weekday_checked/3`).
+    normalised = Localize.Date.Parser.normalise_input(input)
+    leading = Localize.Date.Parser.leading_weekday(normalised, locale, calendar_module)
 
+    case half_formats(options, locale) do
       {:ok, halves} ->
-        try_locale_glue_candidates(candidates, locale, Keyword.merge(options, halves), as)
+        read = &read_datetime(&1, halves, {locale, calendar_module}, options, as)
+
+        leading
+        |> datetime_spellings(normalised)
+        |> read.()
+        |> Localize.Date.Parser.weekday_checked(leading, fn -> read.([normalised]) end)
 
       {:error, _exception} = error ->
         error
     end
+  end
+
+  # The spellings of the text to read, in order: as given, then with its
+  # leading weekday taken off.
+  defp datetime_spellings(nil, normalised) do
+    [normalised]
+  end
+
+  defp datetime_spellings({rest, _weekdays}, normalised) do
+    Enum.uniq([normalised, rest])
+  end
+
+  # ISO 8601 writes a Gregorian date and time, which is converted into
+  # the calendar asked for. The locale's patterns read the date half
+  # through `Localize.Date.parse/2`, in the calendar asked for. A date
+  # and time in the calendar's own formats comes before either.
+  #
+  # Where a format names how the text was written, each half is read
+  # with its part of it and with nothing else, ISO 8601 included, as
+  # `Localize.Date.parse/2` and `Localize.Time.parse/2` read with one.
+  defp read_datetime(candidates, nil, {locale, calendar_module}, options, as) do
+    with nil <- own_format_datetime(candidates, locale, options, as) do
+      iso_or_locale_datetime(candidates, locale, options, calendar_module, as)
+    end
+  end
+
+  defp read_datetime(candidates, halves, {locale, _calendar_module}, options, as) do
+    try_locale_glue_candidates(candidates, locale, Keyword.merge(options, halves), as)
   end
 
   # The format each half of a date and time was written with, as

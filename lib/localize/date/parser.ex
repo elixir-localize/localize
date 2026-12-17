@@ -244,7 +244,7 @@ defmodule Localize.Date.Parser do
     as = Keyword.get(options, :as, :struct)
 
     normalised = normalise_input(input)
-    candidates = Enum.uniq([normalised, preprocess_safe(normalised, locale, calendar_module)])
+    leading = leading_weekday(normalised, locale, calendar_module)
     reading = {locale, calendar_module, own_calendar, reference}
 
     attempt =
@@ -253,6 +253,26 @@ defmodule Localize.Date.Parser do
         format -> &read_in_format(&1, format, options, reading, as)
       end
 
+    # The text as given and the text with its leading weekday taken off
+    # are read together, and a date read from the second must fall on
+    # the weekday taken off.
+    leading
+    |> spellings(normalised)
+    |> read_spellings(attempt, locale)
+    |> weekday_checked(leading, fn -> read_spellings([normalised], attempt, locale) end)
+  end
+
+  # The spellings of the text to read, in order: as given, then with its
+  # leading weekday taken off.
+  defp spellings(nil, normalised) do
+    [normalised]
+  end
+
+  defp spellings({rest, _weekdays}, normalised) do
+    Enum.uniq([normalised, rest])
+  end
+
+  defp read_spellings(candidates, attempt, locale) do
     case attempt.(candidates) do
       {:ok, _} = ok ->
         ok
@@ -631,10 +651,11 @@ defmodule Localize.Date.Parser do
 
   # Two-stage locale-aware preprocessing.
   #
-  # * `preprocess_safe/3` runs upfront — weekday-prefix stripping
-  #   plus any other pass that can't conflict with CLDR-baked
-  #   literals. Safe because CLDR patterns spell weekdays as
-  #   `E`/`c` tokens, never as inline literal text.
+  # * `leading_weekday/3` runs upfront: it takes a leading weekday
+  #   name off the input, which is safe because CLDR patterns spell
+  #   weekdays as `E`/`c` tokens, never as inline literal text. The
+  #   weekday is not dropped: a date read from the input without it
+  #   must fall on it (`weekday_checked/3`).
   #
   # * `strip_ordinal_affixes/2` runs only as a fallback, after
   #   the first parse attempt fails. Necessary because CLDR DOES
@@ -644,52 +665,114 @@ defmodule Localize.Date.Parser do
   #   match. Inputs the unmodified parser handles (CLDR-shipped
   #   patterns) keep working; inputs only achievable via lenient
   #   rewrites (`"1st January"`) succeed on the retry.
+  #
+  # A recognised weekday name at the start of `input` is taken off,
+  # along with optional `.`/`,`/`;` punctuation immediately after it.
+  # Trailing whitespace (or end-of-input) is required so that
+  # single-letter narrow forms — which would otherwise match the first
+  # letter of any token — don't strip accidentally; narrow widths are
+  # also excluded from the alternation for the same reason.
+  #
+  # Returns `{input_without_the_name, weekdays}`, the weekdays being the
+  # ISO numbers (1 is Monday) of every weekday the name spells, which is
+  # one in every locale whose names are distinct, or `nil` where no
+  # weekday name leads the input.
   @doc false
-  def preprocess_safe(input, locale, calendar_module) when is_binary(input) do
-    strip_weekday_prefix(input, locale, calendar_module)
-  end
-
-  # Strip a recognised weekday name from the start of `input`,
-  # along with optional `.`/`,`/`;` punctuation immediately
-  # after it. Trailing whitespace (or end-of-input) is required
-  # so that single-letter narrow forms — which would otherwise
-  # match the first letter of any token — don't strip
-  # accidentally; narrow widths are also excluded from the
-  # alternation for the same reason.
-  defp strip_weekday_prefix(input, locale, calendar_module) do
+  @spec leading_weekday(String.t(), Localize.LanguageTag.t() | atom(), module()) ::
+          {String.t(), [1..7]} | nil
+  def leading_weekday(input, locale, calendar_module) when is_binary(input) do
     case Localize.Calendar.cldr_calendar_data(locale, cldr_calendar_type(calendar_module), :days) do
-      {:ok, %{} = days_data} ->
-        names = collect_weekday_names(days_data)
-
-        if names == [] do
-          input
-        else
-          alternation = Enum.map_join(names, "|", &Regex.escape/1)
-          regex = Regex.compile!("\\A(?i:" <> alternation <> ")[\\.,;]?(?:\\s+|\\z)", "u")
-          Regex.replace(regex, input, "", global: false)
-        end
-
-      _ ->
-        input
+      {:ok, %{} = days_data} -> weekday_named_first(input, collect_weekday_names(days_data))
+      _no_days -> nil
     end
   end
 
-  # Wide + abbreviated + short, format + stand_alone. Narrow
-  # excluded (single-letter, too easy to false-match). For
-  # abbreviated/short variants where the CLDR name carries a
-  # trailing period (fr "lun.", de format "Mo."), include both
-  # the literal and the period-stripped form so input that
-  # either has or lacks the period matches.
+  defp weekday_named_first(_input, []) do
+    nil
+  end
+
+  defp weekday_named_first(input, names) do
+    alternation =
+      names
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.uniq()
+      |> Enum.map_join("|", &Regex.escape/1)
+
+    regex = Regex.compile!("\\A(?i:(" <> alternation <> "))[\\.,;]?(?:\\s+|\\z)", "u")
+
+    case Regex.run(regex, input) do
+      [prefix, name] ->
+        rest = binary_part(input, byte_size(prefix), byte_size(input) - byte_size(prefix))
+        {rest, weekdays_named(names, name)}
+
+      nil ->
+        nil
+    end
+  end
+
+  defp weekdays_named(names, name) do
+    folded = String.downcase(name)
+
+    for {variant, weekday} <- names, String.downcase(variant) == folded, uniq: true do
+      weekday
+    end
+  end
+
+  # Wide + abbreviated + short, format + stand_alone, each with the
+  # weekday it names. Narrow excluded (single-letter, too easy to
+  # false-match). For abbreviated/short variants where the CLDR name
+  # carries a trailing period (fr "lun.", de format "Mo."), include
+  # both the literal and the period-stripped form so input that either
+  # has or lacks the period matches.
   defp collect_weekday_names(days_data) do
     for ctx <- [:format, :stand_alone],
         width <- [:wide, :abbreviated, :short],
         name_map = get_in(days_data, [ctx, width]) || %{},
-        {_index, name} when is_binary(name) <- name_map,
+        {weekday, name} when is_integer(weekday) and is_binary(name) <- name_map,
         variant <- weekday_name_variants(name) do
-      variant
+      {variant, weekday}
     end
     |> Enum.uniq()
-    |> Enum.sort_by(&(-String.length(&1)))
+    |> Enum.sort_by(&(-String.length(elem(&1, 0))))
+  end
+
+  @doc false
+  # A value read from text whose leading weekday name
+  # `leading_weekday/3` took off falls on that weekday, or the text is
+  # read as it was given, by `read_as_given`. Read as given, a weekday
+  # is a pattern's field, checked against the date there, or a word of
+  # another meaning (`es` "mar" is March as well as Tuesday). A value
+  # without a whole date, such as a month and a day read as a map, has
+  # no weekday to check.
+  @spec weekday_checked(term(), {String.t(), [1..7]} | nil, (-> term())) :: term()
+  def weekday_checked(result, nil, _read_as_given) do
+    result
+  end
+
+  def weekday_checked({:ok, value} = result, {_rest, weekdays}, read_as_given) do
+    if on_weekday?(value, weekdays) do
+      result
+    else
+      read_as_given.()
+    end
+  end
+
+  def weekday_checked(error, _leading, _read_as_given) do
+    error
+  end
+
+  # Whether a date, or a date and time, falls on one of `weekdays`. The
+  # ISO number of the weekday, 1 for Monday, is CLDR's index of its
+  # name. A value that is not a whole date, or no weekdays to check it
+  # against, passes.
+  defp on_weekday?(%{calendar: calendar, year: year, month: month, day: day} = value, weekdays)
+       when is_atom(calendar) and is_integer(year) and is_integer(month) and is_integer(day) and
+              is_list(weekdays) do
+    Date.day_of_week(value, :monday) in weekdays
+  end
+
+  defp on_weekday?(_value, _weekdays) do
+    true
   end
 
   defp weekday_name_variants(name) do
@@ -910,9 +993,10 @@ defmodule Localize.Date.Parser do
     # patterns don't bake ordinals into their literals (CLDR's
     # interval patterns share the field set with regular date
     # patterns). As in `parse/2`, the interval patterns see the input
-    # as given before the input with a leading weekday stripped.
+    # as given before the input with a leading weekday stripped, and
+    # the first date read from the second must fall on that weekday.
     normalised = normalise_input(input)
-    candidates = Enum.uniq([normalised, preprocess_safe(normalised, locale, calendar_module)])
+    candidates = range_spellings(leading_weekday(normalised, locale, calendar_module), normalised)
 
     # Strategy:
     # 1. Try the locale's CLDR interval patterns first — these
@@ -957,6 +1041,17 @@ defmodule Localize.Date.Parser do
         |> read_joined_range(locale, [own_calendar, calendar_module], options)
         |> or_one_date(input, options, calendar_module)
     end
+  end
+
+  # The spellings of an interval's text, each with the weekdays its first
+  # date must fall on: as given, with none, then with its leading weekday
+  # taken off, with that weekday's.
+  defp range_spellings(nil, normalised) do
+    [{normalised, nil}]
+  end
+
+  defp range_spellings({rest, weekdays}, normalised) do
+    [{normalised, nil}, {rest, weekdays}]
   end
 
   # The interval patterns of a format: those the formatter writes two
@@ -1008,9 +1103,10 @@ defmodule Localize.Date.Parser do
     variants = pattern_entries(variants, years, ctx)
 
     inputs
-    |> Enum.find_value(:error, fn input ->
+    |> Enum.find_value(:error, fn {input, weekdays} ->
       transliterated = transliterate_digits(input, locale)
       plain_input = plain_spaces(transliterated)
+      ctx = %{ctx | leading_weekdays: weekdays}
 
       (written_first_of(defaults, plain_input) ++ written_first_of(variants, plain_input))
       |> Enum.find_value(&interval_reading(transliterated, &1, ctx, as))
@@ -1044,9 +1140,9 @@ defmodule Localize.Date.Parser do
   end
 
   defp match_interval_candidates(inputs, locale, calendar_module, own_calendar, reference, as) do
-    Enum.find_value(inputs, :error, fn input ->
+    Enum.find_value(inputs, :error, fn spelling ->
       case match_any_interval_pattern(
-             input,
+             spelling,
              locale,
              calendar_module,
              own_calendar,
@@ -1093,13 +1189,13 @@ defmodule Localize.Date.Parser do
   # fields not present in the pattern inherit from endpoint-2
   # (and vice versa), which is how `"May 5 – May 10, 2026"`
   # parses correctly even though the left side has no year.
-  defp match_any_interval_pattern(input, locale, calendar_module, own_calendar, reference, as) do
+  defp match_any_interval_pattern(spelling, locale, calendar_module, own_calendar, reference, as) do
     cldr_calendar = cldr_calendar_type(calendar_module)
 
     case locale_interval_data(locale, cldr_calendar) do
       {:read, intervals, months_data} ->
         any_interval_reading(
-          input,
+          spelling,
           {intervals, months_data},
           {locale, calendar_module, own_calendar, reference},
           as
@@ -1117,14 +1213,16 @@ defmodule Localize.Date.Parser do
     end
   end
 
-  defp any_interval_reading(input, data, reading, as) do
+  # `spelling` is the text and the weekdays its first date must fall on
+  # (`range_spellings/2`).
+  defp any_interval_reading({input, weekdays}, data, reading, as) do
     {intervals, months_data} = data
     {locale, calendar_module, own_calendar, reference} = reading
 
     transliterated = transliterate_digits(input, locale)
     order = Format.interval_order(intervals)
     ctx = field_context(locale, calendar_module, own_calendar, reference, months_data)
-    ctx = %{ctx | interval_order: order}
+    ctx = %{ctx | interval_order: order, leading_weekdays: weekdays}
     years = written_years(locale, calendar_module, own_calendar, reference)
 
     # An item is a pattern or, in `en-CA`, a default pattern and a variant
@@ -1401,8 +1499,9 @@ defmodule Localize.Date.Parser do
     ctx = %{ctx | two_digit_year: two_digit_year?(tokens), numbers: numbers}
 
     case interval_partials(input, regex, numbers, ctx) do
-      {:read, left_partial, right_partial} ->
-        interval_endpoints_for(as, left_partial, right_partial, ctx)
+      {:read, left_partial, right_partial, weekdays} ->
+        endpoints = interval_endpoints_for(as, left_partial, right_partial, ctx)
+        on_written_weekdays(endpoints, weekdays)
 
       _unread ->
         :error
@@ -1415,8 +1514,39 @@ defmodule Localize.Date.Parser do
          {left_era, right_era} = interval_eras(caps),
          {:ok, left_partial} <- extract_partial(caps, {"left_", "right_"}, left_era, ctx),
          {:ok, right_partial} <- extract_partial(caps, {"right_", "left_"}, right_era, ctx) do
-      {:read, left_partial, right_partial}
+      weekdays = {
+        written_weekdays(caps, "left_", ctx.leading_weekdays),
+        written_weekdays(caps, "right_", nil)
+      }
+
+      {:read, left_partial, right_partial, weekdays}
     end
+  end
+
+  # The weekdays one date of an interval must fall on: the weekday its
+  # pattern writes (an `E` or `c` field) and, for the first date, the
+  # weekdays of a leading weekday name taken off the text.
+  defp written_weekdays(caps, prefix, leading) do
+    written = prefixed_indexed_capture(caps, prefix, "__d", ~r/__d(\d+)__$/)
+
+    for weekdays <- [written && [written], leading], not is_nil(weekdays) do
+      weekdays
+    end
+  end
+
+  # Two dates read in the order they are written, each on the weekdays
+  # written with it, or no reading.
+  defp on_written_weekdays({:ok, left, right} = endpoints, {left_weekdays, right_weekdays}) do
+    if Enum.all?(left_weekdays, &on_weekday?(left, &1)) and
+         Enum.all?(right_weekdays, &on_weekday?(right, &1)) do
+      endpoints
+    else
+      :error
+    end
+  end
+
+  defp on_written_weekdays(unread, _weekdays) do
+    unread
   end
 
   # The regex of an interval pattern, its two dates' captures told apart by
@@ -4146,6 +4276,9 @@ defmodule Localize.Date.Parser do
       cyclic_year_written: cyclic_year_written?(reference, calendar_module, locale),
       narrow_eras: false,
       interval_order: :earliest_first,
+      # The weekdays a leading weekday name taken off an interval's text
+      # names (`leading_weekday/3`), which its first date must fall on.
+      leading_weekdays: nil,
       variants: MapSet.new(),
       mixed_years: false,
       calendar_module: calendar_module,

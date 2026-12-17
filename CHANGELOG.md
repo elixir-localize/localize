@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Utils.Math.round/3` leaves an exact float with one kept digit in the directed modes: `round(0.0, 0, :up)` was 1.0 and `round(5.0, 0, :up)` 6.0, so `Localize.Number.to_string(0.0, rounding_mode: :up, fractional_digits: 0)` was "1".
 
+* A weekday written with a date must be the date's in `Localize.Date.parse/2`, `Localize.DateTime.parse/2` and `Localize.Interval.parse/2`, as it already was with a full format: "Tuesday, March 4, 2026" read as 4 March, a Wednesday, when a leading weekday was taken off or an interval pattern wrote one.
+
 ## [1.14.3] — December 15th, 2026
 
 ### Added

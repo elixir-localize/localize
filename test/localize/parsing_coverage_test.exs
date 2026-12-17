@@ -207,7 +207,55 @@ defmodule Localize.ParsingCoverageTest do
     end
 
     test "weekday-prefix stripping in :fr" do
-      assert Localize.Date.parse("lundi, 1 janvier 2025", locale: :fr) == {:ok, ~D[2025-01-01]}
+      assert Localize.Date.parse("mercredi, 1 janvier 2025", locale: :fr) == {:ok, ~D[2025-01-01]}
+    end
+
+    # A leading weekday is taken off for the patterns that write none, and
+    # the date read without it must still fall on it: 4 March 2026 is a
+    # Wednesday. A format, ISO 8601 and a date read as a map check it alike.
+    test "a leading weekday the date does not fall on rejects the parse" do
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("Tuesday, March 4, 2026", locale: :en)
+
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("Tue, Mar 4, 2026", locale: :en, format: :medium)
+
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("Tue 2026-03-04", locale: :en)
+
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("Tuesday, March 4, 2026", locale: :en, as: :map)
+
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("mardi 4 mars 2026", locale: :fr)
+
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("Tuesday, 4th March 2026", locale: :en)
+    end
+
+    test "a leading weekday the date falls on is read" do
+      assert Localize.Date.parse("Wed 2026-03-04", locale: :en) == {:ok, ~D[2026-03-04]}
+
+      assert Localize.Date.parse("Wed, Mar 4, 2026", locale: :en, format: :medium) ==
+               {:ok, ~D[2026-03-04]}
+
+      assert Localize.Date.parse("Wednesday, 4th March 2026", locale: :en) ==
+               {:ok, ~D[2026-03-04]}
+
+      assert Localize.Date.parse("Wednesday, March 4, 2026", locale: :en, as: :map) ==
+               {:ok, %{calendar: Calendar.ISO, year: 2026, month: 3, day: 4, day_of_week: 3}}
+    end
+
+    # `es` abbreviates both March and Tuesday "mar". Read as a weekday it
+    # must be the date's; read as the month it need not be.
+    test "a weekday name that is also a month name is read either way in :es" do
+      assert Localize.Date.parse("mar 3 mar 2026", locale: :es) == {:ok, ~D[2026-03-03]}
+
+      assert Localize.Date.parse("martes 3 de marzo de 2026", locale: :es) ==
+               {:ok, ~D[2026-03-03]}
+
+      assert {:error, %Localize.DateParseError{}} =
+               Localize.Date.parse("martes 4 de marzo de 2026", locale: :es)
     end
 
     test "ordinal-suffix stripping in :en" do
@@ -394,6 +442,44 @@ defmodule Localize.ParsingCoverageTest do
     test "ASCII hyphen where CLDR declares an en-dash" do
       assert Localize.Interval.parse("May 23 - 25, 2026", locale: :en) ==
                {:ok, Date.range(~D[2026-05-23], ~D[2026-05-25])}
+    end
+
+    # 4 March 2026 is a Wednesday and 6 March a Friday. A weekday is checked
+    # on either date, whether a leading one is taken off the text, an
+    # interval pattern writes it, or the text is split into its two dates.
+    test "a weekday either date does not fall on rejects the range" do
+      range = {:ok, Date.range(~D[2026-03-04], ~D[2026-03-06])}
+
+      assert Localize.Interval.parse("Wed, Mar 4 – Fri, Mar 6, 2026", locale: :en) == range
+      assert Localize.Interval.parse("Wed Mar 4, 2026 - Mar 6, 2026", locale: :en) == range
+
+      assert Localize.Interval.parse({"Wed, Mar 4, 2026", "Fri, Mar 6, 2026"}, locale: :en) ==
+               range
+
+      for text <- [
+            "Tue, Mar 4 – Fri, Mar 6, 2026",
+            "Wed, Mar 4 – Thu, Mar 6, 2026",
+            "Tue Mar 4, 2026 - Mar 6, 2026",
+            {"Tue, Mar 4, 2026", "Fri, Mar 6, 2026"}
+          ] do
+        assert {:error, %Localize.DateRangeParseError{}} =
+                 Localize.Interval.parse(text, locale: :en),
+               inspect(text)
+      end
+    end
+
+    test "an interval pattern's weekdays are checked at its format" do
+      options = [locale: :en, format: :yMMMEd]
+      text = "Wed, Mar 4\u2009–\u2009Fri, Mar 6, 2026"
+
+      assert Localize.Interval.parse(text, options) ==
+               {:ok, Date.range(~D[2026-03-04], ~D[2026-03-06])}
+
+      assert {:error, %Localize.DateRangeParseError{}} =
+               Localize.Interval.parse(String.replace(text, "Fri", "Thu"), options)
+
+      assert {:error, %Localize.DateRangeParseError{}} =
+               Localize.Interval.parse(String.replace(text, "Fri", "Thu"), [as: :map] ++ options)
     end
 
     test "wide month where the pattern declares abbreviated" do
@@ -819,8 +905,23 @@ defmodule Localize.ParsingCoverageTest do
     end
 
     test "weekday prefix and ordinal suffix strip in a datetime" do
-      assert Localize.DateTime.parse("Wednesday 3rd March 2023 3:45 PM", locale: :en) ==
+      assert Localize.DateTime.parse("Friday 3rd March 2023 3:45 PM", locale: :en) ==
                {:ok, ~N[2023-03-03 15:45:00]}
+    end
+
+    # 3 March 2023 is a Friday, and 4 March 2026 a Wednesday.
+    test "a leading weekday the date does not fall on rejects a datetime" do
+      assert {:error, %Localize.DateTimeParseError{}} =
+               Localize.DateTime.parse("Wednesday 3rd March 2023 3:45 PM", locale: :en)
+
+      assert {:error, %Localize.DateTimeParseError{}} =
+               Localize.DateTime.parse("Tue, 04 Mar 2026 14:30:00 GMT", locale: :en)
+
+      assert {:error, %Localize.DateTimeParseError{}} =
+               Localize.DateTime.parse("Tue, 04 Mar 2026 14:30:00 GMT", locale: :en, as: :map)
+
+      assert Localize.DateTime.parse("Wed, 04 Mar 2026 14:30:00 GMT", locale: :en) ==
+               {:ok, ~U[2026-03-04 14:30:00Z]}
     end
 
     # A named zone resolves through the time zone database this suite
