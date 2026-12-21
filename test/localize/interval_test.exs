@@ -1757,6 +1757,41 @@ defmodule Localize.IntervalTest do
       assert Interval.to_string(from, to, locale: :ja) == {:ok, "6月～8月"}
     end
 
+    test "two days of the week are the locale's range of their names" do
+      monday = %{day_of_week: 1}
+      friday = %{day_of_week: 5}
+
+      for format <- [:short, :medium] do
+        assert Interval.to_string(monday, friday, locale: :en, format: format) ==
+                 {:ok, "Mon#{@dash}Fri"}
+      end
+
+      for format <- [:long, :full] do
+        assert Interval.to_string(monday, friday, locale: :en, format: format) ==
+                 {:ok, "Monday#{@dash}Friday"}
+      end
+
+      assert Interval.to_string(monday, friday, locale: :fr, format: :long) ==
+               {:ok, "lundi#{@dash}vendredi"}
+
+      assert Interval.to_string(monday, friday, locale: :ja) == {:ok, "月～金"}
+      assert Interval.to_string(%{day_of_week: 7}, monday, locale: :en) == {:ok, "Sun#{@dash}Mon"}
+      assert Interval.to_string(monday, monday, locale: :en) == {:ok, "Mon"}
+
+      assert Interval.to_parts(monday, friday, locale: :en) ==
+               {:ok,
+                [
+                  %{type: :weekday, value: "Mon", source: :start_range},
+                  %{type: :literal, value: @dash, source: :shared},
+                  %{type: :weekday, value: "Fri", source: :end_range}
+                ]}
+    end
+
+    test "a day of the week and a month are mixed ends" do
+      assert {:error, %Localize.DateTimeIntervalFormatError{reason: :mixed_endpoints}} =
+               Interval.to_string(%{day_of_week: 1}, %{month: 6}, locale: :en)
+    end
+
     test "a month and a day take the pattern of the greatest difference" do
       from = %{month: 6, day: 15}
       days = %{month: 6, day: 20}

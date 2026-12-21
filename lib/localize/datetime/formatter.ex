@@ -225,6 +225,9 @@ defmodule Localize.DateTime.Formatter do
   # several by any of them.
   @week_handlers [:week_of_year, :week_aligned_year]
 
+  # The fields that write a day of the week, as a name or a number.
+  @weekday_handlers [:day_name, :day_of_week, :standalone_day_of_week]
+
   @iso_week_data {1, 4}
 
   @julian_day_of_iso_epoch 1_721_060
@@ -243,6 +246,9 @@ defmodule Localize.DateTime.Formatter do
             when is_map_key(time, :hour) and is_map_key(time, :minute)
 
   defguardp has_month(date) when is_map_key(date, :month)
+
+  # A date, or a day of the week alone: what a weekday field is written from.
+  defguardp has_weekday(date) when is_date(date) or is_map_key(date, :day_of_week)
 
   # True when the input carries timezone information — a named
   # zone or at least a UTC offset. Zoneless inputs (Date, Time,
@@ -920,7 +926,7 @@ defmodule Localize.DateTime.Formatter do
   defp validate_fields(value, tokens, format_string) do
     fields =
       tokens
-      |> Enum.flat_map(fn {handler, _line, _count} -> Map.get(@required_fields, handler, []) end)
+      |> Enum.flat_map(fn {handler, _line, _count} -> required_fields(handler, value) end)
       |> Enum.uniq()
 
     missing = Enum.reject(fields, &Map.has_key?(value, &1))
@@ -944,6 +950,20 @@ defmodule Localize.DateTime.Formatter do
          invalid: invalid
        )}
     end
+  end
+
+  # A weekday field is written from a date, or from a day of the week held
+  # without one.
+  defp required_fields(handler, %{day_of_week: _} = value) when handler in @weekday_handlers do
+    if is_date(value) do
+      Map.fetch!(@required_fields, handler)
+    else
+      [:day_of_week]
+    end
+  end
+
+  defp required_fields(handler, _value) do
+    Map.get(@required_fields, handler, [])
   end
 
   defp unsettled_era_fields(value, tokens, unusable) do
@@ -998,6 +1018,10 @@ defmodule Localize.DateTime.Formatter do
 
   defp valid_field?(:microsecond, _value) do
     false
+  end
+
+  defp valid_field?(:day_of_week, value) do
+    value in 1..7
   end
 
   defp valid_field?(_field, value) do
@@ -1737,7 +1761,7 @@ defmodule Localize.DateTime.Formatter do
   # ── Day Name (E) ───────────────────────────────────────────
 
   @doc false
-  def day_name(date, count, locale_id, _options) when is_date(date) do
+  def day_name(date, count, locale_id, _options) when has_weekday(date) do
     localize_part(date, :day_of_week, locale: locale_id, style: format_for_count(count))
   end
 
@@ -1748,18 +1772,18 @@ defmodule Localize.DateTime.Formatter do
   # ── Day of Week number (e) ─────────────────────────────────
 
   @doc false
-  def day_of_week(date, 1, locale_id, options) when is_date(date) do
+  def day_of_week(date, 1, locale_id, options) when has_weekday(date) do
     with {:ok, day} <- local_day(date, locale_id, options),
          do: apply_ns(day, locale_id, options, "e")
   end
 
-  def day_of_week(date, 2, locale_id, options) when is_date(date) do
+  def day_of_week(date, 2, locale_id, options) when has_weekday(date) do
     with {:ok, day} <- local_day(date, locale_id, options) do
       day |> pad(2) |> apply_ns(locale_id, options, "e")
     end
   end
 
-  def day_of_week(date, count, locale_id, options) when is_date(date) and count in 3..6 do
+  def day_of_week(date, count, locale_id, options) when has_weekday(date) and count in 3..6 do
     day_name(date, count, locale_id, options)
   end
 
@@ -1773,13 +1797,13 @@ defmodule Localize.DateTime.Formatter do
   # TR35 gives `c` and `cc` the same form, one digit; unlike `ee`, `cc`
   # is not zero-padded.
   def standalone_day_of_week(date, count, locale_id, options)
-      when is_date(date) and count in 1..2 do
+      when has_weekday(date) and count in 1..2 do
     with {:ok, day} <- local_day(date, locale_id, options),
          do: apply_ns(day, locale_id, options, "c")
   end
 
   def standalone_day_of_week(date, count, locale_id, _options)
-      when is_date(date) and count in 3..6 do
+      when has_weekday(date) and count in 3..6 do
     format = format_for_count(count)
 
     localize_part(date, :day_of_week,

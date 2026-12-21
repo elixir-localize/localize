@@ -217,6 +217,32 @@ defmodule Localize.CalendarTest do
       assert {:ok, result} = Localize.Calendar.localize(~D[2019-06-01], :day_of_week, locale: :ar)
       assert is_binary(result)
     end
+
+    test "names a day of the week held without a date" do
+      assert Localize.Calendar.localize(%{day_of_week: 1}, :day_of_week) == {:ok, "Monday"}
+
+      assert Localize.Calendar.localize(%{day_of_week: 7}, :day_of_week,
+               style: :abbreviated,
+               locale: :fr
+             ) == {:ok, "dim."}
+
+      assert Localize.Calendar.localize(%{month: 6, day: 15, day_of_week: 1}, :day_of_week) ==
+               {:ok, "Monday"}
+    end
+
+    test "names a whole date's own day, whatever day of the week it also holds" do
+      assert Localize.Calendar.localize(
+               %{year: 2019, month: 6, day: 1, day_of_week: 1, calendar: Calendar.ISO},
+               :day_of_week
+             ) == {:ok, "Saturday"}
+    end
+
+    test "a day of the week outside 1 to 7 names no day" do
+      for day <- [0, 8, :monday, "1"] do
+        assert {:error, %Localize.DateTimeInvalidInputError{}} =
+                 Localize.Calendar.localize(%{day_of_week: day}, :day_of_week)
+      end
+    end
   end
 
   describe "localize/3 with :era" do

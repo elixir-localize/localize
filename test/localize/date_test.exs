@@ -195,12 +195,49 @@ defmodule Localize.DateTest do
                Localize.Date.to_string(%{month: 6, day: 15}, format: :long, locale: :de)
     end
 
+    test "a day of the week held without a date is that day" do
+      monday = %{day_of_week: 1}
+
+      assert Localize.Date.to_string(monday, locale: :en) == {:ok, "Mon"}
+
+      for format <- [:short, :medium] do
+        assert Localize.Date.to_string(monday, format: format, locale: :en) == {:ok, "Mon"}
+      end
+
+      for format <- [:long, :full] do
+        assert Localize.Date.to_string(monday, format: format, locale: :en) == {:ok, "Monday"}
+      end
+
+      assert Localize.Date.to_string(monday, format: :EEEEE, locale: :en) == {:ok, "M"}
+      assert Localize.Date.to_string(monday, format: :long, locale: :fr) == {:ok, "lundi"}
+      assert Localize.Date.to_string(monday, locale: :de) == {:ok, "Mo"}
+      assert Localize.Date.to_string(%{day_of_week: 7}, locale: :en) == {:ok, "Sun"}
+
+      assert Localize.Date.to_string(%{month: 6, day: 15, day_of_week: 1}, locale: :en) ==
+               {:ok, "Mon, Jun 15"}
+    end
+
+    test "a day of the week is no year, month or day" do
+      assert {:error, %Localize.DateTimeInvalidInputError{missing: missing}} =
+               Localize.Date.to_string(%{day_of_week: 1}, format: :yMMMd, locale: :en)
+
+      assert Enum.sort(missing) == [:day, :month, :year]
+
+      for day <- [0, 8, :monday] do
+        assert {:error, %Localize.DateTimeInvalidInputError{invalid: [:day_of_week]}} =
+                 Localize.Date.to_string(%{day_of_week: day}, locale: :en)
+      end
+    end
+
     test "derive_format_id/2 produces canonical order with the format's month width" do
       assert :yMMM = Localize.Date.derive_format_id(%{year: 2024, month: 6})
       assert :MMMd = Localize.Date.derive_format_id(%{month: 6, day: 15})
       assert :yMd = Localize.Date.derive_format_id(%{year: 2024, month: 6, day: 15}, :short)
       assert :yMMMMd = Localize.Date.derive_format_id(%{year: 2024, month: 6, day: 15}, :long)
       assert :d = Localize.Date.derive_format_id(%{day: 15}, :full)
+      assert :E = Localize.Date.derive_format_id(%{day_of_week: 1})
+      assert :EEEE = Localize.Date.derive_format_id(%{day_of_week: 1}, :long)
+      assert :MMMEd = Localize.Date.derive_format_id(%{month: 6, day: 15, day_of_week: 1})
     end
   end
 

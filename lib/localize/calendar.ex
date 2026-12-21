@@ -2915,11 +2915,19 @@ defmodule Localize.Calendar do
 
   @doc false
   # The day of the week, 1 for Monday to 7 for Sunday, as the date's
-  # calendar answers it; a map without a calendar is an ISO date. An error
-  # for a date without its year, month or day, which is no day of any week
-  # and was named as Monday, and when its calendar answers with something
+  # calendar answers it; a map without a calendar is an ISO date. A map
+  # holding a day of the week and not a whole date is that day of the week
+  # ("Monday", "Mon, Jun 15"). An error for a date without its year, month
+  # or day and with no day of the week, which is no day of any week and was named as
+  # Monday, and when its calendar answers with something
   # that is not a day of the week.
   @spec day_of_week(map()) :: {:ok, 1..7} | {:error, Exception.t()}
+  def day_of_week(%{day_of_week: day} = date)
+      when day in 1..7 and
+             not (is_map_key(date, :year) and is_map_key(date, :month) and is_map_key(date, :day)) do
+    {:ok, day}
+  end
+
   def day_of_week(%{} = date) do
     calendar = Map.get(date, :calendar, Calendar.ISO)
     arguments = [Map.get(date, :year), Map.get(date, :month), Map.get(date, :day), :monday]

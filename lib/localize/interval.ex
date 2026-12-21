@@ -33,8 +33,10 @@ defmodule Localize.Interval do
   @default_format :medium
 
   # The fields of a date, largest first. A date holds any of them, and a
-  # whole date all three.
+  # whole date the year, the month and the day. A day of the week held
+  # without a whole date is a date's field too ("Mon – Fri").
   @date_fields [:year, :month, :day]
+  @held_date_fields [:year, :month, :day_of_week, :day]
 
   # The units two values can differ in, a date's and a time's, largest
   # first, and the pattern symbols that write a time zone.
@@ -451,7 +453,7 @@ defmodule Localize.Interval do
 
   # The date fields a value holds, largest first.
   defp date_fields(value) do
-    Enum.filter(@date_fields, &Map.has_key?(value, &1))
+    Enum.filter(@held_date_fields, &Map.has_key?(value, &1))
   end
 
   # A value's calendar module; a map without one is taken as `Calendar.ISO`,
@@ -1477,6 +1479,12 @@ defmodule Localize.Interval do
     Map.get(from, :year) != Map.get(to, :year) or written_years_differ?(from, to)
   end
 
+  # Two days of the week held without their dates are two days.
+  defp differs?(from, to, :day) do
+    Map.get(from, :day) != Map.get(to, :day) or
+      Map.get(from, :day_of_week) != Map.get(to, :day_of_week)
+  end
+
   defp differs?(from, to, unit) do
     Map.get(from, unit) != Map.get(to, unit)
   end
@@ -2110,7 +2118,7 @@ defmodule Localize.Interval do
       Map.get(from, :month) != Map.get(to, :month) ->
         {:ok, :M}
 
-      Map.get(from, :day) != Map.get(to, :day) ->
+      differs?(from, to, :day) ->
         {:ok, :d}
 
       Map.get(from, :hour) != Map.get(to, :hour) ->
