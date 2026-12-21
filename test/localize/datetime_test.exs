@@ -203,6 +203,27 @@ defmodule Localize.DateTimeTest do
                )
     end
 
+    test "a day of the week and a time are both written" do
+      monday_at_nine = %{day_of_week: 1, hour: 9, minute: 0}
+
+      assert Localize.DateTime.to_string(monday_at_nine, locale: :en, prefer: :ascii) ==
+               {:ok, "Mon, 9:00 AM"}
+
+      assert Localize.DateTime.to_string(monday_at_nine,
+               format: :long,
+               locale: :en,
+               prefer: :ascii
+             ) == {:ok, "Monday at 9:00 AM"}
+
+      assert Localize.DateTime.to_string(%{day_of_week: 1, hour: 9}, locale: :de) ==
+               {:ok, "Mo, 09 Uhr"}
+
+      assert Localize.Interval.to_string(monday_at_nine, %{day_of_week: 5, hour: 17, minute: 0},
+               locale: :en,
+               prefer: :ascii
+             ) == {:ok, "Mon, 9:00 AM\u2009–\u2009Fri, 5:00 PM"}
+    end
+
     test "hour+minute partial datetime omits the empty seconds slot" do
       # Previously the `:medium` full-time pattern `h:mm:ss a` was
       # used, leaving a trailing `:` where seconds should have

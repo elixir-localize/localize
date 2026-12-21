@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-* `Localize.Date.to_string/2`, `Localize.Interval.to_string/3` and `Localize.Calendar.localize/3` take a day of the week held without a whole date (`%{day_of_week: 1}`): "Mon", "Monday – Friday", "Mon, Jun 15".
+* `Localize.Date.to_string/2`, `Localize.DateTime.to_string/2`, `Localize.Interval.to_string/3` and `Localize.Calendar.localize/3` take a day of the week held without a whole date (`%{day_of_week: 1}`): "Mon", "Monday – Friday", "Mon, 9 AM".
 
 ### Fixed
 

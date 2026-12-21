@@ -37,7 +37,7 @@ defmodule Localize.DateTime do
 
   # The fields that decide how a map is routed, and the keys the time half
   # of a partial value keeps.
-  @value_date_fields [:year, :month, :day]
+  @value_date_fields [:year, :month, :day, :day_of_week]
   @value_time_fields [:hour, :minute, :second]
   @partial_time_keys [
     :hour,
