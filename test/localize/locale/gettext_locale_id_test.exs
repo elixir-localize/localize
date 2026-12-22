@@ -11,7 +11,10 @@ defmodule Localize.Locale.GettextLocaleIdTest do
 
   """
 
-  use ExUnit.Case, async: true
+  # async: false because a test asserts what the global cache holds: the
+  # cache is bounded, and a test storing entries at the same time can evict
+  # an arbitrary one once it is full.
+  use ExUnit.Case, async: false
 
   alias Localize.Locale
 
