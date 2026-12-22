@@ -228,6 +228,9 @@ defmodule Localize.DateTime.Formatter do
   # The fields that write a day of the week, as a name or a number.
   @weekday_handlers [:day_name, :day_of_week, :standalone_day_of_week]
 
+  # The fields that write a quarter, as a name or a number.
+  @quarter_handlers [:quarter, :standalone_quarter]
+
   @iso_week_data {1, 4}
 
   @julian_day_of_iso_epoch 1_721_060
@@ -249,6 +252,9 @@ defmodule Localize.DateTime.Formatter do
 
   # A date, or a day of the week alone: what a weekday field is written from.
   defguardp has_weekday(date) when is_date(date) or is_map_key(date, :day_of_week)
+
+  # A month, or a quarter held without one: what a quarter field is written from.
+  defguardp has_quarter(date) when is_map_key(date, :month) or is_map_key(date, :quarter)
 
   # True when the input carries timezone information — a named
   # zone or at least a UTC offset. Zoneless inputs (Date, Time,
@@ -962,6 +968,14 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
+  # A quarter field is written from a year and a month, which the calendar
+  # is asked for its quarter, or from a quarter held without them.
+  defp required_fields(handler, %{quarter: _} = value)
+       when handler in @quarter_handlers and
+              not (is_map_key(value, :year) and is_map_key(value, :month)) do
+    [:quarter]
+  end
+
   defp required_fields(handler, _value) do
     Map.get(@required_fields, handler, [])
   end
@@ -1022,6 +1036,10 @@ defmodule Localize.DateTime.Formatter do
 
   defp valid_field?(:day_of_week, value) do
     value in 1..7
+  end
+
+  defp valid_field?(:quarter, value) do
+    value in 1..4
   end
 
   defp valid_field?(_field, value) do
@@ -1433,29 +1451,30 @@ defmodule Localize.DateTime.Formatter do
 
   # The quarter is the calendar's answer, its `quarter_of_year/3`, which a
   # thirteen-month year or a calendar of weeks gives as its own, so it needs
-  # the year as well as the month.
+  # the year as well as the month. A quarter held without them is written as
+  # it is held.
   @doc false
-  def quarter(date, 1, locale_id, options) when has_month(date) do
+  def quarter(date, 1, locale_id, options) when has_quarter(date) do
     with {:ok, quarter} <- Localize.Calendar.quarter_of_year(date) do
       apply_ns(quarter, locale_id, options, "Q")
     end
   end
 
-  def quarter(date, 2, locale_id, options) when has_month(date) do
+  def quarter(date, 2, locale_id, options) when has_quarter(date) do
     with {:ok, quarter} <- Localize.Calendar.quarter_of_year(date) do
       quarter |> pad(2) |> apply_ns(locale_id, options, "Q")
     end
   end
 
-  def quarter(date, 3, locale_id, _options) when has_month(date) do
+  def quarter(date, 3, locale_id, _options) when has_quarter(date) do
     localize_part(date, :quarter, locale: locale_id, style: :abbreviated)
   end
 
-  def quarter(date, 4, locale_id, _options) when has_month(date) do
+  def quarter(date, 4, locale_id, _options) when has_quarter(date) do
     localize_part(date, :quarter, locale: locale_id, style: :wide)
   end
 
-  def quarter(date, 5, locale_id, _options) when has_month(date) do
+  def quarter(date, 5, locale_id, _options) when has_quarter(date) do
     localize_part(date, :quarter, locale: locale_id, style: :narrow)
   end
 
@@ -1466,20 +1485,20 @@ defmodule Localize.DateTime.Formatter do
   # ── Standalone Quarter (q) ─────────────────────────────────
 
   @doc false
-  def standalone_quarter(date, 1, locale_id, options) when has_month(date) do
+  def standalone_quarter(date, 1, locale_id, options) when has_quarter(date) do
     with {:ok, quarter} <- Localize.Calendar.quarter_of_year(date) do
       apply_ns(quarter, locale_id, options, "q")
     end
   end
 
-  def standalone_quarter(date, 2, locale_id, options) when has_month(date) do
+  def standalone_quarter(date, 2, locale_id, options) when has_quarter(date) do
     with {:ok, quarter} <- Localize.Calendar.quarter_of_year(date) do
       quarter |> pad(2) |> apply_ns(locale_id, options, "q")
     end
   end
 
   def standalone_quarter(date, count, locale_id, _options)
-      when has_month(date) and count in 3..5 do
+      when has_quarter(date) and count in 3..5 do
     localize_part(date, :quarter,
       locale: locale_id,
       context: :stand_alone,

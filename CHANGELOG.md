@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Date.to_string/2`, `Localize.DateTime.to_string/2`, `Localize.Interval.to_string/3` and `Localize.Calendar.localize/3` take a day of the week held without a whole date (`%{day_of_week: 1}`): "Mon", "Monday – Friday", "Mon, 9 AM".
 
+* `Localize.Date.to_string/2`, `Localize.Interval.to_string/3` and `Localize.Calendar.localize/3` take a quarter held without a month (`%{quarter: 1}`, `%{year: 2026, quarter: 1}`): "Q1", "1st quarter 2026", "Q1 2026 – Q3 2026".
+
 ### Fixed
 
 * A plural `t` operand keeps a zero inside the fraction digits, so Icelandic "1.1201" is `:one`: `t` was cut at the first zero, 12 rather than 1201. `Localize.Utils.Digits.remove_trailing_zeros/1` likewise drops only trailing zeros.

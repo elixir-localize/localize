@@ -27,6 +27,10 @@ defmodule Localize.Collation.NumericLawsTest do
     termination_suffix &__MODULE__.value/2, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.processed/1, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.compare_words/2, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.weighted/1, ~LEAN"partial_fixpoint"
+    termination_suffix &SortKey.level_runs/1, ~LEAN"partial_fixpoint"
+    termination_suffix &SortKey.word_runs/2, ~LEAN"partial_fixpoint"
+    cutoff &:unicode.characters_to_nfd_binary/1
 
     law runs_compare_by_value(left, right, first_digit_primary, options),
       requires:
@@ -41,6 +45,79 @@ defmodule Localize.Collation.NumericLawsTest do
       proof: ~LEAN"""
       exact runs_compare_holds left right first_digit_primary options requires
       """
+
+    # The whole sort key, at any strength: above the primary level only a
+    # segment's first element writes, so two runs share every later level
+    # and their keys compare as their primary words do.
+    law numeric_keys_compare_by_value(left, right, first_digit_primary, options),
+      requires:
+        digits?(left) and digits?(right) and significant(left) <= 254 and
+          significant(right) <= 254 and is_integer(first_digit_primary) and
+          first_digit_primary > 0 and first_digit_primary <= 0xFFFF and numeric?(options),
+      ensures:
+        byte_order(
+          run_key(left, first_digit_primary, options),
+          run_key(right, first_digit_primary, options)
+        ) == compare_values(value(left, 0), value(right, 0)),
+      proof: ~LEAN"""
+      sorry
+      """
+  end
+
+  # Options for a numeric collation, whatever else they hold.
+  def numeric?(%Options{
+        numeric: true,
+        strength: _strength,
+        case_level: _case_level,
+        case_first: _case_first,
+        backwards: _backwards
+      }) do
+    true
+  end
+
+  def numeric?(_options) do
+    false
+  end
+
+  # The sort key of a run of digits alone.
+  def run_key(digits, first_digit_primary, options) do
+    lead = Element.numeric_lead(first_digit_primary)
+
+    digits
+    |> Numeric.digit_elements(lead)
+    |> weighted()
+    |> SortKey.build(options)
+  end
+
+  # Each element with the quaternary weight `Localize.Collation.Variable.process/3`
+  # gives it in either mode: the common weight where there is a primary
+  # weight, as on a segment's first element, and none on a digit.
+  def weighted([element | elements]) do
+    [{element, quaternary(element)} | weighted(elements)]
+  end
+
+  def weighted([]) do
+    []
+  end
+
+  def quaternary(element) do
+    if Element.primary(element) > 0 do
+      0xFF00
+    else
+      0
+    end
+  end
+
+  def byte_order(left, right) when left < right do
+    :lt
+  end
+
+  def byte_order(left, right) when left > right do
+    :gt
+  end
+
+  def byte_order(_left, _right) do
+    :eq
   end
 
   # Options for a numeric collation at primary strength with no case

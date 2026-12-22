@@ -1993,6 +1993,15 @@ defmodule Localize.CalendarCallbacksTest do
                {:ok, "Q2 2026"}
     end
 
+    # A value with a year and a month is asked for its quarter, whatever
+    # quarter it also holds; only a quarter held without them is its own.
+    test "are the calendar's own for a year and a month beside a held quarter" do
+      value = %{year: 2026, month: 13, quarter: 1, calendar: ThirteenMonths}
+
+      assert Localize.Date.to_string(value, format: "QQQ y", locale: :en) == {:ok, "Q4 2026"}
+      assert Localize.Calendar.localize(value, :quarter, locale: :en) == {:ok, "4th quarter"}
+    end
+
     # The parser counts a quarter in the calendar's own quarters, so a
     # calendar of weeks' quarter reads back as the first day of its week 14,
     # the first of its fourth month.

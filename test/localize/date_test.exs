@@ -229,6 +229,53 @@ defmodule Localize.DateTest do
       end
     end
 
+    test "a quarter held without a month is that quarter" do
+      for format <- [:short, :medium] do
+        assert Localize.Date.to_string(%{quarter: 1}, format: format, locale: :en) == {:ok, "Q1"}
+
+        assert Localize.Date.to_string(%{year: 2026, quarter: 1}, format: format, locale: :en) ==
+                 {:ok, "Q1 2026"}
+      end
+
+      for format <- [:long, :full] do
+        assert Localize.Date.to_string(%{quarter: 1}, format: format, locale: :en) ==
+                 {:ok, "1st quarter"}
+
+        assert Localize.Date.to_string(%{year: 2026, quarter: 1}, format: format, locale: :en) ==
+                 {:ok, "1st quarter 2026"}
+      end
+
+      assert Localize.Date.to_string(%{year: 2026, quarter: 2}, format: :long, locale: :de) ==
+               {:ok, "2. Quartal 2026"}
+
+      assert Localize.Date.to_string(%{quarter: 3}, locale: :fr) == {:ok, "T3"}
+
+      assert Localize.Date.to_string(%{quarter: 4}, format: "qqqq", locale: :en) ==
+               {:ok, "4th quarter"}
+
+      assert Localize.Date.to_string(%{quarter: 4}, format: "Q", locale: :en) == {:ok, "4"}
+
+      assert Localize.Date.to_string(%{year: 2026, quarter: 1}, format: :yQQQ, locale: :en) ==
+               {:ok, "Q1 2026"}
+    end
+
+    test "a quarter held beside a month is the month's" do
+      value = %{year: 2026, month: 8, quarter: 1}
+
+      assert Localize.Date.to_string(value, locale: :en) == {:ok, "Aug 2026"}
+      assert Localize.Date.to_string(value, format: "QQQ y", locale: :en) == {:ok, "Q3 2026"}
+    end
+
+    test "a quarter outside 1 to 4 names no quarter" do
+      for quarter <- [0, 5, nil, "1", 1.0] do
+        assert {:error, %Localize.DateTimeInvalidInputError{invalid: [:quarter]}} =
+                 Localize.Date.to_string(%{quarter: quarter}, locale: :en)
+
+        assert {:error, %Localize.DateTimeInvalidInputError{invalid: [:quarter]}} =
+                 Localize.Date.to_string(%{year: 2026, quarter: quarter}, locale: :en)
+      end
+    end
+
     test "derive_format_id/2 produces canonical order with the format's month width" do
       assert :yMMM = Localize.Date.derive_format_id(%{year: 2024, month: 6})
       assert :MMMd = Localize.Date.derive_format_id(%{month: 6, day: 15})
@@ -238,6 +285,9 @@ defmodule Localize.DateTest do
       assert :E = Localize.Date.derive_format_id(%{day_of_week: 1})
       assert :EEEE = Localize.Date.derive_format_id(%{day_of_week: 1}, :long)
       assert :MMMEd = Localize.Date.derive_format_id(%{month: 6, day: 15, day_of_week: 1})
+      assert :QQQ = Localize.Date.derive_format_id(%{quarter: 1})
+      assert :yQQQQ = Localize.Date.derive_format_id(%{year: 2026, quarter: 1}, :long)
+      assert :yMMM = Localize.Date.derive_format_id(%{year: 2026, month: 8, quarter: 1})
     end
   end
 

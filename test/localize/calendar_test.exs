@@ -230,6 +230,21 @@ defmodule Localize.CalendarTest do
                {:ok, "Monday"}
     end
 
+    test "names a quarter held without a year and a month" do
+      assert Localize.Calendar.localize(%{quarter: 2}, :quarter) == {:ok, "2nd quarter"}
+
+      assert Localize.Calendar.localize(%{year: 2026, quarter: 2}, :quarter, style: :abbreviated) ==
+               {:ok, "Q2"}
+
+      assert Localize.Calendar.localize(%{quarter: 3}, :quarter, style: :abbreviated, locale: :fr) ==
+               {:ok, "T3"}
+
+      for quarter <- [0, 5, nil, "1", 1.0] do
+        assert {:error, %Localize.DateTimeInvalidInputError{}} =
+                 Localize.Calendar.localize(%{quarter: quarter}, :quarter)
+      end
+    end
+
     test "names a whole date's own day, whatever day of the week it also holds" do
       assert Localize.Calendar.localize(
                %{year: 2019, month: 6, day: 1, day_of_week: 1, calendar: Calendar.ISO},

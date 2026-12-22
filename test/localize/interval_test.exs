@@ -1787,6 +1787,50 @@ defmodule Localize.IntervalTest do
                 ]}
     end
 
+    # CLDR has no interval formats for a quarter, so both ends are written
+    # around the fallback pattern, as a whole date's are at `:yQQQ`.
+    test "two quarters held without months are the range of their names" do
+      q1 = %{quarter: 1}
+      q3 = %{quarter: 3}
+
+      assert Interval.to_string(q1, q3, locale: :en) == {:ok, "Q1#{@dash}Q3"}
+
+      assert Interval.to_string(q1, q3, locale: :en, format: :long) ==
+               {:ok, "1st quarter#{@dash}3rd quarter"}
+
+      assert Interval.to_string(q1, q1, locale: :en) == {:ok, "Q1"}
+
+      assert Interval.to_string(%{year: 2026, quarter: 1}, %{year: 2026, quarter: 3}, locale: :en) ==
+               Interval.to_string(~D[2026-02-10], ~D[2026-08-10], format: :yQQQ, locale: :en)
+
+      assert Interval.to_string(%{year: 2026, quarter: 1}, %{year: 2026, quarter: 3}, locale: :en) ==
+               {:ok, "Q1 2026#{@dash}Q3 2026"}
+
+      assert Interval.to_string(%{year: 2026, quarter: 4}, %{year: 2027, quarter: 1}, locale: :en) ==
+               {:ok, "Q4 2026#{@dash}Q1 2027"}
+
+      assert Interval.to_string(%{year: 2026, quarter: 2}, %{year: 2026, quarter: 2}, locale: :en) ==
+               {:ok, "Q2 2026"}
+
+      assert Interval.greatest_difference(q1, q3) == {:ok, :M}
+
+      assert {:error, %Localize.DateTimeIntervalFormatError{reason: :mixed_endpoints}} =
+               Interval.to_string(q1, %{year: 2026, quarter: 3}, locale: :en)
+
+      assert {:error, %Localize.DateTimeInvalidInputError{}} =
+               Interval.to_string(q1, %{quarter: 7}, locale: :en)
+    end
+
+    test "a whole date that also carries a day of the week is a whole date" do
+      from = %{year: 2026, month: 6, day: 15, day_of_week: 3}
+      to = %{year: 2026, month: 6, day: 19, day_of_week: 3}
+
+      for format <- [:short, :medium, :long, :full] do
+        assert Interval.to_string(from, to, locale: :en, format: format) ==
+                 Interval.to_string(~D[2026-06-15], ~D[2026-06-19], locale: :en, format: format)
+      end
+    end
+
     test "a day of the week and a month are mixed ends" do
       assert {:error, %Localize.DateTimeIntervalFormatError{reason: :mixed_endpoints}} =
                Interval.to_string(%{day_of_week: 1}, %{month: 6}, locale: :en)

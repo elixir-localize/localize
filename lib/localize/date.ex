@@ -3,8 +3,9 @@ defmodule Localize.Date do
   Provides localized formatting of `Date` structs and date-like maps.
 
   Supports both full dates (`%{year: _, month: _, day: _}`) and partial
-  dates (any map with one or more of `:year`, `:month`, `:day` and
-  `:day_of_week`, 1 for Monday to 7 for Sunday). For a
+  dates (any map with one or more of `:year`, `:quarter`, `:month`, `:day`
+  and `:day_of_week`, a quarter 1 to 4 and a day of the week 1 for Monday
+  to 7 for Sunday). For a
   partial date a standard format, or no format, derives the skeleton from
   the fields present; a skeleton or pattern that asks for a field the date
   does not have returns `Localize.DateTimeInvalidInputError`.
@@ -32,8 +33,16 @@ defmodule Localize.Date do
 
   @standard_formats [:short, :medium, :long, :full]
   @default_format :medium
-  # Ordered by CLDR canonical skeleton order: year, month, weekday, day
-  @date_fields_ordered [{:year, "y"}, {:month, "M"}, {:day_of_week, "E"}, {:day, "d"}]
+  # Ordered by CLDR canonical skeleton order: year, quarter, month, weekday,
+  # day. A quarter is written only when the value holds no month.
+  @date_fields_ordered [
+    {:year, "y"},
+    {:quarter, "Q"},
+    {:month, "M"},
+    {:day_of_week, "E"},
+    {:day, "d"}
+  ]
+
   # @date_field_names Enum.map(@date_fields_ordered, &elem(&1, 0))
 
   defguardp is_full_date(date)
@@ -41,7 +50,7 @@ defmodule Localize.Date do
 
   defguardp has_date_field(date)
             when is_map_key(date, :year) or is_map_key(date, :month) or is_map_key(date, :day) or
-                   is_map_key(date, :day_of_week)
+                   is_map_key(date, :day_of_week) or is_map_key(date, :quarter)
 
   @doc """
   Formats a date according to a CLDR format pattern.
@@ -49,9 +58,10 @@ defmodule Localize.Date do
   ### Arguments
 
   * `date` is a `t:Date.t/0` or any map with one or more of
-    `:year`, `:month`, `:day` and `:day_of_week` keys. A day of the
-    week held without a whole date is that day ("Mon"), 1 for Monday
-    to 7 for Sunday.
+    `:year`, `:quarter`, `:month`, `:day` and `:day_of_week` keys.
+    A day of the week held without a whole date is that day ("Mon"),
+    1 for Monday to 7 for Sunday, and a quarter held without a month
+    is that quarter ("Q1", "Q1 2026"), 1 to 4.
 
   * `options` is a keyword list of options.
 
@@ -64,9 +74,9 @@ defmodule Localize.Date do
     string. The default is `:medium`. For a partial date a
     standard format derives its skeleton from the fields present,
     with the month numeric at `:short`, abbreviated at `:medium`
-    and wide at `:long` and `:full`, and a day of the week
-    abbreviated at `:short` and `:medium` and wide at `:long` and
-    `:full`. Every calendar's date is
+    and wide at `:long` and `:full`, and a day of the week and a
+    quarter abbreviated at `:short` and `:medium` and wide at
+    `:long` and `:full`. Every calendar's date is
     written from its year, its month and its day: a calendar built
     of weeks, such as `Calendrical.ISOWeek`, has the months of its
     pattern of weeks, named as CLDR's generic calendar names them
@@ -117,6 +127,9 @@ defmodule Localize.Date do
 
       iex> Localize.Date.to_string(%{day_of_week: 1}, format: :long, locale: :fr)
       {:ok, "lundi"}
+
+      iex> Localize.Date.to_string(%{year: 2026, quarter: 1}, locale: :en)
+      {:ok, "Q1 2026"}
 
       iex> Localize.Date.to_string(~D[2017-07-10], format: {:skeleton, "yMMMd"}, locale: :en)
       {:ok, "Jul 10, 2017"}
@@ -227,9 +240,10 @@ defmodule Localize.Date do
   ### Arguments
 
   * `date` is a `t:Date.t/0` or any map with one or more of
-    `:year`, `:month`, `:day` and `:day_of_week` keys. A day of the
-    week held without a whole date is that day ("Mon"), 1 for Monday
-    to 7 for Sunday.
+    `:year`, `:quarter`, `:month`, `:day` and `:day_of_week` keys.
+    A day of the week held without a whole date is that day ("Mon"),
+    1 for Monday to 7 for Sunday, and a quarter held without a month
+    is that quarter ("Q1", "Q1 2026"), 1 to 4.
 
   * `options` is a keyword list of options.
 
@@ -691,9 +705,10 @@ defmodule Localize.Date do
   # can result, whatever the value holds.
   def derive_format_id(date, format \\ @default_format) do
     @date_fields_ordered
-    |> Enum.filter(fn {field, _symbol} -> Map.has_key?(date, field) end)
+    |> Enum.filter(fn {field, _symbol} -> written_field?(date, field) end)
     |> Enum.map_join(fn
       {:month, _symbol} -> month_symbol(format)
+      {:quarter, _symbol} -> quarter_symbol(format)
       {:day_of_week, _symbol} -> weekday_symbol(format)
       {_field, symbol} -> symbol
     end)
@@ -720,6 +735,26 @@ defmodule Localize.Date do
 
   defp weekday_symbol(_long_or_full) do
     "EEEE"
+  end
+
+  # A quarter is abbreviated at `:short` and `:medium` ("Q1") and wide at
+  # `:long` and `:full` ("1st quarter").
+  defp quarter_symbol(format) when format in [:short, :medium] do
+    "QQQ"
+  end
+
+  defp quarter_symbol(_long_or_full) do
+    "QQQQ"
+  end
+
+  # A quarter a value holds beside its month is the month's, so the month is
+  # written and the quarter is not.
+  defp written_field?(date, :quarter) do
+    Map.has_key?(date, :quarter) and not Map.has_key?(date, :month)
+  end
+
+  defp written_field?(date, field) do
+    Map.has_key?(date, field)
   end
 
   # ── Locale resolution ──────────────────────────────────────

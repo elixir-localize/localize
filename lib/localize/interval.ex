@@ -33,10 +33,11 @@ defmodule Localize.Interval do
   @default_format :medium
 
   # The fields of a date, largest first. A date holds any of them, and a
-  # whole date the year, the month and the day. A day of the week held
-  # without a whole date is a date's field too ("Mon – Fri").
+  # whole date the year, the month and the day. A quarter and a day of the
+  # week held without a whole date are a date's fields too ("Q1 – Q3",
+  # "Mon – Fri").
   @date_fields [:year, :month, :day]
-  @held_date_fields [:year, :month, :day_of_week, :day]
+  @held_date_fields [:year, :quarter, :month, :day_of_week, :day]
 
   # The units two values can differ in, a date's and a time's, largest
   # first, and the pattern symbols that write a time zone.
@@ -451,7 +452,14 @@ defmodule Localize.Interval do
     false
   end
 
-  # The date fields a value holds, largest first.
+  # The date fields a value holds, largest first. A whole date is its year,
+  # its month and its day: a day of the week it also carries is not read,
+  # as `Localize.Date` and `Localize.Calendar.day_of_week/1` do not read it.
+  defp date_fields(value)
+       when is_map_key(value, :year) and is_map_key(value, :month) and is_map_key(value, :day) do
+    @date_fields
+  end
+
   defp date_fields(value) do
     Enum.filter(@held_date_fields, &Map.has_key?(value, &1))
   end
@@ -1479,6 +1487,17 @@ defmodule Localize.Interval do
     Map.get(from, :year) != Map.get(to, :year) or written_years_differ?(from, to)
   end
 
+  # Two quarters held without their months differ by months, the unit a
+  # quarter is made of. A quarter held beside a month is the month's.
+  defp differs?(from, to, :month)
+       when is_map_key(from, :month) or is_map_key(to, :month) do
+    Map.get(from, :month) != Map.get(to, :month)
+  end
+
+  defp differs?(from, to, :month) do
+    Map.get(from, :quarter) != Map.get(to, :quarter)
+  end
+
   # Two days of the week held without their dates are two days.
   defp differs?(from, to, :day) do
     Map.get(from, :day) != Map.get(to, :day) or
@@ -2115,7 +2134,7 @@ defmodule Localize.Interval do
       Map.get(from, :year) != Map.get(to, :year) or written_years_differ?(from, to) ->
         {:ok, :y}
 
-      Map.get(from, :month) != Map.get(to, :month) ->
+      differs?(from, to, :month) ->
         {:ok, :M}
 
       differs?(from, to, :day) ->

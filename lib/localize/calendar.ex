@@ -1114,7 +1114,7 @@ defmodule Localize.Calendar do
   end
 
   defp localize_part(datetime, :quarter, options) do
-    with :ok <- holds_part(datetime, :quarter),
+    with :ok <- holds_quarter(datetime),
          {:ok, quarter} <- quarter_of_year(datetime) do
       display_name(:quarter, quarter, localize_options(datetime, options))
     end
@@ -1178,6 +1178,17 @@ defmodule Localize.Calendar do
        allowed_values: @parts,
        context: "Localize.Calendar.localize/3"
      )}
+  end
+
+  # A quarter held without a year and a month is named as it is held ("Q1",
+  # "Q1 2026"); a value with a year and a month is asked for its quarter.
+  defp holds_quarter(%{quarter: quarter} = datetime)
+       when quarter in 1..4 and not (is_map_key(datetime, :year) and is_map_key(datetime, :month)) do
+    :ok
+  end
+
+  defp holds_quarter(datetime) do
+    holds_part(datetime, :quarter)
   end
 
   # Whether a value holds the fields a part is named from. One that lacks a
@@ -2951,9 +2962,15 @@ defmodule Localize.Calendar do
   # The quarter of the year a date is in, as its calendar answers it (its
   # `quarter_of_year/3`), which puts a thirteenth month in the last quarter
   # and a calendar of weeks' weeks in theirs; a map without a calendar is an
-  # ISO date, and one without its day is taken on the first. An error when
-  # the calendar answers with something that is not a quarter.
+  # ISO date, and one without its day is taken on the first. A map holding
+  # a quarter and not a year and a month is that quarter ("Q1", "Q1 2026").
+  # An error when the calendar answers with something that is not a quarter.
   @spec quarter_of_year(map()) :: {:ok, 1..4} | {:error, Exception.t()}
+  def quarter_of_year(%{quarter: quarter} = date)
+      when quarter in 1..4 and not (is_map_key(date, :year) and is_map_key(date, :month)) do
+    {:ok, quarter}
+  end
+
   def quarter_of_year(%{year: year, month: month} = date)
       when is_integer(year) and is_integer(month) do
     day = Map.get(date, :day)
@@ -2972,6 +2989,23 @@ defmodule Localize.Calendar do
       "a quarter of the year",
       &(&1 in 1..4)
     )
+  end
+
+  def quarter_of_year(date) do
+    {:error,
+     Localize.DateTimeInvalidInputError.exception(
+       format: "Q",
+       missing: Enum.reject([:year, :month], &Map.has_key?(date, &1)),
+       invalid: Enum.filter([:quarter, :year, :month], &invalid_field?(date, &1))
+     )}
+  end
+
+  defp invalid_field?(%{quarter: quarter}, :quarter) do
+    quarter not in 1..4
+  end
+
+  defp invalid_field?(date, field) do
+    Map.has_key?(date, field) and not is_integer(Map.get(date, field))
   end
 
   # A calendar's weeks are its own: its `week_of_year/3`, `week_of_month/3`
