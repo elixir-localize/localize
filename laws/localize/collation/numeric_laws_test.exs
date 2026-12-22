@@ -12,7 +12,7 @@ defmodule Localize.Collation.NumericLawsTest do
   # runs are split into segments of 254 and compared segment by segment,
   # as ICU does, which is not the order of their values.
   laws "digit runs" do
-    postlude ["numeric_lemmas"]
+    postlude ["numeric_lemmas", "numeric_key_lemmas"]
     termination_suffix &Numeric.digit_elements/2, ~LEAN"partial_fixpoint"
     termination_suffix &Numeric.segment_digits/2, ~LEAN"partial_fixpoint"
     termination_suffix &Numeric.strip_leading_zeros/1, ~LEAN"partial_fixpoint"
@@ -60,7 +60,7 @@ defmodule Localize.Collation.NumericLawsTest do
           run_key(right, first_digit_primary, options)
         ) == compare_values(value(left, 0), value(right, 0)),
       proof: ~LEAN"""
-      sorry
+      exact numeric_keys_compare_holds left right first_digit_primary options requires
       """
   end
 
