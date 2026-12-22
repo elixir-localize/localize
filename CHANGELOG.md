@@ -4,13 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.14.4] — Unreleased
+## [1.14.4] — December 22nd, 2026
 
 ### Added
 
 * `Localize.Date.to_string/2`, `Localize.DateTime.to_string/2`, `Localize.Interval.to_string/3` and `Localize.Calendar.localize/3` take a day of the week held without a whole date (`%{day_of_week: 1}`): "Mon", "Monday – Friday", "Mon, 9 AM".
 
 * `Localize.Date.to_string/2`, `Localize.Interval.to_string/3` and `Localize.Calendar.localize/3` take a quarter held without a month (`%{quarter: 1}`, `%{year: 2026, quarter: 1}`): "Q1", "1st quarter 2026", "Q1 2026 – Q3 2026".
+
+### Changed
+
+* `Localize.Collation.sort_key/2` builds a key about 30% faster, joining its weights into runs of words once rather than one word at a time.
 
 ### Fixed
 
