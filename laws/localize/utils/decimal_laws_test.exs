@@ -16,7 +16,8 @@ defmodule Localize.Utils.DecimalLawsTest do
       "decimal_fraction_lemmas",
       "digit_tuple_lemmas",
       "priority_lemmas",
-      "resolution_lemmas"
+      "resolution_lemmas",
+      "written_lemmas"
     ]
 
     cutoff &Decimal.new/2
@@ -50,6 +51,7 @@ defmodule Localize.Utils.DecimalLawsTest do
     termination_suffix &Localize.Utils.Digits.drop_leading/2, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.uncharacters/1, ~LEAN"partial_fixpoint"
     termination_suffix &__MODULE__.digits?/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Localize.Number.Format.Rounding.zeros?/1, ~LEAN"partial_fixpoint"
 
     law round_chooses_neighbour(sign, coef, exp, places, mode),
       requires:
@@ -691,6 +693,385 @@ defmodule Localize.Utils.DecimalLawsTest do
         exact priority_resolved_holds s k x a b f g h t c nearest mode digits units name m p q l u
           pattern_increment hs terms_eq terms_in named mode_eq seven hb hq ⟨low_nonneg, ordered⟩
         """
+
+    # The digits the formatter writes for a finite `Decimal` in a pattern
+    # with no exponent, from the resolved rounding: `Rounding.written/5`. The
+    # specification rounds the number itself, sign and all, by the mode asked
+    # for, where the code rounds its magnitude. `significant_rounded?/4` says
+    # what the significant digits leave, and `digits_written?/5` what is
+    # written of that. A float is read as `Decimal.from_float/1` gives it.
+    law number_written(
+          sign,
+          coef,
+          exp,
+          multiplier,
+          digits,
+          units,
+          place,
+          mode,
+          strip,
+          integer_minimum,
+          integer_maximum
+        ),
+        requires:
+          is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+            is_integer(exp) and is_integer(multiplier) and multiplier >= 1 and
+            rounding_digits?(digits) and step?(units, place) and mode?(mode) and
+            is_boolean(strip) and integer_bounds?(integer_minimum, integer_maximum) and
+            room?(coef * multiplier, exp, digits),
+        ensures:
+          decimal_written?(
+            Localize.Number.Format.Rounding.written(
+              Decimal.new(sign, coef, exp),
+              multiplier,
+              {digits, step(units, place), mode},
+              strip,
+              {integer_minimum, integer_maximum}
+            ),
+            {sign, coef * multiplier, exp},
+            {digits, {units, place_of(place)}, mode},
+            strip,
+            {integer_minimum, integer_maximum}
+          ),
+        proof: ~LEAN"""
+        simp only [«number_written:requires/11», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, integer_multiplier⟩, least⟩,
+          rounded⟩, stepped⟩, moded⟩, stripped⟩, bounded⟩, roomy⟩ := requires
+        obtain ⟨s, rfl⟩ := integer_of _ integer_sign
+        obtain ⟨c, rfl⟩ := integer_of _ integer_coef
+        obtain ⟨e, rfl⟩ := integer_of _ integer_exp
+        obtain ⟨k, rfl⟩ := integer_of _ integer_multiplier
+        have hs : s = 1 ∨ s = -1 := by
+          by_cases one : s = 1
+          · exact Or.inl one
+          · by_cases minus : s = -1
+            · exact Or.inr minus
+            · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+        simp [Erlang.erlang.«>=/2», isGE_decide] at nonneg least
+        obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+        obtain ⟨m, rfl, seven⟩ := mode_of mode moded
+        obtain ⟨b, rfl⟩ := boolean_of strip stripped
+        obtain ⟨N, shaped, places⟩ := digits_of digits rounded
+        obtain ⟨u, p, rfl, rfl, hu⟩ := step_of units place stepped
+        obtain ⟨x, y, rfl, rfl, hx, hy, hxy⟩ := integer_bounds_of _ _ bounded
+        simp only [Erlang.erlang.«*/2», bind, Except.bind] at roomy
+        obtain ⟨w, w1, hw, room⟩ := room_of _ e N digits (Int.mul_nonneg (by omega) (by omega)) places roomy
+        exact number_written_holds s n e k digits N w u x y p m b seven hs least hu shaped hw w1 room hx hy hxy
+        """
+
+    # The same for an integer, which is rounded as one until an increment
+    # needs a `Decimal`.
+    law integer_written(
+          number,
+          multiplier,
+          digits,
+          units,
+          place,
+          mode,
+          strip,
+          integer_minimum,
+          integer_maximum
+        ),
+        requires:
+          is_integer(number) and is_integer(multiplier) and multiplier >= 1 and
+            rounding_digits?(digits) and step?(units, place) and mode?(mode) and
+            is_boolean(strip) and integer_bounds?(integer_minimum, integer_maximum) and
+            room?(abs(number) * multiplier, 0, digits),
+        ensures:
+          integer_written?(
+            Localize.Number.Format.Rounding.written(
+              number,
+              multiplier,
+              {digits, step(units, place), mode},
+              strip,
+              {integer_minimum, integer_maximum}
+            ),
+            number * multiplier,
+            {digits, {units, place_of(place)}, mode},
+            strip,
+            {integer_minimum, integer_maximum}
+          ),
+        proof: ~LEAN"""
+        simp only [«integer_written:requires/9», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨integer_number, integer_multiplier⟩, least⟩, rounded⟩, stepped⟩, moded⟩, stripped⟩, bounded⟩,
+          roomy⟩ := requires
+        obtain ⟨z, rfl⟩ := integer_of _ integer_number
+        obtain ⟨k, rfl⟩ := integer_of _ integer_multiplier
+        simp [Erlang.erlang.«>=/2», isGE_decide] at least
+        obtain ⟨m, rfl, seven⟩ := mode_of mode moded
+        obtain ⟨b, rfl⟩ := boolean_of strip stripped
+        obtain ⟨N, shaped, places⟩ := digits_of digits rounded
+        obtain ⟨u, p, rfl, rfl, hu⟩ := step_of units place stepped
+        obtain ⟨x, y, rfl, rfl, hx, hy, hxy⟩ := integer_bounds_of _ _ bounded
+        simp only [Erlang.erlang.«abs/1», Erlang.erlang.«*/2», bind, Except.bind] at roomy
+        obtain ⟨w, w1, hw, room⟩ := room_of _ 0 N digits (Int.mul_nonneg (by omega) (by omega)) places roomy
+        exact integer_written_holds z k digits N w u x y p m b seven least hu shaped hw w1 room hx hy hxy
+        """
+
+    # The sign shown, from whether the number is negative and whether every
+    # digit written is zero, for each `:sign_display`.
+    law sign_shown(display, negative, zero),
+      requires:
+        display in [nil, :auto, :always, :never, :except_zero, :negative] and
+          is_boolean(negative) and is_boolean(zero),
+      ensures:
+        Localize.Number.Format.Rounding.sign_pattern(display, negative, zero) ==
+          shown_sign(display, negative, zero),
+      proof: ~LEAN"""
+      simp only [«sign_shown:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      obtain ⟨⟨displayed, signed⟩, zeroed⟩ := requires
+      obtain ⟨n, rfl⟩ := boolean_of negative signed
+      obtain ⟨z, rfl⟩ := boolean_of zero zeroed
+      exact sign_shown_holds display n z (by simpa using displayed)
+      """
+  end
+
+  # The digits of a resolved rounding, as `resolved?/5` and
+  # `priority_resolved?/6` specify them: ordered bounds, and with significant
+  # digits the fraction digits given, each at least zero.
+  def rounding_digits?({:fraction, {minimum, maximum}, _given}) do
+    is_integer(minimum) and is_integer(maximum) and 0 <= minimum and minimum <= maximum
+  end
+
+  def rounding_digits?({:significant, {minimum, maximum}, {given_minimum, given_maximum, both}}) do
+    is_integer(minimum) and is_integer(maximum) and 1 <= minimum and minimum <= maximum and
+      maximum <= 6178 and
+      given_digits?(given_minimum, given_maximum, both)
+  end
+
+  def rounding_digits?(_digits) do
+    false
+  end
+
+  def given_digits?(minimum, maximum, both) do
+    places_given?(minimum) and places_given?(maximum) and places_given?(both) and
+      ordered?(given(minimum, both), given(maximum, both))
+  end
+
+  def places_given?(places) do
+    is_nil(places) or (is_integer(places) and places >= 0)
+  end
+
+  def ordered?(minimum, maximum) do
+    is_nil(minimum) or is_nil(maximum) or minimum <= maximum
+  end
+
+  # An increment of `units` at a decimal place, or an integer one, or none.
+  def step?(units, place) do
+    is_integer(units) and units >= 0 and (is_nil(place) or is_integer(place))
+  end
+
+  def step(units, nil) do
+    units
+  end
+
+  def step(0, _place) do
+    0
+  end
+
+  def step(units, place) do
+    Decimal.new(1, units, place)
+  end
+
+  def place_of(nil) do
+    0
+  end
+
+  def place_of(place) do
+    place
+  end
+
+  # A maximum of zero is none.
+  def integer_bounds?(minimum, maximum) do
+    is_integer(minimum) and minimum >= 0 and is_integer(maximum) and maximum >= 0 and
+      (maximum == 0 or minimum <= maximum)
+  end
+
+  # `Localize.Utils.Decimal.round/3` pads no number past 6178 places, so the
+  # number is below ten to 6178 less the most digits asked for.
+  def room?(coef, exp, digits) do
+    exp + Localize.Utils.Decimal.coefficient_digits(coef) + most_places(digits) <= 6178
+  end
+
+  def most_places({:fraction, {_minimum, maximum}, _given}) do
+    maximum
+  end
+
+  def most_places({:significant, {_minimum, significant}, {minimum, maximum, both}}) do
+    max(
+      significant,
+      max(places_or_none(minimum), max(places_or_none(maximum), places_or_none(both)))
+    )
+  end
+
+  def places_or_none(nil) do
+    0
+  end
+
+  def places_or_none(places) do
+    places
+  end
+
+  def decimal_written?(written, {sign, coef, exp}, {digits, step, mode}, strip, integer_digits) do
+    value = significant_value(Decimal.new(sign, coef, exp), digits, mode)
+
+    significant_rounded?(value, {sign, coef, exp}, digits, mode) and
+      digits_written?(written, value, {digits, step, mode}, strip, integer_digits)
+  end
+
+  def integer_written?(written, number, {digits, step, mode}, strip, integer_digits) do
+    value = significant_value(number, digits, mode)
+
+    integer_significant_rounded?(value, number, digits, mode) and
+      digits_written?(
+        written,
+        Decimal.new(sign_of(number), abs(value), 0),
+        {digits, step, mode},
+        strip,
+        integer_digits
+      )
+  end
+
+  def significant_value(number, {:significant, {_minimum, maximum}, _given}, mode) do
+    Localize.Utils.Math.round_significant(number, maximum, mode)
+  end
+
+  def significant_value(number, _digits, _mode) do
+    number
+  end
+
+  def significant_rounded?(value, {sign, coef, exp}, {:significant, bounds, _given}, mode) do
+    {_minimum, maximum} = bounds
+    significant?(value, sign, coef, exp, maximum, mode)
+  end
+
+  def significant_rounded?(_value, _number, _digits, _mode) do
+    true
+  end
+
+  def integer_significant_rounded?(value, number, {:significant, bounds, _given}, mode) do
+    {_minimum, maximum} = bounds
+    integer_significant?(value, number, maximum, mode)
+  end
+
+  def integer_significant_rounded?(_value, _number, _digits, _mode) do
+    true
+  end
+
+  # What is written of a value rounded to its significant digits: the value
+  # is rounded to a multiple of the increment, and that to the maximum
+  # fraction digits, and the digits are those of the result, with trailing
+  # zeros to the minimum. They are all zero exactly when the result is.
+  def digits_written?(written, value, {digits, {units, place}, mode}, strip, integer_digits) do
+    %Decimal{sign: sign} = value
+    multiple = step_value(value, units, place, mode)
+    {minimum, maximum} = written_bounds(digits, multiple, units, place)
+    %Decimal{coef: coef, exp: exp} = multiple
+    rounded = Localize.Utils.Decimal.round(multiple, maximum, mode)
+    {_integer_minimum, integer_maximum} = integer_digits
+    magnitude = %{rounded | sign: 1}
+
+    step_rounded?(multiple, value, units, place, mode) and
+      rounded?(rounded, sign, coef, exp, maximum, mode) and
+      digit_tuple?(written, 1, magnitude, minimum, maximum, strip, 0, integer_digits) and
+      Localize.Number.Format.Rounding.zero?(written) ==
+        zero_coefficient?(kept(magnitude, maximum, integer_maximum))
+  end
+
+  def step_value(value, 0, _place, _mode) do
+    value
+  end
+
+  def step_value(value, units, place, mode) do
+    Localize.Utils.Decimal.round_to_increment(value, Decimal.new(1, units, place), mode)
+  end
+
+  def step_rounded?(_multiple, _value, 0, _place, _mode) do
+    true
+  end
+
+  def step_rounded?(multiple, %Decimal{sign: sign, coef: coef, exp: exp}, units, place, mode) do
+    increment_rounded?(multiple, sign, coef, exp, units, place, mode)
+  end
+
+  # The fraction digits written. Significant digits need those from the first
+  # digit's place down, and an increment those it has; the fraction digits
+  # given still apply, with these for their defaults.
+  def written_bounds({:fraction, bounds, _given}, _multiple, _units, _place) do
+    bounds
+  end
+
+  def written_bounds({:significant, {minimum, maximum}, given}, multiple, units, place) do
+    first = first_place(multiple)
+    most = max(maximum - first, step_places(units, place))
+    fraction_bounds(given, {held_places(minimum - first), held_places(most)})
+  end
+
+  # The digits before the decimal point, zero having one.
+  def first_place(%Decimal{coef: 0}) do
+    1
+  end
+
+  def first_place(%Decimal{coef: coef, exp: exp}) do
+    Localize.Utils.Decimal.coefficient_digits(coef) + exp
+  end
+
+  def step_places(0, _place) do
+    0
+  end
+
+  def step_places(_units, place) do
+    -place
+  end
+
+  def held_places(places) do
+    min(max(places, 0), 6176)
+  end
+
+  def zero_coefficient?(%Decimal{coef: coef}) do
+    coef == 0
+  end
+
+  # ECMA-402's `signDisplay`, as the pattern that shows the sign. `:auto`
+  # signs a negative zero.
+  def shown_sign(:never, _negative, _zero) do
+    :positive
+  end
+
+  def shown_sign(:always, negative, _zero) do
+    either_sign(negative)
+  end
+
+  def shown_sign(:except_zero, negative, zero) do
+    if zero do
+      :positive
+    else
+      either_sign(negative)
+    end
+  end
+
+  def shown_sign(:negative, negative, zero) do
+    minus_sign(negative and not zero)
+  end
+
+  def shown_sign(_auto, negative, _zero) do
+    minus_sign(negative)
+  end
+
+  def either_sign(negative) do
+    if negative do
+      :negative
+    else
+      :positive_plus
+    end
+  end
+
+  def minus_sign(negative) do
+    if negative do
+      :negative
+    else
+      :positive
+    end
   end
 
   # A currency whose fields are in range, whatever its other fields are.

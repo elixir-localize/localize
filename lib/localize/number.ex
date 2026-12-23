@@ -84,18 +84,19 @@ defmodule Localize.Number do
     `:ceiling`, `:floor`, `:half_down`, `:up`. The default is
     `:half_even`.
 
-  * `:fractional_digits` is an integer that sets both the minimum
+  * `:fractional_digits` is a non-negative integer that sets both the minimum
     and maximum fractional digits to the same value. Equivalent to
     setting `:min_fractional_digits` and `:max_fractional_digits`
     to the same integer. Overridden by either of those options when
     they are also provided.
 
-  * `:min_fractional_digits` is an integer specifying the minimum
+  * `:min_fractional_digits` is a non-negative integer, no more than
+    the maximum when both are given, specifying the minimum
     number of fractional digits. Trailing zeros are added to reach
     this count. When not set, falls back to `:fractional_digits`
     or the format pattern default.
 
-  * `:max_fractional_digits` is an integer specifying the maximum
+  * `:max_fractional_digits` is a non-negative integer specifying the maximum
     number of fractional digits. Values are rounded to fit. When
     not set, falls back to `:fractional_digits` or the format
     pattern default.
@@ -106,7 +107,7 @@ defmodule Localize.Number do
     "1.25". It replaces a currency's own increment. The default is
     the currency's increment, or else the format pattern's, or none.
 
-  * `:maximum_integer_digits` is an integer specifying the maximum
+  * `:maximum_integer_digits` is a non-negative integer specifying the maximum
     number of integer digits to display.
 
   * `:minimum_integer_digits` is an integer in `1..21` specifying the minimum number of integer digits to display, mirroring ECMA-402's `minimumIntegerDigits`. The integer part is zero-padded to the requested width and the padding digits group normally, so `123` with `minimum_integer_digits: 5` renders "00,123". The default is the width implied by the format pattern's leading `0` placeholders.

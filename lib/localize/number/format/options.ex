@@ -242,6 +242,7 @@ defmodule Localize.Number.Format.Options do
          :ok <- validate_trailing_zero_display(Keyword.get(options, :trailing_zero_display)),
          :ok <- validate_rounding_priority(Keyword.get(options, :rounding_priority)),
          :ok <- validate_digit_counts(options, @digit_count_options),
+         :ok <- validate_fraction_digits(options),
          :ok <- validate_round_nearest(Keyword.get(options, :round_nearest)),
          :ok <- validate_wrapper(Keyword.get(options, :wrapper)),
          {:ok, grammar} <- Localize.GrammaticalFeature.from_options(options),
@@ -611,23 +612,51 @@ defmodule Localize.Number.Format.Options do
 
   # `:fractional_digits`, `:min_fractional_digits`,
   # `:max_fractional_digits` and `:maximum_integer_digits` are digit
-  # counts. `nil` means "not set".
+  # counts, so none is negative. `nil` means "not set".
   defp validate_digit_counts(_options, []) do
     :ok
   end
 
   defp validate_digit_counts(options, [key | keys]) do
     case Keyword.get(options, key) do
-      digits when is_nil(digits) or is_integer(digits) ->
+      digits when is_nil(digits) or (is_integer(digits) and digits >= 0) ->
         validate_digit_counts(options, keys)
 
       digits ->
         {:error,
          Localize.InvalidValueError.exception(
            value: digits,
-           expected: "#{key} to be an integer"
+           expected: "#{key} to be a non-negative integer"
          )}
     end
+  end
+
+  # A minimum above the maximum has no digits to write, as for significant
+  # digits. `:fractional_digits` is the bound that is not given itself. As
+  # ECMA-402 does, bounds that significant digits cause to be ignored are not
+  # compared.
+  defp validate_fraction_digits(options) do
+    both = Keyword.get(options, :fractional_digits)
+    minimum = Keyword.get(options, :min_fractional_digits) || both
+    maximum = Keyword.get(options, :max_fractional_digits) || both
+
+    if is_integer(minimum) and is_integer(maximum) and minimum > maximum and
+         fraction_digits_apply?(options) do
+      {:error,
+       Localize.InvalidValueError.exception(
+         value: {minimum, maximum},
+         expected:
+           "the maximum fractional digits (#{maximum}) to be >= the minimum fractional digits (#{minimum})"
+       )}
+    else
+      :ok
+    end
+  end
+
+  defp fraction_digits_apply?(options) do
+    Keyword.get(options, :rounding_priority) in [:more_precision, :less_precision] or
+      (is_nil(Keyword.get(options, :min_significant_digits)) and
+         is_nil(Keyword.get(options, :max_significant_digits)))
   end
 
   # ── Rounding increment validation ──────────────────────────

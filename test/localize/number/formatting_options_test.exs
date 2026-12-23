@@ -177,6 +177,55 @@ defmodule Localize.Number.FormattingOptionsTest do
     end
   end
 
+  describe "fraction digit bounds" do
+    test "a negative digit count is refused for every kind of number" do
+      for option <- [
+            :fractional_digits,
+            :min_fractional_digits,
+            :max_fractional_digits,
+            :maximum_integer_digits
+          ],
+          number <- [1234, 1234.5678, Decimal.new("1234.5678")] do
+        assert {:error, %Localize.InvalidValueError{value: -2}} =
+                 Localize.Number.to_string(number, [{option, -2}, locale: :en])
+      end
+    end
+
+    test "a minimum above the maximum is refused, whichever option gives each" do
+      for options <- [
+            [min_fractional_digits: 5, max_fractional_digits: 2],
+            [min_fractional_digits: 5, fractional_digits: 2],
+            [fractional_digits: 5, max_fractional_digits: 2],
+            [
+              min_fractional_digits: 5,
+              max_fractional_digits: 2,
+              max_significant_digits: 3,
+              rounding_priority: :more_precision
+            ]
+          ] do
+        assert {:error, %Localize.InvalidValueError{value: {5, 2}}} =
+                 Localize.Number.to_string(1234.57, [locale: :en] ++ options)
+      end
+    end
+
+    test "bounds that significant digits override are not compared" do
+      options = [min_fractional_digits: 5, max_fractional_digits: 2, max_significant_digits: 3]
+
+      assert {:ok, _string} = Localize.Number.to_string(1234.57, [locale: :en] ++ options)
+    end
+
+    test "equal bounds, and a minimum above the pattern's maximum, are accepted" do
+      assert Localize.Number.to_string(1.5,
+               locale: :en,
+               min_fractional_digits: 2,
+               max_fractional_digits: 2
+             ) == {:ok, "1.50"}
+
+      assert Localize.Number.to_string(1.5, locale: :en, min_fractional_digits: 5) ==
+               {:ok, "1.50000"}
+    end
+  end
+
   describe "invalid input" do
     test "unparseable format pattern returns an InvalidValueError" do
       assert {:error, %Localize.InvalidValueError{expected: "a valid number format"}} =

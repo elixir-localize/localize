@@ -520,6 +520,14 @@ defmodule Localize.Utils.Digits do
     {integer, fraction, sign_val}
   end
 
+  def to_tuple(number) when is_integer(number) and number >= 0 do
+    {integer_digits(number), [], 1}
+  end
+
+  def to_tuple(number) when is_integer(number) do
+    {integer_digits(-number), [], -1}
+  end
+
   def to_tuple(number) do
     {mantissa, exp, sign} = to_digits(number)
 

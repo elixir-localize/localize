@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A percent or per-mille format multiplies a float exactly: 9.995 was "999%", now "1,000%".
 
+* A negative digit count, and a `:min_fractional_digits` above the maximum, return `Localize.InvalidValueError`. `fractional_digits: -2` rounded a float or a `Decimal` to hundreds and left an integer as it was.
+
 ## [1.14.4] — December 22nd, 2026
 
 ### Added

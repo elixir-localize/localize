@@ -160,13 +160,13 @@ defmodule Localize.Number.Formatter.Decimal do
   defp written_number(number, %{exponent_digits: digits} = meta, %{rounding_priority: priority})
        when digits > 0 and priority in [:more_precision, :less_precision] do
     number
-    |> multiply_by_factor(meta)
-    |> promote_to_decimal()
+    |> Rounding.multiply(meta.multiplier)
+    |> Rounding.to_decimal()
     |> mantissa(meta)
   end
 
   defp written_number(number, meta, _options) do
-    multiply_by_factor(number, meta)
+    Rounding.multiply(number, meta.multiplier)
   end
 
   defp mantissa(%Decimal{coef: coef} = number, _meta) when coef in [:NaN, :inf] do
@@ -237,7 +237,7 @@ defmodule Localize.Number.Formatter.Decimal do
 
   defp do_to_string(number, meta, rounding, options) do
     digit_tuple = digit_tuple(number, meta, rounding, options.trailing_zero_display)
-    options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
+    options = resolve_sign_display(options, number, Rounding.zero?(digit_tuple))
 
     digit_tuple
     |> apply_grouping(meta, options)
@@ -247,28 +247,33 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   # The digits written for a finite number, as its magnitude rounds.
-  defp digit_tuple(number, meta, {digits, increment, mode}, trailing_zeros) do
-    mode = Rounding.magnitude_mode(mode, negative?(number))
+  defp digit_tuple(number, %{exponent_digits: 0} = meta, rounding, trailing_zeros) do
+    Rounding.written(
+      number,
+      meta.multiplier,
+      rounding,
+      strip?(trailing_zeros),
+      integer_pair(meta)
+    )
+  end
 
-    {value, exponent} =
-      number
-      |> absolute_value()
-      |> multiply_by_factor(meta)
-      |> round_to_significant_digits(digits, mode)
-      |> round_to_increment(increment, mode)
-      |> set_exponent(meta, mode)
-      |> carry_exponent(digits, increment, meta, mode)
+  defp digit_tuple(number, meta, rounding, trailing_zeros) do
+    {digits, increment, mode} = rounding = Rounding.magnitude_rounding(rounding, number)
 
-    {minimum, maximum} =
-      Rounding.fraction_bounds(digits, value, increment, meta.exponent_digits > 0)
+    number
+    |> Rounding.scaled_magnitude(meta.multiplier)
+    |> Rounding.rounded(rounding)
+    |> set_exponent(meta, mode)
+    |> carry_exponent(digits, increment, meta, mode)
+    |> Rounding.digit_tuple(rounding, true, strip?(trailing_zeros), integer_pair(meta))
+  end
 
-    strip_if_integer? = trailing_zeros == :strip_if_integer
-    fraction_digits = Math.fraction_digits(value, maximum, minimum, mode, strip_if_integer?)
+  defp strip?(trailing_zeros) do
+    trailing_zeros == :strip_if_integer
+  end
 
-    {fraction_digits, exponent}
-    |> Digits.output_tuple()
-    |> Digits.pad_integer(meta.integer_digits.min)
-    |> Digits.truncate_integer(meta.integer_digits.max)
+  defp integer_pair(%{integer_digits: %{min: minimum, max: maximum}}) do
+    {minimum, maximum}
   end
 
   # ── Parts pipeline ─────────────────────────────────────────
@@ -291,7 +296,7 @@ defmodule Localize.Number.Formatter.Decimal do
 
   defp do_to_parts(number, meta, rounding, options) do
     digit_tuple = digit_tuple(number, meta, rounding, options.trailing_zero_display)
-    options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
+    options = resolve_sign_display(options, number, Rounding.zero?(digit_tuple))
     grouped_tuple = apply_grouping(digit_tuple, meta, options)
 
     number_string =
@@ -627,52 +632,8 @@ defmodule Localize.Number.Formatter.Decimal do
   defp resolve_sign_display(options, number, zero?) do
     %{
       options
-      | pattern: sign_display_pattern(options.sign_display, negative_number?(number), zero?)
+      | pattern: Rounding.sign_pattern(options.sign_display, negative_number?(number), zero?)
     }
-  end
-
-  defp sign_display_pattern(:never, _negative?, _zero?) do
-    :positive
-  end
-
-  defp sign_display_pattern(:always, true, _zero?) do
-    :negative
-  end
-
-  defp sign_display_pattern(:always, false, _zero?) do
-    :positive_plus
-  end
-
-  defp sign_display_pattern(:except_zero, _negative?, true) do
-    :positive
-  end
-
-  defp sign_display_pattern(:except_zero, true, false) do
-    :negative
-  end
-
-  defp sign_display_pattern(:except_zero, false, false) do
-    :positive_plus
-  end
-
-  defp sign_display_pattern(:negative, _negative?, true) do
-    :positive
-  end
-
-  defp sign_display_pattern(:negative, true, false) do
-    :negative
-  end
-
-  defp sign_display_pattern(:negative, false, false) do
-    :positive
-  end
-
-  defp sign_display_pattern(auto, true, _zero?) when auto in [nil, :auto] do
-    :negative
-  end
-
-  defp sign_display_pattern(auto, false, _zero?) when auto in [nil, :auto] do
-    :positive
   end
 
   # The pattern has already been chosen by the sign display, so a minus in it
@@ -701,90 +662,7 @@ defmodule Localize.Number.Formatter.Decimal do
     number < 0
   end
 
-  # True when every rounded digit is zero — the displayed value is
-  # zero regardless of the exponent.
-  defp rounds_to_zero?({_sign, integer, fraction, _exp_sign, _exponent}) do
-    Enum.all?(integer, &(&1 == ?0)) and Enum.all?(fraction, &(&1 == ?0))
-  end
-
-  # ── Pipeline stages ─────────────────────────────────────────
-
-  defp negative?(%Decimal{sign: sign}) do
-    sign < 0
-  end
-
-  defp negative?(number) do
-    number < 0
-  end
-
-  # `Decimal.abs/1`, `Decimal.mult/2` and `Decimal.div/2` round to the
-  # context's 34 digits, so a Decimal with more is changed on the struct,
-  # exactly, where the operation is a sign, a coefficient or an exponent.
-  defp absolute_value(%Decimal{} = number) do
-    %{number | sign: 1}
-  end
-
-  defp absolute_value(number) do
-    abs(number)
-  end
-
-  defp multiply_by_factor(number, %{multiplier: 1}) do
-    number
-  end
-
-  defp multiply_by_factor(%Decimal{coef: coef} = number, %{multiplier: factor})
-       when is_integer(coef) and is_integer(factor) and factor > 0 do
-    %{number | coef: coef * factor}
-  end
-
-  defp multiply_by_factor(%Decimal{} = number, %{multiplier: factor}) do
-    Decimal.mult(number, Decimal.new(factor))
-  end
-
-  defp multiply_by_factor(number, %{multiplier: factor}) when is_integer(number) do
-    number * factor
-  end
-
-  # A float is multiplied as its shortest decimal: 9.995 times 100 as a float
-  # is 999.4999999999999, which would write "999%", not "1,000%".
-  defp multiply_by_factor(number, meta) when is_float(number) do
-    number
-    |> Decimal.from_float()
-    |> multiply_by_factor(meta)
-  end
-
-  defp round_to_significant_digits(number, {:significant, {_minimum, maximum}, _given}, mode) do
-    Math.round_significant(number, maximum, mode)
-  end
-
-  defp round_to_significant_digits(number, _digits, _mode) do
-    number
-  end
-
-  # Rounded exactly, as `Localize.Currency.round/3` rounds: a float is read as
-  # its shortest decimal, since dividing it by 0.05 as a float finds 1.15 to be
-  # just under a multiple. An integer rounded to an integer stays one.
-  defp round_to_increment(number, increment, _mode) when increment == 0 do
-    number
-  end
-
-  defp round_to_increment(number, increment, mode)
-       when is_integer(number) and is_integer(increment) do
-    number
-    |> Decimal.new()
-    |> Localize.Utils.Decimal.round_to_increment(Decimal.new(increment), mode)
-    |> Decimal.to_integer()
-  end
-
-  defp round_to_increment(number, increment, mode) do
-    number
-    |> promote_to_decimal()
-    |> Localize.Utils.Decimal.round_to_increment(promote_to_decimal(increment), mode)
-  end
-
-  defp set_exponent(number, %{exponent_digits: 0}, _mode) do
-    {number, 0}
-  end
+  # ── Scientific notation ─────────────────────────────────────
 
   # TR35 scientific notation. Three flavours, all routed here:
   #
@@ -816,7 +694,7 @@ defmodule Localize.Number.Formatter.Decimal do
   defp set_exponent(number, meta, mode) do
     {coef, exponent} =
       number
-      |> promote_to_decimal()
+      |> Rounding.to_decimal()
       |> Math.coef_exponent()
       |> round_mantissa(meta.scientific_rounding, mode)
 
@@ -839,10 +717,6 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # Rounding the mantissa to its fraction digits can carry into a new digit
   # too: 95 at none is 10E1, which is 1E2.
-  defp carry_exponent(scaled, _digits, _increment, %{exponent_digits: 0}, _mode) do
-    scaled
-  end
-
   defp carry_exponent({value, _exponent} = scaled, digits, increment, meta, mode) do
     case Rounding.fraction_bounds(digits, value, increment, true) do
       {_minimum, nil} -> scaled
@@ -860,18 +734,6 @@ defmodule Localize.Number.Formatter.Decimal do
     else
       scaled
     end
-  end
-
-  defp promote_to_decimal(%Decimal{} = decimal) do
-    decimal
-  end
-
-  defp promote_to_decimal(n) when is_integer(n) do
-    Decimal.new(n)
-  end
-
-  defp promote_to_decimal(n) when is_float(n) do
-    Decimal.from_float(n)
   end
 
   # Pure scientific: 1 integer digit, no shift.

@@ -271,17 +271,21 @@ defmodule Localize.Number.Format.Rounding do
   # already.
   @spec fraction_bounds(digits(), number() | Decimal.t(), number() | Decimal.t(), boolean()) ::
           {integer(), integer() | nil}
+  def fraction_bounds(digits, value, increment, false) do
+    places_written(digits, value, increment)
+  end
+
   def fraction_bounds({_kind, _bounds, given} = digits, value, increment, true) do
-    {minimum, _maximum} = fraction_bounds(digits, value, increment, false)
+    {minimum, _maximum} = places_written(digits, value, increment)
     {_minimum, maximum, both} = given
     {minimum, maximum || both}
   end
 
-  def fraction_bounds({:fraction, bounds, _given}, _value, _increment, false) do
+  defp places_written({:fraction, bounds, _given}, _value, _increment) do
     bounds
   end
 
-  def fraction_bounds({:significant, significant, given}, value, increment, false) do
+  defp places_written({:significant, significant, given}, value, increment) do
     fraction_pair(given, significant_places(significant, magnitude(value), increment))
   end
 
@@ -301,16 +305,13 @@ defmodule Localize.Number.Format.Rounding do
     |> min(@maximum_places)
   end
 
-  defp increment_places(%Decimal{exp: exp}) do
-    -exp
-  end
-
   defp increment_places(increment) when is_integer(increment) do
     0
   end
 
-  defp increment_places(increment) when is_float(increment) do
-    increment_places(Decimal.from_float(increment))
+  defp increment_places(increment) do
+    %Decimal{exp: exp} = to_decimal(increment)
+    -exp
   end
 
   # The digits are rounded as a magnitude, so `:floor` and `:ceiling`, which
@@ -327,5 +328,202 @@ defmodule Localize.Number.Format.Rounding do
 
   def magnitude_mode(mode, _negative?) do
     mode
+  end
+
+  # The rounding with its mode for the magnitude of `number`.
+  def magnitude_rounding({digits, increment, mode}, number) do
+    {digits, increment, magnitude_mode(mode, negative?(number))}
+  end
+
+  defp negative?(%Decimal{sign: sign}) do
+    sign < 0
+  end
+
+  defp negative?(number) do
+    number < 0
+  end
+
+  # The digits a pattern with no exponent writes for a finite number:
+  # `{1, integer, fraction, 1, ~c"0"}`, the integer and the fraction as
+  # characters. The magnitude, times the pattern's `multiplier`, is rounded to
+  # its significant digits, then to its increment, then to its fraction digits.
+  # `integer_digits` is the `{minimum, maximum}` integer digits, a maximum of
+  # zero being none. A float is read as its shortest decimal: 9.995 times 100
+  # as a float is 999.4999999999999, which would write "999%", not "1,000%".
+  def written(number, multiplier, rounding, strip_if_integer?, integer_digits) do
+    number = exact(number)
+    rounding = magnitude_rounding(rounding, number)
+
+    value =
+      number
+      |> scaled_magnitude(multiplier)
+      |> rounded(rounding)
+
+    digit_tuple({value, 0}, rounding, false, strip_if_integer?, integer_digits)
+  end
+
+  defp exact(number) when is_float(number) do
+    Decimal.from_float(number)
+  end
+
+  defp exact(number) do
+    number
+  end
+
+  # The magnitude of a finite number times `multiplier`: an integer, or a
+  # `Decimal`, which a float is read as.
+  def scaled_magnitude(number, multiplier) when is_integer(number) do
+    abs(number) * multiplier
+  end
+
+  def scaled_magnitude(number, multiplier) do
+    magnitude = %{to_decimal(number) | sign: 1}
+    multiply(magnitude, multiplier)
+  end
+
+  # `Decimal.mult/2` rounds to the context's 34 digits, so a `Decimal` with
+  # more is multiplied on the struct, exactly. NaN and infinity stay as they
+  # are.
+  def multiply(number, 1) do
+    number
+  end
+
+  def multiply(%Decimal{coef: coef} = number, multiplier) when is_integer(coef) do
+    %{number | coef: coef * multiplier}
+  end
+
+  def multiply(%Decimal{} = number, _multiplier) do
+    number
+  end
+
+  def multiply(number, multiplier) when is_integer(number) do
+    number * multiplier
+  end
+
+  def multiply(number, multiplier) do
+    %Decimal{coef: coef} = decimal = Decimal.from_float(number)
+    %{decimal | coef: coef * multiplier}
+  end
+
+  def to_decimal(%Decimal{} = number) do
+    number
+  end
+
+  def to_decimal(number) when is_integer(number) and number < 0 do
+    Decimal.new(-1, -number, 0)
+  end
+
+  def to_decimal(number) when is_integer(number) do
+    Decimal.new(1, number, 0)
+  end
+
+  def to_decimal(number) do
+    Decimal.from_float(number)
+  end
+
+  # `value` rounded to its significant digits and then to its increment, each
+  # exactly, as `Localize.Currency.round/3` rounds.
+  def rounded(value, {digits, increment, mode}) do
+    value
+    |> round_to_significant(digits, mode)
+    |> round_to_increment(increment, mode)
+  end
+
+  defp round_to_significant(value, {:significant, {_minimum, maximum}, _given}, mode) do
+    Math.round_significant(value, maximum, mode)
+  end
+
+  defp round_to_significant(value, _digits, _mode) do
+    value
+  end
+
+  defp round_to_increment(value, increment, _mode) when increment == 0 do
+    value
+  end
+
+  defp round_to_increment(value, increment, mode) do
+    value
+    |> to_decimal()
+    |> Localize.Utils.Decimal.round_to_increment(to_decimal(increment), mode)
+  end
+
+  # The digits of a `value` already rounded to its significant digits and its
+  # increment, rounded to its fraction digits, with its exponent's.
+  def digit_tuple(
+        {value, exponent},
+        {digits, increment, mode},
+        mantissa?,
+        strip_if_integer?,
+        {integer_minimum, integer_maximum}
+      ) do
+    {minimum, maximum} = fraction_bounds(digits, value, increment, mantissa?)
+
+    {Math.fraction_digits(value, maximum, minimum, mode, strip_if_integer?), exponent}
+    |> Digits.output_tuple()
+    |> Digits.pad_integer(integer_minimum)
+    |> Digits.truncate_integer(integer_maximum)
+  end
+
+  # True when every digit written is zero, whatever the exponent.
+  def zero?({_sign, integer, fraction, _exponent_sign, _exponent}) do
+    zeros?(integer) and zeros?(fraction)
+  end
+
+  defp zeros?([]) do
+    true
+  end
+
+  defp zeros?([?0 | digits]) do
+    zeros?(digits)
+  end
+
+  defp zeros?(_digits) do
+    false
+  end
+
+  # The sign ECMA-402's `signDisplay` shows. `:auto` signs a negative number
+  # that rounds to zero ("-0"); `:negative` and `:except_zero` do not.
+  def sign_pattern(:never, _negative?, _zero?) do
+    :positive
+  end
+
+  def sign_pattern(:always, true, _zero?) do
+    :negative
+  end
+
+  def sign_pattern(:always, false, _zero?) do
+    :positive_plus
+  end
+
+  def sign_pattern(:except_zero, _negative?, true) do
+    :positive
+  end
+
+  def sign_pattern(:except_zero, true, false) do
+    :negative
+  end
+
+  def sign_pattern(:except_zero, false, false) do
+    :positive_plus
+  end
+
+  def sign_pattern(:negative, _negative?, true) do
+    :positive
+  end
+
+  def sign_pattern(:negative, true, false) do
+    :negative
+  end
+
+  def sign_pattern(:negative, false, false) do
+    :positive
+  end
+
+  def sign_pattern(auto, true, _zero?) when auto in [nil, :auto] do
+    :negative
+  end
+
+  def sign_pattern(auto, false, _zero?) when auto in [nil, :auto] do
+    :positive
   end
 end

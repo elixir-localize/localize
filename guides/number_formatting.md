@@ -404,9 +404,9 @@ All options accepted by `Localize.Number.to_string/2`:
 | `:grammatical_number` | atom or string | `nil` | `:singular`, `:plural` or `:dual`, for an RBNF family format. |
 | `:grammatical_definiteness` | atom or string | `nil` | `:indefinite`, `:definite`, `:construct` or `:unspecified`, for an RBNF family format. |
 | `:number_system` | atom | `:default` | Number system name (`:latn`, `:arab`, etc.) or type (`:default`, `:native`). |
-| `:fractional_digits` | integer | `nil` | Set both min and max fractional digits. |
-| `:min_fractional_digits` | integer | `nil` | Minimum trailing zeros after decimal. Overrides `:fractional_digits` for the minimum. |
-| `:max_fractional_digits` | integer | `nil` | Maximum decimal digits (rounds to this). Overrides `:fractional_digits` for the maximum. |
+| `:fractional_digits` | non-negative integer | `nil` | Set both min and max fractional digits. |
+| `:min_fractional_digits` | non-negative integer | `nil` | Minimum trailing zeros after decimal. Overrides `:fractional_digits` for the minimum. |
+| `:max_fractional_digits` | non-negative integer | `nil` | Maximum decimal digits (rounds to this). Overrides `:fractional_digits` for the maximum. |
 | `:maximum_integer_digits` | integer | `nil` | Maximum integer digits to display. |
 | `:minimum_integer_digits` | integer | `nil` | Minimum integer digits (1–21); zero-pads and groups the padding. Mirrors ECMA-402 `minimumIntegerDigits`. |
 | `:min_significant_digits` | integer | `nil` | Minimum significant digits (1–21). Takes precedence over fractional digit settings. |
@@ -421,7 +421,7 @@ All options accepted by `Localize.Number.to_string/2`:
 | `:round_nearest` | number or `Decimal` | `nil` | Round to a multiple of an increment (`5`, `0.05`), in place of a currency's own increment. |
 | `:minimum_grouping_digits` | integer | `0` | Minimum integer digits before grouping is applied. |
 | `:currency_symbol` | atom or string | `nil` | Override currency symbol display: `:symbol`, `:narrow`, `:variant`, `:iso`, or a custom string. |
-| `:currency_digits` | atom | `:accounting` | How to determine currency decimal places: `:accounting`, `:cash`, or `:iso`. They apply to currency formats and to pattern strings with a currency sign; `:fractional_digits` overrides them. |
+| `:currency_digits` | atom or integer | `:accounting` | How to determine currency decimal places: `:accounting`, `:cash`, `:iso`, or that many digits with no rounding increment. They apply to currency formats and to pattern strings with a currency sign; `:fractional_digits` overrides them. |
 | `:wrapper` | function | `nil` | `fn string, type -> string end` — wrap formatted components for HTML/markup. |
 
 ### Fractional digit examples

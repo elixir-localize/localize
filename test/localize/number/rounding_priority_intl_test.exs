@@ -42,10 +42,6 @@ defmodule Localize.Number.RoundingPriorityIntlTest do
       for [value, notation, style, max_sd, min_sd, max_fd, min_fd, priority, mode, expected] <-
             @rows,
           expected = unescape(expected),
-          # Localize writes a negative number that rounds to zero without its
-          # sign under `:auto` sign display ("0", not "-0"), by decision; see
-          # `Localize.Number.Formatter.Decimal`.
-          not negative_zero?(expected),
           options =
             format_options(notation, style) ++
               [rounding_priority: @priorities[priority], rounding_mode: @rounding_modes[mode]] ++
@@ -101,10 +97,6 @@ defmodule Localize.Number.RoundingPriorityIntlTest do
 
   defp digit_option(option, digits) do
     [{option, String.to_integer(digits)}]
-  end
-
-  defp negative_zero?(string) do
-    String.starts_with?(string, "-") and String.trim_leading(string, "-") in ["0", "$0"]
   end
 
   defp unescape(string) do

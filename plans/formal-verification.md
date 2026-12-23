@@ -286,6 +286,8 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 * **Percent of a float** — it was multiplied as a float, so 9.995 was "999%".
 
+* **Digit counts** — a negative count rounded a float or a `Decimal` to tens or hundreds and left an integer alone, and a minimum above the maximum was accepted (1234.57 with five to two was "1,234.57000"). Both now return `Localize.InvalidValueError`; `Intl` raises for both.
+
 ### Known differences from `Intl`
 
 * **`#E0`** — `Intl` writes at most three fraction digits by default. TR35 gives the pattern infinite precision, which is followed.
@@ -320,13 +322,15 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
-* [ ] **Pick 8: prove the digits** — the resolution composed with the proven kernels gives the specified digits, over every mode, the priorities, significant digits, `:trailing_zero_display` and the sign of a value that rounds to zero.
+* [ ] **Pick 8: join the two halves** — `number_written/11` takes any rounding `rounding_digits?/1` accepts: ordered bounds, and significant digits of 1 to 6178. That the rounding `options_resolved/17` and `priority_resolved/19` specify is one of those is read from the specification, not proven.
 
 * [ ] **Pick 8: prove `Localize.Currency.round/3` agrees with the formatter** — for any amount, currency and `:currency_digits`, formatting the rounded amount shows the digits of the amount formatted.
 
 * [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
 
 ### Done
+
+* [x] **Pick 8: the digits** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas`. `number_written/11` (any finite `Decimal`) and `integer_written/9` (any integer): `Rounding.written/5` writes the number, times the pattern's multiplier, rounded to its significant digits, then to its increment, then to its fraction digits, each by the mode asked for on the signed number, for all seven modes, any increment, `:strip_if_integer` and any integer digits; and `Rounding.zero?/1` holds exactly when the digits kept are zero. `sign_shown/3`: `Rounding.sign_pattern/3` gives the specified sign for every `:sign_display`. The steps moved from the formatter's private functions into `Rounding`. Not covered: a float beyond `Decimal.from_float/1`, which it is read with; a number whose digits and fraction digits pass Decimal's 6178 places; and scientific notation's exponent steps. 2026-12-24.
 
 * [x] **Pick 8: the resolution** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `resolution_lemmas`. `currency_terms_chosen/2`: `Localize.Currency.rounding_terms/2` gives the digits and the increment `:currency_digits` chooses, for any currency whose digits are 0 to 6143 and whose rounding is `nil` or not negative, a custom one with no ISO digits included. `options_resolved/17`: with no rounding priority, `Rounding.currency_fraction/2` and then `Rounding.parameters/4` give the specified digits, increment and mode, for every combination of the fraction, significant and rounding options, any currency terms or none, and any pattern. `priority_resolved/19`: the same under `:more_precision` and `:less_precision`, where the digits are those `priority_chosen?/6` specifies for the caller's bounds with the currency's or the pattern's as defaults. It takes significant digits from 1 to 21 and fraction digits from 0 to 100, as the options are validated. That `Options` and the formatter pass both stages the same currency, and the currency's digits as defaults only for a currency pattern with no significant digits, is read from the code, not proven. 2026-12-24.
 
