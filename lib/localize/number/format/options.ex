@@ -10,6 +10,7 @@ defmodule Localize.Number.Format.Options do
   import Localize.Macros, only: [warn_once: 2]
 
   alias Localize.Number.{Format, Symbol, System}
+  alias Localize.Number.Format.Rounding
 
   @deprecated_options [
     minimum_significant_digits: :min_significant_digits,
@@ -241,6 +242,7 @@ defmodule Localize.Number.Format.Options do
          :ok <- validate_trailing_zero_display(Keyword.get(options, :trailing_zero_display)),
          :ok <- validate_rounding_priority(Keyword.get(options, :rounding_priority)),
          :ok <- validate_digit_counts(options, @digit_count_options),
+         :ok <- validate_round_nearest(Keyword.get(options, :round_nearest)),
          :ok <- validate_wrapper(Keyword.get(options, :wrapper)),
          {:ok, grammar} <- Localize.GrammaticalFeature.from_options(options),
          {:ok, symbols} <- resolve_symbols(locale_data.symbols, currency_struct),
@@ -261,7 +263,7 @@ defmodule Localize.Number.Format.Options do
       currency_fraction =
         default_currency_fractional_digits(format, currency_struct, currency_digits)
 
-      {fractional_digits, min_fractional_digits, max_fractional_digits} =
+      {min_fractional_digits, max_fractional_digits, fractional_digits} =
         currency_fraction_bounds(options, currency_fraction)
 
       # Build struct from the options keyword list (passthrough fields)
@@ -628,6 +630,27 @@ defmodule Localize.Number.Format.Options do
     end
   end
 
+  # ── Rounding increment validation ──────────────────────────
+
+  # `:round_nearest` is a finite number; `nil` means "not set" and zero is
+  # no increment.
+  defp validate_round_nearest(increment) when is_nil(increment) or is_number(increment) do
+    :ok
+  end
+
+  defp validate_round_nearest(%Decimal{coef: coef, exp: exp})
+       when is_integer(coef) and is_integer(exp) do
+    :ok
+  end
+
+  defp validate_round_nearest(increment) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: increment,
+       expected: "round_nearest to be a finite number"
+     )}
+  end
+
   # ── Wrapper validation ─────────────────────────────────────
 
   # `:wrapper` is called with each formatted string and its tag.
@@ -883,33 +906,13 @@ defmodule Localize.Number.Format.Options do
     nil
   end
 
-  # The fraction bounds once the currency's default fills the ones the
-  # caller did not give. With none given the default sets both, as
-  # `:fractional_digits`; with only a maximum the default minimum is capped
-  # at it, and with only a minimum the default maximum is raised to it
-  # (ECMA-402: mnfd = min(mnfdDefault, mxfd), mxfd = max(mxfdDefault, mnfd)),
-  # so `max_fractional_digits: 0` writes "$1,235", not "$1,235.00".
+  # The fraction bounds given, with the currency's default for the rest.
   defp currency_fraction_bounds(options, default) do
-    fractional_digits = Keyword.get(options, :fractional_digits)
-    minimum = Keyword.get(options, :min_fractional_digits)
-    maximum = Keyword.get(options, :max_fractional_digits)
-
-    cond do
-      not is_nil(fractional_digits) or is_nil(default) ->
-        {fractional_digits, minimum, maximum}
-
-      is_nil(minimum) and is_nil(maximum) ->
-        {default, nil, nil}
-
-      is_nil(minimum) ->
-        {nil, min(default, maximum), maximum}
-
-      is_nil(maximum) ->
-        {nil, minimum, max(default, minimum)}
-
-      true ->
-        {nil, minimum, maximum}
-    end
+    Rounding.currency_fraction(
+      {options[:min_fractional_digits], options[:max_fractional_digits],
+       options[:fractional_digits]},
+      default
+    )
   end
 
   # The digits `Localize.Currency.round/3` rounds to, so a rounded amount

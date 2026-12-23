@@ -80,4 +80,51 @@ defmodule Localize.Number.RoundingPriorityTest do
                Localize.Number.to_string(1, rounding_priority: :sometimes)
     end
   end
+
+  # The expected strings are what JavaScript's `Intl.NumberFormat` writes,
+  # which compares the digits of the mantissa.
+  describe "in scientific notation" do
+    test "the mantissa's digits are compared" do
+      options = [
+        locale: :en,
+        format: :scientific,
+        max_significant_digits: 6,
+        max_fractional_digits: 4
+      ]
+
+      assert Localize.Number.to_string(
+               12_345.678,
+               [rounding_priority: :more_precision] ++ options
+             ) ==
+               {:ok, "1.23457E4"}
+
+      assert Localize.Number.to_string(
+               12_345.678,
+               [rounding_priority: :less_precision] ++ options
+             ) ==
+               {:ok, "1.2346E4"}
+
+      options = [locale: :en, format: :scientific, max_significant_digits: 2]
+
+      assert Localize.Number.to_string(12_345, [rounding_priority: :less_precision] ++ options) ==
+               {:ok, "1.2E4"}
+
+      assert Localize.Number.to_string(12_345, [rounding_priority: :more_precision] ++ options) ==
+               {:ok, "1.234E4"}
+
+      assert Localize.Number.to_string(
+               Decimal.new("NaN"),
+               [rounding_priority: :more_precision] ++ options
+             ) == {:ok, "NaN"}
+    end
+  end
+
+  describe "with a pattern's significant digits" do
+    test "the bound that is not chosen is discarded" do
+      options = [locale: :en, format: "@@##", max_fractional_digits: 5]
+
+      assert Localize.Number.to_string(1234.5678, [rounding_priority: :more_precision] ++ options) ==
+               {:ok, "1234.5678"}
+    end
+  end
 end

@@ -24,6 +24,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A float is rounded to a currency's cash increment exactly, as a `Decimal` is, rather than in floating point.
 
+* `:round_nearest` rounds a float exactly: 1.15 to the nearest 0.05 with `rounding_mode: :down` was "1.1". It is documented, and a value that is not a finite number returns `Localize.InvalidValueError` rather than raising.
+
+* `:min_significant_digits` and `:max_significant_digits` write all the fraction digits they need: 1.23E-11 at three digits was "0.0", 0.05 "0.050" rather than "0.0500", and 99.91 rounded up "100.0" rather than "100".
+
+* Scientific notation carries a mantissa that rounds up to ten into the exponent (95 at no fraction digits was "0E1", now "1E2") and applies significant digits and `:rounding_priority` to the mantissa, as ECMA-402 does.
+
+* A percent or per-mille format multiplies a float exactly: 9.995 was "999%", now "1,000%".
+
 ## [1.14.4] — December 22nd, 2026
 
 ### Added

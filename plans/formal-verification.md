@@ -1,6 +1,6 @@
 # Formal verification with Lynx
 
-**Status:** in progress, 2026-12-22
+**Status:** in progress, 2026-12-24
 
 This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and were fixed in 1.14.2, together with the float reading below.
 
@@ -254,6 +254,46 @@ Kip asked on 2026-12-15 for the core functions of `Localize.Utils.Math` and `Loc
 
 The laws cover the integer functions and the digit lists. The float functions (`log/1`, `sqrt/1`, `root/2`, `float_to_ratio/2`, and `to_digits/1` on a float through `:erlang.float_to_binary/2`) are out of scope: a law can only treat float arithmetic as opaque.
 
+## Pick 8: number and currency rounding from the options
+
+Kip asked on 2026-12-24 for number rounding to be verified, currency rounding included, over the options that affect it. The kernels are proven (Picks 3 to 5). The step before them was not: in [#74](https://github.com/elixir-localize/localize/issues/74) the formatter passed a currency's ISO digit count where its rounding increment belonged, and every kernel then rounded correctly to the wrong step.
+
+### The specification
+
+* **Currency terms** — `:accounting` (and `nil`) uses `digits` and `rounding`, `:cash` uses `cash_digits` and `cash_rounding`, `:iso` uses `iso_digits`, or `digits` when that is `nil`, with no increment, and an integer is that many digits with no increment. A rounding of zero or `nil` is no increment.
+
+* **Fraction digits** — the currency's digits fill the bounds the caller did not give, as ECMA-402's `SetNumberFormatDigitOptions` does. `:cash` with an explicit `:fractional_digits` keeps the cash increment.
+
+* **Increment** — `:round_nearest`, or else the currency's, or else the pattern's.
+
+* **Significant digits** — a bound the caller gives causes the fraction digits to be ignored, unless `:rounding_priority` compares the two. The fraction digits written are those the significant digits need (TR35, "Significant Digits").
+
+* **Sign** — the magnitude is rounded with `:floor` and `:ceiling` swapped for a negative number, and under `sign_display: :auto` a negative number that rounds to zero keeps its sign.
+
+### Where it is written
+
+`Localize.Number.Format.Rounding` holds the whole resolution as functions of their arguments. `currency_fraction/2` is applied by `Options`, once for a set of options. `parameters/4` and `fraction_bounds/4` are applied by the decimal formatter, for each number. They stay two stages because validated options are public, are reused for many numbers, and are changed by the compact formatter in between. The laws are therefore stated about the two composed.
+
+### Defects found while surveying
+
+All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript's `Intl.NumberFormat`.
+
+* **Significant digits** — the digits were counted on a half-up rounding whatever the mode (99.91 rounded up to three was "100.0"), at most ten fraction digits were written (1.23E-11 was "0.0"), and zeros after the point counted towards the minimum (0.05 at three was "0.050").
+
+* **`:round_nearest` on a float** — it was divided and multiplied as a float, so 1.15 to the nearest 0.05 rounded down was "1.1".
+
+* **Scientific notation** — a mantissa that rounds up to ten lost its digit (95 at no fraction digits was "0E1"), significant digits did not set its minimum, fraction digits still cut it, and `:rounding_priority` compared the digits of the whole number.
+
+* **Percent of a float** — it was multiplied as a float, so 9.995 was "999%".
+
+### Known differences from `Intl`
+
+* **`#E0`** — `Intl` writes at most three fraction digits by default. TR35 gives the pattern infinite precision, which is followed.
+
+* **A priority compared before the exponent carries** — 0.09999999999999999 with one to four fraction and three to five significant digits is "1.0E-1" under `:more_precision`, where `Intl`, which compares after the carry, writes "1.00E-1".
+
+* **"@@##E0" with a rounding priority** — the pattern's own mantissa precision still rounds when the fraction digits are chosen. `Intl` has no such patterns.
+
 ## Infrastructure both picks need
 
 * **A separate `laws` Mix environment** — `{:lynx, "~> 0.3", only: :laws}`, declared only when `Mix.env()` is `:laws` (as the `:bench` dependencies are), with the laws in a top-level `laws/` directory that `test_paths` names for that environment alone. Under `test/` they would be loaded by `mix test` in `:test`, where Lynx is absent. `mix test` and the Elixir 1.17 matrix rows then never fetch Lynx or need Lean. Lynx's own floor is Elixir 1.18. Lynx builds its Lean library with `lake` when it compiles, so even `MIX_ENV=laws mix compile` needs Elan.
@@ -280,7 +320,17 @@ The laws cover the integer functions and the digit lists. The float functions (`
 
 ## Tasks
 
+* [ ] **Pick 8: prove the resolution** — `Rounding.currency_fraction/2`, `parameters/4` and `Localize.Currency`'s terms implement the specification above for arbitrary currency fields and every combination of the options.
+
+* [ ] **Pick 8: prove the digits** — the resolution composed with the proven kernels gives the specified digits, over every mode, the priorities, significant digits, `:trailing_zero_display` and the sign of a value that rounds to zero.
+
+* [ ] **Pick 8: prove `Localize.Currency.round/3` agrees with the formatter** — for any amount, currency and `:currency_digits`, formatting the rounded amount shows the digits of the amount formatted.
+
+* [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
+
 ### Done
+
+* [x] **Pick 8: one pure resolution** — `Localize.Number.Format.Rounding` replaces the resolution spread over `Options`, `Formatter.Decimal` and `Formatter.Short`. Outputs with no significant digits and no float increment are unchanged over 80,766 combinations apart from the defects listed under the pick, and no format is slower. `priority_chooses_bounds/12` holds of the function in its new place. 2026-12-24.
 
 * [x] **Pick 7: collation sort keys** — in three steps. `test/localize/collation/sort_key_test.exs` checks that every element of the root table, the root contexts and every tailoring, and every implicit weight, fits its words and has no sub-weight on a zero weight, so the first word each element writes is never the `0x0000` separator. `encoded_keys_compare_by_level/3` (`laws/localize/collation/sort_key_laws_test.exs`, postlude `sort_key_lemmas`) proves that levels whose words come in groups of one width, each starting with a non-zero word, encode to keys that compare as binaries as the levels compare one by one; that `levels/2` writes such groups rests on that test, not on a proof. `SortKey.build/3` is now `levels/2` and `encode/1`, the same keys on 90,720 strings, locales and options, with `sort_key/2` 27–35% faster. Numeric collation breaks the grouping condition by design, a sub-weight on a zero primary, so it has its own laws in `laws/localize/collation/numeric_laws_test.exs`, for runs of at most 254 significant digits, since ICU's segments do not order longer runs by value: `runs_compare_by_value/4` on the primary words (postlude `numeric_lemmas`), and `numeric_keys_compare_by_value/4` on the bytes `SortKey.build/2` writes for a run alone, at any strength, case level, case first and backwards secondary (postlude `numeric_key_lemmas`). Above the primary level only a run's first element writes, so two keys part at the digit count or at a digit. `Variable.process/3`'s quaternary weights are restated by the law, not taken from it, and a run inside a longer string is not covered. 2026-12-22.
 

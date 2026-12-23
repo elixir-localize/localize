@@ -9,7 +9,7 @@ defmodule Localize.Number.Formatter.Short do
   # variants.
 
   alias Localize.Number.Format
-  alias Localize.Number.Format.Options
+  alias Localize.Number.Format.{Options, Rounding}
   alias Localize.Number.Formatter
   alias Localize.Utils.Math
 
@@ -18,6 +18,10 @@ defmodule Localize.Number.Formatter.Short do
   # An integer at least this large is divided as a Decimal, since float
   # division would overflow.
   @float_safe_integer Integer.pow(10, 300)
+
+  # ECMA-402's default fraction digits, since a compact pattern declares
+  # none of its own.
+  @compact_fraction {0, 3}
 
   # # to_string/3
   # Formats a number using short/long format style.
@@ -156,26 +160,14 @@ defmodule Localize.Number.Formatter.Short do
   # priority (ECMA-402's `roundingPriority`), so the carry is checked at the
   # precision the mantissa is written to.
   defp round_mantissa(mantissa, options) do
-    resolved =
-      options
-      |> maybe_set_fractional_digits(mantissa)
-      |> Localize.Number.Formatter.Decimal.resolve_digit_options(mantissa)
+    options = maybe_set_fractional_digits(options, mantissa)
 
-    max_fractional_digits = resolved.max_fractional_digits || resolved.fractional_digits
+    case Rounding.digits(options, {0, 0}, @compact_fraction, mantissa) do
+      {:significant, {_minimum, maximum}, _given} ->
+        Math.round_significant(mantissa, maximum, options.rounding_mode)
 
-    cond do
-      is_integer(resolved.max_significant_digits) ->
-        Math.round_significant(
-          mantissa,
-          resolved.max_significant_digits,
-          options.rounding_mode
-        )
-
-      is_integer(max_fractional_digits) ->
-        Math.round(mantissa, max_fractional_digits, options.rounding_mode)
-
-      true ->
-        mantissa
+      {:fraction, {_minimum, maximum}, _given} ->
+        Math.round(mantissa, maximum, options.rounding_mode)
     end
   end
 

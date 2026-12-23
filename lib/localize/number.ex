@@ -100,6 +100,12 @@ defmodule Localize.Number do
     not set, falls back to `:fractional_digits` or the format
     pattern default.
 
+  * `:round_nearest` is a number or a `t:Decimal.t/0`, the increment
+    to round to a multiple of: `1234` with `round_nearest: 25`
+    renders "1,225", and `1.23` with `round_nearest: 0.05` renders
+    "1.25". It replaces a currency's own increment. The default is
+    the currency's increment, or else the format pattern's, or none.
+
   * `:maximum_integer_digits` is an integer specifying the maximum
     number of integer digits to display.
 

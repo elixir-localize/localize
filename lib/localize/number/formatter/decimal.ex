@@ -8,7 +8,7 @@ defmodule Localize.Number.Formatter.Decimal do
   # rounding, transliteration, and assembles the final string.
 
   alias Localize.Number.Format.Compiler
-  alias Localize.Number.Format.Options
+  alias Localize.Number.Format.{Options, Rounding}
   alias Localize.Utils.{Digits, Math}
 
   @empty_string ""
@@ -23,9 +23,9 @@ defmodule Localize.Number.Formatter.Decimal do
   # Every Decimal operation overflows a larger value to ±Infinity.
   @decimal_emax 6_144
 
-  # Below 2^53 a float divides and multiplies by a rounding increment
-  # without overflow; above it the value is rounded as a Decimal.
-  @max_exact_float 9_007_199_254_740_992
+  # ECMA-402's default `{minimum, maximum}` fraction digits.
+  @scientific_fraction {0, 3}
+
   @exponent_sign Compiler.placeholder(:exponent_sign)
   @minus_placeholder Compiler.placeholder(:minus)
   @nbsp "\u200b"
@@ -59,9 +59,9 @@ defmodule Localize.Number.Formatter.Decimal do
     case metadata(format) do
       {:ok, meta} ->
         number = within_decimal_range(number)
+        rounding = rounding(meta, number, options)
         meta = update_meta(meta, number, options)
-        result = do_to_string(number, meta, options)
-        {:ok, result}
+        {:ok, do_to_string(number, meta, rounding, options)}
 
       {:error, reason} ->
         {:error,
@@ -85,8 +85,9 @@ defmodule Localize.Number.Formatter.Decimal do
     case metadata(format) do
       {:ok, meta} ->
         number = within_decimal_range(number)
+        rounding = rounding(meta, number, options)
         meta = update_meta(meta, number, options)
-        {:ok, do_to_parts(number, meta, options)}
+        {:ok, do_to_parts(number, meta, rounding, options)}
 
       {:error, reason} ->
         {:error,
@@ -128,198 +129,74 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  @doc false
-  def update_meta(meta, number, options) do
-    options = resolve_rounding_priority(options, scaled(number, meta), meta.fractional_digits)
+  # What rounds `number`, from the currency, the options and the pattern.
+  defp rounding(meta, number, options) do
+    %{significant_digits: significant} = meta
+    pattern = {{significant.min, significant.max}, pattern_fraction(meta), meta.round_nearest}
 
+    terms = currency_terms(options.currency, options.currency_digits)
+    Rounding.parameters(options, pattern, terms, written_number(number, meta, options))
+  end
+
+  # The pattern's own fraction digits. "#E0" declares none because it sets no
+  # precision (TR35: "infinite precision"), so a rounding priority compares
+  # ECMA-402's default for it.
+  defp pattern_fraction(%{
+         exponent_digits: digits,
+         scientific_rounding: 0,
+         fractional_digits: %{min: 0, max: 0}
+       })
+       when digits > 0 do
+    @scientific_fraction
+  end
+
+  defp pattern_fraction(%{fractional_digits: %{min: minimum, max: maximum}}) do
+    {minimum, maximum}
+  end
+
+  # The value whose digits a rounding priority compares: the number after a
+  # percent pattern's multiplier and, in scientific notation, its mantissa,
+  # as ECMA-402's `FormatNumericToString` is given it.
+  defp written_number(number, %{exponent_digits: digits} = meta, %{rounding_priority: priority})
+       when digits > 0 and priority in [:more_precision, :less_precision] do
+    number
+    |> multiply_by_factor(meta)
+    |> promote_to_decimal()
+    |> mantissa(meta)
+  end
+
+  defp written_number(number, meta, _options) do
+    multiply_by_factor(number, meta)
+  end
+
+  defp mantissa(%Decimal{coef: coef} = number, _meta) when coef in [:NaN, :inf] do
+    number
+  end
+
+  defp mantissa(number, meta) do
+    {coef, exponent} = Math.coef_exponent(number)
+    shift_decimal_point_right(coef, mantissa_shift(exponent, meta))
+  end
+
+  # The terms `Localize.Currency.round/3` rounds with, so a rounded amount
+  # formats as it was rounded. A custom currency whose own terms are invalid
+  # rounds as the pattern does.
+  defp currency_terms(%Localize.Currency{} = currency, currency_digits) do
+    case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
+      {:ok, terms} -> terms
+      {:error, _exception} -> nil
+    end
+  end
+
+  defp currency_terms(_currency, _currency_digits) do
+    nil
+  end
+
+  defp update_meta(meta, number, options) do
     meta
-    |> apply_significant_digit_options(options)
-    |> adjust_fraction_for_currency(options.currency, options.currency_digits)
-    |> adjust_fraction_for_significant_digits(number)
-    |> adjust_for_fractional_digits(options)
     |> adjust_for_integer_digits(options.maximum_integer_digits)
     |> adjust_for_minimum_integer_digits(options.minimum_integer_digits)
-    |> adjust_for_round_nearest(options.round_nearest)
     |> Map.put(:number, number)
-  end
-
-  # Caller-supplied `:min_significant_digits` /
-  # `:max_significant_digits` override whatever the format
-  # pattern's `@@##` metadata produced. Per TR35 / ECMA-402,
-  # significant-digit settings take precedence over fractional-
-  # digit settings — this is enforced naturally because the
-  # formatter applies `round_to_significant_digits/2` before any
-  # fractional-digit rounding, and `adjust_fraction_for_significant_digits/2`
-  # widens the fractional-digit envelope to `%{max: 10, min: 1}`
-  # whenever significant digits are active.
-  #
-  # When only one of the two options is set, the other defaults to
-  # the same value (single-digit precision) for `:min_significant_digits`
-  # and to `21` (the ECMA-402 upper bound) for unset
-  # `:max_significant_digits`. When neither is set, the meta
-  # struct is unchanged.
-  defp apply_significant_digit_options(meta, options) do
-    min = options.min_significant_digits
-    max = options.max_significant_digits
-
-    if is_nil(min) and is_nil(max) do
-      meta
-    else
-      resolved_min = min || 1
-      resolved_max = max || 21
-      %{meta | significant_digits: %{min: resolved_min, max: resolved_max}}
-    end
-  end
-
-  @doc false
-  # The digit options that apply to `number` once the rounding priority has
-  # chosen between significant and fraction digits, as `to_string/3` resolves
-  # them. The compact formatter checks a rounding carry at this precision;
-  # it supplies its own fraction bounds, so the defaults here are ECMA-402's
-  # for a pattern with no fraction digits of its own.
-  def resolve_digit_options(options, number) do
-    resolve_rounding_priority(options, number, %{min: 0, max: 3})
-  end
-
-  # ECMA-402 `roundingPriority` (`SetNumberFormatDigitOptions` and
-  # `FormatNumericToString`). Under `:more_precision` and `:less_precision`
-  # both bounds always take part: a significant-digit bound the caller did
-  # not give defaults to 1..21, and a fraction-digit bound to the format
-  # pattern's own fraction digits (0..3 for "#,##0.###", 0..0 for a percent,
-  # the currency's digits for a currency pattern), as ECMA-402's style
-  # defaults are. Each bound's rounding magnitude is compared and the more
-  # (or less) precise one applies, the other being discarded; on a tie
-  # `morePrecision` takes the significant digits and `lessPrecision` the
-  # fraction digits.
-  defp resolve_rounding_priority(%{rounding_priority: priority} = options, number, defaults)
-       when priority in [:more_precision, :less_precision] do
-    significant = {options.min_significant_digits, options.max_significant_digits}
-
-    fraction =
-      {options.min_fractional_digits, options.max_fractional_digits, options.fractional_digits}
-
-    mode = options.rounding_mode || :half_even
-
-    case priority_digits(
-           priority,
-           significant,
-           fraction,
-           {defaults.min, defaults.max},
-           number,
-           mode
-         ) do
-      {:significant, min_sd, max_sd} ->
-        %{
-          options
-          | min_significant_digits: min_sd,
-            max_significant_digits: max_sd,
-            fractional_digits: nil,
-            min_fractional_digits: nil,
-            max_fractional_digits: nil
-        }
-
-      {:fraction, min_fd, max_fd} ->
-        %{
-          options
-          | min_significant_digits: nil,
-            max_significant_digits: nil,
-            fractional_digits: nil,
-            min_fractional_digits: min_fd,
-            max_fractional_digits: max_fd
-        }
-    end
-  end
-
-  # The default (`nil` / `:auto`): per ECMA-402
-  # SetNumberFormatDigitOptions, a significant-digit bound causes
-  # the fraction-digit bounds to be ignored entirely — significant
-  # digits win outright, not merely round first.
-  defp resolve_rounding_priority(options, _number, _defaults) do
-    significant? =
-      not is_nil(options.min_significant_digits) or
-        not is_nil(options.max_significant_digits)
-
-    if significant? do
-      %{
-        options
-        | fractional_digits: nil,
-          min_fractional_digits: nil,
-          max_fractional_digits: nil
-      }
-    else
-      options
-    end
-  end
-
-  @doc false
-  # The bounds `:more_precision` or `:less_precision` choose for `number`:
-  # `{:significant, minimum, maximum}` or `{:fraction, minimum, maximum}`.
-  # `significant` is the `{minimum, maximum}` significant digits given,
-  # `fraction` the `{minimum, maximum, both}` fraction digits given (`both`
-  # being `:fractional_digits`), each `nil` when not given, and `defaults`
-  # the pattern's `{minimum, maximum}` fraction digits.
-  def priority_digits(priority, significant, fraction, defaults, number, mode) do
-    {min_significant, max_significant} = significant
-    {min_fraction, max_fraction, both_fraction} = fraction
-    {default_min, default_max} = defaults
-    min_sd = min_significant || 1
-    max_sd = max_significant || 21
-    # A minimum the caller gave raises the defaulted maximum to it, and a
-    # maximum caps the defaulted minimum, as ECMA-402's defaults do.
-    max_fd = max_fraction || both_fraction || max(default_max, min_fraction || 0)
-    min_fd = min_fraction || both_fraction || min(default_min, max_fd)
-    significant_magnitude = significant_rounding_magnitude(number, max_sd, mode)
-
-    if significant_wins?(priority, significant_magnitude, -max_fd) do
-      {:significant, min_sd, max_sd}
-    else
-      {:fraction, min_fd, max_fd}
-    end
-  end
-
-  defp significant_wins?(:more_precision, significant_magnitude, fraction_magnitude) do
-    significant_magnitude <= fraction_magnitude
-  end
-
-  defp significant_wins?(:less_precision, significant_magnitude, fraction_magnitude) do
-    significant_magnitude > fraction_magnitude
-  end
-
-  # ECMA-402's `RoundingMagnitude` of `ToRawPrecision`: the place of the last
-  # significant digit kept, taken from the value once rounded, so 999.5 at
-  # three significant digits (1000) rounds at the tens.
-  defp significant_rounding_magnitude(number, max_sd, rounding_mode) do
-    rounded = Math.round_significant(number, max_sd, rounding_mode)
-    magnitude(rounded) - (max_sd - 1)
-  end
-
-  # The exponent of the most significant digit: floor(log10(|x|)),
-  # with 0 for zero and non-finite values (rounding does not apply
-  # to them).
-  defp magnitude(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
-    0
-  end
-
-  defp magnitude(%Decimal{coef: 0}) do
-    0
-  end
-
-  defp magnitude(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
-    Localize.Utils.Decimal.coefficient_digits(coef) + exp - 1
-  end
-
-  defp magnitude(number) when is_integer(number) do
-    Localize.Utils.Decimal.coefficient_digits(abs(number)) - 1
-  end
-
-  defp magnitude(number) when is_float(number) do
-    absolute = abs(number)
-
-    cond do
-      absolute == 0 -> 0
-      absolute >= 1 -> Digits.number_of_integer_digits(absolute) - 1
-      true -> floor(:math.log10(absolute))
-    end
   end
 
   # ── Core formatting pipeline ──────────────────────────────
@@ -343,36 +220,23 @@ defmodule Localize.Number.Formatter.Decimal do
     number
   end
 
-  defp do_to_string(%Decimal{coef: :NaN}, _meta, options) do
+  defp do_to_string(%Decimal{coef: :NaN}, _meta, _rounding, options) do
     options.symbols.nan
   end
 
-  defp do_to_string(%Decimal{coef: :inf} = number, meta, options) do
+  defp do_to_string(%Decimal{coef: :inf} = number, meta, _rounding, options) do
     options = resolve_sign_display(options, number, false)
 
     options.symbols.infinity
     |> assemble_format(meta, options)
   end
 
-  defp do_to_string(string, meta, options) when is_binary(string) do
+  defp do_to_string(string, meta, _rounding, options) when is_binary(string) do
     assemble_format(string, meta, options)
   end
 
-  defp do_to_string(number, %{integer_digits: _} = meta, options) do
-    rounding_options = magnitude_rounding(options, number)
-
-    digit_tuple =
-      number
-      |> absolute_value()
-      |> multiply_by_factor(meta)
-      |> round_to_significant_digits(meta, rounding_options)
-      |> round_to_nearest(meta, rounding_options)
-      |> set_exponent(meta, rounding_options)
-      |> fraction_digits(meta, rounding_options)
-      |> Digits.output_tuple()
-      |> Digits.pad_integer(meta.integer_digits.min)
-      |> Digits.truncate_integer(meta.integer_digits.max)
-
+  defp do_to_string(number, meta, rounding, options) do
+    digit_tuple = digit_tuple(number, meta, rounding, options.trailing_zero_display)
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
 
     digit_tuple
@@ -382,43 +246,51 @@ defmodule Localize.Number.Formatter.Decimal do
     |> assemble_format(meta, options, digit_tuple)
   end
 
-  defp do_to_string(number, meta, options) do
-    assemble_format(number, meta, options)
+  # The digits written for a finite number, as its magnitude rounds.
+  defp digit_tuple(number, meta, {digits, increment, mode}, trailing_zeros) do
+    mode = Rounding.magnitude_mode(mode, negative?(number))
+
+    {value, exponent} =
+      number
+      |> absolute_value()
+      |> multiply_by_factor(meta)
+      |> round_to_significant_digits(digits, mode)
+      |> round_to_increment(increment, mode)
+      |> set_exponent(meta, mode)
+      |> carry_exponent(digits, increment, meta, mode)
+
+    {minimum, maximum} =
+      Rounding.fraction_bounds(digits, value, increment, meta.exponent_digits > 0)
+
+    strip_if_integer? = trailing_zeros == :strip_if_integer
+    fraction_digits = Math.fraction_digits(value, maximum, minimum, mode, strip_if_integer?)
+
+    {fraction_digits, exponent}
+    |> Digits.output_tuple()
+    |> Digits.pad_integer(meta.integer_digits.min)
+    |> Digits.truncate_integer(meta.integer_digits.max)
   end
 
   # ── Parts pipeline ─────────────────────────────────────────
 
-  # Mirrors `do_to_string/3`: the digit pipeline is identical up to
-  # `apply_grouping/3`; the number body is then split into typed
+  # Mirrors `do_to_string/4`: both take their digits from
+  # `digit_tuple/4`; the number body is then split into typed
   # segments instead of fused into a binary. The plain formatted
   # number string is still computed — the currency-spacing
   # predicates, padding width, and the zero-suppressed minus all
   # depend on it.
-  defp do_to_parts(%Decimal{coef: :NaN}, _meta, options) do
+  defp do_to_parts(%Decimal{coef: :NaN}, _meta, _rounding, options) do
     [%{type: :nan, value: options.symbols.nan}]
   end
 
-  defp do_to_parts(%Decimal{coef: :inf} = number, meta, options) do
+  defp do_to_parts(%Decimal{coef: :inf} = number, meta, _rounding, options) do
     options = resolve_sign_display(options, number, false)
     body = [%{type: :infinity, value: options.symbols.infinity}]
     walk_format_parts(body, options.symbols.infinity, meta, options)
   end
 
-  defp do_to_parts(number, %{integer_digits: _} = meta, options) do
-    rounding_options = magnitude_rounding(options, number)
-
-    digit_tuple =
-      number
-      |> absolute_value()
-      |> multiply_by_factor(meta)
-      |> round_to_significant_digits(meta, rounding_options)
-      |> round_to_nearest(meta, rounding_options)
-      |> set_exponent(meta, rounding_options)
-      |> fraction_digits(meta, rounding_options)
-      |> Digits.output_tuple()
-      |> Digits.pad_integer(meta.integer_digits.min)
-      |> Digits.truncate_integer(meta.integer_digits.max)
-
+  defp do_to_parts(number, meta, rounding, options) do
+    digit_tuple = digit_tuple(number, meta, rounding, options.trailing_zero_display)
     options = resolve_sign_display(options, number, rounds_to_zero?(digit_tuple))
     grouped_tuple = apply_grouping(digit_tuple, meta, options)
 
@@ -837,36 +709,12 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Pipeline stages ─────────────────────────────────────────
 
-  # The digits are rounded as a magnitude, so `:floor` and `:ceiling`, which
-  # round toward an infinity, swap for a negative number: -1.25 floored to
-  # one place is -1.3, the magnitude rounded up.
-  defp magnitude_rounding(%{rounding_mode: mode} = options, number)
-       when mode in [:floor, :ceiling] do
-    if negative?(number) do
-      %{options | rounding_mode: opposite_rounding(mode)}
-    else
-      options
-    end
-  end
-
-  defp magnitude_rounding(options, _number) do
-    options
-  end
-
   defp negative?(%Decimal{sign: sign}) do
     sign < 0
   end
 
   defp negative?(number) do
     number < 0
-  end
-
-  defp opposite_rounding(:floor) do
-    :ceiling
-  end
-
-  defp opposite_rounding(:ceiling) do
-    :floor
   end
 
   # `Decimal.abs/1`, `Decimal.mult/2` and `Decimal.div/2` round to the
@@ -893,105 +741,48 @@ defmodule Localize.Number.Formatter.Decimal do
     Decimal.mult(number, Decimal.new(factor))
   end
 
-  defp multiply_by_factor(number, %{multiplier: factor}) when is_number(number) do
-    # Use Decimal for large floats to avoid ArithmeticError overflow
-    if is_float(number) and (abs(number) > 1.0e300 or abs(factor) > 1.0e300) do
-      Decimal.mult(Decimal.from_float(number), Decimal.new(factor))
-    else
-      number * factor
-    end
+  defp multiply_by_factor(number, %{multiplier: factor}) when is_integer(number) do
+    number * factor
   end
 
-  defp round_to_significant_digits(number, %{significant_digits: %{min: 0, max: 0}}, _options) do
+  # A float is multiplied as its shortest decimal: 9.995 times 100 as a float
+  # is 999.4999999999999, which would write "999%", not "1,000%".
+  defp multiply_by_factor(number, meta) when is_float(number) do
+    number
+    |> Decimal.from_float()
+    |> multiply_by_factor(meta)
+  end
+
+  defp round_to_significant_digits(number, {:significant, {_minimum, maximum}, _given}, mode) do
+    Math.round_significant(number, maximum, mode)
+  end
+
+  defp round_to_significant_digits(number, _digits, _mode) do
     number
   end
 
-  # TR35 rounds half-even unless another rounding mode is asked for, so
-  # "@@@" shows 12250 as 12200, as ICU does.
-  defp round_to_significant_digits(number, %{significant_digits: %{max: max}}, options) do
-    Math.round_significant(number, max, rounding_mode(options))
-  end
-
-  defp rounding_mode(%{rounding_mode: rounding_mode}) when not is_nil(rounding_mode) do
-    rounding_mode
-  end
-
-  defp rounding_mode(_options) do
-    :half_even
-  end
-
-  defp round_to_nearest(number, %{round_nearest: rounding}, _options)
-       when rounding == 0 do
+  # Rounded exactly, as `Localize.Currency.round/3` rounds: a float is read as
+  # its shortest decimal, since dividing it by 0.05 as a float finds 1.15 to be
+  # just under a multiple. An integer rounded to an integer stays one.
+  defp round_to_increment(number, increment, _mode) when increment == 0 do
     number
   end
 
-  # A currency's increment is an exact `Decimal`, so any number is rounded
-  # to it exactly, as `Localize.Currency.round/3` rounds.
-  defp round_to_nearest(number, %{round_nearest: %Decimal{} = rounding}, options) do
-    number
-    |> to_decimal()
-    |> Localize.Utils.Decimal.round_to_increment(rounding, rounding_mode(options))
-  end
-
-  # A Decimal, and an integer to an integer increment, are rounded exactly:
-  # `Decimal.div/2` and `Decimal.mult/2` round to 34 digits, and dividing an
-  # integer as a float overflows past the float range.
-  defp round_to_nearest(%Decimal{} = number, %{round_nearest: rounding}, options) do
-    Localize.Utils.Decimal.round_to_increment(number, increment(rounding), rounding_mode(options))
-  end
-
-  defp round_to_nearest(number, %{round_nearest: rounding}, options)
-       when is_integer(number) and is_integer(rounding) do
+  defp round_to_increment(number, increment, mode)
+       when is_integer(number) and is_integer(increment) do
     number
     |> Decimal.new()
-    |> Localize.Utils.Decimal.round_to_increment(Decimal.new(rounding), rounding_mode(options))
+    |> Localize.Utils.Decimal.round_to_increment(Decimal.new(increment), mode)
     |> Decimal.to_integer()
   end
 
-  defp round_to_nearest(number, %{round_nearest: rounding}, %{rounding_mode: rounding_mode})
-       when is_float(number) and abs(number) < @max_exact_float do
+  defp round_to_increment(number, increment, mode) do
     number
-    |> Kernel./(rounding)
-    |> Math.round(0, rounding_mode)
-    |> Kernel.*(rounding)
+    |> promote_to_decimal()
+    |> Localize.Utils.Decimal.round_to_increment(promote_to_decimal(increment), mode)
   end
 
-  defp round_to_nearest(number, %{round_nearest: rounding}, %{rounding_mode: rounding_mode})
-       when is_integer(number) and abs(number) < @max_exact_float do
-    number
-    |> Kernel./(rounding)
-    |> Math.round(0, rounding_mode)
-    |> Kernel.*(rounding)
-    |> trunc()
-  end
-
-  defp round_to_nearest(number, %{round_nearest: rounding}, options) do
-    number
-    |> to_decimal()
-    |> Localize.Utils.Decimal.round_to_increment(increment(rounding), rounding_mode(options))
-  end
-
-  defp increment(rounding) when is_integer(rounding) do
-    Decimal.new(rounding)
-  end
-
-  defp increment(rounding) when is_float(rounding) do
-    Decimal.from_float(rounding)
-  end
-
-  defp to_decimal(%Decimal{} = number) do
-    number
-  end
-
-  defp to_decimal(number) when is_integer(number) do
-    Decimal.new(number)
-  end
-
-  defp to_decimal(number) when is_float(number) do
-    Decimal.from_float(number)
-  end
-
-  defp set_exponent(number, %{exponent_digits: 0}, _options) do
+  defp set_exponent(number, %{exponent_digits: 0}, _mode) do
     {number, 0}
   end
 
@@ -1020,14 +811,14 @@ defmodule Localize.Number.Formatter.Decimal do
   # through `Math.coef_exponent/1` directly would surface IEEE 754
   # representation noise once the mantissa is shifted into the visible
   # range — e.g. 12345 → 1.2345 (float) → 12.344999999999999E3 — which
-  # the scientific short-circuit in `fraction_maximum/3` can no
+  # a mantissa with no maximum fraction digits can no
   # longer mask.
-  defp set_exponent(number, meta, options) do
+  defp set_exponent(number, meta, mode) do
     {coef, exponent} =
       number
       |> promote_to_decimal()
       |> Math.coef_exponent()
-      |> round_mantissa(meta.scientific_rounding, rounding_mode(options))
+      |> round_mantissa(meta.scientific_rounding, mode)
 
     shift = mantissa_shift(exponent, meta)
     {shift_decimal_point_right(coef, shift), exponent - shift}
@@ -1043,6 +834,31 @@ defmodule Localize.Number.Formatter.Decimal do
       {rounded, exponent}
     else
       {%{rounded | exp: rounded.exp - 1}, exponent + 1}
+    end
+  end
+
+  # Rounding the mantissa to its fraction digits can carry into a new digit
+  # too: 95 at none is 10E1, which is 1E2.
+  defp carry_exponent(scaled, _digits, _increment, %{exponent_digits: 0}, _mode) do
+    scaled
+  end
+
+  defp carry_exponent({value, _exponent} = scaled, digits, increment, meta, mode) do
+    case Rounding.fraction_bounds(digits, value, increment, true) do
+      {_minimum, nil} -> scaled
+      {_minimum, maximum} -> carry_exponent(scaled, maximum, meta, mode)
+    end
+  end
+
+  defp carry_exponent({value, exponent} = scaled, maximum, meta, mode) do
+    rounded = Localize.Utils.Decimal.round(value, maximum, mode)
+
+    if Rounding.magnitude(rounded) > Rounding.magnitude(value) do
+      rounded
+      |> shift_decimal_point_right(exponent)
+      |> set_exponent(meta, mode)
+    else
+      scaled
     end
   end
 
@@ -1083,49 +899,6 @@ defmodule Localize.Number.Formatter.Decimal do
     # Bumping `exp` by `shift` multiplies the value by `10^shift` exactly
     # — no arithmetic, no rounding, no precision loss.
     %{decimal | exp: decimal.exp + shift}
-  end
-
-  # Rounds to the maximum fraction digits, drops the trailing zeros
-  # rounding leaves, splits at the point and pads to the minimum fraction
-  # digits, in `Math.fraction_digits/5`.
-  defp fraction_digits({number, exponent}, meta, options) do
-    digits =
-      Math.fraction_digits(
-        number,
-        fraction_maximum(number, meta, options),
-        meta.fractional_digits[:min],
-        options.rounding_mode,
-        Map.get(options, :trailing_zero_display) == :strip_if_integer
-      )
-
-    {digits, exponent}
-  end
-
-  defp fraction_maximum(number, _meta, _options) when is_integer(number) do
-    nil
-  end
-
-  # Scientific notation carries its fraction digits on the mantissa, and the
-  # usual `#E0` pattern declares none. For scientific that means
-  # "unconstrained", not "round to an integer", so a pattern-derived maximum
-  # is ignored here — rounding 1.5E0 to zero fraction digits would give 2E0.
-  # TR35 has it so: "#E0 means infinite precision". A maximum the caller
-  # asked for is a different thing and is applied: CLDR's conformance data is
-  # made with six fraction digits on the mantissa, and without this the
-  # mantissa carried the input's full float precision
-  # (`-1.5000000000000002E-1` for `-1.5E-1`).
-  defp fraction_maximum(_number, %{exponent_digits: exp_digits}, options) when exp_digits > 0 do
-    options.max_fractional_digits || options.fractional_digits
-  end
-
-  # `Decimal.round/3` returns a value with exactly the requested scale
-  # (rounding `Decimal.new("1234.56")` to 3 places yields
-  # `Decimal<1234.560>`), which would surface as a trailing `0` and diverge
-  # from float behaviour; `Math.fraction_digits/5` reduces it, and still
-  # pads back up to the minimum for formats (like currency) that mandate a
-  # minimum scale.
-  defp fraction_maximum(_number, %{fractional_digits: %{max: max}}, _options) do
-    max
   end
 
   defp apply_grouping(
@@ -1601,115 +1374,6 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Meta adjustments ───────────────────────────────────────
 
-  defp adjust_fraction_for_currency(meta, nil, _currency_digits) do
-    meta
-  end
-
-  # The terms `Localize.Currency.round/3` rounds with, so a rounded amount
-  # formats as it was rounded. An increment of one rounds to the last
-  # digit, which the fraction digits already do; a larger one is kept as
-  # an exact `Decimal`, so a float is rounded to it exactly as well. A
-  # custom currency whose own terms are invalid is not adjusted.
-  defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, currency_digits) do
-    case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
-      {:ok, {_digits, 1}} -> %{meta | round_nearest: 0}
-      {:ok, {digits, increment}} -> %{meta | round_nearest: Decimal.new(1, increment, -digits)}
-      {:error, _exception} -> meta
-    end
-  end
-
-  defp adjust_fraction_for_currency(meta, _currency, _digits) do
-    meta
-  end
-
-  defp adjust_fraction_for_significant_digits(%{significant_digits: nil} = meta, _number) do
-    meta
-  end
-
-  defp adjust_fraction_for_significant_digits(
-         %{significant_digits: %{max: 0, min: 0}} = meta,
-         _number
-       ) do
-    meta
-  end
-
-  # NaN and ±Infinity have no digits to count; they format as their symbols.
-  defp adjust_fraction_for_significant_digits(meta, %Decimal{coef: coef})
-       when coef in [:NaN, :inf] do
-    meta
-  end
-
-  # When significant digits are active they own the fraction display:
-  # TR35 has a formatter that uses them use "however many integer and
-  # fraction digits are required". Enough fraction digits are forced to reach `min`
-  # significant digits (1.0 at min 3 → "1.00") and none are forced when
-  # the rounded value already carries them in its integer part
-  # (1234.567 at max 3 → "1,230", not "1,230.0"). The max of 10 stops
-  # the pattern's fractional limit from clipping small values like
-  # 0.00123 whose significant digits sit deep in the fraction.
-  # `number_of_integer_digits/1` returns 0 for |value| < 1, so sub-one
-  # values force `min` fraction digits — the integer zero in "0.5" is
-  # not a significant digit.
-  defp adjust_fraction_for_significant_digits(
-         %{significant_digits: %{min: min_sig, max: max_sig}} = meta,
-         number
-       ) do
-    # Counted on the value as written: a percent's 0.5 is written 50, whose
-    # two integer digits need no fraction digit.
-    rounded = Math.round_significant(scaled(number, meta), max_sig)
-    integer_digit_count = Digits.number_of_integer_digits(rounded)
-    fraction_min = max(min_sig - integer_digit_count, 0)
-
-    %{meta | fractional_digits: %{max: 10, min: fraction_min}}
-  end
-
-  # The value as it is written, after a percent or per-mille pattern's
-  # multiplier, which is the value whose digits are counted and rounded.
-  # Scaled as the formatting pipeline scales it, so a float near the top of
-  # its range is multiplied as a Decimal rather than overflowing.
-  defp scaled(number, %{multiplier: _multiplier} = meta) do
-    multiply_by_factor(number, meta)
-  end
-
-  defp scaled(number, _meta) do
-    number
-  end
-
-  defp adjust_for_fractional_digits(meta, options) do
-    fd = options.fractional_digits
-    min_fd = options.min_fractional_digits
-    max_fd = options.max_fractional_digits
-
-    cond do
-      # Explicit min/max take precedence
-      min_fd != nil or max_fd != nil ->
-        max_val = fraction_maximum(max_fd, fd, min_fd, meta)
-        min_val = fraction_minimum(min_fd, fd, max_val, meta)
-        %{meta | fractional_digits: %{max: max_val, min: min_val}}
-
-      # Legacy :fractional_digits sets both min and max
-      fd != nil ->
-        %{meta | fractional_digits: %{max: fd, min: fd}}
-
-      # No override — keep format-derived defaults
-      true ->
-        meta
-    end
-  end
-
-  # ECMA-402 raises a defaulted maximum to the minimum given and caps a
-  # defaulted minimum at the maximum given (`mxfd` defaults to
-  # max(mxfdDefault, mnfd), `mnfd` to min(mnfdDefault, mxfd)): a percent at
-  # `min_fractional_digits: 1` keeps that digit, and a currency at
-  # `max_fractional_digits: 0` writes "$1", not "$1.00".
-  defp fraction_maximum(max_fd, fd, min_fd, meta) do
-    max_fd || fd || max(meta.fractional_digits[:max], min_fd || 0)
-  end
-
-  defp fraction_minimum(min_fd, fd, max_val, meta) do
-    min_fd || fd || min(meta.fractional_digits[:min], max_val)
-  end
-
   defp adjust_for_integer_digits(meta, nil) do
     meta
   end
@@ -1730,14 +1394,6 @@ defmodule Localize.Number.Formatter.Decimal do
   defp adjust_for_minimum_integer_digits(meta, digits) do
     integer_digits = Map.put(meta.integer_digits, :min, digits)
     %{meta | integer_digits: integer_digits}
-  end
-
-  defp adjust_for_round_nearest(meta, nil) do
-    meta
-  end
-
-  defp adjust_for_round_nearest(meta, digits) do
-    %{meta | round_nearest: digits}
   end
 
   # ── Currency spacing helpers ────────────────────────────────

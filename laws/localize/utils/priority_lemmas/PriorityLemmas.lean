@@ -57,8 +57,8 @@ theorem precision_positive (s r e p w : Int) (hr : r ≠ 0) (hw : «coefficient_
 set_option linter.unusedSimpArgs false in
 /-- The formatter's `magnitude/1` on a non-zero coefficient of `w` digits. -/
 theorem magnitude_positive (s r e w : Int) (hr : r ≠ 0) (hw : «coefficient_digits/1» (.integer r) = .ok (.integer w)) :
-    Elixir.Localize.Number.Formatter.Decimal.«magnitude/1» (dec s r e) = .ok (.integer (w + e - 1)) := by
-  rw [Elixir.Localize.Number.Formatter.Decimal.«magnitude/1»]
+    Elixir.Localize.Number.Format.Rounding.«magnitude/1» (dec s r e) = .ok (.integer (w + e - 1)) := by
+  rw [Elixir.Localize.Number.Format.Rounding.«magnitude/1»]
   simp [dec, Term.getMapKeys, Term.isMember, Lynx.Except.guard, hr, hw, Erlang.erlang.«-/2», Erlang.erlang.«+/2»]
   all_goals (intro a h; cases h)
 
@@ -70,22 +70,22 @@ theorem magnitudes (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n
       mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
     ∃ r e' X W, Elixir.Localize.Utils.Math.«round_significant/3» (dec s c e) (.integer n) (.atom mode) =
         .ok (dec s r e') ∧
-      Elixir.Localize.Number.Formatter.Decimal.«significant_rounding_magnitude/3» (dec s c e) (.integer n)
+      Elixir.Localize.Number.Format.Rounding.«significant_rounding_magnitude/3» (dec s c e) (.integer n)
         (.atom mode) = .ok (.integer X) ∧
       «precision_magnitude/2» (dec s r e') (.integer n) = .ok (.integer X) ∧
       «coefficient_digits/1» (.integer r) = .ok (.integer W) ∧
       «width?/2» (.integer r) (.integer W) = .ok (.atom "true") := by
   obtain ⟨r, e', hr, hrs⟩ := significant_shape s c e n mode hn hn' hm hs
-  have hsrm : Elixir.Localize.Number.Formatter.Decimal.«significant_rounding_magnitude/3» (dec s c e) (.integer n)
+  have hsrm : Elixir.Localize.Number.Format.Rounding.«significant_rounding_magnitude/3» (dec s c e) (.integer n)
       (.atom mode) = (do
-        let x ← Elixir.Localize.Number.Formatter.Decimal.«magnitude/1» (dec s r e')
+        let x ← Elixir.Localize.Number.Format.Rounding.«magnitude/1» (dec s r e')
         Erlang.erlang.«-/2» x (.integer (n - 1))) := by
-    rw [Elixir.Localize.Number.Formatter.Decimal.«significant_rounding_magnitude/3», hrs]
+    rw [Elixir.Localize.Number.Format.Rounding.«significant_rounding_magnitude/3», hrs]
     simp [Erlang.erlang.«-/2»]
   by_cases z : r = 0
   · subst z
     refine ⟨0, e', 1 - n, 1, hrs, ?_, ?_, coefficient_digits_zero, ?_⟩
-    · rw [hsrm, Elixir.Localize.Number.Formatter.Decimal.«magnitude/1»]
+    · rw [hsrm, Elixir.Localize.Number.Format.Rounding.«magnitude/1»]
       simp [dec, Term.getMapKeys, Term.isMember, Lynx.Except.guard, Erlang.erlang.«-/2»]
       all_goals first | omega | (intro a h; cases h)
     · rw [«precision_magnitude/2»]
@@ -153,8 +153,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
           by_cases w : X ≤ -dh <;> by_cases w' : -dh < X <;>
           simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
           (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                 «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                 «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                 Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -167,8 +168,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
           by_cases w : X ≤ -h <;> by_cases w' : -h < X <;>
           simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
           (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                 «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                 «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                 Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -184,8 +186,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
             by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
             simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
             (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                  Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                   «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                   «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                   Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -197,8 +200,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
             by_cases w : X ≤ -dl <;> by_cases w' : -dl < X <;>
             simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
             (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                  Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                   «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                   «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                   Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -210,8 +214,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
             by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
             simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
             (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                  Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                   «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                   «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                   Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -224,8 +229,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
           by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
           simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
           (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                 «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                 «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                 Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -244,8 +250,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
             by_cases w : X ≤ -f <;> by_cases w' : -f < X <;>
             simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
             (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                  Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                   «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                   «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                   Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -258,8 +265,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
             by_cases w : X ≤ -dh <;> by_cases w' : -dh < X <;>
             simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
             (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                  Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                   «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                   «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                   Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -272,8 +280,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
           by_cases w : X ≤ -h <;> by_cases w' : -h < X <;>
           simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
           (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-                Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
                 «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
                 «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
                 Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
@@ -286,8 +295,9 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
         by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
         simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
         (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-              Elixir.Localize.Number.Formatter.Decimal.«priority_digits/6»,
-              Elixir.Localize.Number.Formatter.Decimal.«significant_wins?/3», «maximum_significant/1»,
+              Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
+              Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
+              Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
               «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
               «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
               Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,

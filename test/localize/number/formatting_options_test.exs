@@ -16,6 +16,11 @@ defmodule Localize.Number.FormattingOptionsTest do
   end
 
   describe "percent pattern multiplier" do
+    test "multiplies a float exactly" do
+      assert Number.to_string(9.995, locale: :en, format: :percent) == {:ok, "1,000%"}
+      assert Number.to_string(1.005, locale: :en, format: "0.###%") == {:ok, "100.5%"}
+    end
+
     test "explicit percent pattern multiplies by 100" do
       assert Number.to_string(0.25, format: "#0%") == {:ok, "25%"}
     end
@@ -94,6 +99,25 @@ defmodule Localize.Number.FormattingOptionsTest do
   describe "round_nearest option" do
     test "rounds to the nearest 25" do
       assert Number.to_string(1234, round_nearest: 25) == {:ok, "1,225"}
+    end
+
+    test "leaves a float that is a multiple as it is in every rounding mode" do
+      for units <- 1..200, mode <- [:down, :up, :floor, :ceiling, :half_even] do
+        number = units * 5 / 100
+        plain = Number.to_string(number, locale: :en, fractional_digits: 3)
+        options = [locale: :en, fractional_digits: 3, round_nearest: 0.05, rounding_mode: mode]
+        assert Number.to_string(number, options) == plain
+      end
+    end
+
+    test "takes a Decimal, and refuses what is not a finite number" do
+      assert Number.to_string(1.23, locale: :en, round_nearest: Decimal.new("0.05")) ==
+               {:ok, "1.25"}
+
+      for increment <- ["5", :five, Decimal.new("NaN"), Decimal.new("Infinity")] do
+        assert {:error, %Localize.InvalidValueError{value: ^increment}} =
+                 Number.to_string(1.23, locale: :en, round_nearest: increment)
+      end
     end
   end
 

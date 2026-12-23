@@ -271,4 +271,56 @@ defmodule Localize.Number.SignificantDigitsTest do
       end)
     end
   end
+
+  # The expected strings are what JavaScript's `Intl.NumberFormat` writes.
+  describe "Localize.Number.to_string/2 with significant digits" do
+    defp format(number, options) do
+      Localize.Number.to_string!(number, [locale: :en] ++ options)
+    end
+
+    test "counts the digits of the value the rounding mode gives" do
+      three = [min_significant_digits: 3, max_significant_digits: 3]
+
+      assert format(Decimal.new("99.91"), [rounding_mode: :up] ++ three) == "100"
+      assert format(99.91, [rounding_mode: :ceiling] ++ three) == "100"
+      assert format(Decimal.new("9.991"), [rounding_mode: :up] ++ three) == "10.0"
+      assert format(Decimal.new("-99.91"), [rounding_mode: :floor] ++ three) == "-100"
+      assert format(Decimal.new("99.91"), [rounding_mode: :down] ++ three) == "99.9"
+    end
+
+    test "writes every fraction digit the significant digits need" do
+      assert format(Decimal.new("0.0000000000123456"), max_significant_digits: 3) ==
+               "0.0000000000123"
+
+      assert format(1.23456e-11, max_significant_digits: 3) == "0.0000000000123"
+
+      assert format(Decimal.new("1.1234567890123456"), max_significant_digits: 15) ==
+               "1.12345678901235"
+    end
+
+    test "does not count the zeros after the point towards the minimum" do
+      assert format(0.05, min_significant_digits: 3) == "0.0500"
+      assert format(Decimal.new("0.0123"), min_significant_digits: 5) == "0.012300"
+      assert format(0.5, min_significant_digits: 3) == "0.500"
+      assert format(0, min_significant_digits: 3) == "0.00"
+    end
+
+    test "applies to the mantissa in scientific notation" do
+      scientific = [format: :scientific]
+
+      assert format(1000, scientific ++ [min_significant_digits: 3]) == "1.00E3"
+      assert format(0.05, scientific ++ [min_significant_digits: 3]) == "5.00E-2"
+      assert format(0.05, scientific ++ [max_significant_digits: 3]) == "5E-2"
+
+      assert format(
+               12_345.678,
+               scientific ++ [max_significant_digits: 4, max_fractional_digits: 1]
+             ) == "1.235E4"
+    end
+
+    test "a value below decimal128's range is written with bounded zeros" do
+      digits = format(Decimal.new(1, 1, -1_000_000), max_significant_digits: 3)
+      assert byte_size(digits) < 7000
+    end
+  end
 end

@@ -371,4 +371,26 @@ defmodule Localize.Number.ExponentTest do
       assert message =~ ":superscript"
     end
   end
+
+  # The expected strings are what JavaScript's `Intl.NumberFormat` writes.
+  describe "a mantissa that rounds up to ten" do
+    test "takes the next exponent" do
+      for {number, options, expected} <- [
+            {95, [fractional_digits: 0], "1E2"},
+            {999, [max_fractional_digits: 1], "1E3"},
+            {-99.91, [fractional_digits: 2, rounding_mode: :floor], "-1.00E2"},
+            {Decimal.new("0.0996"), [fractional_digits: 1], "1.0E-1"},
+            {94, [fractional_digits: 0], "9E1"}
+          ] do
+        options = [locale: :en, format: :scientific] ++ options
+        assert Localize.Number.to_string(number, options) == {:ok, expected}
+      end
+    end
+
+    test "takes the next group in engineering notation" do
+      options = [locale: :en, format: "##0.##E0", fractional_digits: 0]
+      assert Localize.Number.to_string(999_600, options) == {:ok, "1E6"}
+      assert Localize.Number.to_string(99_600, options) == {:ok, "100E3"}
+    end
+  end
 end

@@ -29,9 +29,6 @@ defmodule Localize.Utils.DecimalLawsTest do
     cutoff &Decimal.compare/2
     cutoff &Decimal.to_integer/1
     cutoff &Localize.Utils.Decimal.to_float/1
-    # The formatter's `magnitude/1` reads a float's order with these.
-    cutoff &Localize.Utils.Digits.number_of_integer_digits/1
-    cutoff &:math.log10/1
 
     termination_suffix &Localize.Utils.Decimal.round/3, ~LEAN"partial_fixpoint"
     termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
@@ -216,7 +213,7 @@ defmodule Localize.Utils.DecimalLawsTest do
             mode?(mode),
         ensures:
           priority_chosen?(
-            Localize.Number.Formatter.Decimal.priority_digits(
+            Localize.Number.Format.Rounding.priority_digits(
               priority,
               {min_sd, max_sd},
               {min_fd, max_fd, both_fd},
