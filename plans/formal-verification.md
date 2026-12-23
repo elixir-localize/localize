@@ -322,9 +322,9 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
-* [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
-
 ### Done
+
+* [x] **Pick 8: the laws checked by mutation** — three defects, each put in a scratch copy of `lib/`, make the laws of group "round" fail, and each makes a law false, proven in Lean from a counterexample that satisfies the law's requirements. `:iso` passing `iso_digits` as the increment, which was [the original currency rounding bug](https://github.com/elixir-localize/localize/issues/74): `currency_terms_chosen/2` for USD, and `currency_amount_rounded/12` for 19.99 USD by evaluation. `Rounding.increment/3` taking the digits for the units: `options_resolved/17` for the terms `{2, 5}`, and `currency_amount_rounded/12` for 1.23 CHF `:cash` by evaluation. No fallback to CLDR's digits for a currency with no ISO digits: `currency_terms_chosen/2` for ADP. On the code as it is, the same counterexamples hold. 2026-12-24.
 
 * [x] **Pick 8: an integer under a rounding priority** — `integer_priority_chosen/10` and `integer_priority_resolved/17`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`IntegerPriorityLemmas`): for any integer, `Rounding.priority_digits/6` on its own, and the options and the currency resolved under `:more_precision` and `:less_precision`, choose the bounds `priority_chosen?/6` specifies for the integer's rounded magnitude. That is the specification `priority_chooses_bounds/12` and `priority_resolved/19` give a `Decimal`; that an integer and its `Decimal` choose alike is therefore by one specification, and tested directly, not a law of its own. The two `Decimal` proofs and the two integer ones share `priority_chosen_holds` and `priority_resolved_steps`. 2026-12-24.
 
