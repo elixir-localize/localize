@@ -29,6 +29,10 @@ defmodule Localize.Utils.DecimalLawsTest do
     cutoff &Decimal.compare/2
     cutoff &Decimal.to_integer/1
     cutoff &Localize.Utils.Decimal.to_float/1
+    # Reached only for a currency code, and for input that is refused.
+    cutoff &Localize.Currency.currency_for_code/2
+    cutoff &Localize.InvalidValueError.exception/1
+    cutoff &Localize.Utils.Helpers.invalid_options/1
 
     termination_suffix &Localize.Utils.Decimal.round/3, ~LEAN"partial_fixpoint"
     termination_suffix &Kernel.integer_pow/3, ~LEAN"partial_fixpoint"
@@ -507,6 +511,363 @@ defmodule Localize.Utils.DecimalLawsTest do
         exact digit_tuple_holds s n e m x mo b k i j named hs padded unsigned ordered imin_nonneg
           imax_nonneg hle
         """
+
+    # `Localize.Currency.rounding_terms/2` for any currency, a custom one
+    # included: the fraction digits and the increment, in units of the last
+    # digit, that `:currency_digits` chooses, by `chosen_terms/2`.
+    law currency_terms_chosen(currency, choice),
+      requires: currency?(currency) and currency_choice?(choice),
+      ensures:
+        Localize.Currency.rounding_terms(currency, currency_digits: choice) ==
+          {:ok, chosen_terms(currency, choice)},
+      proof: ~LEAN"""
+      sorry
+      """
+
+    # What the formatter rounds with when no `:rounding_priority` compares
+    # the digits: `Rounding.currency_fraction/2`, which `Options` applies,
+    # then `Rounding.parameters/4`. `terms` are those of the currency, or
+    # `nil`, and `currency_digits?` is whether they are the format's default
+    # digits too, as they are for a currency format. The specification is
+    # `resolved?/4`; the number is not read.
+    law options_resolved(
+          min_sd,
+          max_sd,
+          min_fd,
+          max_fd,
+          both_fd,
+          nearest,
+          mode,
+          priority,
+          digits,
+          units,
+          currency_digits?,
+          pattern_min_sd,
+          pattern_max_sd,
+          default_min,
+          default_max,
+          pattern_increment,
+          number
+        ),
+        requires:
+          count?(min_sd) and count?(max_sd) and count?(min_fd) and count?(max_fd) and
+            count?(both_fd) and (is_nil(mode) or mode?(mode)) and priority in [nil, :auto] and
+            terms?(digits, units) and is_boolean(currency_digits?) and
+            is_integer(pattern_min_sd) and is_integer(pattern_max_sd) and
+            pattern_max_sd >= pattern_min_sd and pattern_min_sd >= 0 and
+            (pattern_max_sd == 0 or not currency_digits?) and is_integer(default_min) and
+            is_integer(default_max) and default_min <= default_max,
+        ensures:
+          resolved?(
+            resolve(
+              rounding_options({min_sd, max_sd}, nearest, mode, priority),
+              {min_fd, max_fd, both_fd},
+              {{pattern_min_sd, pattern_max_sd}, {default_min, default_max}, pattern_increment},
+              {terms(digits, units), currency_digits?},
+              number
+            ),
+            rounding_options({min_sd, max_sd}, nearest, mode, priority),
+            {min_fd, max_fd, both_fd},
+            {{pattern_min_sd, pattern_max_sd}, {default_min, default_max}, pattern_increment},
+            {terms(digits, units), currency_digits?}
+          ),
+        proof: ~LEAN"""
+        sorry
+        """
+
+    # The same under `:more_precision` and `:less_precision`: the digits are
+    # those `priority_chosen?/6` specifies for the bounds as the caller gave
+    # them, with the currency's digits, or else the pattern's, for the ones
+    # not given.
+    law priority_resolved(
+          sign,
+          coef,
+          exp,
+          min_sd,
+          max_sd,
+          min_fd,
+          max_fd,
+          both_fd,
+          nearest,
+          mode,
+          priority,
+          digits,
+          units,
+          currency_digits?,
+          default_min,
+          default_max,
+          pattern_increment
+        ),
+        requires:
+          is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+            is_integer(exp) and (priority == :more_precision or priority == :less_precision) and
+            bound?(min_sd, 1, 21) and bound?(max_sd, 1, 21) and bound?(min_fd, 0, 100) and
+            bound?(max_fd, 0, 100) and bound?(both_fd, 0, 100) and
+            (is_nil(mode) or mode?(mode)) and terms?(digits, units) and
+            is_boolean(currency_digits?) and is_integer(default_min) and
+            is_integer(default_max) and 0 <= default_min and default_min <= default_max,
+        ensures:
+          priority_resolved?(
+            resolve(
+              rounding_options({min_sd, max_sd}, nearest, mode, priority),
+              {min_fd, max_fd, both_fd},
+              {{0, 0}, {default_min, default_max}, pattern_increment},
+              {terms(digits, units), currency_digits?},
+              Decimal.new(sign, coef, exp)
+            ),
+            Localize.Utils.Math.round_significant(
+              Decimal.new(sign, coef, exp),
+              maximum_significant({min_sd, max_sd}),
+              mode_or_default(mode)
+            ),
+            rounding_options({min_sd, max_sd}, nearest, mode, priority),
+            {min_fd, max_fd, both_fd},
+            {{0, 0}, {default_min, default_max}, pattern_increment},
+            {terms(digits, units), currency_digits?}
+          ),
+        proof: ~LEAN"""
+        sorry
+        """
+  end
+
+  # A currency whose fields are in range, whatever its other fields are.
+  def currency?(%Localize.Currency{
+        digits: digits,
+        rounding: rounding,
+        cash_digits: cash_digits,
+        cash_rounding: cash_rounding,
+        iso_digits: iso_digits
+      }) do
+    places?(digits) and units?(rounding) and places?(cash_digits) and units?(cash_rounding) and
+      (is_nil(iso_digits) or places?(iso_digits))
+  end
+
+  def currency?(_currency) do
+    false
+  end
+
+  def places?(digits) do
+    is_integer(digits) and digits >= 0 and digits <= 6143
+  end
+
+  def units?(units) do
+    is_nil(units) or (is_integer(units) and units >= 0)
+  end
+
+  def currency_choice?(choice) do
+    choice in [nil, :accounting, :cash, :iso] or places?(choice)
+  end
+
+  # `:accounting`, the default, takes CLDR's digits and rounding, `:cash` its
+  # cash digits and cash rounding, `:iso` the ISO 4217 digits, or CLDR's for
+  # a currency with none, and an integer that many digits. Neither of the
+  # last two has an increment, which is an increment of one, as a rounding
+  # of zero or `nil` is.
+  def chosen_terms(%{digits: digits, rounding: rounding}, choice)
+      when choice in [nil, :accounting] do
+    {digits, increment_units(rounding)}
+  end
+
+  def chosen_terms(%{cash_digits: digits, cash_rounding: rounding}, :cash) do
+    {digits, increment_units(rounding)}
+  end
+
+  def chosen_terms(%{iso_digits: nil, digits: digits}, :iso) do
+    {digits, 1}
+  end
+
+  def chosen_terms(%{iso_digits: digits}, :iso) do
+    {digits, 1}
+  end
+
+  def chosen_terms(_currency, digits) do
+    {digits, 1}
+  end
+
+  def increment_units(rounding) when rounding in [0, nil] do
+    1
+  end
+
+  def increment_units(rounding) do
+    rounding
+  end
+
+  def count?(value) do
+    is_nil(value) or is_integer(value)
+  end
+
+  # No currency, or the digits and the increment of one.
+  def terms?(digits, units) do
+    is_nil(units) or (is_integer(units) and units >= 1 and is_integer(digits) and digits >= 0)
+  end
+
+  def terms(_digits, nil) do
+    nil
+  end
+
+  def terms(digits, units) do
+    {digits, units}
+  end
+
+  def rounding_options({min_significant, max_significant}, nearest, mode, priority) do
+    %{
+      min_significant_digits: min_significant,
+      max_significant_digits: max_significant,
+      round_nearest: nearest,
+      rounding_mode: mode,
+      rounding_priority: priority
+    }
+  end
+
+  # The two stages, as `Options.validate_options/2` and the formatter apply
+  # them: the currency's digits fill the fraction bounds held in the
+  # options, which `parameters/4` then reads.
+  def resolve(options, fraction, pattern, {terms, currency_digits?}, number) do
+    {minimum, maximum, both} =
+      Localize.Number.Format.Rounding.currency_fraction(
+        fraction,
+        default_digits(terms, currency_digits?)
+      )
+
+    options
+    |> Map.put(:min_fractional_digits, minimum)
+    |> Map.put(:max_fractional_digits, maximum)
+    |> Map.put(:fractional_digits, both)
+    |> Localize.Number.Format.Rounding.parameters(pattern, terms, number)
+  end
+
+  def default_digits({digits, _units}, true) do
+    digits
+  end
+
+  def default_digits(_terms, _currency_digits?) do
+    nil
+  end
+
+  def resolved?(
+        {digits, increment, mode},
+        options,
+        fraction,
+        {significant, defaults, pattern_increment},
+        {terms, currency_digits?}
+      ) do
+    mode == mode_or_default(options.rounding_mode) and
+      increment == increment_of(options.round_nearest, terms, pattern_increment) and
+      digits_resolved?(
+        digits,
+        {options.min_significant_digits, options.max_significant_digits},
+        significant,
+        fraction,
+        defaults,
+        default_digits(terms, currency_digits?)
+      )
+  end
+
+  # The caller's significant digits are the only ones that apply. With none,
+  # the pattern's round and the caller's fraction digits apply to the
+  # result. With neither, the fraction digits are ECMA-402's, with the
+  # currency's digits for its default ones; the maximum for the mantissa of
+  # scientific notation, last, is only one the caller or the currency gives.
+  def digits_resolved?(digits, {nil, nil}, {_, 0}, fraction, defaults, nil) do
+    {minimum, maximum} = fraction_bounds(fraction, defaults)
+    {_minimum, given_maximum, both} = fraction
+    fraction_digits?(digits, minimum, maximum, given(given_maximum, both))
+  end
+
+  def digits_resolved?(digits, {nil, nil}, {_, 0}, fraction, _defaults, currency) do
+    {minimum, maximum} = fraction_bounds(fraction, {currency, currency})
+    fraction_digits?(digits, minimum, maximum, maximum)
+  end
+
+  def digits_resolved?(digits, {nil, nil}, significant, fraction, _defaults, _currency) do
+    digits == {:significant, significant, fraction}
+  end
+
+  def digits_resolved?(digits, significant, _pattern, _fraction, _defaults, _currency) do
+    digits ==
+      {:significant, {minimum_significant(significant), maximum_significant(significant)},
+       {nil, nil, nil}}
+  end
+
+  def fraction_digits?(
+        {:fraction, {minimum, maximum}, {_minimum, given_maximum, both}},
+        expected_minimum,
+        expected_maximum,
+        mantissa_maximum
+      ) do
+    minimum == expected_minimum and maximum == expected_maximum and
+      given(given_maximum, both) == mantissa_maximum
+  end
+
+  def fraction_digits?(_digits, _minimum, _maximum, _mantissa_maximum) do
+    false
+  end
+
+  def priority_resolved?(
+        {digits, increment, mode},
+        rounded,
+        options,
+        fraction,
+        {_significant, defaults, pattern_increment},
+        {terms, currency_digits?}
+      ) do
+    mode == mode_or_default(options.rounding_mode) and
+      increment == increment_of(options.round_nearest, terms, pattern_increment) and
+      priority_chosen?(
+        chosen_bounds(digits),
+        rounded,
+        options.rounding_priority,
+        {options.min_significant_digits, options.max_significant_digits},
+        fraction,
+        priority_defaults(default_digits(terms, currency_digits?), defaults)
+      )
+  end
+
+  # The bound chosen is the only one that applies, to a mantissa as well.
+  def chosen_bounds({:significant, {minimum, maximum}, {nil, nil, nil}}) do
+    {:significant, minimum, maximum}
+  end
+
+  def chosen_bounds({:fraction, {minimum, maximum}, {minimum, maximum, nil}}) do
+    {:fraction, minimum, maximum}
+  end
+
+  def chosen_bounds(digits) do
+    digits
+  end
+
+  def priority_defaults(nil, defaults) do
+    defaults
+  end
+
+  def priority_defaults(currency, _defaults) do
+    {currency, currency}
+  end
+
+  def mode_or_default(nil) do
+    :half_even
+  end
+
+  def mode_or_default(mode) do
+    mode
+  end
+
+  # `:round_nearest`, or else the currency's, or else the pattern's. An
+  # increment of one unit of the last digit is none.
+  def increment_of(nil, nil, pattern_increment) do
+    pattern_increment
+  end
+
+  def increment_of(nil, {_digits, 1}, _pattern_increment) do
+    0
+  end
+
+  def increment_of(nil, {digits, units}, _pattern_increment) do
+    Decimal.new(1, units, -digits)
+  end
+
+  def increment_of(nearest, _terms, _pattern_increment) do
+    nearest
   end
 
   def digit_tuple?(
