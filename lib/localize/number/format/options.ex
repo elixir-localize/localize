@@ -61,6 +61,10 @@ defmodule Localize.Number.Format.Options do
     :maximum_integer_digits
   ]
 
+  # Which of a currency's digit counts sets the fraction digits: CLDR's
+  # (accounting), CLDR's cash digits and increment, or ISO 4217's.
+  @currency_digits [:accounting, :cash, :iso]
+
   @rounding_modes [
     :down,
     :half_up,
@@ -214,6 +218,7 @@ defmodule Localize.Number.Format.Options do
     format = options |> Keyword.get(:format, :standard) |> resolve_format_alias(currency)
     number_system = Keyword.get(options, :number_system, :default)
     rounding_mode = Keyword.get(options, :rounding_mode, :half_even)
+    currency_digits = Keyword.get(options, :currency_digits) || :accounting
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, locale_data} <- locale_number_data(language_tag, number_system),
@@ -226,6 +231,7 @@ defmodule Localize.Number.Format.Options do
              options[:currency_symbol]
            ),
          :ok <- validate_rounding_mode(rounding_mode),
+         :ok <- validate_currency_digits(currency_digits),
          :ok <- validate_significant_digits(options),
          :ok <- validate_minimum_integer_digits(Keyword.get(options, :minimum_integer_digits)),
          :ok <- validate_exponent_style(Keyword.get(options, :exponent_style)),
@@ -246,8 +252,6 @@ defmodule Localize.Number.Format.Options do
         else
           :positive
         end
-
-      currency_digits = Keyword.get(options, :currency_digits, :accounting)
 
       # For standard currency formats (not custom pattern strings), the
       # currency's digits are the default for whichever fraction bound the
@@ -422,6 +426,21 @@ defmodule Localize.Number.Format.Options do
        value: mode,
        expected: :rounding_mode,
        allowed_values: @rounding_modes
+     )}
+  end
+
+  # ── Currency digits validation ──────────────────────────────
+
+  defp validate_currency_digits(digits) when digits in @currency_digits do
+    :ok
+  end
+
+  defp validate_currency_digits(digits) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: digits,
+       expected: :currency_digits,
+       allowed_values: @currency_digits
      )}
   end
 
@@ -894,8 +913,10 @@ defmodule Localize.Number.Format.Options do
     currency.cash_digits
   end
 
+  # A currency ISO 4217 no longer lists (most historic ones) has no ISO
+  # digits, so CLDR's digits stand in for them.
   defp currency_fraction_digits(currency, :iso) do
-    currency.iso_digits
+    currency.iso_digits || currency.digits
   end
 
   defp currency_fraction_digits(_currency, _currency_digits) do

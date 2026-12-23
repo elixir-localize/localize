@@ -70,6 +70,14 @@ defmodule Localize.Number do
   * `:currency` is a currency code atom (e.g., `:USD`). When
     provided, currency formatting is applied.
 
+  * `:currency_digits` chooses which of the currency's digit counts
+    sets the fraction digits: `:accounting` (the default) uses CLDR's
+    digits, `:cash` uses CLDR's cash digits and rounds to the cash
+    increment (CHF 1.23 is "CHF 1.25"), and `:iso` uses the ISO 4217
+    digits, or CLDR's digits for a currency ISO 4217 no longer lists.
+    An explicit `:fractional_digits`, `:min_fractional_digits` or
+    `:max_fractional_digits` still sets the number of digits shown.
+
   * `:rounding_mode` is one of `:down`, `:half_up`, `:half_even`,
     `:ceiling`, `:floor`, `:half_down`, `:up`. The default is
     `:half_even`.

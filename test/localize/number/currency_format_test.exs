@@ -167,6 +167,49 @@ defmodule Localize.Number.CurrencyFormatTest do
       assert Number.to_string(1234.56, currency: :TWD, currency_digits: :iso) ==
                {:ok, "NT$1,234.56"}
     end
+
+    test "iso digits round to the last digit, not to a multiple of the digit count" do
+      for {amount, currency, expected} <- [
+            {"19.99", :USD, "$19.99"},
+            {"1.250", :KWD, "KWD\u00A01.250"},
+            {"0.05", :CHF, "CHF\u00A00.05"},
+            {"0.01", :USD, "$0.01"}
+          ] do
+        assert Number.to_string(Decimal.new(amount),
+                 locale: :en,
+                 currency: currency,
+                 currency_digits: :iso
+               ) == {:ok, expected}
+      end
+    end
+
+    test "iso digits of a currency ISO 4217 no longer lists are CLDR's digits" do
+      assert Number.to_string(Decimal.new("1.5"),
+               locale: :en,
+               currency: :ADP,
+               currency_digits: :iso
+             ) ==
+               {:ok, "ADP\u00A02"}
+
+      assert Number.to_string(Decimal.new("1.5"),
+               locale: :en,
+               currency: :AFA,
+               currency_digits: :iso
+             ) ==
+               {:ok, "AFA\u00A01.50"}
+    end
+
+    test "nil is the accounting default" do
+      assert Number.to_string(1234.56, currency: :CHF, currency_digits: nil, locale: "de-CH") ==
+               {:ok, "CHF\u00A01'234.56"}
+    end
+
+    test "an unknown value is an error" do
+      for value <- [:bogus, "iso", :"", 2] do
+        assert {:error, %Localize.InvalidValueError{expected: :currency_digits, value: ^value}} =
+                 Number.to_string(1, currency: :USD, currency_digits: value)
+      end
+    end
   end
 
   describe "error paths" do

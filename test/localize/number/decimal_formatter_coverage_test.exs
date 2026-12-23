@@ -102,7 +102,7 @@ defmodule Localize.Number.DecimalFormatterCoverageTest do
 
     test "iso digits use the iso definition" do
       assert Number.to_string(1234.5678, currency: :CHF, currency_digits: :iso) ==
-               {:ok, "CHF\u00A01,234.56"}
+               {:ok, "CHF\u00A01,234.57"}
     end
   end
 

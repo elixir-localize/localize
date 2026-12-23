@@ -1620,8 +1620,10 @@ defmodule Localize.Number.Formatter.Decimal do
     do_adjust_fraction(meta, currency.cash_digits, currency.cash_rounding)
   end
 
+  # ISO 4217 gives digits only, no rounding increment. A currency it no
+  # longer lists has no ISO digits, so CLDR's digits stand in for them.
   defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, :iso) do
-    do_adjust_fraction(meta, currency.iso_digits, currency.iso_digits)
+    do_adjust_fraction(meta, currency.iso_digits || currency.digits, 0)
   end
 
   defp adjust_fraction_for_currency(meta, _currency, _digits) do

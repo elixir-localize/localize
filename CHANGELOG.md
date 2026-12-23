@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.5] — Unreleased
+
+### Fixed
+
+* `currency_digits: :iso` rounds to the ISO digits' last place, not to a multiple of the digit count: $19.99 was "$20.00" and KWD 1.250 "KWD 1.251" ([#74](https://github.com/elixir-localize/localize/issues/74)). A currency with no ISO digits uses CLDR's digits rather than raising `ArithmeticError`.
+
+* `:currency_digits` is documented in `Localize.Number.to_string/2`, and a value other than `:accounting`, `:cash` or `:iso` returns `Localize.InvalidValueError` rather than being ignored.
+
 ## [1.14.4] — December 22nd, 2026
 
 ### Added
