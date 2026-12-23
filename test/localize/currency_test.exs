@@ -759,6 +759,11 @@ defmodule Localize.CurrencyTest do
             nil,
             :"",
             struct(Decimal, sign: 1, coef: 1, exp: 7000),
+            struct(Decimal, sign: 1, coef: 1.5, exp: -3),
+            struct(Decimal, sign: 1, coef: -15, exp: -3),
+            struct(Decimal, sign: 0, coef: 15, exp: -3),
+            struct(Decimal, sign: 1, coef: 15, exp: 1.0),
+            struct(Decimal, sign: 1, coef: :foo, exp: 0),
             struct(Decimal, sign: 1, coef: 1, exp: -7000)
           ] do
         assert {:error, %Localize.InvalidValueError{}} = Localize.Currency.round(amount, :USD)

@@ -799,7 +799,12 @@ defmodule Localize.Currency do
     {:error, Localize.Utils.Helpers.invalid_options(options)}
   end
 
-  defp decimal_amount(%Decimal{} = amount) do
+  # Only a well-formed `Decimal` is rounded: a struct built by hand with a
+  # non-integer or negative coefficient, a sign other than 1 or -1, or a
+  # non-integer exponent is invalid input, not a number.
+  defp decimal_amount(%Decimal{sign: sign, coef: coef, exp: exp} = amount)
+       when sign in [1, -1] and is_integer(exp) and
+              ((is_integer(coef) and coef >= 0) or coef in [:NaN, :inf]) do
     {:ok, amount}
   end
 
