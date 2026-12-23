@@ -69,19 +69,19 @@ defmodule Localize.Collation.ZhTailoringsTest do
   end
 
   describe "tailoring cache" do
-    # First-use parse is expensive (~70ms for zh-pinyin), subsequent
-    # lookups must be ~microsecond-scale persistent_term reads.
+    # First-use parse is expensive (~70ms for zh-pinyin); later lookups read
+    # the built tailoring from `:persistent_term`. The test checks the entry
+    # rather than timing a lookup, which a busy CI runner makes flaky.
     test "second and subsequent get_tailoring calls are cached" do
-      # Warm the cache.
-      _ = Localize.Collation.Tailoring.get_tailoring("zh", :pinyin)
+      first = Localize.Collation.Tailoring.get_tailoring("zh", :pinyin)
 
-      {time_us, _} =
-        :timer.tc(fn ->
-          Localize.Collation.Tailoring.get_tailoring("zh", :pinyin)
-        end)
+      assert :persistent_term.get(
+               {:localize, :collation_tailoring, :zh, :pinyin, :standard},
+               :unset
+             ) !=
+               :unset
 
-      # Cached hit should be well under 1ms.
-      assert time_us < 1_000, "cached get_tailoring took #{time_us}µs"
+      assert Localize.Collation.Tailoring.get_tailoring("zh", :pinyin) == first
     end
   end
 end
