@@ -322,11 +322,11 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
-* [ ] **Pick 8: an integer under a rounding priority** — `priority_resolved/19` and `priority_chooses_bounds/12` specify the choice for a `Decimal`. An integer is given to `Rounding.priority_digits/6` as one, and that it chooses what its `Decimal` would is tested, not proven.
-
 * [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
 
 ### Done
+
+* [x] **Pick 8: an integer under a rounding priority** — `integer_priority_chosen/10` and `integer_priority_resolved/17`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`IntegerPriorityLemmas`): for any integer, `Rounding.priority_digits/6` on its own, and the options and the currency resolved under `:more_precision` and `:less_precision`, choose the bounds `priority_chosen?/6` specifies for the integer's rounded magnitude. That is the specification `priority_chooses_bounds/12` and `priority_resolved/19` give a `Decimal`; that an integer and its `Decimal` choose alike is therefore by one specification, and tested directly, not a law of its own. The two `Decimal` proofs and the two integer ones share `priority_chosen_holds` and `priority_resolved_steps`. 2026-12-24.
 
 * [x] **Pick 8: `Localize.Currency.round/3` agrees with the formatter** — `currency_amount_rounded/12` for a finite `Decimal` and `currency_integer_rounded/10` for an integer, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`AmountLemmas`, `AgreementLemmas`): for any currency, any `:currency_digits` and any rounding mode or none, the rounded amount has the amount's sign, the places of the terms chosen, and the multiple of their increment the mode chooses; the digits the formatter writes for the amount in a currency format are those of the rounded amount; and a rounded `Decimal` is written the same as the amount it came from. The exponent bounds are those `round/3` checks. A float is covered from `Decimal.from_float/1` on, and that `Options` takes its fraction digits from the same terms is read from the code and tested. 2026-12-24.
 

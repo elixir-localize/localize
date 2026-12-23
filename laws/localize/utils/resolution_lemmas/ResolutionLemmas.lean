@@ -27,9 +27,6 @@ namespace Elixir.Localize.Utils.DecimalLawsTest
 
 open Elixir.Localize.Number.Format
 
-/-- The caller's fraction digits as the code holds them. -/
-def givenT (f g h : Option Int) : Term := .tuple #[opt f, opt g, opt h]
-
 /-- A currency's terms, or `nil`. -/
 def termsT : Option (Int × Int) → Term
   | none => .atom "nil"
@@ -136,46 +133,6 @@ theorem options_increment_eval (nearest p : Term) (t : Option (Int × Int)) (ht 
   · refine ⟨nearest, ?_, ?_⟩
     · unfold Rounding.«increment/3»; split <;> simp_all [pure, Except.pure]
     · unfold «increment_of/3»; split <;> simp_all [pure, Except.pure]
-
-/-- ECMA-402's fraction bounds for the ones given and a pair of defaults. -/
-def bounds (f g h : Option Int) (dl dh : Int) : Int × Int :=
-  match f.or h, g.or h with
-  | none, none => (dl, dh)
-  | none, some m => (min dl m, m)
-  | some m, none => (m, max dh m)
-  | some l, some m => (l, m)
-
-theorem fraction_pair_eval (f g h : Option Int) (dl dh : Int) :
-    Rounding.«fraction_pair/2» (givenT f g h) (.tuple #[.integer dl, .integer dh]) =
-      .ok (.tuple #[.integer (bounds f g h dl dh).1, .integer (bounds f g h dl dh).2]) := by
-  cases f <;> cases g <;> cases h <;>
-    simp [Rounding.«fraction_pair/2», givenT, opt, bounds, pure, Except.pure, bind, Except.bind,
-      Term.isMember, Lynx.Except.guard, Term.true, Term.false,
-      Erlang.erlang.«min/2», Erlang.erlang.«max/2», Int.min_def, Int.max_def, isLE_decide, isGE_decide] <;>
-    (split <;> first | rfl | (simp; omega) | omega)
-
-theorem fraction_bounds_eval (f g h : Option Int) (dl dh : Int) :
-    «fraction_bounds/2» (givenT f g h) (.tuple #[.integer dl, .integer dh]) =
-      .ok (.tuple #[.integer (bounds f g h dl dh).1, .integer (bounds f g h dl dh).2]) := by
-  have low : ∀ m : Int, «fraction_defaults/4» (.atom "nil") (.integer m) (.integer dl) (.integer dh) =
-      .ok (.tuple #[.integer (min dl m), .integer m]) := by
-    intro m
-    by_cases l : dl < m
-    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.min_eq_left (Int.le_of_lt l),
-        Term.true, pure, Except.pure, bind, Except.bind]
-    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.min_eq_right (Int.not_lt.mp l),
-        Term.false, pure, Except.pure, bind, Except.bind]
-  have high : ∀ m : Int, «fraction_defaults/4» (.integer m) (.atom "nil") (.integer dl) (.integer dh) =
-      .ok (.tuple #[.integer m, .integer (max dh m)]) := by
-    intro m
-    by_cases l : dh < m
-    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.max_eq_right (Int.le_of_lt l),
-        Term.true, pure, Except.pure, bind, Except.bind]
-    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.max_eq_left (Int.not_lt.mp l),
-        Term.false, pure, Except.pure, bind, Except.bind]
-  cases f <;> cases g <;> cases h <;>
-    simp [«fraction_bounds/2», «given/2», givenT, opt, bounds, low, high, pure, Except.pure, bind, Except.bind] <;>
-    simp [«fraction_defaults/4», pure, Except.pure]
 
 /-- Filling the bounds with the currency's digits is defaulting to them. -/
 theorem filled_bounds (f g h : Option Int) (d dl dh : Int) :
@@ -420,27 +377,6 @@ theorem given_eq (f g h : Option Int) : Term.tuple #[opt f, opt g, opt h] = give
   unfold givenT
   exact Eq.refl _
 
-/-- What `priority_chooses_bounds/12` says, one step at a time. -/
-theorem chosen_parts (S C X P a b f g h dl dh m n : Term) (hn : Elixir.Decimal.«new/3» S C X = .ok n)
-    (h' : «priority_chooses_bounds:ensures/12» S C X P a b f g h dl dh m = .ok (.atom "true")) :
-    ∃ r w v, Rounding.«priority_digits/6» P (.tuple #[a, b]) (.tuple #[f, g, h]) (.tuple #[dl, dh]) n m = .ok r ∧
-      «maximum_significant/1» (.tuple #[a, b]) = .ok w ∧
-      Elixir.Localize.Utils.Math.«round_significant/3» n w m = .ok v ∧
-      «priority_chosen?/6» r v P (.tuple #[a, b]) (.tuple #[f, g, h]) (.tuple #[dl, dh]) = .ok (.atom "true") := by
-  unfold «priority_chooses_bounds:ensures/12» at h'
-  simp only [hn, bind, Except.bind] at h'
-  cases hr : Rounding.«priority_digits/6» P (.tuple #[a, b]) (.tuple #[f, g, h]) (.tuple #[dl, dh]) n m with
-  | error => simp [hr] at h'
-  | ok r =>
-    cases hw : «maximum_significant/1» (.tuple #[a, b]) with
-    | error => simp [hr, hw] at h'
-    | ok w =>
-      cases hv : Elixir.Localize.Utils.Math.«round_significant/3» n w m with
-      | error => simp [hr, hw, hv] at h'
-      | ok v =>
-        simp only [hr, hw, hv] at h'
-        exact ⟨r, w, v, rfl, rfl, hv, h'⟩
-
 /-- `priority_resolved/19` from its steps. -/
 theorem resolved_parts (S C X a b f g h nearest mode P D U k p q dl dh i n o t r x w z v : Term)
     (hn : Elixir.Decimal.«new/3» S C X = .ok n)
@@ -460,7 +396,54 @@ theorem resolved_parts (S C X a b f g h nearest mode P D U k p q dl dh i n o t r
   simp only
   rw [hv]
 
-/-- The two stages composed resolve what `priority_resolved?/6` specifies, under a rounding priority. -/
+/-- The two stages composed resolve what `priority_resolved?/6` specifies for any number `n`, under a rounding
+priority that chooses as `priority_chosen?/6` says for the rounded value `v`. -/
+theorem priority_resolved_steps (a b f g h : Option Int) (t : Option (Int × Int)) (k : Bool)
+    (nearest mode : Term) (P m : String) (p q dl dh : Int) (i n v : Term)
+    (ht : ∀ d u, t = some (d, u) → 0 ≤ d ∧ 1 ≤ u) (hP : P = "more_precision" ∨ P = "less_precision")
+    (hz : Rounding.«mode/1» mode = .ok (.atom m))
+    (chosen : (Rounding.«priority_digits/6» (.atom P) (.tuple #[opt (givenSignificant a b p q).1,
+        opt (givenSignificant a b p q).2]) (givenT f g h) (.tuple #[.integer ((defaultDigits t k).getD dl),
+        .integer ((defaultDigits t k).getD dh)]) n (.atom m) >>= fun x =>
+      «priority_chosen?/6» x v (.atom P) (.tuple #[opt (givenSignificant a b p q).1,
+        opt (givenSignificant a b p q).2]) (givenT f g h) (.tuple #[.integer ((defaultDigits t k).getD dl),
+        .integer ((defaultDigits t k).getD dh)])) = .ok (.atom "true")) :
+    ∃ o r, «rounding_options/4» (.tuple #[opt a, opt b]) nearest mode (.atom P) = .ok o ∧
+      «mode_or_default/1» mode = .ok (.atom m) ∧
+      «resolve/5» o (givenT f g h) (.tuple #[.tuple #[.integer p, .integer q], .tuple #[.integer dl, .integer dh], i])
+        (.tuple #[termsT t, flagT k]) n = .ok r ∧
+      «priority_resolved?/6» r v o (givenT f g h)
+        (.tuple #[.tuple #[.integer p, .integer q], .tuple #[.integer dl, .integer dh], i])
+        (.tuple #[termsT t, flagT k]) = .ok (.atom "true") := by
+  obtain ⟨o, e, ho, o1, o2, o3, o4, o5, H, hr⟩ := resolve_eval a b f g h t k nearest mode (.atom P)
+    (.tuple #[.tuple #[.integer p, .integer q], .tuple #[.integer dl, .integer dh], i]) n
+  obtain ⟨y, y1, y2⟩ := options_increment_eval nearest i t (fun d u e => (ht d u e).2)
+  obtain ⟨z, z1, z2⟩ := mode_default_eval mode
+  obtain rfl : z = .atom m := by rw [hz] at z1; cases z1; rfl
+  have filled_eq := priority_digits_filled (.atom P)
+    (.tuple #[opt (givenSignificant a b p q).1, opt (givenSignificant a b p q).2]) n (.atom m) f g h
+    (defaultDigits t k) dl dh
+  rw [← filled_eq] at chosen
+  cases hpd : Rounding.«priority_digits/6» (.atom P) (.tuple #[opt (givenSignificant a b p q).1,
+      opt (givenSignificant a b p q).2]) (givenT (filled f g h (defaultDigits t k)).1
+      (filled f g h (defaultDigits t k)).2.1 (filled f g h (defaultDigits t k)).2.2)
+      (.tuple #[.integer dl, .integer dh]) n (.atom m) with
+  | error => rw [hpd] at chosen; simp at chosen
+  | ok r =>
+    rw [hpd] at chosen
+    simp only [bind, Except.bind] at chosen
+    obtain ⟨x, hx, cx, _, _⟩ := digits_priority H hP hz p q _ _ r hpd
+    rw [parameters_eval H, y1, z1, hx] at hr
+    simp only [bind, Except.bind, pure, Except.pure] at hr
+    exact ⟨_, _, ho, z2, hr, (priority_resolved_eval o1 o2 o3 o4 o5 y2 z2 x r v cx).trans chosen⟩
+
+/-- The significant digits given are at most 21. -/
+theorem given_significant_range (a b : Option Int) (p q : Int) (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21)
+    (hq : (p = 0 ∧ q = 0) ∨ (1 ≤ q ∧ q ≤ 21)) :
+    1 ≤ (givenSignificant a b p q).2.getD 21 ∧ (givenSignificant a b p q).2.getD 21 ≤ 21 := by
+  cases a <;> cases b <;> by_cases z : p = 0 ∧ q = 0 <;> simp [givenSignificant, z] at * <;> omega
+
+/-- `priority_resolved/19` for a `Decimal`. -/
 theorem priority_resolved_holds (s : Int) (c : Nat) (x : Int) (a b f g h : Option Int) (t : Option (Int × Int))
     (k : Bool) (nearest mode du uu : Term) (P m : String) (p q dl dh : Int) (i : Term)
     (hs : s = 1 ∨ s = -1) (hu : «terms/2» du uu = .ok (termsT t))
@@ -468,42 +451,17 @@ theorem priority_resolved_holds (s : Int) (c : Nat) (x : Int) (a b f g h : Optio
     (hz : Rounding.«mode/1» mode = .ok (.atom m))
     (hm : m = "down" ∨ m = "up" ∨ m = "ceiling" ∨ m = "floor" ∨ m = "half_up" ∨
       m = "half_down" ∨ m = "half_even")
-    (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21) (hq : (p = 0 ∧ q = 0) ∨ (1 ≤ q ∧ q ≤ 21))
-    (hd : 0 ≤ dl ∧ dl ≤ dh) :
+    (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21) (hq : (p = 0 ∧ q = 0) ∨ (1 ≤ q ∧ q ≤ 21)) :
     «priority_resolved:ensures/19» (.integer s) (.integer c) (.integer x) (opt a) (opt b) (opt f) (opt g) (opt h)
       nearest mode (.atom P) du uu (flagT k) (.integer p) (.integer q) (.integer dl) (.integer dh) i =
         .ok (.atom "true") := by
-  obtain ⟨o, e, ho, o1, o2, o3, o4, o5, H, hr⟩ := resolve_eval a b f g h t k nearest mode (.atom P)
-    (.tuple #[.tuple #[.integer p, .integer q], .tuple #[.integer dl, .integer dh], i]) (dec s c x)
-  obtain ⟨y, y1, y2⟩ := options_increment_eval nearest i t (fun d u e => (ht d u e).2)
-  obtain ⟨z, z1, z2⟩ := mode_default_eval mode
-  obtain rfl : z = .atom m := by rw [hz] at z1; cases z1; rfl
-  have hb' : ∀ n, (givenSignificant a b p q).2 = some n → 1 ≤ n ∧ n ≤ 21 := by
-    intro n hn
-    unfold givenSignificant at hn
-    split at hn
-    · split at hn
-      · cases hn
-      · cases hn; omega
-    · exact hb n hn
-  have hd' : 0 ≤ (defaultDigits t k).getD dl ∧ (defaultDigits t k).getD dl ≤ (defaultDigits t k).getD dh := by
-    rcases t with _ | ⟨d, u⟩ <;> cases k <;> simp [defaultDigits] <;> first | omega | exact (ht d u rfl).1
-  have chosen := priority_holds s c x P hP (givenSignificant a b p q).1 (givenSignificant a b p q).2 f g h
-    ((defaultDigits t k).getD dl) ((defaultDigits t k).getD dh) m hm hs hb' hd'
-  have hnew := new3_eval s c x hs (by omega)
-  have filled_eq := priority_digits_filled (.atom P)
-    (.tuple #[opt (givenSignificant a b p q).1, opt (givenSignificant a b p q).2]) (dec s c x) (.atom m) f g h
-    (defaultDigits t k) dl dh
-  obtain ⟨r, w, v, hpd, hms, hrd, good⟩ := chosen_parts _ _ _ _ _ _ _ _ _ _ _ _ _ hnew chosen
-  rw [given_eq] at hpd good
-  rw [← filled_eq] at hpd
-  obtain ⟨x', hx, cx, _, _⟩ := digits_priority H hP hz p q _ _ r hpd
-  rw [parameters_eval H, y1, z1, hx] at hr
-  simp only [bind, Except.bind, pure, Except.pure] at hr
-  rw [← given_eq] at hr
-  rw [resolved_parts _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hnew ho hu hr
-    (significant_given_eval a b p q) hms z2 hrd, given_eq]
-  exact (priority_resolved_eval o1 o2 o3 o4 o5 y2 z2 x' r v cx).trans good
+  have range := given_significant_range a b p q hb hq
+  obtain ⟨r, e', X, W, hrs, hsrm, hpm, hdc, hw⟩ := magnitudes s c x _ m range.1 (by omega) hm hs
+  obtain ⟨o, y, ho, z2, hr, good⟩ := priority_resolved_steps a b f g h t k nearest mode P m p q dl dh i (dec s c x)
+    (dec s r e') ht hP hz (priority_chosen_holds _ s r e' X W P hP _ _ f g h _ _ m hsrm hpm hdc hw)
+  rw [resolved_parts _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (new3_eval s c x hs (by omega)) ho hu hr
+    (significant_given_eval a b p q) (maximum_eval _ _) z2 hrs]
+  exact good
 
 /-- A bound the law's `count?/1` accepts is `nil` or an integer. -/
 theorem count_of (t : Term) (h : «count?/1» t = .ok Term.true) : ∃ o : Option Int, t = opt o := by

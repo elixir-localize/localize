@@ -15,7 +15,7 @@ maximum the law compares `X` with, and on that comparison.
 -/
 
 open Lynx
-open Elixir.Localize.Utils.Decimal
+open Elixir.Localize.Utils.Decimal Elixir.Localize.Number.Format
 
 namespace Elixir.Localize.Utils.DecimalLawsTest
 
@@ -121,15 +121,89 @@ theorem integer_compare (a b : Int) :
         intro q; exact h (by exact_mod_cast q)
       simp [hq, h2, Int.compare_eq_gt.mpr this]
 
-set_option maxHeartbeats 4000000 in
+/-- The most significant digits, 21 when none are given. -/
+theorem maximum_eval (a : Term) (b : Option Int) :
+    «maximum_significant/1» (.tuple #[a, opt b]) = .ok (.integer (b.getD 21)) := by
+  cases b <;> simp [«maximum_significant/1», opt, pure, Except.pure]
+
+/-- The caller's fraction digits as the code holds them. -/
+def givenT (f g h : Option Int) : Term := .tuple #[opt f, opt g, opt h]
+
+/-- ECMA-402's fraction bounds for the ones given and a pair of defaults. -/
+def bounds (f g h : Option Int) (dl dh : Int) : Int × Int :=
+  match f.or h, g.or h with
+  | none, none => (dl, dh)
+  | none, some m => (min dl m, m)
+  | some m, none => (m, max dh m)
+  | some l, some m => (l, m)
+
 set_option linter.unusedSimpArgs false in
-/-- The rounding priority law for every bound given or not, split on the resolved maximum fraction
-digits and on how the significant magnitude compares with it. -/
+theorem fraction_pair_eval (f g h : Option Int) (dl dh : Int) :
+    Rounding.«fraction_pair/2» (givenT f g h) (.tuple #[.integer dl, .integer dh]) =
+      .ok (.tuple #[.integer (bounds f g h dl dh).1, .integer (bounds f g h dl dh).2]) := by
+  cases f <;> cases g <;> cases h <;>
+    simp [Rounding.«fraction_pair/2», givenT, opt, bounds, pure, Except.pure, bind, Except.bind,
+      Term.isMember, Lynx.Except.guard, Term.true, Term.false,
+      Erlang.erlang.«min/2», Erlang.erlang.«max/2», Int.min_def, Int.max_def, isLE_decide, isGE_decide] <;>
+    (split <;> first | rfl | (simp; omega) | omega)
+
+set_option linter.unusedSimpArgs false in
+theorem fraction_bounds_eval (f g h : Option Int) (dl dh : Int) :
+    «fraction_bounds/2» (givenT f g h) (.tuple #[.integer dl, .integer dh]) =
+      .ok (.tuple #[.integer (bounds f g h dl dh).1, .integer (bounds f g h dl dh).2]) := by
+  have low : ∀ m : Int, «fraction_defaults/4» (.atom "nil") (.integer m) (.integer dl) (.integer dh) =
+      .ok (.tuple #[.integer (min dl m), .integer m]) := by
+    intro m
+    by_cases l : dl < m
+    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.min_eq_left (Int.le_of_lt l),
+        Term.true, pure, Except.pure, bind, Except.bind]
+    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.min_eq_right (Int.not_lt.mp l),
+        Term.false, pure, Except.pure, bind, Except.bind]
+  have high : ∀ m : Int, «fraction_defaults/4» (.integer m) (.atom "nil") (.integer dl) (.integer dh) =
+      .ok (.tuple #[.integer m, .integer (max dh m)]) := by
+    intro m
+    by_cases l : dh < m
+    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.max_eq_right (Int.le_of_lt l),
+        Term.true, pure, Except.pure, bind, Except.bind]
+    · simp [«fraction_defaults/4», Erlang.erlang.«</2», lt_decide, l, Int.max_eq_left (Int.not_lt.mp l),
+        Term.false, pure, Except.pure, bind, Except.bind]
+  cases f <;> cases g <;> cases h <;>
+    simp [«fraction_bounds/2», «given/2», givenT, opt, bounds, low, high, pure, Except.pure, bind, Except.bind] <;>
+    simp [«fraction_defaults/4», pure, Except.pure]
+
+set_option linter.unusedSimpArgs false in
+/-- What a priority chooses for any number `N`, from the integer `X` that is both its significant
+rounding magnitude in the code and the specification's of the rounded value `r * 10 ^ e'`: by how `X`
+compares with the most fraction digits. -/
+theorem priority_chosen_holds (N : Term) (s r e' X W : Int) (p : String)
+    (hp : p = "more_precision" ∨ p = "less_precision") (a b f g h : Option Int) (dl dh : Int) (mode : String)
+    (hsrm : Rounding.«significant_rounding_magnitude/3» N (.integer (b.getD 21)) (.atom mode) = .ok (.integer X))
+    (hpm : «precision_magnitude/2» (dec s r e') (.integer (b.getD 21)) = .ok (.integer X))
+    (hdc : «coefficient_digits/1» (.integer r) = .ok (.integer W))
+    (hw : «width?/2» (.integer r) (.integer W) = .ok (.atom "true")) :
+    (Rounding.«priority_digits/6» (.atom p) (.tuple #[opt a, opt b]) (givenT f g h)
+        (.tuple #[.integer dl, .integer dh]) N (.atom mode) >>= fun x =>
+      «priority_chosen?/6» x (dec s r e') (.atom p) (.tuple #[opt a, opt b]) (givenT f g h)
+        (.tuple #[.integer dl, .integer dh])) = .ok (.atom "true") := by
+  have pair := fraction_pair_eval f g h dl dh
+  have specified := fraction_bounds_eval f g h dl dh
+  generalize bounds f g h dl dh = B at pair specified
+  simp only [dec] at hpm ⊢
+  rcases hp with rfl | rfl <;> cases a <;> cases b <;> by_cases w : X ≤ -B.2 <;>
+    simp only [Option.getD_none, Option.getD_some] at hpm hsrm <;>
+    simp [opt, pair, specified, hsrm, hpm, hdc, hw, Rounding.«priority_digits/6», Rounding.«significant_wins?/3»,
+      «maximum_significant/1», «minimum_significant/1», «priority_chosen?/6», «fixed_chosen?/2», Term.getMapKeys,
+      Lynx.Except.guard, Erlang.erlang.«is_integer/1», Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«>/2»,
+      Erlang.erlang.«-/1», Erlang.erlang.«not/1», Erlang.erlang.«==/2», isLE_decide, lt_decide, gt_decide, integer_compare,
+      Term.compare, Lynx.Except.andAlso, Term.true, Term.false, pure, Except.pure, bind, Except.bind, w,
+      Int.not_lt.mpr, Int.not_le.mp]
+
+/-- The rounding priority law for every bound given or not. -/
 theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
     (hp : p = "more_precision" ∨ p = "less_precision") (a b f g h : Option Int) (dl dh : Int) (mode : String)
     (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
       mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1)
-    (hb : ∀ k, b = some k → 1 ≤ k ∧ k ≤ 21) (hd : 0 ≤ dl ∧ dl ≤ dh) :
+    (hb : ∀ k, b = some k → 1 ≤ k ∧ k ≤ 21) :
     «priority_chooses_bounds:ensures/12» (.integer s) (.integer c) (.integer e) (.atom p)
       (opt a) (opt b) (opt f) (opt g) (opt h) (.integer dl) (.integer dh) (.atom mode) = .ok (.atom "true") := by
   have hn : 1 ≤ b.getD 21 ∧ b.getD 21 ≤ 21 := by
@@ -137,174 +211,10 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
     | none => simp
     | some k => simpa using hb k rfl
   obtain ⟨r, e', X, W, hrs, hsrm, hpm, hdc, hw⟩ := magnitudes s c e (b.getD 21) mode hn.1 (by omega) hm hs
-  have hnew := new3_eval s c e hs (by omega)
-  simp only [dec] at hnew hrs hpm hsrm
-  have hdl : 0 ≤ dl := hd.1
-  have hdh : dl ≤ dh := hd.2
-  have hd0 : 0 ≤ dh := by omega
-  rw [«priority_chooses_bounds:ensures/12»]
-  cases f with
-  | none =>
-    cases g with
-    | none =>
-      cases h with
-      | none =>
-        rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-          by_cases w : X ≤ -dh <;> by_cases w' : -dh < X <;>
-          simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-          (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w']) <;>
-          omega
-      | some h =>
-        rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-          by_cases w : X ≤ -h <;> by_cases w' : -h < X <;>
-          simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-          (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w']) <;>
-          omega
-    | some g =>
-      cases h with
-      | none =>
-        rcases Int.lt_trichotomy dl g with u | rfl | u
-        · rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-            by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
-            simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-            (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                  «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                  «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                  Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                  Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                  isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                  Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w', u, show dl ≤ g by omega]) <;>
-            omega
-        · rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-            by_cases w : X ≤ -dl <;> by_cases w' : -dl < X <;>
-            simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-            (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                  «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                  «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                  Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                  Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                  isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                  Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w']) <;>
-            omega
-        · rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-            by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
-            simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-            (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                  «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                  «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                  Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                  Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                  isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                  Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w', u, show ¬ dl ≤ g by omega, show ¬ dl < g by omega]) <;>
-            omega
-      | some h =>
-        rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-          by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
-          simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-          (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w']) <;>
-          omega
-  | some f =>
-    cases g with
-    | none =>
-      cases h with
-      | none =>
-        by_cases hf : dh < f
-        · have hf' : ¬ f ≤ dh := by omega
-          rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-            by_cases w : X ≤ -f <;> by_cases w' : -f < X <;>
-            simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-            (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                  «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                  «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                  Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                  Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                  isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                  Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w', hf, hf']) <;>
-            omega
-        · have hf' : f ≤ dh := by omega
-          rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-            by_cases w : X ≤ -dh <;> by_cases w' : -dh < X <;>
-            simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-            (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                  Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                  Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                  Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                  «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                  «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                  Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                  Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                  isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                  Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w', hf, hf']) <;>
-            omega
-      | some h =>
-        rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-          by_cases w : X ≤ -h <;> by_cases w' : -h < X <;>
-          simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-          (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-                Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-                Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-                Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-                «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-                «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-                Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-                Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-                isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-                Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w']) <;>
-          omega
-    | some g =>
-      rcases hp with rfl | rfl <;> cases a <;> cases b <;>
-        by_cases w : X ≤ -g <;> by_cases w' : -g < X <;>
-        simp only [Option.getD_none, Option.getD_some] at hrs hpm hsrm <;>
-        (try simp [opt, hnew, hrs, hsrm, hpm, hdc, hw,
-              Elixir.Localize.Number.Format.Rounding.«priority_digits/6»,
-              Elixir.Localize.Number.Format.Rounding.«fraction_pair/2»,
-              Elixir.Localize.Number.Format.Rounding.«significant_wins?/3», «maximum_significant/1»,
-              «minimum_significant/1», «priority_chosen?/6», «fraction_bounds/2», «fraction_defaults/4»,
-              «given/2», «fixed_chosen?/2», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
-              Erlang.erlang.«=</2», Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«-/1»,
-              Erlang.erlang.«not/1», Erlang.erlang.«==/2», Erlang.erlang.«max/2», Erlang.erlang.«min/2»,
-              isLE_decide, isGE_decide, lt_decide, gt_decide, hdl, hdh, hd0, Term.compare, integer_compare,
-              Lynx.Except.andAlso, Int.min_def, Int.max_def, bind, Except.bind, w, w']) <;>
-        omega
+  have chosen := priority_chosen_holds (dec s c e) s r e' X W p hp a b f g h dl dh mode hsrm hpm hdc hw
+  simp only [«priority_chooses_bounds:ensures/12», new3_eval s c e hs (by omega), maximum_eval, hrs, bind,
+    Except.bind, givenT] at chosen ⊢
+  exact chosen
 
 /-- A bound the law's `bound?/3` accepts is `nil` or an integer in range. -/
 theorem bound_opt (t : Term) (lo hi : Int) (h : «bound?/3» t (.integer lo) (.integer hi) = .ok Term.true) :

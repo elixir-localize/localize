@@ -269,7 +269,61 @@ defmodule Localize.Utils.DecimalLawsTest do
         obtain ⟨f, rfl, _⟩ := bound_opt _ 0 100 least_fraction
         obtain ⟨g, rfl, _⟩ := bound_opt _ 0 100 most_fraction
         obtain ⟨h, rfl, _⟩ := bound_opt _ 0 100 both_fraction
-        exact priority_holds s k e p hp a b f g h l u m named hs hb ⟨low_nonneg, ordered⟩
+        exact priority_holds s k e p hp a b f g h l u m named hs hb
+        """
+
+    # The same for an integer, whose rounding magnitude is that of the integer
+    # it rounds to.
+    law integer_priority_chosen(
+          number,
+          priority,
+          min_sd,
+          max_sd,
+          min_fd,
+          max_fd,
+          both_fd,
+          default_min,
+          default_max,
+          mode
+        ),
+        requires:
+          is_integer(number) and (priority == :more_precision or priority == :less_precision) and
+            bound?(min_sd, 1, 21) and bound?(max_sd, 1, 21) and bound?(min_fd, 0, 100) and
+            bound?(max_fd, 0, 100) and bound?(both_fd, 0, 100) and is_integer(default_min) and
+            is_integer(default_max) and 0 <= default_min and default_min <= default_max and
+            mode?(mode),
+        ensures:
+          priority_chosen?(
+            Localize.Number.Format.Rounding.priority_digits(
+              priority,
+              {min_sd, max_sd},
+              {min_fd, max_fd, both_fd},
+              {default_min, default_max},
+              number,
+              mode
+            ),
+            rounded_magnitude(number, {min_sd, max_sd}, mode),
+            priority,
+            {min_sd, max_sd},
+            {min_fd, max_fd, both_fd},
+            {default_min, default_max}
+          ),
+        proof: ~LEAN"""
+        simp only [«integer_priority_chosen:requires/10», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+          at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_number, prioritised⟩, least_significant⟩, most_significant⟩,
+          least_fraction⟩, most_fraction⟩, both_fraction⟩, integer_low⟩, integer_high⟩, -⟩, -⟩, moded⟩ := requires
+        obtain ⟨n, rfl⟩ := integer_of _ integer_number
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨u, rfl⟩ := integer_of _ integer_high
+        obtain ⟨p, rfl, hp⟩ := priority_of priority prioritised
+        obtain ⟨m, rfl, named⟩ := mode_of mode (by simpa [Lynx.Term.true] using moded)
+        obtain ⟨a, rfl, -⟩ := bound_opt _ 1 21 least_significant
+        obtain ⟨b, rfl, hb⟩ := bound_opt _ 1 21 most_significant
+        obtain ⟨f, rfl, -⟩ := bound_opt _ 0 100 least_fraction
+        obtain ⟨g, rfl, -⟩ := bound_opt _ 0 100 most_fraction
+        obtain ⟨h, rfl, -⟩ := bound_opt _ 0 100 both_fraction
+        exact integer_priority_holds n p hp a b f g h l u m named hb
         """
 
     # `round_to_increment/3`: at the smaller of the two exponents the value
@@ -691,7 +745,77 @@ defmodule Localize.Utils.DecimalLawsTest do
         obtain ⟨c, rfl⟩ := flag_of _ flagged
         obtain ⟨p, q, rfl, rfl, hq⟩ := pattern_of _ _ patterned
         exact priority_resolved_holds s k x a b f g h t c nearest mode digits units name m p q l u
-          pattern_increment hs terms_eq terms_in named mode_eq seven hb hq ⟨low_nonneg, ordered⟩
+          pattern_increment hs terms_eq terms_in named mode_eq seven hb hq
+        """
+
+    # The same for an integer.
+    law integer_priority_resolved(
+          number,
+          min_sd,
+          max_sd,
+          min_fd,
+          max_fd,
+          both_fd,
+          nearest,
+          mode,
+          priority,
+          digits,
+          units,
+          currency_digits?,
+          pattern_min_sd,
+          pattern_max_sd,
+          default_min,
+          default_max,
+          pattern_increment
+        ),
+        requires:
+          is_integer(number) and (priority == :more_precision or priority == :less_precision) and
+            bound?(min_sd, 1, 21) and bound?(max_sd, 1, 21) and bound?(min_fd, 0, 100) and
+            bound?(max_fd, 0, 100) and bound?(both_fd, 0, 100) and
+            (is_nil(mode) or mode?(mode)) and terms?(digits, units) and
+            is_boolean(currency_digits?) and pattern_significant?(pattern_min_sd, pattern_max_sd) and
+            is_integer(default_min) and
+            is_integer(default_max) and 0 <= default_min and default_min <= default_max,
+        ensures:
+          priority_resolved?(
+            resolve(
+              rounding_options({min_sd, max_sd}, nearest, mode, priority),
+              {min_fd, max_fd, both_fd},
+              {{pattern_min_sd, pattern_max_sd}, {default_min, default_max}, pattern_increment},
+              {terms(digits, units), currency_digits?},
+              number
+            ),
+            rounded_magnitude(
+              number,
+              significant_given({min_sd, max_sd}, {pattern_min_sd, pattern_max_sd}),
+              mode_or_default(mode)
+            ),
+            rounding_options({min_sd, max_sd}, nearest, mode, priority),
+            {min_fd, max_fd, both_fd},
+            {{pattern_min_sd, pattern_max_sd}, {default_min, default_max}, pattern_increment},
+            {terms(digits, units), currency_digits?}
+          ),
+        proof: ~LEAN"""
+        simp only [«integer_priority_resolved:requires/17», Lynx.Term.true, Lynx.Except.andAlso_eq_true]
+          at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_number, prioritised⟩, least_significant⟩, most_significant⟩,
+          least_fraction⟩, most_fraction⟩, both_fraction⟩, moded⟩, termed⟩, flagged⟩, patterned⟩,
+          integer_low⟩, integer_high⟩, -⟩, -⟩ := requires
+        obtain ⟨n, rfl⟩ := integer_of _ integer_number
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨u, rfl⟩ := integer_of _ integer_high
+        obtain ⟨name, rfl, named⟩ := priority_of priority prioritised
+        obtain ⟨m, mode_eq, seven⟩ := mode_or_nil mode moded
+        obtain ⟨a, rfl, -⟩ := bound_opt _ 1 21 least_significant
+        obtain ⟨b, rfl, hb⟩ := bound_opt _ 1 21 most_significant
+        obtain ⟨f, rfl, -⟩ := bound_opt _ 0 100 least_fraction
+        obtain ⟨g, rfl, -⟩ := bound_opt _ 0 100 most_fraction
+        obtain ⟨h, rfl, -⟩ := bound_opt _ 0 100 both_fraction
+        obtain ⟨t, terms_eq, terms_in⟩ := terms_of _ _ termed
+        obtain ⟨c, rfl⟩ := flag_of _ flagged
+        obtain ⟨p, q, rfl, rfl, hq⟩ := pattern_of _ _ patterned
+        exact integer_priority_resolved_holds n a b f g h t c nearest mode digits units name m p q l u
+          pattern_increment terms_eq terms_in named mode_eq seven hb hq
         """
 
     # The digits the formatter writes for a finite `Decimal` in a pattern
@@ -1731,6 +1855,14 @@ defmodule Localize.Utils.DecimalLawsTest do
 
   def digits?([digit | digits]) do
     is_integer(digit) and digit >= 0 and digit <= 9 and digits?(digits)
+  end
+
+  # The magnitude of an integer rounded to the maximum significant digits.
+  def rounded_magnitude(number, significant, mode) do
+    rounded =
+      Localize.Utils.Math.round_significant(number, maximum_significant(significant), mode)
+
+    Decimal.new(1, abs(rounded), 0)
   end
 
   def priority_chosen?(
