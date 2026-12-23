@@ -793,5 +793,23 @@ defmodule Localize.CurrencyTest do
                inspect({code, choice, amount})
       end
     end
+
+    test "agrees with Localize.Number.to_string/2 in every rounding mode, for every kind of number" do
+      amounts = [0, 7, -12, 1235, 0.025, -0.075, 1.749, 2.5, -7.125, 1234.5678]
+      modes = [nil, :down, :up, :ceiling, :floor, :half_up, :half_down, :half_even]
+
+      for code <- [:USD, :CHF, :JPY, :BHD, :CAD],
+          choice <- [:accounting, :cash, :iso, 0, 3],
+          mode <- modes,
+          amount <- amounts ++ Enum.map(amounts, &Decimal.new(to_string(&1))) do
+        options = [currency_digits: choice, rounding_mode: mode]
+        {:ok, rounded} = Localize.Currency.round(amount, code, options)
+        options = [locale: :en, currency: code] ++ options
+
+        assert Localize.Number.to_string(amount, options) ==
+                 Localize.Number.to_string(rounded, options),
+               inspect({code, choice, mode, amount})
+      end
+    end
   end
 end

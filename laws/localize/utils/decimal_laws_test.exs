@@ -907,6 +907,114 @@ defmodule Localize.Utils.DecimalLawsTest do
           _ _ i stepped stepping.given
         """
 
+    # `Localize.Currency.round/3` and the formatter agree: the digits written
+    # for an amount in a currency format, with the currency's own fraction
+    # digits, are those of the rounded amount, and the rounded amount is
+    # written the same. The rounded amount has as many places as the terms
+    # chosen give, the amount's sign, and is the multiple of their increment
+    # the mode chooses. The pattern's own digits and increment play no part.
+    law currency_amount_rounded(
+          sign,
+          coef,
+          exp,
+          currency,
+          choice,
+          mode,
+          default_min,
+          default_max,
+          pattern_increment,
+          strip,
+          integer_minimum,
+          integer_maximum
+        ),
+        requires:
+          is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+            is_integer(exp) and exp >= -6176 and exp <= 6144 and currency?(currency) and
+            currency_choice?(choice) and widened?(exp, chosen_terms(currency, choice)) and
+            (is_nil(mode) or mode?(mode)) and is_integer(default_min) and
+            is_integer(default_max) and is_boolean(strip) and
+            integer_bounds?(integer_minimum, integer_maximum),
+        ensures:
+          amount_agrees?(
+            Localize.Currency.round(Decimal.new(sign, coef, exp), currency,
+              currency_digits: choice,
+              rounding_mode: mode
+            ),
+            {sign, coef, exp},
+            {chosen_terms(currency, choice), mode},
+            {{default_min, default_max}, pattern_increment},
+            {strip, {integer_minimum, integer_maximum}}
+          ),
+        proof: ~LEAN"""
+        simp only [«currency_amount_rounded:requires/12», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, low⟩, high⟩, is_currency⟩,
+          is_choice⟩, wide⟩, moded⟩, integer_low⟩, integer_high⟩, stripped⟩, bounded⟩ := requires
+        obtain ⟨s, rfl⟩ := integer_of _ integer_sign
+        obtain ⟨c, rfl⟩ := integer_of _ integer_coef
+        obtain ⟨e, rfl⟩ := integer_of _ integer_exp
+        have hs : s = 1 ∨ s = -1 := by
+          by_cases one : s = 1
+          · exact Or.inl one
+          · by_cases minus : s = -1
+            · exact Or.inr minus
+            · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+        simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide, isLE_decide] at nonneg low high
+        obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+        obtain ⟨d, u, d0, d1, u1, chosen, terms⟩ := amount_terms currency choice mode is_currency is_choice
+        simp [chosen, «widened?/2», Erlang.erlang.«=</2», isLE_decide] at wide
+        obtain ⟨m, mode_eq, seven⟩ := amount_mode_of mode moded
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨h, rfl⟩ := integer_of _ integer_high
+        obtain ⟨b, rfl⟩ := boolean_of strip stripped
+        obtain ⟨x, y, rfl, rfl, hx, hy, hxy⟩ := integer_bounds_of _ _ bounded
+        exact amount_agrees currency choice mode pattern_increment s n e d u l h x y m b seven hs u1 d0 low high wide
+          mode_eq chosen terms hx hy hxy
+        """
+
+    # The same for an integer amount.
+    law currency_integer_rounded(
+          number,
+          currency,
+          choice,
+          mode,
+          default_min,
+          default_max,
+          pattern_increment,
+          strip,
+          integer_minimum,
+          integer_maximum
+        ),
+        requires:
+          is_integer(number) and currency?(currency) and currency_choice?(choice) and
+            (is_nil(mode) or mode?(mode)) and is_integer(default_min) and
+            is_integer(default_max) and is_boolean(strip) and
+            integer_bounds?(integer_minimum, integer_maximum),
+        ensures:
+          integer_agrees?(
+            Localize.Currency.round(number, currency,
+              currency_digits: choice,
+              rounding_mode: mode
+            ),
+            number,
+            {chosen_terms(currency, choice), mode},
+            {{default_min, default_max}, pattern_increment},
+            {strip, {integer_minimum, integer_maximum}}
+          ),
+        proof: ~LEAN"""
+        simp only [«currency_integer_rounded:requires/10», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨integer_number, is_currency⟩, is_choice⟩, moded⟩, integer_low⟩, integer_high⟩, stripped⟩,
+          bounded⟩ := requires
+        obtain ⟨z, rfl⟩ := integer_of _ integer_number
+        obtain ⟨d, u, d0, d1, u1, chosen, terms⟩ := amount_terms currency choice mode is_currency is_choice
+        obtain ⟨m, mode_eq, seven⟩ := amount_mode_of mode moded
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨h, rfl⟩ := integer_of _ integer_high
+        obtain ⟨b, rfl⟩ := boolean_of strip stripped
+        obtain ⟨x, y, rfl, rfl, hx, hy, hxy⟩ := integer_bounds_of _ _ bounded
+        exact integer_agrees currency choice mode pattern_increment z d u l h x y m b seven u1 d0 d1 mode_eq chosen
+          terms hx hy hxy
+        """
+
     # The sign shown, from whether the number is negative and whether every
     # digit written is zero, for each `:sign_display`.
     law sign_shown(display, negative, zero),
@@ -1139,6 +1247,70 @@ defmodule Localize.Utils.DecimalLawsTest do
       digit_tuple?(written, 1, magnitude, minimum, maximum, strip, 0, integer_digits) and
       Localize.Number.Format.Rounding.zero?(written) ==
         zero_coefficient?(kept(magnitude, maximum, integer_maximum))
+  end
+
+  def widened?(exp, {digits, _units}) do
+    exp + digits <= 6178
+  end
+
+  # A currency amount as `Localize.Currency.round/3` rounds it and as the
+  # formatter writes it, in a currency format with no digits given.
+  def amount_agrees?({:ok, rounded}, {sign, coef, exp}, {terms, mode}, defaults, shown) do
+    rounding = currency_rounding(terms, mode, defaults, Decimal.new(sign, coef, exp))
+    written = currency_written(Decimal.new(sign, coef, exp), rounding, shown)
+
+    amount_rounded?(rounded, {sign, coef, exp}, terms, rounding) and
+      amount_written?(written, rounded, terms, shown) and
+      written === currency_written(rounded, rounding, shown)
+  end
+
+  def amount_agrees?(_error, _amount, _choices, _defaults, _shown) do
+    false
+  end
+
+  def integer_agrees?({:ok, rounded}, number, {terms, mode}, defaults, shown) do
+    rounding = currency_rounding(terms, mode, defaults, number)
+
+    amount_rounded?(rounded, {sign_of(number), abs(number), 0}, terms, rounding) and
+      amount_written?(currency_written(number, rounding, shown), rounded, terms, shown)
+  end
+
+  def integer_agrees?(_error, _number, _choices, _defaults, _shown) do
+    false
+  end
+
+  def currency_rounding(terms, mode, {defaults, pattern_increment}, number) do
+    {nil, nil}
+    |> rounding_options(nil, mode, nil)
+    |> resolve({nil, nil, nil}, {{0, 0}, defaults, pattern_increment}, {terms, true}, number)
+  end
+
+  def currency_written(number, rounding, {strip, integer_digits}) do
+    Localize.Number.Format.Rounding.written(number, 1, rounding, strip, integer_digits)
+  end
+
+  # `rounded` at the exponent `increment_rounded?/7` gives a multiple.
+  def amount_rounded?(
+        %Decimal{sign: rounded_sign, coef: rounded, exp: rounded_exp},
+        {sign, coef, exp},
+        {digits, units},
+        {_digits, _increment, mode}
+      ) do
+    common = min(exp, -digits)
+    multiple = Decimal.new(rounded_sign, rounded * ten_to(-digits - common), common)
+
+    rounded_exp == -digits and
+      increment_rounded?(multiple, sign, coef, exp, units, -digits, mode)
+  end
+
+  def amount_written?(written, rounded, {digits, _units}, {strip, integer_digits}) do
+    %Decimal{coef: coef, exp: exp} = rounded
+    {_integer_minimum, integer_maximum} = integer_digits
+    magnitude = Decimal.new(1, coef, exp)
+
+    digit_tuple?(written, 1, magnitude, digits, digits, strip, 0, integer_digits) and
+      Localize.Number.Format.Rounding.zero?(written) ==
+        zero_coefficient?(kept(magnitude, digits, integer_maximum))
   end
 
   def step_value(value, 0, _place, _mode) do

@@ -322,13 +322,13 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
-* [ ] **Pick 8: prove `Localize.Currency.round/3` agrees with the formatter** — for any amount, currency and `:currency_digits`, formatting the rounded amount shows the digits of the amount formatted.
-
 * [ ] **Pick 8: an integer under a rounding priority** — `priority_resolved/19` and `priority_chooses_bounds/12` specify the choice for a `Decimal`. An integer is given to `Rounding.priority_digits/6` as one, and that it chooses what its `Decimal` would is tested, not proven.
 
 * [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
 
 ### Done
+
+* [x] **Pick 8: `Localize.Currency.round/3` agrees with the formatter** — `currency_amount_rounded/12` for a finite `Decimal` and `currency_integer_rounded/10` for an integer, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`AmountLemmas`, `AgreementLemmas`): for any currency, any `:currency_digits` and any rounding mode or none, the rounded amount has the amount's sign, the places of the terms chosen, and the multiple of their increment the mode chooses; the digits the formatter writes for the amount in a currency format are those of the rounded amount; and a rounded `Decimal` is written the same as the amount it came from. The exponent bounds are those `round/3` checks. A float is covered from `Decimal.from_float/1` on, and that `Options` takes its fraction digits from the same terms is read from the code and tested. 2026-12-24.
 
 * [x] **Pick 8: the two halves joined** — `resolved_rounding/21`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`JoinLemmas`): for every option `Options` accepts, any currency terms or none, any pattern and any finite `Decimal` or integer, with a rounding priority or without, the options resolve to digits `rounding_digits?/1` accepts, one of the seven modes, and the increment given (the caller's, the currency's or the pattern's), which is what `number_written/11` and `integer_written/9` require. `number_written/11` first took only a zero, an integer or a positive `Decimal` as its increment, so not the float 0.0 of "#,##0.00". `Rounding.magnitude_rounding/2` now makes the increment exact once, zero or a positive `Decimal`, and the laws take zero in any form and either sign. A float increment other than zero is covered from `Decimal.from_float/1` on, as a float number is. 2026-12-24.
 
