@@ -729,7 +729,7 @@ defmodule Localize.Utils.DecimalLawsTest do
               {integer_minimum, integer_maximum}
             ),
             {sign, coef * multiplier, exp},
-            {digits, {units, place_of(place)}, mode},
+            {digits, {abs(units), place_of(place)}, mode},
             strip,
             {integer_minimum, integer_maximum}
           ),
@@ -752,11 +752,11 @@ defmodule Localize.Utils.DecimalLawsTest do
         obtain ⟨m, rfl, seven⟩ := mode_of mode moded
         obtain ⟨b, rfl⟩ := boolean_of strip stripped
         obtain ⟨N, shaped, places⟩ := digits_of digits rounded
-        obtain ⟨u, p, rfl, rfl, hu⟩ := step_of units place stepped
+        obtain ⟨i, u, p, stepping⟩ := step_of units place stepped
         obtain ⟨x, y, rfl, rfl, hx, hy, hxy⟩ := integer_bounds_of _ _ bounded
         simp only [Erlang.erlang.«*/2», bind, Except.bind] at roomy
         obtain ⟨w, w1, hw, room⟩ := room_of _ e N digits (Int.mul_nonneg (by omega) (by omega)) places roomy
-        exact number_written_holds s n e k digits N w u x y p m b seven hs least hu shaped hw w1 room hx hy hxy
+        exact number_written_holds s n e k digits N w x y units place i u p m b seven hs least stepping shaped hw w1 room hx hy hxy
         """
 
     # The same for an integer, which is rounded as one until an increment
@@ -787,7 +787,7 @@ defmodule Localize.Utils.DecimalLawsTest do
               {integer_minimum, integer_maximum}
             ),
             number * multiplier,
-            {digits, {units, place_of(place)}, mode},
+            {digits, {abs(units), place_of(place)}, mode},
             strip,
             {integer_minimum, integer_maximum}
           ),
@@ -801,11 +801,110 @@ defmodule Localize.Utils.DecimalLawsTest do
         obtain ⟨m, rfl, seven⟩ := mode_of mode moded
         obtain ⟨b, rfl⟩ := boolean_of strip stripped
         obtain ⟨N, shaped, places⟩ := digits_of digits rounded
-        obtain ⟨u, p, rfl, rfl, hu⟩ := step_of units place stepped
+        obtain ⟨i, u, p, stepping⟩ := step_of units place stepped
         obtain ⟨x, y, rfl, rfl, hx, hy, hxy⟩ := integer_bounds_of _ _ bounded
         simp only [Erlang.erlang.«abs/1», Erlang.erlang.«*/2», bind, Except.bind] at roomy
         obtain ⟨w, w1, hw, room⟩ := room_of _ 0 N digits (Int.mul_nonneg (by omega) (by omega)) places roomy
-        exact integer_written_holds z k digits N w u x y p m b seven least hu shaped hw w1 room hx hy hxy
+        exact integer_written_holds z k digits N w x y units place i u p m b seven least stepping shaped hw w1 room hx hy hxy
+        """
+
+    # What the options resolve to is a rounding `number_written/11` and
+    # `integer_written/9` take: digits `rounding_digits?/1` accepts, one of
+    # the increments given and one of the seven modes. The preconditions are
+    # what `Options` validates and a pattern holds. A `nil` exponent is an
+    # integer, and `nil` units are no `:round_nearest`.
+    law resolved_rounding(
+          sign,
+          coef,
+          exp,
+          min_sd,
+          max_sd,
+          min_fd,
+          max_fd,
+          both_fd,
+          nearest_units,
+          nearest_place,
+          mode,
+          priority,
+          digits,
+          units,
+          currency_digits?,
+          pattern_min_sd,
+          pattern_max_sd,
+          default_min,
+          default_max,
+          pattern_units,
+          pattern_place
+        ),
+        requires:
+          is_integer(sign) and (sign == 1 or sign == -1) and is_integer(coef) and coef >= 0 and
+            count?(exp) and bound?(min_sd, 1, 21) and bound?(max_sd, 1, 21) and
+            ordered?(min_sd, max_sd) and places_given?(min_fd) and places_given?(max_fd) and
+            places_given?(both_fd) and
+            (fraction_ignored?(min_sd, max_sd, priority) or
+               ordered?(given(min_fd, both_fd), given(max_fd, both_fd))) and
+            (is_nil(nearest_units) or step?(nearest_units, nearest_place)) and
+            (is_nil(mode) or mode?(mode)) and
+            priority in [nil, :auto, :more_precision, :less_precision] and
+            terms?(digits, units) and is_boolean(currency_digits?) and
+            pattern_digits?(pattern_min_sd, pattern_max_sd) and is_integer(default_min) and
+            is_integer(default_max) and 0 <= default_min and default_min <= default_max and
+            step?(pattern_units, pattern_place),
+        ensures:
+          rounding?(
+            resolve(
+              rounding_options(
+                {min_sd, max_sd},
+                nearest(nearest_units, nearest_place),
+                mode,
+                priority
+              ),
+              {min_fd, max_fd, both_fd},
+              {{pattern_min_sd, pattern_max_sd}, {default_min, default_max},
+               step(pattern_units, pattern_place)},
+              {terms(digits, units), currency_digits?},
+              number(sign, coef, exp)
+            ),
+            increment_given(
+              {nearest_units, nearest_place},
+              terms(digits, units),
+              {pattern_units, pattern_place}
+            )
+          ),
+        proof: ~LEAN"""
+        simp only [«resolved_rounding:requires/21», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, counted⟩, least_significant⟩,
+          most_significant⟩, significant_order⟩, least_fraction⟩, most_fraction⟩, both_fraction⟩, fraction_order⟩,
+          nearest⟩, moded⟩, prioritised⟩, termed⟩, flagged⟩, patterned⟩, integer_low⟩, integer_high⟩, low_nonneg⟩,
+          ordered⟩, stepped⟩ := requires
+        obtain ⟨s, rfl⟩ := integer_of _ integer_sign
+        obtain ⟨c, rfl⟩ := integer_of _ integer_coef
+        obtain ⟨x, rfl⟩ := count_of _ counted
+        have hs : s = 1 ∨ s = -1 := by
+          by_cases one : s = 1
+          · exact Or.inl one
+          · by_cases minus : s = -1
+            · exact Or.inr minus
+            · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨u, rfl⟩ := integer_of _ integer_high
+        simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide, isLE_decide] at nonneg low_nonneg ordered
+        obtain ⟨n, numbered, placed⟩ := number_of s c x hs nonneg
+        obtain ⟨a, rfl, ha⟩ := bound_opt _ 1 21 least_significant
+        obtain ⟨b, rfl, hb⟩ := bound_opt _ 1 21 most_significant
+        obtain ⟨f, rfl, hf⟩ := given_of _ least_fraction
+        obtain ⟨g, rfl, hg⟩ := given_of _ most_fraction
+        obtain ⟨h, rfl, hh⟩ := given_of _ both_fraction
+        obtain ⟨near, value, valued⟩ := nearest_of _ _ nearest
+        obtain ⟨m, mode_eq, seven⟩ := mode_or_nil mode moded
+        obtain ⟨t, terms_eq, terms_in⟩ := terms_of _ _ termed
+        obtain ⟨k, rfl⟩ := flag_of _ flagged
+        obtain ⟨p, q, rfl, rfl, hpq⟩ := pattern_digits_of _ _ patterned
+        obtain ⟨i, z, j, stepping⟩ := step_of _ _ stepped
+        exact resolved_rounding_holds _ _ _ n numbered placed a b f g h _ _ value valued near mode m mode_eq seven
+          priority (priority_cases priority prioritised) digits units t terms_eq terms_in k p q l u hpq low_nonneg
+          ordered ha hb (ordered_of a b significant_order) hf hg hh (fraction_order_of a b f g h priority fraction_order)
+          _ _ i stepped stepping.given
         """
 
     # The sign shown, from whether the number is negative and whether every
@@ -824,6 +923,63 @@ defmodule Localize.Utils.DecimalLawsTest do
       obtain ⟨z, rfl⟩ := boolean_of zero zeroed
       exact sign_shown_holds display n z (by simpa using displayed)
       """
+  end
+
+  # The rounding `number_written/11` takes, with the increment given.
+  def rounding?({digits, increment, mode}, {units, place}) do
+    rounding_digits?(digits) and mode?(mode) and step?(units, place) and
+      increment === step(units, place)
+  end
+
+  # The caller's increment, or else the currency's, or else the pattern's,
+  # as `increment_of/3` specifies it.
+  def increment_given({nil, _place}, nil, pattern) do
+    pattern
+  end
+
+  def increment_given({nil, _place}, {_digits, 1}, _pattern) do
+    {0, nil}
+  end
+
+  def increment_given({nil, _place}, {digits, units}, _pattern) do
+    {units, -digits}
+  end
+
+  def increment_given(nearest, _terms, _pattern) do
+    nearest
+  end
+
+  def nearest(nil, _place) do
+    nil
+  end
+
+  def nearest(units, place) do
+    step(units, place)
+  end
+
+  def number(sign, coef, nil) do
+    sign * coef
+  end
+
+  def number(sign, coef, exp) do
+    Decimal.new(sign, coef, exp)
+  end
+
+  # Significant digits cause the fraction digits to be ignored, so `Options`
+  # does not compare them.
+  def fraction_ignored?(min_sd, max_sd, priority) do
+    priority in [nil, :auto] and not (is_nil(min_sd) and is_nil(max_sd))
+  end
+
+  # A pattern's significant digits: none, or a minimum no more than its
+  # maximum.
+  def pattern_digits?(0, 0) do
+    true
+  end
+
+  def pattern_digits?(minimum, maximum) do
+    is_integer(minimum) and is_integer(maximum) and 1 <= minimum and minimum <= maximum and
+      maximum <= 21
   end
 
   # The digits of a resolved rounding, as `resolved?/5` and
@@ -856,29 +1012,36 @@ defmodule Localize.Utils.DecimalLawsTest do
     is_nil(minimum) or is_nil(maximum) or minimum <= maximum
   end
 
-  # An increment of `units` at a decimal place, or an integer one, or none.
+  # An increment a caller, a currency or a pattern gives: an integer with no
+  # place, a `Decimal` of either sign with one, or a pattern's 0.0. A float
+  # other than zero is read as `Decimal.from_float/1` gives it.
   def step?(units, place) do
-    is_integer(units) and units >= 0 and (is_nil(place) or is_integer(place))
+    is_integer(units) and
+      (is_nil(place) or is_integer(place) or (place == :float and units == 0))
   end
 
   def step(units, nil) do
     units
   end
 
-  def step(0, _place) do
-    0
+  def step(_units, :float) do
+    0.0
+  end
+
+  def step(units, place) when units < 0 do
+    Decimal.new(-1, -units, place)
   end
 
   def step(units, place) do
     Decimal.new(1, units, place)
   end
 
-  def place_of(nil) do
-    0
+  def place_of(place) when is_integer(place) do
+    place
   end
 
-  def place_of(place) do
-    place
+  def place_of(_place) do
+    0
   end
 
   # A maximum of zero is none.

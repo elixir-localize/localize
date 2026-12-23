@@ -119,6 +119,22 @@ defmodule Localize.Number.FormattingOptionsTest do
                  Number.to_string(1.23, locale: :en, round_nearest: increment)
       end
     end
+
+    test "zero in any form is no increment" do
+      for zero <- [0, 0.0, Decimal.new("0"), Decimal.new("0.00"), Decimal.new("-0")],
+          number <- [1234.567, Decimal.new("1234.567")] do
+        assert Localize.Number.to_string(number, locale: :en, round_nearest: zero) ==
+                 {:ok, "1,234.567"}
+      end
+    end
+
+    test "an integer, a float and a Decimal increment round alike" do
+      for increment <- [5, 5.0, Decimal.new(5), Decimal.new("5.0")],
+          number <- [1233, 1233.0, Decimal.new("1233")] do
+        assert Localize.Number.to_string(number, locale: :en, round_nearest: increment) ==
+                 {:ok, "1,235"}
+      end
+    end
   end
 
   describe "minimum_grouping_digits option" do

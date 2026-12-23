@@ -305,12 +305,11 @@ defmodule Localize.Number.Format.Rounding do
     |> min(@maximum_places)
   end
 
-  defp increment_places(increment) when is_integer(increment) do
+  defp increment_places(0) do
     0
   end
 
-  defp increment_places(increment) do
-    %Decimal{exp: exp} = to_decimal(increment)
+  defp increment_places(%Decimal{exp: exp}) do
     -exp
   end
 
@@ -330,9 +329,24 @@ defmodule Localize.Number.Format.Rounding do
     mode
   end
 
-  # The rounding with its mode for the magnitude of `number`.
+  # The rounding of the magnitude of `number`: its increment exact, and its
+  # mode for a magnitude. The steps after this take it, never the resolved one.
   def magnitude_rounding({digits, increment, mode}, number) do
-    {digits, increment, magnitude_mode(mode, negative?(number))}
+    {digits, exact_increment(increment), magnitude_mode(mode, negative?(number))}
+  end
+
+  # Zero, for none, or a positive `Decimal`. A pattern's increment is a float,
+  # 0.0 for "#,##0.00", and is read as its shortest decimal.
+  defp exact_increment(increment) when increment == 0 do
+    0
+  end
+
+  defp exact_increment(%Decimal{coef: 0}) do
+    0
+  end
+
+  defp exact_increment(increment) do
+    %{to_decimal(increment) | sign: 1}
   end
 
   defp negative?(%Decimal{sign: sign}) do
@@ -437,14 +451,14 @@ defmodule Localize.Number.Format.Rounding do
     value
   end
 
-  defp round_to_increment(value, increment, _mode) when increment == 0 do
+  defp round_to_increment(value, 0, _mode) do
     value
   end
 
   defp round_to_increment(value, increment, mode) do
     value
     |> to_decimal()
-    |> Localize.Utils.Decimal.round_to_increment(to_decimal(increment), mode)
+    |> Localize.Utils.Decimal.round_to_increment(increment, mode)
   end
 
   # The digits of a `value` already rounded to its significant digits and its

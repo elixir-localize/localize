@@ -361,7 +361,11 @@ theorem digits_priority {e : List (Term × Term)} {a b f g h : Option Int} {near
     (hr : Rounding.«priority_digits/6» (.atom P) (.tuple #[opt (givenSignificant a b p q).1,
       opt (givenSignificant a b p q).2]) (givenT f g h) d n z = .ok r) :
     ∃ x, Rounding.«digits/4» (.map e) (.tuple #[.integer p, .integer q]) d n = .ok x ∧
-      «chosen_bounds/1» x = .ok r := by
+      «chosen_bounds/1» x = .ok r ∧
+      (∀ y z, r = .tuple #[.atom "significant", y, z] →
+        x = .tuple #[.atom "significant", .tuple #[y, z], .tuple #[opt none, opt none, opt none]]) ∧
+      (∀ y z, r = .tuple #[.atom "fraction", y, z] →
+        x = .tuple #[.atom "fraction", .tuple #[y, z], .tuple #[y, z, .atom "nil"]]) := by
   have h1 := H.min_sd; have h2 := H.max_sd; have h3 := H.priority; have h7 := H.mode
   have h4 := H.min_fd; have h5 := H.max_fd; have h6 := H.both
   have gf : Rounding.«given_fraction/1» (.map e) = .ok (givenT f g h) := by
@@ -376,12 +380,14 @@ theorem digits_priority {e : List (Term × Term)} {a b f g h : Option Int} {near
   have mem : Term.isMember (.atom P) [.atom "more_precision", .atom "less_precision"] = .atom "true" := by
     rcases hP with rfl | rfl <;> simp [Term.isMember]
   obtain ⟨x, y, rfl | rfl⟩ := priority_digits_shape _ _ _ _ _ _ _ hr
-  · refine ⟨.tuple #[.atom "significant", .tuple #[x, y], .tuple #[.atom "nil", .atom "nil", .atom "nil"]], ?_, ?_⟩
+  · refine ⟨.tuple #[.atom "significant", .tuple #[x, y], .tuple #[.atom "nil", .atom "nil", .atom "nil"]], ?_, ?_,
+      by intro y z h; cases h; rfl, by intro y z h; simp at h⟩
     · unfold Rounding.«digits/4»
       simp [Term.getMapKeys_map, List.mapM_cons, List.mapM_nil, h3, h7, gf, gs, hz, hr, mem,
         Lynx.Except.guard, pure, Except.pure, bind, Except.bind]
     · simp [«chosen_bounds/1», pure, Except.pure]
-  · refine ⟨.tuple #[.atom "fraction", .tuple #[x, y], .tuple #[x, y, .atom "nil"]], ?_, ?_⟩
+  · refine ⟨.tuple #[.atom "fraction", .tuple #[x, y], .tuple #[x, y, .atom "nil"]], ?_, ?_,
+      by intro y z h; simp at h, by intro y z h; cases h; rfl⟩
     · unfold Rounding.«digits/4»
       simp [Term.getMapKeys_map, List.mapM_cons, List.mapM_nil, h3, h7, gf, gs, hz, hr, mem,
         Lynx.Except.guard, pure, Except.pure, bind, Except.bind]
@@ -491,7 +497,7 @@ theorem priority_resolved_holds (s : Int) (c : Nat) (x : Int) (a b f g h : Optio
   obtain ⟨r, w, v, hpd, hms, hrd, good⟩ := chosen_parts _ _ _ _ _ _ _ _ _ _ _ _ _ hnew chosen
   rw [given_eq] at hpd good
   rw [← filled_eq] at hpd
-  obtain ⟨x', hx, cx⟩ := digits_priority H hP hz p q _ _ r hpd
+  obtain ⟨x', hx, cx, _, _⟩ := digits_priority H hP hz p q _ _ r hpd
   rw [parameters_eval H, y1, z1, hx] at hr
   simp only [bind, Except.bind, pure, Except.pure] at hr
   rw [← given_eq] at hr

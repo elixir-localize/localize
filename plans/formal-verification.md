@@ -322,13 +322,15 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
-* [ ] **Pick 8: join the two halves** — `number_written/11` takes any rounding `rounding_digits?/1` accepts: ordered bounds, and significant digits of 1 to 6178. That the rounding `options_resolved/17` and `priority_resolved/19` specify is one of those is read from the specification, not proven.
-
 * [ ] **Pick 8: prove `Localize.Currency.round/3` agrees with the formatter** — for any amount, currency and `:currency_digits`, formatting the rounded amount shows the digits of the amount formatted.
+
+* [ ] **Pick 8: an integer under a rounding priority** — `priority_resolved/19` and `priority_chooses_bounds/12` specify the choice for a `Decimal`. An integer is given to `Rounding.priority_digits/6` as one, and that it chooses what its `Decimal` would is tested, not proven.
 
 * [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
 
 ### Done
+
+* [x] **Pick 8: the two halves joined** — `resolved_rounding/21`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`JoinLemmas`): for every option `Options` accepts, any currency terms or none, any pattern and any finite `Decimal` or integer, with a rounding priority or without, the options resolve to digits `rounding_digits?/1` accepts, one of the seven modes, and the increment given (the caller's, the currency's or the pattern's), which is what `number_written/11` and `integer_written/9` require. `number_written/11` first took only a zero, an integer or a positive `Decimal` as its increment, so not the float 0.0 of "#,##0.00". `Rounding.magnitude_rounding/2` now makes the increment exact once, zero or a positive `Decimal`, and the laws take zero in any form and either sign. A float increment other than zero is covered from `Decimal.from_float/1` on, as a float number is. 2026-12-24.
 
 * [x] **Pick 8: the digits** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas`. `number_written/11` (any finite `Decimal`) and `integer_written/9` (any integer): `Rounding.written/5` writes the number, times the pattern's multiplier, rounded to its significant digits, then to its increment, then to its fraction digits, each by the mode asked for on the signed number, for all seven modes, any increment, `:strip_if_integer` and any integer digits; and `Rounding.zero?/1` holds exactly when the digits kept are zero. `sign_shown/3`: `Rounding.sign_pattern/3` gives the specified sign for every `:sign_display`. The steps moved from the formatter's private functions into `Rounding`. Not covered: a float beyond `Decimal.from_float/1`, which it is read with; a number whose digits and fraction digits pass Decimal's 6178 places; and scientific notation's exponent steps. 2026-12-24.
 

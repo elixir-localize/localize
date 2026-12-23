@@ -127,4 +127,33 @@ defmodule Localize.Number.RoundingPriorityTest do
                {:ok, "1234.5678"}
     end
   end
+
+  describe "an integer" do
+    test "chooses the digits its Decimal does" do
+      modes = [:down, :up, :ceiling, :floor, :half_up, :half_down, :half_even]
+      significant = [{nil, nil}, {nil, 1}, {nil, 2}, {1, 3}, {3, 5}, {3, nil}, {nil, 21}]
+      fraction = [{nil, nil}, {nil, 0}, {0, 2}, {2, 5}, {2, nil}]
+
+      for magnitude <- [0, 1, 9, 10, 95, 99, 100, 949, 950, 995, 999, 1234, 9995, 99_999, 100_000],
+          number <- [magnitude, -magnitude],
+          priority <- [:more_precision, :less_precision],
+          mode <- modes,
+          {min_significant, max_significant} <- significant,
+          {min_fraction, max_fraction} <- fraction do
+        options = [
+          locale: :en,
+          rounding_priority: priority,
+          rounding_mode: mode,
+          min_significant_digits: min_significant,
+          max_significant_digits: max_significant,
+          min_fractional_digits: min_fraction,
+          max_fractional_digits: max_fraction
+        ]
+
+        assert Localize.Number.to_string(number, options) ==
+                 Localize.Number.to_string(Decimal.new(number), options),
+               inspect({number, options})
+      end
+    end
+  end
 end
