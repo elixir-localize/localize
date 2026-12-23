@@ -68,6 +68,25 @@ defmodule Localize.Currency do
   # A string made only of currency signs, such as "\u20AC" or "\u20B9".
   @currency_sign ~r/\A\p{Sc}+\z/u
 
+  # The named choices of a currency's digits: CLDR's (accounting), CLDR's
+  # cash digits and increment, or ISO 4217's.
+  @currency_digit_choices [:accounting, :cash, :iso]
+
+  # The most fraction digits an amount is rounded to: Decimal's default
+  # emax less one, so that ten raised to the digits stays within it.
+  @maximum_currency_digits 6143
+
+  # The exponents an amount to round may have, Decimal's default emax and
+  # etiny, so that no power of ten beyond them is built.
+  @maximum_exponent 6144
+  @minimum_exponent -6176
+
+  # The most places an amount's coefficient is widened by when it is
+  # brought to its rounded exponent.
+  @maximum_widening 6178
+
+  @rounding_modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
+
   # ── Currency validation ──────────────────────────────────────
 
   @doc """
@@ -638,6 +657,287 @@ defmodule Localize.Currency do
           error
       end
     end
+  end
+
+  # ── Currency rounding ────────────────────────────────────────
+
+  @doc """
+  Returns the fraction digits and the rounding increment that a
+  currency's amounts are rounded to.
+
+  `Localize.Number.to_string/2` formats a currency amount with these
+  terms, and `round/3` rounds with them, so a rounded amount formats
+  as it was rounded.
+
+  ### Arguments
+
+  * `currency` is a currency code (an atom or a string) or a
+    `t:Localize.Currency.t/0`, such as a custom currency.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:currency_digits` chooses the digits. `:accounting` (the default,
+    and what `nil` means) uses CLDR's digits and rounding increment,
+    `:cash` CLDR's cash digits and cash increment, and `:iso` the ISO
+    4217 digits with no increment, or CLDR's digits for a currency ISO
+    4217 no longer lists. An integer from `0` to `6143` is that many
+    digits, with no increment.
+
+  ### Returns
+
+  * `{:ok, {digits, increment}}` where `digits` is the number of
+    fraction digits and `increment` is a positive integer in units of
+    the last digit: `1` rounds to the last digit, and `5` with two
+    digits to multiples of 0.05, or
+
+  * `{:error, exception}` for an unknown currency or an invalid
+    `:currency_digits`.
+
+  ### Examples
+
+      iex> Localize.Currency.rounding_terms(:CHF)
+      {:ok, {2, 1}}
+
+      iex> Localize.Currency.rounding_terms(:CHF, currency_digits: :cash)
+      {:ok, {2, 5}}
+
+      iex> Localize.Currency.rounding_terms(:JPY, currency_digits: 3)
+      {:ok, {3, 1}}
+
+  """
+  @doc since: "1.15.0"
+  @spec rounding_terms(currency_code() | String.t() | t(), Keyword.t()) ::
+          {:ok, {non_neg_integer(), pos_integer()}} | {:error, Exception.t()}
+  def rounding_terms(currency, options \\ [])
+
+  def rounding_terms(currency, options) when is_keyword_list(options) do
+    choice = Keyword.get(options, :currency_digits) || :accounting
+
+    with {:ok, currency} <- currency_struct(currency) do
+      currency_terms(currency, choice)
+    end
+  end
+
+  def rounding_terms(_currency, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
+
+  @doc """
+  Rounds an amount to a currency's fraction digits and rounding
+  increment, exactly.
+
+  The digits and the increment are those of `rounding_terms/2`, the
+  same terms `Localize.Number.to_string/2` formats a currency amount
+  with, so a rounded amount formats as it was rounded. The amount is
+  rounded once, straight to the multiple of the increment the rounding
+  mode chooses, with integer arithmetic, so the result is exact for an
+  amount of any width and does not depend on the `Decimal.Context`.
+
+  ### Arguments
+
+  * `amount` is a `t:Decimal.t/0`, an integer or a float. A float is
+    read as its shortest decimal form.
+
+  * `currency` is a currency code (an atom or a string) or a
+    `t:Localize.Currency.t/0`, such as a custom currency.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:currency_digits` chooses the digits and the increment, as for
+    `rounding_terms/2`. The default is `:accounting`.
+
+  * `:rounding_mode` is one of `:down`, `:half_up`, `:half_even`,
+    `:ceiling`, `:floor`, `:half_down` or `:up`. The default is
+    `:half_even`, as for `Localize.Number.to_string/2`.
+
+  ### Returns
+
+  * `{:ok, rounded}` where `rounded` is a `t:Decimal.t/0` with as many
+    fraction digits as the currency's terms give and the sign of
+    `amount`, so a negative amount that rounds to zero is negative zero,
+    as the formatter writes it ("-$0.00"). NaN and ±Infinity are
+    returned unchanged, or
+
+  * `{:error, exception}` for an unknown currency, an invalid option,
+    an amount that is not a number, or an amount whose exponent is
+    outside -6176 to 6144, or above 6178 once its fraction digits
+    are added.
+
+  ### Examples
+
+      iex> Localize.Currency.round(Decimal.new("1.749"), :USD)
+      {:ok, Decimal.new("1.75")}
+
+      iex> Localize.Currency.round(Decimal.new("1.23"), :CHF, currency_digits: :cash)
+      {:ok, Decimal.new("1.25")}
+
+      iex> Localize.Currency.round(Decimal.new("2.5"), :JPY, rounding_mode: :half_up)
+      {:ok, Decimal.new("3")}
+
+  """
+  @doc since: "1.15.0"
+  @spec round(Decimal.t() | number(), currency_code() | String.t() | t(), Keyword.t()) ::
+          {:ok, Decimal.t()} | {:error, Exception.t()}
+  def round(amount, currency, options \\ [])
+
+  def round(amount, currency, options) when is_keyword_list(options) do
+    rounding_mode = Keyword.get(options, :rounding_mode) || :half_even
+
+    with {:ok, decimal} <- decimal_amount(amount),
+         :ok <- validate_rounding_mode(rounding_mode),
+         {:ok, {digits, increment}} <- rounding_terms(currency, options),
+         :ok <- validate_exponent(decimal, digits) do
+      {:ok, round_decimal(decimal, digits, increment, rounding_mode)}
+    end
+  end
+
+  def round(_amount, _currency, options) do
+    {:error, Localize.Utils.Helpers.invalid_options(options)}
+  end
+
+  defp decimal_amount(%Decimal{} = amount) do
+    {:ok, amount}
+  end
+
+  defp decimal_amount(amount) when is_integer(amount) do
+    {:ok, Decimal.new(amount)}
+  end
+
+  defp decimal_amount(amount) when is_float(amount) do
+    {:ok, Decimal.from_float(amount)}
+  end
+
+  defp decimal_amount(amount) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: amount,
+       expected: "a Decimal, an integer or a float",
+       context: "Localize.Currency.round/3"
+     )}
+  end
+
+  defp validate_rounding_mode(mode) when mode in @rounding_modes do
+    :ok
+  end
+
+  defp validate_rounding_mode(mode) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: mode,
+       expected: :rounding_mode,
+       allowed_values: @rounding_modes
+     )}
+  end
+
+  # NaN and ±Infinity have no exponent to check. A finite amount's
+  # exponent is bounded so that no power of ten beyond Decimal's default
+  # context is built while it is rounded.
+  defp validate_exponent(%Decimal{coef: coef}, _digits) when coef in [:NaN, :inf] do
+    :ok
+  end
+
+  defp validate_exponent(%Decimal{exp: exp}, digits)
+       when exp in @minimum_exponent..@maximum_exponent and exp + digits <= @maximum_widening do
+    :ok
+  end
+
+  defp validate_exponent(amount, _digits) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: amount,
+       expected:
+         "an amount with an exponent from -6176 to 6144, and at most 6178 with its fraction digits",
+       context: "Localize.Currency.round/3"
+     )}
+  end
+
+  defp round_decimal(%Decimal{coef: coef} = amount, _digits, _increment, _mode)
+       when coef in [:NaN, :inf] do
+    amount
+  end
+
+  # `round_to_increment/3` returns the multiple at the smaller of the two
+  # exponents. Below the digits' exponent the coefficient is a multiple of
+  # the power of ten between them, so it is divided down exactly.
+  defp round_decimal(amount, digits, increment, mode) do
+    step = Decimal.new(1, increment, -digits)
+    rounded = Localize.Utils.Decimal.round_to_increment(amount, step, mode)
+
+    at_exponent(rounded, -digits)
+  end
+
+  defp at_exponent(%Decimal{coef: coef, exp: exp} = amount, target) when exp < target do
+    %{amount | coef: div(coef, Integer.pow(10, target - exp)), exp: target}
+  end
+
+  defp at_exponent(amount, _target) do
+    amount
+  end
+
+  # The digit data is the same in every locale, so the root locale's copy
+  # is read, falling back as the formatter does for a sparse locale.
+  defp currency_struct(%__MODULE__{} = currency) do
+    {:ok, currency}
+  end
+
+  defp currency_struct(currency) do
+    currency_for_code(currency, locale: :und, fallback: true)
+  end
+
+  defp currency_terms(%__MODULE__{digits: digits, rounding: rounding} = currency, :accounting) do
+    checked_terms(currency, digits, rounding)
+  end
+
+  defp currency_terms(%__MODULE__{cash_digits: digits, cash_rounding: rounding} = currency, :cash) do
+    checked_terms(currency, digits, rounding)
+  end
+
+  defp currency_terms(%__MODULE__{iso_digits: nil, digits: digits} = currency, :iso) do
+    checked_terms(currency, digits, 0)
+  end
+
+  defp currency_terms(%__MODULE__{iso_digits: digits} = currency, :iso) do
+    checked_terms(currency, digits, 0)
+  end
+
+  defp currency_terms(_currency, digits)
+       when is_integer(digits) and digits in 0..@maximum_currency_digits do
+    {:ok, {digits, 1}}
+  end
+
+  defp currency_terms(_currency, choice) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: choice,
+       expected: :currency_digits,
+       allowed_values: @currency_digit_choices
+     )}
+  end
+
+  # A currency's own digits and increment are checked too, since a custom
+  # currency is built by the caller. A rounding of 0 or nil is no
+  # increment, which is rounding to the last digit.
+  defp checked_terms(_currency, digits, rounding)
+       when is_integer(digits) and digits in 0..@maximum_currency_digits and rounding in [0, nil] do
+    {:ok, {digits, 1}}
+  end
+
+  defp checked_terms(_currency, digits, rounding)
+       when is_integer(digits) and digits in 0..@maximum_currency_digits and is_integer(rounding) and
+              rounding > 0 do
+    {:ok, {digits, rounding}}
+  end
+
+  defp checked_terms(currency, digits, rounding) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: {currency.code, digits, rounding},
+       expected: "a currency with digits from 0 to 6143 and a non-negative rounding increment"
+     )}
   end
 
   defp currency_not_localized_error(code, locale_id) do

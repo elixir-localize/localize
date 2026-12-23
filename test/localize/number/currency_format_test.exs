@@ -204,8 +204,24 @@ defmodule Localize.Number.CurrencyFormatTest do
                {:ok, "CHF\u00A01'234.56"}
     end
 
+    test "an integer is that many fraction digits, with no increment" do
+      assert Number.to_string(Decimal.new("1.2345"),
+               locale: :en,
+               currency: :USD,
+               currency_digits: 3
+             ) ==
+               {:ok, "$1.234"}
+
+      assert Number.to_string(Decimal.new("1.23"),
+               locale: :en,
+               currency: :CHF,
+               currency_digits: 1
+             ) ==
+               {:ok, "CHF\u00A01.2"}
+    end
+
     test "an unknown value is an error" do
-      for value <- [:bogus, "iso", :"", 2] do
+      for value <- [:bogus, "iso", :"", -1, 6144, 1.0] do
         assert {:error, %Localize.InvalidValueError{expected: :currency_digits, value: ^value}} =
                  Number.to_string(1, currency: :USD, currency_digits: value)
       end

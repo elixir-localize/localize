@@ -12,8 +12,10 @@ defmodule Localize.Number.SignDisplayTest do
       assert {:ok, "0"} = Localize.Number.to_string(0, sign_display: :auto)
     end
 
-    test "a negative number rounding to a bare zero drops the minus sign" do
-      assert {:ok, "0"} = Localize.Number.to_string(-0.2, fractional_digits: 0)
+    test "a negative number rounding to zero keeps the minus sign" do
+      assert {:ok, "-0"} = Localize.Number.to_string(-0.2, fractional_digits: 0)
+      assert {:ok, "-0.00"} = Localize.Number.to_string(-0.004, fractional_digits: 2)
+      assert {:ok, "-$0.00"} = Localize.Number.to_string(Decimal.new("-0.004"), currency: :USD)
     end
   end
 

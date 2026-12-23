@@ -4,13 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.14.5] — Unreleased
+## [1.15.0] — Unreleased
+
+### Added
+
+* `Localize.Currency.round/3` rounds an amount exactly to a currency's digits and rounding increment, and `Localize.Currency.rounding_terms/2` returns them. `Localize.Number.to_string/2` formats a currency with the same terms, so a rounded amount formats as it was rounded.
+
+* `:currency_digits` takes an integer, that many fraction digits with no rounding increment, in `Localize.Number.to_string/2` and the new rounding functions.
+
+### Changed
+
+* Under the default `sign_display: :auto`, a negative number that rounds to zero keeps its minus sign whether or not fraction digits remain, as ECMA-402 specifies: -0.4 at no fraction digits is "-0", not "0". `sign_display: :negative` drops it.
 
 ### Fixed
 
 * `currency_digits: :iso` rounds to the ISO digits' last place, not to a multiple of the digit count: $19.99 was "$20.00" and KWD 1.250 "KWD 1.251" ([#74](https://github.com/elixir-localize/localize/issues/74)). A currency with no ISO digits uses CLDR's digits rather than raising `ArithmeticError`.
 
-* `:currency_digits` is documented in `Localize.Number.to_string/2`, and a value other than `:accounting`, `:cash` or `:iso` returns `Localize.InvalidValueError` rather than being ignored.
+* `:currency_digits` is documented in `Localize.Number.to_string/2`, and a value it does not take returns `Localize.InvalidValueError` rather than being ignored.
+
+* A float is rounded to a currency's cash increment exactly, as a `Decimal` is, rather than in floating point.
 
 ## [1.14.4] — December 22nd, 2026
 

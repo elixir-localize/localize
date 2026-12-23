@@ -75,8 +75,10 @@ defmodule Localize.Number do
     digits, `:cash` uses CLDR's cash digits and rounds to the cash
     increment (CHF 1.23 is "CHF 1.25"), and `:iso` uses the ISO 4217
     digits, or CLDR's digits for a currency ISO 4217 no longer lists.
-    An explicit `:fractional_digits`, `:min_fractional_digits` or
-    `:max_fractional_digits` still sets the number of digits shown.
+    An integer from `0` to `6143` is that many digits, with no
+    increment. These are the terms `Localize.Currency.round/3` rounds
+    with. An explicit `:fractional_digits`, `:min_fractional_digits`
+    or `:max_fractional_digits` still sets the number of digits shown.
 
   * `:rounding_mode` is one of `:down`, `:half_up`, `:half_even`,
     `:ceiling`, `:floor`, `:half_down`, `:up`. The default is
@@ -117,7 +119,8 @@ defmodule Localize.Number do
 
   * `:sign_display` controls when the number's sign is shown,
     mirroring ECMA-402's `signDisplay` option. `:auto` (the
-    default) shows the sign for negative numbers only. `:always`
+    default) shows the sign for negative numbers only, including
+    one that rounds to zero ("-0", "-0.00"). `:always`
     shows a sign for every number, rendering the locale's plus
     sign for positive numbers and zero. `:except_zero` shows a
     sign for every number except those that round to zero.

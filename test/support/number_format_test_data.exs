@@ -19,7 +19,7 @@ defmodule Localize.Test.Number.FormatData do
       {1234, "1,234", []},
       {1234, "1#{@fr_group}234", [locale: "fr"]},
       {0.000123456, "0", []},
-      {-0.000123456, "0", []},
+      {-0.000123456, "-0", []},
 
       # Number patterns from TR35
       {1234.567, "1#{@fr_group}234,57", [format: "#,##0.##", locale: "fr"]},

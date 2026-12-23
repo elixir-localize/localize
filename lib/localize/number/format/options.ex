@@ -62,8 +62,10 @@ defmodule Localize.Number.Format.Options do
   ]
 
   # Which of a currency's digit counts sets the fraction digits: CLDR's
-  # (accounting), CLDR's cash digits and increment, or ISO 4217's.
+  # (accounting), CLDR's cash digits and increment, or ISO 4217's. An
+  # integer up to `@maximum_currency_digits` is that many digits.
   @currency_digits [:accounting, :cash, :iso]
+  @maximum_currency_digits 6143
 
   @rounding_modes [
     :down,
@@ -432,6 +434,11 @@ defmodule Localize.Number.Format.Options do
   # ── Currency digits validation ──────────────────────────────
 
   defp validate_currency_digits(digits) when digits in @currency_digits do
+    :ok
+  end
+
+  defp validate_currency_digits(digits)
+       when is_integer(digits) and digits in 0..@maximum_currency_digits do
     :ok
   end
 
@@ -905,22 +912,14 @@ defmodule Localize.Number.Format.Options do
     end
   end
 
-  defp currency_fraction_digits(currency, :accounting) do
-    currency.digits
-  end
-
-  defp currency_fraction_digits(currency, :cash) do
-    currency.cash_digits
-  end
-
-  # A currency ISO 4217 no longer lists (most historic ones) has no ISO
-  # digits, so CLDR's digits stand in for them.
-  defp currency_fraction_digits(currency, :iso) do
-    currency.iso_digits || currency.digits
-  end
-
-  defp currency_fraction_digits(_currency, _currency_digits) do
-    nil
+  # The digits `Localize.Currency.round/3` rounds to, so a rounded amount
+  # formats as it was rounded. A custom currency whose own digits are
+  # invalid gets no default.
+  defp currency_fraction_digits(currency, currency_digits) do
+    case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
+      {:ok, {digits, _increment}} -> digits
+      {:error, _exception} -> nil
+    end
   end
 
   # A pattern with a currency sign and no significant digits. An invalid

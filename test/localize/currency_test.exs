@@ -643,4 +643,150 @@ defmodule Localize.CurrencyTest do
       assert nil == Localize.Utils.Helpers.existing_atom(bogus)
     end
   end
+
+  describe "rounding_terms/2" do
+    test "gives the digits and the increment of each choice" do
+      assert Localize.Currency.rounding_terms(:CHF) == {:ok, {2, 1}}
+      assert Localize.Currency.rounding_terms(:CHF, currency_digits: :cash) == {:ok, {2, 5}}
+      assert Localize.Currency.rounding_terms(:IRR) == {:ok, {0, 1}}
+      assert Localize.Currency.rounding_terms(:IRR, currency_digits: :iso) == {:ok, {2, 1}}
+      assert Localize.Currency.rounding_terms(:ADP, currency_digits: :iso) == {:ok, {0, 1}}
+      assert Localize.Currency.rounding_terms("usd", currency_digits: 4) == {:ok, {4, 1}}
+      assert Localize.Currency.rounding_terms(:USD, currency_digits: nil) == {:ok, {2, 1}}
+    end
+
+    test "reads a custom currency's own digits and increment" do
+      currency = struct(Localize.Currency, code: :XAE, digits: 2, rounding: 5, cash_digits: 0)
+
+      assert Localize.Currency.rounding_terms(currency) == {:ok, {2, 5}}
+      assert Localize.Currency.rounding_terms(currency, currency_digits: :iso) == {:ok, {0, 1}}
+      assert Localize.Currency.rounding_terms(currency, currency_digits: 1) == {:ok, {1, 1}}
+    end
+
+    test "returns an error for an unknown currency, an invalid choice or invalid terms" do
+      assert {:error, %Localize.UnknownCurrencyError{}} = Localize.Currency.rounding_terms(:XYZ)
+
+      for choice <- [:bogus, "iso", -1, 6144, 1.0] do
+        assert {:error, %Localize.InvalidValueError{value: ^choice}} =
+                 Localize.Currency.rounding_terms(:USD, currency_digits: choice)
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Currency.rounding_terms(struct(Localize.Currency, code: :XAE, digits: -1))
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Currency.rounding_terms(
+                 struct(Localize.Currency, code: :XAE, rounding: -5)
+               )
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Currency.rounding_terms(:USD, :bad)
+    end
+  end
+
+  describe "round/3" do
+    test "rounds to the currency's digits and increment" do
+      assert Localize.Currency.round(Decimal.new("1.749"), :USD) == {:ok, Decimal.new("1.75")}
+      assert Localize.Currency.round(Decimal.new("7"), :USD) == {:ok, Decimal.new("7.00")}
+      assert Localize.Currency.round(3, :KWD) == {:ok, Decimal.new("3.000")}
+
+      assert Localize.Currency.round(19.99, :USD, currency_digits: :iso) ==
+               {:ok, Decimal.new("19.99")}
+
+      assert Localize.Currency.round(Decimal.new("1.23"), :CHF, currency_digits: :cash) ==
+               {:ok, Decimal.new("1.25")}
+
+      assert Localize.Currency.round(Decimal.new("-1.23"), :CHF,
+               currency_digits: :cash,
+               rounding_mode: :floor
+             ) ==
+               {:ok, Decimal.new("-1.25")}
+
+      assert Localize.Currency.round(Decimal.new("1.5"), :IRR) == {:ok, Decimal.new("2")}
+
+      assert Localize.Currency.round(Decimal.new("1.5"), :IRR, currency_digits: :iso) ==
+               {:ok, Decimal.new("1.50")}
+    end
+
+    test "rounds half even by default" do
+      assert Localize.Currency.round(Decimal.new("2.5"), :JPY) == {:ok, Decimal.new("2")}
+
+      assert Localize.Currency.round(Decimal.new("2.5"), :JPY, rounding_mode: :half_up) ==
+               {:ok, Decimal.new("3")}
+    end
+
+    test "an explicit digit count rounds at its last digit, with no increment" do
+      currency = struct(Localize.Currency, code: :XAE, digits: 2, rounding: 5)
+
+      assert Localize.Currency.round(Decimal.new("7.123"), currency) == {:ok, Decimal.new("7.10")}
+
+      assert Localize.Currency.round(Decimal.new("7.123"), currency, currency_digits: 1) ==
+               {:ok, Decimal.new("7.1")}
+    end
+
+    test "is exact for an amount of any width" do
+      amount = Decimal.new("123456789012345678901234567890.125")
+
+      assert Localize.Currency.round(amount, :USD) ==
+               {:ok, Decimal.new("123456789012345678901234567890.12")}
+
+      tiny = struct(Decimal, sign: 1, coef: 1, exp: -6000)
+      assert Localize.Currency.round(tiny, :USD) == {:ok, Decimal.new("0.00")}
+      assert Localize.Currency.round(tiny, :USD, rounding_mode: :up) == {:ok, Decimal.new("0.01")}
+    end
+
+    test "keeps the sign of an amount that rounds to zero" do
+      assert Localize.Currency.round(Decimal.new("-0.004"), :USD) == {:ok, Decimal.new("-0.00")}
+
+      assert {:ok, %Decimal{sign: -1, coef: 0}} =
+               Localize.Currency.round(Decimal.new("-0.4"), :JPY)
+
+      assert {:ok, %Decimal{sign: 1, coef: 0}} =
+               Localize.Currency.round(Decimal.new("0.4"), :JPY)
+    end
+
+    test "returns NaN and infinity unchanged" do
+      assert {:ok, %Decimal{coef: :NaN}} =
+               Localize.Currency.round(Decimal.new("NaN"), :USD)
+
+      assert {:ok, %Decimal{coef: :inf, sign: -1}} =
+               Localize.Currency.round(Decimal.new("-Inf"), :USD)
+    end
+
+    test "returns an error for invalid input" do
+      for amount <- [
+            "1.5",
+            nil,
+            :"",
+            struct(Decimal, sign: 1, coef: 1, exp: 7000),
+            struct(Decimal, sign: 1, coef: 1, exp: -7000)
+          ] do
+        assert {:error, %Localize.InvalidValueError{}} = Localize.Currency.round(amount, :USD)
+      end
+
+      assert {:error, %Localize.InvalidValueError{expected: :rounding_mode}} =
+               Localize.Currency.round(Decimal.new("1.5"), :USD, rounding_mode: :bogus)
+
+      assert {:error, %Localize.UnknownCurrencyError{}} = Localize.Currency.round(1, :XYZ)
+      assert {:error, %Localize.InvalidValueError{}} = Localize.Currency.round(1, :USD, :bad)
+    end
+
+    # A rounded amount formats as it was rounded: the formatter and round/3
+    # read the same terms, for every known currency and every choice.
+    test "agrees with Localize.Number.to_string/2" do
+      amounts =
+        ~w(0 -0 0.005 0.025 0.075 0.25 1.749 2.5 19.99 1234.5678 -0.004 -0.075 -0.25 -0.4 -7.125)
+
+      for code <- Localize.Currency.known_currency_codes(),
+          choice <- [:accounting, :cash, :iso, 0, 3],
+          amount <- Enum.map(amounts, &Decimal.new/1) do
+        options = [locale: :en, currency: code, currency_digits: choice]
+        {:ok, rounded} = Localize.Currency.round(amount, code, currency_digits: choice)
+
+        assert Localize.Number.to_string(amount, options) ==
+                 Localize.Number.to_string(rounded, options),
+               inspect({code, choice, amount})
+      end
+    end
+  end
 end

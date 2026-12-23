@@ -442,7 +442,7 @@ iex> Localize.Number.to_string(1234.56789, min_fractional_digits: 1, max_fractio
 
 ### Sign display examples
 
-`:sign_display` mirrors ECMA-402's `signDisplay` option. `:auto` (the default) shows the sign for negative numbers only; `:always` shows a sign on every number, using the locale's plus sign for positive numbers and zero; `:except_zero` shows a sign on everything except values that round to zero; `:negative` suppresses the sign on negative values that round to zero; `:never` shows no sign at all. Zero-ness is judged after rounding.
+`:sign_display` mirrors ECMA-402's `signDisplay` option. `:auto` (the default) shows the sign for negative numbers only, including one that rounds to zero ("-0", "-0.00"); `:always` shows a sign on every number, using the locale's plus sign for positive numbers and zero; `:except_zero` shows a sign on everything except values that round to zero; `:negative` suppresses the sign on negative values that round to zero; `:never` shows no sign at all. Zero-ness is judged after rounding.
 
 ```elixir
 iex> Localize.Number.to_string(1234, sign_display: :always)

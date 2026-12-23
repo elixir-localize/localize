@@ -76,7 +76,7 @@ defmodule Localize.Number.FormattingOptionsTest do
   describe "fractional_digits with a zero integer part" do
     test "sub-one floats round at the requested fraction size" do
       assert Number.to_string(0.4, fractional_digits: 0) == {:ok, "0"}
-      assert Number.to_string(-0.4, fractional_digits: 0) == {:ok, "0"}
+      assert Number.to_string(-0.4, fractional_digits: 0) == {:ok, "-0"}
       assert Number.to_string(0.5, fractional_digits: 0) == {:ok, "0"}
       assert Number.to_string(0.6, fractional_digits: 0) == {:ok, "1"}
       assert Number.to_string(0.06, fractional_digits: 1) == {:ok, "0.1"}

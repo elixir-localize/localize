@@ -700,9 +700,7 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   defp walk_tokens([{:minus, _} | rest], body, number_string, meta, options) do
-    # Mirrors the `{:minus, _}` clause of `assemble_parts/5`: in
-    # `:auto` mode a value that rounds down to a bare zero drops the minus
-    # sign, but an actual negative zero keeps it.
+    # Mirrors the `{:minus, _}` clause of `assemble_parts/5`.
     sign = minus_sign_for(number_string, meta, options)
 
     [
@@ -805,33 +803,16 @@ defmodule Localize.Number.Formatter.Decimal do
     :positive
   end
 
-  # In `:auto` mode a number whose digits round away to a bare zero drops its
-  # minus sign, so `-0.4` at no fraction digits is "0". Negative zero is not
-  # that case: it is already zero and its sign is the only information it
-  # carries. ECMA-402 defines `signDisplay: "auto"` as signing negative
-  # numbers "including negative zero", ICU agrees, and CLDR's decimal
-  # conformance data asserts `-0.0` formats as "-0" across every locale.
-  defp minus_sign_for(number_string, meta, options) do
-    auto_sign_display? = options.sign_display in [nil, :auto]
-
-    if number_string == "0" and auto_sign_display? and
-         not negative_zero?(Map.get(meta, :number)) do
-      ""
-    else
-      options.symbols.minus_sign
-    end
-  end
-
-  defp negative_zero?(%Decimal{sign: sign, coef: 0}) do
-    sign < 0
-  end
-
-  defp negative_zero?(number) when is_float(number) do
-    number == 0.0 and match?(<<1::1, _::bitstring>>, <<number::float>>)
-  end
-
-  defp negative_zero?(_number) do
-    false
+  # The pattern has already been chosen by the sign display, so a minus in it
+  # is written. In `:auto` mode a negative number keeps its minus sign when
+  # it rounds to zero, whether fraction digits remain or not ("-0.00", "-0"):
+  # ECMA-402 defines `signDisplay: "auto"` as signing negative numbers
+  # "including negative zero", ICU agrees, and CLDR's decimal conformance
+  # data asserts `-0.0` formats as "-0" across every locale. This is also how
+  # `Localize.Currency.round/3` signs a zero, so a rounded amount formats as
+  # it was rounded. `sign_display: :negative` drops the sign of such a zero.
+  defp minus_sign_for(_number_string, _meta, options) do
+    options.symbols.minus_sign
   end
 
   defp negative_number?(%Decimal{sign: sign}) do
@@ -944,6 +925,14 @@ defmodule Localize.Number.Formatter.Decimal do
     number
   end
 
+  # A currency's increment is an exact `Decimal`, so any number is rounded
+  # to it exactly, as `Localize.Currency.round/3` rounds.
+  defp round_to_nearest(number, %{round_nearest: %Decimal{} = rounding}, options) do
+    number
+    |> to_decimal()
+    |> Localize.Utils.Decimal.round_to_increment(rounding, rounding_mode(options))
+  end
+
   # A Decimal, and an integer to an integer increment, are rounded exactly:
   # `Decimal.div/2` and `Decimal.mult/2` round to 34 digits, and dividing an
   # integer as a float overflows past the float range.
@@ -988,6 +977,10 @@ defmodule Localize.Number.Formatter.Decimal do
 
   defp increment(rounding) when is_float(rounding) do
     Decimal.from_float(rounding)
+  end
+
+  defp to_decimal(%Decimal{} = number) do
+    number
   end
 
   defp to_decimal(number) when is_integer(number) do
@@ -1612,27 +1605,21 @@ defmodule Localize.Number.Formatter.Decimal do
     meta
   end
 
-  defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, :accounting) do
-    do_adjust_fraction(meta, currency.digits, currency.rounding)
-  end
-
-  defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, :cash) do
-    do_adjust_fraction(meta, currency.cash_digits, currency.cash_rounding)
-  end
-
-  # ISO 4217 gives digits only, no rounding increment. A currency it no
-  # longer lists has no ISO digits, so CLDR's digits stand in for them.
-  defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, :iso) do
-    do_adjust_fraction(meta, currency.iso_digits || currency.digits, 0)
+  # The terms `Localize.Currency.round/3` rounds with, so a rounded amount
+  # formats as it was rounded. An increment of one rounds to the last
+  # digit, which the fraction digits already do; a larger one is kept as
+  # an exact `Decimal`, so a float is rounded to it exactly as well. A
+  # custom currency whose own terms are invalid is not adjusted.
+  defp adjust_fraction_for_currency(meta, %Localize.Currency{} = currency, currency_digits) do
+    case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
+      {:ok, {_digits, 1}} -> %{meta | round_nearest: 0}
+      {:ok, {digits, increment}} -> %{meta | round_nearest: Decimal.new(1, increment, -digits)}
+      {:error, _exception} -> meta
+    end
   end
 
   defp adjust_fraction_for_currency(meta, _currency, _digits) do
     meta
-  end
-
-  defp do_adjust_fraction(meta, digits, rounding) do
-    rounding = Math.power(10, -digits) * rounding
-    %{meta | round_nearest: rounding}
   end
 
   defp adjust_fraction_for_significant_digits(%{significant_digits: nil} = meta, _number) do
