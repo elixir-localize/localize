@@ -320,8 +320,6 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
-* [ ] **Pick 8: prove the resolution** — `Rounding.currency_fraction/2`, `parameters/4` and `Localize.Currency`'s terms implement the specification above for arbitrary currency fields and every combination of the options.
-
 * [ ] **Pick 8: prove the digits** — the resolution composed with the proven kernels gives the specified digits, over every mode, the priorities, significant digits, `:trailing_zero_display` and the sign of a value that rounds to zero.
 
 * [ ] **Pick 8: prove `Localize.Currency.round/3` agrees with the formatter** — for any amount, currency and `:currency_digits`, formatting the rounded amount shows the digits of the amount formatted.
@@ -329,6 +327,8 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 * [ ] **Pick 8: check the laws by mutation** — put #74 back (`:iso` passing `iso_digits` as the increment) and show that a law fails.
 
 ### Done
+
+* [x] **Pick 8: the resolution** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `resolution_lemmas`. `currency_terms_chosen/2`: `Localize.Currency.rounding_terms/2` gives the digits and the increment `:currency_digits` chooses, for any currency whose digits are 0 to 6143 and whose rounding is `nil` or not negative, a custom one with no ISO digits included. `options_resolved/17`: with no rounding priority, `Rounding.currency_fraction/2` and then `Rounding.parameters/4` give the specified digits, increment and mode, for every combination of the fraction, significant and rounding options, any currency terms or none, and any pattern. `priority_resolved/19`: the same under `:more_precision` and `:less_precision`, where the digits are those `priority_chosen?/6` specifies for the caller's bounds with the currency's or the pattern's as defaults. It takes significant digits from 1 to 21 and fraction digits from 0 to 100, as the options are validated. That `Options` and the formatter pass both stages the same currency, and the currency's digits as defaults only for a currency pattern with no significant digits, is read from the code, not proven. 2026-12-24.
 
 * [x] **Pick 8: one pure resolution** — `Localize.Number.Format.Rounding` replaces the resolution spread over `Options`, `Formatter.Decimal` and `Formatter.Short`. Outputs with no significant digits and no float increment are unchanged over 80,766 combinations apart from the defects listed under the pick, and no format is slower. `priority_chooses_bounds/12` holds of the function in its new place. 2026-12-24.
 

@@ -15,7 +15,8 @@ defmodule Localize.Utils.DecimalLawsTest do
       "decimal_round_lemmas",
       "decimal_fraction_lemmas",
       "digit_tuple_lemmas",
-      "priority_lemmas"
+      "priority_lemmas",
+      "resolution_lemmas"
     ]
 
     cutoff &Decimal.new/2
@@ -521,7 +522,9 @@ defmodule Localize.Utils.DecimalLawsTest do
         Localize.Currency.rounding_terms(currency, currency_digits: choice) ==
           {:ok, chosen_terms(currency, choice)},
       proof: ~LEAN"""
-      sorry
+      simp only [«currency_terms_chosen:requires/2»] at requires
+      obtain ⟨is_currency, is_choice⟩ := andAlso_true requires
+      exact currency_terms_hold currency choice is_currency is_choice
       """
 
     # What the formatter rounds with when no `:rounding_priority` compares
@@ -572,13 +575,40 @@ defmodule Localize.Utils.DecimalLawsTest do
             {terms(digits, units), currency_digits?}
           ),
         proof: ~LEAN"""
-        sorry
+        simp only [«options_resolved:requires/17», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨least_significant, most_significant⟩, least_fraction⟩, most_fraction⟩,
+          both_fraction⟩, moded⟩, prioritised⟩, termed⟩, flagged⟩, integer_least⟩, integer_most⟩, ordered⟩,
+          nonneg⟩, separate⟩, integer_low⟩, integer_high⟩, _⟩ := requires
+        obtain ⟨a, rfl⟩ := count_of _ least_significant
+        obtain ⟨b, rfl⟩ := count_of _ most_significant
+        obtain ⟨f, rfl⟩ := count_of _ least_fraction
+        obtain ⟨g, rfl⟩ := count_of _ most_fraction
+        obtain ⟨h, rfl⟩ := count_of _ both_fraction
+        obtain ⟨t, terms_eq, terms_in⟩ := terms_of _ _ termed
+        obtain ⟨c, rfl⟩ := flag_of _ flagged
+        obtain ⟨p, rfl⟩ := integer_of _ integer_least
+        obtain ⟨q, rfl⟩ := integer_of _ integer_most
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨u, rfl⟩ := integer_of _ integer_high
+        simp [Erlang.erlang.«>=/2», isGE_decide] at ordered nonneg
+        have hp : priority = .atom "nil" ∨ priority = .atom "auto" := by
+          cases priority <;> simp [Lynx.Term.isMember] at prioritised ⊢
+          exact Classical.or_iff_not_imp_left.mpr prioritised
+        have hc : q = 0 ∨ c = false := by
+          cases c
+          · exact Or.inr rfl
+          · left
+            by_cases zero : q = 0
+            · exact zero
+            · simp [flagT, Erlang.erlang.«==/2», Erlang.erlang.«not/1», Lynx.Except.orElse, zero] at separate
+        exact options_hold a b f g h t c nearest mode priority digits units p q l u pattern_increment number
+          terms_eq (fun d n e => (terms_in d n e).2) hp nonneg ordered hc
         """
 
     # The same under `:more_precision` and `:less_precision`: the digits are
     # those `priority_chosen?/6` specifies for the bounds as the caller gave
-    # them, with the currency's digits, or else the pattern's, for the ones
-    # not given.
+    # them: for the fraction digits not given, the currency's digits or else
+    # the pattern's, and for no significant digits given, the pattern's.
     law priority_resolved(
           sign,
           coef,
@@ -594,6 +624,8 @@ defmodule Localize.Utils.DecimalLawsTest do
           digits,
           units,
           currency_digits?,
+          pattern_min_sd,
+          pattern_max_sd,
           default_min,
           default_max,
           pattern_increment
@@ -604,29 +636,60 @@ defmodule Localize.Utils.DecimalLawsTest do
             bound?(min_sd, 1, 21) and bound?(max_sd, 1, 21) and bound?(min_fd, 0, 100) and
             bound?(max_fd, 0, 100) and bound?(both_fd, 0, 100) and
             (is_nil(mode) or mode?(mode)) and terms?(digits, units) and
-            is_boolean(currency_digits?) and is_integer(default_min) and
+            is_boolean(currency_digits?) and pattern_significant?(pattern_min_sd, pattern_max_sd) and
+            is_integer(default_min) and
             is_integer(default_max) and 0 <= default_min and default_min <= default_max,
         ensures:
           priority_resolved?(
             resolve(
               rounding_options({min_sd, max_sd}, nearest, mode, priority),
               {min_fd, max_fd, both_fd},
-              {{0, 0}, {default_min, default_max}, pattern_increment},
+              {{pattern_min_sd, pattern_max_sd}, {default_min, default_max}, pattern_increment},
               {terms(digits, units), currency_digits?},
               Decimal.new(sign, coef, exp)
             ),
             Localize.Utils.Math.round_significant(
               Decimal.new(sign, coef, exp),
-              maximum_significant({min_sd, max_sd}),
+              maximum_significant(
+                significant_given({min_sd, max_sd}, {pattern_min_sd, pattern_max_sd})
+              ),
               mode_or_default(mode)
             ),
             rounding_options({min_sd, max_sd}, nearest, mode, priority),
             {min_fd, max_fd, both_fd},
-            {{0, 0}, {default_min, default_max}, pattern_increment},
+            {{pattern_min_sd, pattern_max_sd}, {default_min, default_max}, pattern_increment},
             {terms(digits, units), currency_digits?}
           ),
         proof: ~LEAN"""
-        sorry
+        simp only [«priority_resolved:requires/19», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨integer_sign, signed⟩, integer_coef⟩, nonneg⟩, integer_exp⟩, prioritised⟩,
+          least_significant⟩, most_significant⟩, least_fraction⟩, most_fraction⟩, both_fraction⟩, moded⟩,
+          termed⟩, flagged⟩, patterned⟩, integer_low⟩, integer_high⟩, low_nonneg⟩, ordered⟩ := requires
+        obtain ⟨s, rfl⟩ := integer_of _ integer_sign
+        obtain ⟨n, rfl⟩ := integer_of _ integer_coef
+        obtain ⟨x, rfl⟩ := integer_of _ integer_exp
+        obtain ⟨l, rfl⟩ := integer_of _ integer_low
+        obtain ⟨u, rfl⟩ := integer_of _ integer_high
+        have hs : s = 1 ∨ s = -1 := by
+          by_cases one : s = 1
+          · exact Or.inl one
+          · by_cases minus : s = -1
+            · exact Or.inr minus
+            · simp [Lynx.Except.orElse, Erlang.erlang.«==/2», one, minus] at signed
+        simp [Erlang.erlang.«>=/2», Erlang.erlang.«=</2», isGE_decide, isLE_decide] at nonneg low_nonneg ordered
+        obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le nonneg
+        obtain ⟨name, rfl, named⟩ := priority_of priority prioritised
+        obtain ⟨m, mode_eq, seven⟩ := mode_or_nil mode moded
+        obtain ⟨a, rfl, _⟩ := bound_opt _ 1 21 least_significant
+        obtain ⟨b, rfl, hb⟩ := bound_opt _ 1 21 most_significant
+        obtain ⟨f, rfl, _⟩ := bound_opt _ 0 100 least_fraction
+        obtain ⟨g, rfl, _⟩ := bound_opt _ 0 100 most_fraction
+        obtain ⟨h, rfl, _⟩ := bound_opt _ 0 100 both_fraction
+        obtain ⟨t, terms_eq, terms_in⟩ := terms_of _ _ termed
+        obtain ⟨c, rfl⟩ := flag_of _ flagged
+        obtain ⟨p, q, rfl, rfl, hq⟩ := pattern_of _ _ patterned
+        exact priority_resolved_holds s k x a b f g h t c nearest mode digits units name m p q l u
+          pattern_increment hs terms_eq terms_in named mode_eq seven hb hq ⟨low_nonneg, ordered⟩
         """
   end
 
@@ -808,7 +871,7 @@ defmodule Localize.Utils.DecimalLawsTest do
         rounded,
         options,
         fraction,
-        {_significant, defaults, pattern_increment},
+        {significant, defaults, pattern_increment},
         {terms, currency_digits?}
       ) do
     mode == mode_or_default(options.rounding_mode) and
@@ -817,10 +880,36 @@ defmodule Localize.Utils.DecimalLawsTest do
         chosen_bounds(digits),
         rounded,
         options.rounding_priority,
-        {options.min_significant_digits, options.max_significant_digits},
+        significant_given(
+          {options.min_significant_digits, options.max_significant_digits},
+          significant
+        ),
         fraction,
         priority_defaults(default_digits(terms, currency_digits?), defaults)
       )
+  end
+
+  # The caller's significant digits, or else the pattern's, or else none.
+  def significant_given({nil, nil}, {0, 0}) do
+    {nil, nil}
+  end
+
+  def significant_given({nil, nil}, pattern) do
+    pattern
+  end
+
+  def significant_given(significant, _pattern) do
+    significant
+  end
+
+  # A pattern without significant digits has zero of each.
+  def pattern_significant?(0, 0) do
+    true
+  end
+
+  def pattern_significant?(minimum, maximum) do
+    is_integer(minimum) and 1 <= minimum and minimum <= 21 and is_integer(maximum) and
+      1 <= maximum and maximum <= 21
   end
 
   # The bound chosen is the only one that applies, to a mantissa as well.
