@@ -111,6 +111,13 @@ defmodule Localize.Number do
     "1.225K" with `max_fractional_digits: 3`. The default is the
     currency's increment, or else the format pattern's, or none.
 
+  * `:use_grouping` is `:auto` (the default), `:always`, `:min2` or `:never`,
+    mirroring ECMA-402's `useGrouping`. `:auto` groups as the locale
+    prefers, so 1234 is "1234" in Spanish, `:always` groups it as "1.234",
+    `:min2` groups only where two digits precede the separator, and
+    `:never` writes no grouping separators. A compact format takes `:min2`
+    for `:auto`.
+
   * `:maximum_integer_digits` is a non-negative integer specifying the maximum
     number of integer digits to display, the leading ones being dropped:
     `12345` with `maximum_integer_digits: 3` renders "345", and `0` is no

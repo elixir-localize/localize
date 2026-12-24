@@ -415,6 +415,7 @@ All options accepted by `Localize.Number.to_string/2`:
 | `:maximum_significant_digits` | integer | `nil` | Deprecated name of `:max_significant_digits`, accepted until Localize 2.0. |
 | `:rounding_priority` | atom | `:auto` | How significant and fraction bounds combine: `:auto` (significant digits win), `:more_precision`, or `:less_precision` (both bounds compared, a missing one at its default). Mirrors ECMA-402 `roundingPriority`. |
 | `:trailing_zero_display` | atom | `:auto` | `:strip_if_integer` drops the fraction when the rounded value is an integer. Mirrors ECMA-402 `trailingZeroDisplay`. |
+| `:use_grouping` | atom | `:auto` | When to write grouping separators: `:auto`, `:always`, `:min2`, or `:never`. Mirrors ECMA-402 `useGrouping`. |
 | `:sign_display` | atom | `:auto` | When to show the sign: `:auto`, `:always`, `:except_zero`, `:negative`, or `:never`. Mirrors ECMA-402 `signDisplay`. |
 | `:exponent_style` | atom | `:e` | Scientific exponent rendering: `:e` (`1.234E3`) or `:superscript` (`1.234 × 10³`). |
 | `:rounding_mode` | atom | `:half_even` | One of `:down`, `:up`, `:half_up`, `:half_down`, `:half_even`, `:ceiling`, `:floor`. |

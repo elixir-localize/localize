@@ -203,4 +203,83 @@ defmodule Localize.Message.UnitOptionsTest do
                "The distance is 42 km."
     end
   end
+
+  describe "number options" do
+    # The expected values are those of `Intl.NumberFormat` in Node 23, whose
+    # unit style has every option but `usage`.
+    test "are followed, as they are for :number" do
+      for {options, value, expected} <- [
+            {"signDisplay=always", 5, "+5 meters"},
+            {"signDisplay=exceptZero", 0, "0 meters"},
+            {"signDisplay=never", -5, "5 meters"},
+            {"signDisplay=negative maximumFractionDigits=0", -0.4, "0 meters"},
+            {"useGrouping=never", 12_345, "12345 meters"},
+            {"minimumIntegerDigits=3", 7, "007 meters"},
+            {"minimumFractionDigits=2 trailingZeroDisplay=stripIfInteger", 7, "7 meters"},
+            {"roundingMode=ceil maximumFractionDigits=0", 1.1, "2 meters"},
+            {"roundingIncrement=5", 13, "15 meters"},
+            {"roundingPriority=morePrecision maximumFractionDigits=0 maximumSignificantDigits=6",
+             1234.56, "1,234.56 meters"},
+            {"numberingSystem=thai", 5, "๕ meters"}
+          ] do
+        message = "{$n :unit unit=meter #{options}}"
+        assert {message, format(message, %{"n" => value})} == {message, expected}
+      end
+    end
+
+    test "are inherited from a declaration" do
+      message = """
+      .local $d = {$n :unit unit=meter useGrouping=never signDisplay=always}
+      {{{$d :unit unitDisplay=short}}}
+      """
+
+      assert format(message, %{"n" => 12_345}) == "+12345 m"
+    end
+
+    test "are errors for a value the specification does not list" do
+      for option <- ~w(signDisplay=x useGrouping=x roundingMode=x roundingIncrement=3) do
+        assert {:error, %Localize.FormatError{}} =
+                 Localize.Message.format("{$n :unit unit=meter #{option}}", %{"n" => 1})
+      end
+    end
+  end
+
+  describe "usage option" do
+    test "converts to the units the locale prefers" do
+      distance = Localize.Unit.new!(123.5, "meter")
+
+      # The specification's own example.
+      message = "You have {$v :unit usage=road maximumFractionDigits=0} to go."
+      assert format(message, %{"v" => distance}) == "You have 405 feet to go."
+
+      assert format("{$v :unit usage=road}", %{"v" => distance}) == "400 feet"
+      message = "{$v :unit unit=meter usage=road}"
+      assert format_with_locale(message, %{"v" => 5000}, "de") == "5 Kilometer"
+    end
+
+    test "writes several units, with the sign on the first only" do
+      height = Localize.Unit.new!(70, "inch")
+      message = "{$h :unit usage=person-height unitDisplay=short signDisplay=always}"
+      assert format(message, %{"h" => height}) == "+5 ft and 10 in"
+    end
+
+    test "rounds a tie by the sign of the converted value" do
+      # -4.72… °C is 23.5 °F, so a tie goes up to 24 and not towards zero.
+      temperature = Localize.Unit.new!(Decimal.new("-4.722222222222222222"), "celsius")
+      message = "{$t :unit usage=weather maximumFractionDigits=0 roundingMode=halfCeil}"
+      assert format(message, %{"t" => temperature}) == "24 degrees Fahrenheit"
+
+      message = "{$t :unit unit=celsius maximumFractionDigits=0 roundingMode=halfCeil}"
+      assert format(message, %{"t" => -2.5}) == "-2 degrees Celsius"
+    end
+
+    test "is an error where it does not suit the unit" do
+      for {unit, usage} <- [{"liter", "road"}, {"meter", "bogus"}, {"candela", "road"}] do
+        assert {:error, %Localize.FormatError{} = error} =
+                 Localize.Message.format("{$n :unit unit=#{unit} usage=#{usage}}", %{"n" => 1})
+
+        assert Exception.message(error) =~ "usage"
+      end
+    end
+  end
 end

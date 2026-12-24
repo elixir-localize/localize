@@ -286,6 +286,27 @@ defmodule Localize.Unit.Preference do
     @known_usages
   end
 
+  # Whether CLDR has preferences for the usage, or for one it is a kind of
+  # (`person` for `person-height`), among units of this unit's category.
+  # `preferred_units/2` takes the default preferences where it has none.
+  @doc false
+  @spec usage_for_unit?(Unit.t(), term()) :: boolean()
+  def usage_for_unit?(%Unit{} = unit, usage) do
+    usage = normalize_usage(usage)
+    by_usage = Map.get(@unit_preferences, unit_category(unit), %{})
+
+    usage in [:default | @known_usages] and
+      Enum.any?(build_usage_chain(usage), &defined_usage?(by_usage, &1, usage))
+  end
+
+  defp defined_usage?(_by_usage, :default, usage) do
+    usage == :default
+  end
+
+  defp defined_usage?(by_usage, candidate, _usage) do
+    Map.has_key?(by_usage, usage_string(candidate))
+  end
+
   # Usage may be supplied via the options keyword list (atom or string) or
   # carried on the struct's `:usage` field (set at `Localize.Unit.new/3` time
   # as a CLDR-style hyphenated string, e.g. `"person-height"`). Options win;
@@ -523,12 +544,16 @@ defmodule Localize.Unit.Preference do
   end
 
   defp find_for_usage(category, usage, territory_chain, base_value) do
-    usage_str = Atom.to_string(usage) |> String.replace("_", "-")
-
-    case get_in(@unit_preferences, [category, usage_str]) do
+    case get_in(@unit_preferences, [category, usage_string(usage)]) do
       nil -> nil
       preferences -> find_for_territory(preferences, territory_chain, base_value)
     end
+  end
+
+  defp usage_string(usage) do
+    usage
+    |> Atom.to_string()
+    |> String.replace("_", "-")
   end
 
   defp find_for_territory(preferences, territory_chain, base_value) do

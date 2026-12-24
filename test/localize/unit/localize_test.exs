@@ -151,4 +151,32 @@ defmodule Localize.Unit.LocalizeTest do
       [] -> nil
     end
   end
+
+  describe "to_string/2 with :usage and the caller's own precision" do
+    test "rounds to that precision rather than the preference's increment" do
+      distance = Localize.Unit.new!(123.5, "meter")
+      options = [usage: :road, locale: "en-US"]
+
+      for {precision, expected} <- [
+            {[], "400 feet"},
+            {[rounding_mode: :up], "450 feet"},
+            {[max_fractional_digits: 0], "405 feet"},
+            {[max_significant_digits: 2], "410 feet"},
+            {[round_nearest: 10], "410 feet"},
+            {[max_fractional_digits: nil], "400 feet"}
+          ] do
+        assert {precision, Localize.Unit.to_string(distance, options ++ precision)} ==
+                 {precision, {:ok, expected}}
+      end
+
+      {:ok, localized} = Localize.Unit.localize(distance, usage: :road, territory: :US)
+      assert Localize.Unit.to_string(localized, max_fractional_digits: 0) == {:ok, "405 feet"}
+    end
+
+    test "writes a plus sign on the first of several units only" do
+      height = Localize.Unit.new!(70, "inch")
+      options = [usage: :person_height, locale: "en-US", sign_display: :always]
+      assert Localize.Unit.to_string(height, options) == {:ok, "+5 feet and 10 inches"}
+    end
+  end
 end

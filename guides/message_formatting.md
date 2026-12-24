@@ -152,9 +152,16 @@ Locale-aware number formatting.
 | `maximumFractionDigits` | integer | Maximum decimal places (rounds beyond this). |
 | `useGrouping` | `auto`, `always`, `min2`, `never` | Controls grouping separators. `never` suppresses them. |
 | `numberingSystem` | `latn`, `arab`, `deva`, etc. | Selects a numbering system. |
+| `minimumSignificantDigits`, `maximumSignificantDigits` | integer | Significant digits, which take the place of the fraction digits. |
+| `minimumIntegerDigits` | integer | Minimum integer digits (pads with leading zeros). |
+| `signDisplay` | `auto`, `always`, `exceptZero`, `negative`, `never` | When to show the sign. |
+| `roundingMode` | `ceil`, `floor`, `expand`, `trunc`, `halfCeil`, `halfFloor`, `halfExpand`, `halfTrunc`, `halfEven` | How to round (default: `halfEven`). |
+| `roundingIncrement` | 1, 2, 5, 10, 20, 25, 50, and so on to 5000 | The multiple to round to, in units of the last fraction digit. |
+| `roundingPriority` | `auto`, `morePrecision`, `lessPrecision` | Which applies when both fraction and significant digits are given. |
+| `trailingZeroDisplay` | `auto`, `stripIfInteger` | Whether an integer keeps its fraction zeros. |
 | `select` | `plural`, `ordinal`, `exact` | Controls `.match` key resolution (see Pattern Matching). |
 
-The specification's `roundingMode` and `roundingIncrement` options are not supported and are ignored: a number is rounded half to even.
+`:percent`, `:currency` and `:unit` take the same options, except that `roundingIncrement` does not apply to `:percent` or `:integer`. The specification's default `roundingMode` is `halfExpand`; Localize rounds half to even everywhere unless told otherwise. A value that is not listed is an error.
 
 ```elixir
 iex> Localize.Message.format("{$n :number minimumFractionDigits=2}", %{"n" => 42})
@@ -165,6 +172,9 @@ iex> Localize.Message.format("{$n :number maximumFractionDigits=2}", %{"n" => 3.
 
 iex> Localize.Message.format("{$n :number useGrouping=never}", %{"n" => 12345})
 {:ok, "12345"}
+
+iex> Localize.Message.format("{$n :number roundingIncrement=5 maximumFractionDigits=1}", %{"n" => 1234.7})
+{:ok, "1,234.5"}
 ```
 
 ### `:integer`
@@ -198,7 +208,8 @@ Formats a number as a currency amount.
 | Option | Values | Description |
 |--------|--------|-------------|
 | `currency` | ISO 4217 code (e.g., `USD`, `EUR`) | The currency to format with (required). |
-| `currencyDisplay` | `symbol`, `narrowSymbol`, `code` | How to display the currency identifier. |
+| `currencyDisplay` | `symbol`, `narrowSymbol`, `code`, `name`, `never` | How to display the currency identifier; `never` leaves it out. |
+| `fractionDigits` | `auto`, integer | Decimal places (default: `auto`, the currency's own). |
 | `currencySign` | `standard`, `accounting` | `accounting` uses parentheses for negative values. |
 
 ### `:unit`
@@ -215,10 +226,15 @@ Formats a number with a measurement unit.
 |--------|--------|-------------|
 | `unit` | CLDR unit identifier | The unit to format with (required unless binding is a `Localize.Unit`). |
 | `unitDisplay` | `long`, `short`, `narrow` | How to display the unit name (default: `long`). |
-| `minimumFractionDigits`, `maximumFractionDigits` | integer | Decimal places, as for `:number`. |
-| `minimumSignificantDigits`, `maximumSignificantDigits` | integer | Significant digits, as for `:number`. |
+| `usage` | CLDR unit usage (e.g., `road`, `person-height`, `weather`) | Converts to the units the locale prefers for that usage. A usage that does not suit the unit is an error. |
 
-The other options the specification lists for `:unit` (`usage`, `signDisplay`, `useGrouping`, `minimumIntegerDigits`, `trailingZeroDisplay`, `roundingPriority`, `roundingMode` and `roundingIncrement`) are not supported and are ignored.
+The options of `:number` apply to the unit's number.
+
+```elixir
+iex> distance = Localize.Unit.new!(123.5, "meter")
+iex> Localize.Message.format("{$d :unit usage=road maximumFractionDigits=0}", %{"d" => distance}, locale: "en-US")
+{:ok, "405 feet"}
+```
 
 When the bound value is a `Localize.Unit` struct, the unit and value are derived automatically:
 

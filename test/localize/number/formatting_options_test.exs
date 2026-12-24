@@ -354,4 +354,45 @@ defmodule Localize.Number.FormattingOptionsTest do
       assert {:error, %Localize.InvalidValueError{}} = Number.to_string("123")
     end
   end
+
+  describe "Localize.Number.to_string/2 :use_grouping" do
+    test "groups as the locale does, always, from two digits, or never" do
+      for {locale, value, expected} <- [
+            {:en, 1234, ["1,234", "1,234", "1234", "1234"]},
+            {:es, 1234, ["1234", "1.234", "1234", "1234"]},
+            {:en, 12_345.6, ["12,345.6", "12,345.6", "12,345.6", "12345.6"]},
+            {:hi, 1_234_567, ["12,34,567", "12,34,567", "12,34,567", "1234567"]}
+          ],
+          {use_grouping, string} <- Enum.zip([:auto, :always, :min2, :never], expected) do
+        options = [locale: locale, use_grouping: use_grouping]
+        assert {options, Localize.Number.to_string(value, options)} == {options, {:ok, string}}
+
+        {:ok, parts} = Localize.Number.to_parts(value, options)
+        assert Enum.map_join(parts, & &1.value) == string
+      end
+    end
+
+    test "applies to currency, percent and compact formats" do
+      assert Localize.Number.to_string(1234.5, currency: :USD, use_grouping: :never) ==
+               {:ok, "$1234.50"}
+
+      assert Localize.Number.to_string(12.345, format: :percent, use_grouping: :never) ==
+               {:ok, "1234%"}
+
+      compact = [locale: :de, format: :short]
+      assert Localize.Number.to_string(5000, compact) == {:ok, "5000"}
+      assert Localize.Number.to_string(5000, [use_grouping: :always] ++ compact) == {:ok, "5.000"}
+    end
+
+    test "is an error for another value, as is an invalid :minimum_grouping_digits" do
+      for options <- [
+            [use_grouping: false],
+            [use_grouping: "never"],
+            [minimum_grouping_digits: :two],
+            [minimum_grouping_digits: -1]
+          ] do
+        assert {:error, %Localize.InvalidValueError{}} = Localize.Number.to_string(1234, options)
+      end
+    end
+  end
 end

@@ -12,7 +12,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `:currency_digits` takes an integer, that many fraction digits with no rounding increment, in `Localize.Number.to_string/2` and the new rounding functions.
 
+* `:use_grouping` in `Localize.Number.to_string/2` is `:auto`, `:always`, `:min2` or `:never`, as ECMA-402's `useGrouping`.
+
+* `Localize.Unit.to_string/2` takes the number options `:use_grouping`, `:sign_display`, `:minimum_integer_digits`, `:rounding_priority`, `:trailing_zero_display` and `:number_system`, which it ignored.
+
+* MessageFormat 2 numeric functions take the `roundingMode` and `roundingIncrement` TR35 gives them, and `:unit` takes `usage`: 123.5 meters with `usage=road maximumFractionDigits=0` is "405 feet" in the US.
+
+* `Localize.Unit.to_parts/2` takes a list of units, and writes a mixed unit, `:usage` and `:humanize` as `to_string/2` does.
+
 ### Changed
+
+* A MessageFormat 2 `useGrouping` value TR35 does not list, such as `false`, is an error, as it is for `signDisplay`; it was ignored.
 
 * Under the default `sign_display: :auto`, a negative number that rounds to zero keeps its minus sign whether or not fraction digits remain, as ECMA-402 specifies: -0.4 at no fraction digits is "-0", not "0". `sign_display: :negative` drops it.
 
@@ -80,6 +90,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * MessageFormat 2 `:unit` follows the minimum and maximum fraction and significant digit options, which it ignored: 1.4 with `maximumFractionDigits=0` was "1.4 meters", now "1 meter".
 
+* MessageFormat 2 `:unit` follows `signDisplay`, `useGrouping`, `minimumIntegerDigits`, `roundingPriority` and `numberingSystem`, `:percent` and `:currency` follow `useGrouping`, and `useGrouping=always` groups 1234 in Spanish. All were ignored.
+
+* MessageFormat 2 `:currency` follows `fractionDigits` and `currencyDisplay` values `name` and `never`, which it ignored, and a digit option keeps the currency's other digits: ¥5 with `maximumFractionDigits=2` was "¥5.00".
+
 * MessageFormat 2 `:unit` with a `unit` option converts a unit value, as TR35 requires: 3 kilometers with `unit=meter` was "3 meters", now "3,000 meters", and `unit=liter` was "3 liters" and is now an error.
 
 * MessageFormat 2 `:integer` keeps the digits of a large float or numeric string: 1.0e23 was "99,999,999,999,999,991,611,392".
@@ -101,6 +115,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * A unit range takes the plural of the numbers displayed: French 1.4 to 1.9 days with no fraction digits was "1–2 jour", now "1–2 jours".
 
 * `Localize.Unit` conversion to a `Decimal` with no finite expansion rounds to 34 significant digits with integer arithmetic, so the caller's `Decimal.Context` no longer changes it: precision 5 gave 1 foot as "0.33333" yards.
+
+* `Localize.Unit.to_string/2` with `:usage` rounds to the digits a caller gives, as ICU does: 123.5 meters for `:road` in the US with `max_fractional_digits: 0` was "400 feet", now "405 feet".
+
+* `Localize.Unit.to_string/2` returns an error for a list holding anything but units, where it raised, as does a MessageFormat 2 `numberingSystem` that is not a name.
 
 * Unit preference thresholds (`:usage`) are compared exactly rather than as floats with a tolerance, so 0.4999999999999 miles for `:road` in the US is now feet, not miles.
 

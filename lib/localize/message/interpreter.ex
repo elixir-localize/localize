@@ -93,6 +93,35 @@ defmodule Localize.Message.Interpreter do
     "lessPrecision" => :less_precision
   }
 
+  @mf2_use_groupings %{
+    "auto" => :auto,
+    "always" => :always,
+    "min2" => :min2,
+    "never" => :never
+  }
+
+  # MF2 `roundingMode` values, each with the `:rounding_mode` for a number
+  # that is not negative and for one that is. `halfCeil` and `halfFloor` have
+  # no mode of their own: a tie goes up for a positive number where it goes
+  # towards zero for a negative one.
+  @mf2_rounding_modes %{
+    "ceil" => {:ceiling, :ceiling},
+    "floor" => {:floor, :floor},
+    "expand" => {:up, :up},
+    "trunc" => {:down, :down},
+    "halfCeil" => {:half_up, :half_down},
+    "halfFloor" => {:half_down, :half_up},
+    "halfExpand" => {:half_up, :half_up},
+    "halfTrunc" => {:half_down, :half_down},
+    "halfEven" => {:half_even, :half_even}
+  }
+
+  @mf2_rounding_increments [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500] ++
+                             [1000, 2000, 2500, 5000]
+
+  # The functions TR35 gives no `roundingIncrement`.
+  @no_rounding_increment ["integer", "percent"]
+
   # TR35's `:date`, `:time` and `:datetime` options choose a semantic
   # skeleton: the date fields `fields` and `dateFields` name, and the
   # lengths, time precisions and zone forms.
@@ -1296,15 +1325,15 @@ defmodule Localize.Message.Interpreter do
 
   defp format_with_function(name, value, func_opts, options)
        when name in ["number", "integer", "offset", "percent"] do
-    with {:ok, number, options_struct} <- prepare_number(name, value, func_opts, options) do
-      format_number_result(number, options_struct, func_opts)
+    with {:ok, number, number_options} <- prepare_number(name, value, func_opts, options) do
+      Localize.Number.to_string(number, number_options)
     end
   end
 
   defp format_with_function("currency", value, func_opts, options) do
     with {:ok, number} <- ensure_number(value),
-         {:ok, options_struct} <- build_currency_options(options, func_opts) do
-      format_number_result(number, options_struct, func_opts)
+         {:ok, number_options} <- currency_options(number, options, func_opts) do
+      Localize.Number.to_string(number, number_options)
     end
   end
 
@@ -1532,7 +1561,7 @@ defmodule Localize.Message.Interpreter do
   defp format_unit(unit, func_opts, options) do
     localize_options = resolve_locale_options(options)
 
-    with {:ok, unit_options} <- map_unit_options(localize_options, func_opts) do
+    with {:ok, unit_options} <- map_unit_options(unit, localize_options, func_opts) do
       Localize.Unit.to_string(unit, unit_options)
     end
   end
@@ -1599,19 +1628,14 @@ defmodule Localize.Message.Interpreter do
     Localize.Utils.Float.to_decimal(number)
   end
 
-  # Formats a resolved numeric value honouring the MF2 `signDisplay`
-  # option (auto | always | exceptZero | negative | never) by mapping
-  # it to the `:sign_display` option of `Localize.Number.to_string/2`.
-  # All sign handling — pattern selection, plus-sign placement, zero
-  # and NaN semantics — is done by the number formatter, never here.
   # The number a numeric function formats, and the options it formats it
   # with. Selection takes its plural operand from the same pair, so the two
   # cannot disagree about the digits displayed.
   defp prepare_number(name, value, func_opts, options) do
     with {:ok, number} <- ensure_number(value),
          {:ok, number} <- adjust_number(name, number, func_opts),
-         {:ok, options_struct} <- numeric_options(name, options, func_opts) do
-      {:ok, number, options_struct}
+         {:ok, number_options} <- numeric_options(name, number, options, func_opts) do
+      {:ok, number, number_options}
     end
   end
 
@@ -1645,35 +1669,6 @@ defmodule Localize.Message.Interpreter do
     {:ok, number}
   end
 
-  defp numeric_options("percent", options, func_opts) do
-    build_number_options(options, func_opts, format: :percent)
-  end
-
-  defp numeric_options(_name, options, func_opts) do
-    build_number_options(options, func_opts)
-  end
-
-  defp format_number_result(number, options_struct, func_opts) do
-    with {:ok, sign_display} <- sign_display_option(func_opts) do
-      Localize.Number.to_string(number, %{options_struct | sign_display: sign_display})
-    end
-  end
-
-  defp sign_display_option(func_opts) do
-    case func_opts[:signDisplay] do
-      nil ->
-        {:ok, nil}
-
-      value when is_map_key(@mf2_sign_displays, value) ->
-        {:ok, Map.fetch!(@mf2_sign_displays, value)}
-
-      value ->
-        {:error,
-         "the signDisplay option must be one of auto, always, exceptZero, negative " <>
-           "or never, got #{inspect(value)}"}
-    end
-  end
-
   # TR35 MF2 `minimumIntegerDigits` is a digit size option with a
   # default of 1. Zero is rejected: the underlying ECMA-402 range is
   # 1..21 and a zero minimum would let the integer part vanish.
@@ -1700,35 +1695,6 @@ defmodule Localize.Message.Interpreter do
     case digit_size_option(func_opts, key) do
       {:ok, 0} -> {:error, "the #{key} option must be a positive integer, got 0"}
       other -> other
-    end
-  end
-
-  defp trailing_zero_display_option(func_opts) do
-    case func_opts[:trailingZeroDisplay] do
-      nil ->
-        {:ok, nil}
-
-      value when is_map_key(@mf2_trailing_zero_displays, value) ->
-        {:ok, Map.fetch!(@mf2_trailing_zero_displays, value)}
-
-      value ->
-        {:error,
-         "the trailingZeroDisplay option must be auto or stripIfInteger, got #{inspect(value)}"}
-    end
-  end
-
-  defp rounding_priority_option(func_opts) do
-    case func_opts[:roundingPriority] do
-      nil ->
-        {:ok, nil}
-
-      value when is_map_key(@mf2_rounding_priorities, value) ->
-        {:ok, Map.fetch!(@mf2_rounding_priorities, value)}
-
-      value ->
-        {:error,
-         "the roundingPriority option must be one of auto, morePrecision or lessPrecision, " <>
-           "got #{inspect(value)}"}
     end
   end
 
@@ -2134,7 +2100,7 @@ defmodule Localize.Message.Interpreter do
     prepared =
       with {:ok, func_opts} <- resolve_func_options(func_options, options),
            {:ok, number} <- ensure_number(value),
-           {:ok, number_options} <- numeric_options(name, options, func_opts) do
+           {:ok, number_options} <- numeric_options(name, number, options, func_opts) do
         {:ok, Localize.Number.source_number(number, number_options)}
       end
 
@@ -2230,164 +2196,214 @@ defmodule Localize.Message.Interpreter do
   alias Localize.Number.Format.Options, as: NumberOptions
   alias Localize.Utils.Helpers
 
-  defp build_number_options(options, func_opts, overrides \\ []) do
-    with {:ok, locale} <- resolve_locale(options),
-         {:ok, number_system} <- resolve_number_system(locale, func_opts),
-         {:ok, symbols} <- number_symbols_with_fallback(locale, number_system),
-         {:ok, min_fd} <- digit_size_option(func_opts, :minimumFractionDigits),
-         {:ok, max_fd} <- digit_size_option(func_opts, :maximumFractionDigits),
-         {:ok, min_sd} <- significant_digits_option(func_opts, :minimumSignificantDigits),
-         {:ok, max_sd} <- significant_digits_option(func_opts, :maximumSignificantDigits),
-         {:ok, min_id} <- minimum_integer_digits_option(func_opts),
-         {:ok, trailing_zero} <- trailing_zero_display_option(func_opts),
-         {:ok, rounding_priority} <- rounding_priority_option(func_opts) do
-      use_grouping = Map.get(func_opts, :useGrouping)
-
-      {format, minimum_grouping_digits} =
-        resolve_format_and_grouping(use_grouping, overrides)
-
-      pattern = Keyword.get(overrides, :pattern, :positive)
-
-      raw_format = Keyword.get(overrides, :format, format)
-
-      # An algorithmic numbering system (`hans`, `roman`, …) defines no
-      # decimal patterns — plain `:number`/`:integer` formatting uses the
-      # system's RBNF rules, as `Localize.Number.to_string/2` does and
-      # TR35 has it. Grouping options don't apply to rule-based output. Explicit
-      # format overrides (`:percent`) degrade to the default system's
-      # pattern, as in `Localize.Number.Format.Options.resolve_format/3`.
-      resolved_format =
-        if Keyword.get(overrides, :format) == nil and algorithmic_system?(number_system) do
-          :standard
-        else
-          resolve_number_format(raw_format, locale, number_system)
-        end
-
-      options_struct =
-        struct!(NumberOptions,
-          locale: locale,
-          number_system: number_system,
-          format: resolved_format,
-          symbols: symbols,
-          rounding_mode: :half_even,
-          min_fractional_digits: min_fd,
-          max_fractional_digits: max_fd,
-          minimum_integer_digits: min_id,
-          min_significant_digits: min_sd,
-          max_significant_digits: max_sd,
-          trailing_zero_display: trailing_zero,
-          rounding_priority: rounding_priority,
-          minimum_grouping_digits: minimum_grouping_digits,
-          pattern: pattern,
-          currency: Keyword.get(overrides, :currency),
-          currency_symbol: Keyword.get(overrides, :currency_symbol),
-          currency_digits: :accounting
-        )
-
-      {:ok, options_struct}
-    end
-  end
-
-  defp algorithmic_system?(system_name) do
-    Map.has_key?(Localize.Number.System.algorithmic_systems(), system_name)
-  end
-
-  defp resolve_number_format(format, _locale, _number_system) when is_binary(format) do
-    format
-  end
-
-  defp resolve_number_format(format_atom, locale, number_system) when is_atom(format_atom) do
-    case formats_with_fallback(locale, number_system) do
-      {:ok, formats} ->
-        case Map.get(formats, format_atom) do
-          nil -> "#,##0.###"
-          resolved -> resolved
-        end
-
-      _ ->
-        "#,##0.###"
-    end
-  end
-
-  # The MF2 `numberingSystem` option may name a system the locale carries
-  # no symbol or format data for (any CLDR system is honoured, as
-  # ECMA-402's `numberingSystem` is, from whose options TR35 has
-  # `:number`'s derived). `Symbol.number_symbols_for/2` and `Format.formats_for/2`
-  # fall back to the locale's default-system data themselves — digit
-  # transliteration still uses the requested system.
-  defp number_symbols_with_fallback(locale, number_system) do
-    Localize.Number.Symbol.number_symbols_for(locale, number_system)
-  end
-
-  defp formats_with_fallback(locale, number_system) do
-    Localize.Number.Format.formats_for(locale, number_system)
-  end
-
-  defp build_currency_options(options, func_opts) do
-    currency_code = func_opts[:currency]
-    currency_sign = func_opts[:currencySign]
-
+  # The options a numeric function formats its number with, resolved by
+  # `Localize.Number.Format.Options.validate_options/2` as those of
+  # `Localize.Number.to_string/2` are.
+  defp numeric_options(name, number, options, func_opts) do
     format =
-      case currency_sign do
-        "accounting" -> :accounting
-        _ -> :currency
+      if name == "percent" do
+        :percent
+      else
+        :standard
+      end
+
+    with {:ok, locale_options} <- number_locale_options(options, func_opts),
+         {:ok, number_options} <- number_options(func_opts, number),
+         {:ok, number_options} <- put_rounding_increment(number_options, name, func_opts, 0) do
+      NumberOptions.validate_options(
+        number,
+        [format: format] ++ locale_options ++ number_options
+      )
+    end
+  end
+
+  defp currency_options(number, options, func_opts) do
+    with {:ok, locale_options} <- number_locale_options(options, func_opts),
+         {:ok, currency} <- currency_option(func_opts),
+         {:ok, {currency_digits, _increment}} <- Localize.Currency.rounding_terms(currency),
+         {:ok, fraction_digits} <- fraction_digits_option(func_opts),
+         {:ok, number_options} <- number_options(func_opts, number),
+         number_options = put_present(number_options, :fractional_digits, fraction_digits),
+         {:ok, number_options} <-
+           put_rounding_increment(number_options, "currency", func_opts, currency_digits) do
+      NumberOptions.validate_options(
+        number,
+        [currency: currency] ++ currency_format(func_opts) ++ locale_options ++ number_options
+      )
+    end
+  end
+
+  defp currency_option(func_opts) do
+    if func_opts[:currency] do
+      {:ok, func_opts[:currency]}
+    else
+      {:error, "currency option is required for :currency format"}
+    end
+  end
+
+  defp currency_format(%{currencyDisplay: "name"}) do
+    [format: :currency_long]
+  end
+
+  defp currency_format(func_opts) do
+    format =
+      if func_opts[:currencySign] == "accounting" do
+        :accounting
+      else
+        :currency
       end
 
     currency_symbol =
       case func_opts[:currencyDisplay] do
         "narrowSymbol" -> :narrow
         "code" -> :iso
-        _ -> nil
+        "never" -> :none
+        _symbol -> nil
       end
 
+    [format: format, currency_symbol: currency_symbol]
+  end
+
+  # The `fractionDigits` of `:currency`, a digit size or `auto`, the
+  # currency's own.
+  defp fraction_digits_option(%{fractionDigits: "auto"}) do
+    {:ok, nil}
+  end
+
+  defp fraction_digits_option(func_opts) do
+    digit_size_option(func_opts, :fractionDigits)
+  end
+
+  defp number_locale_options(options, func_opts) do
     with {:ok, locale} <- resolve_locale(options),
-         {:ok, number_system} <- resolve_number_system(locale, func_opts),
-         {:ok, symbols} <- number_symbols_with_fallback(locale, number_system),
-         {:ok, format_string} <- resolve_currency_format(locale, number_system, format),
-         {:ok, currency_struct} <- resolve_currency_struct(currency_code, locale),
-         {:ok, min_fd} <- digit_size_option(func_opts, :minimumFractionDigits),
-         {:ok, max_fd} <- digit_size_option(func_opts, :maximumFractionDigits),
-         {:ok, min_sd} <- significant_digits_option(func_opts, :minimumSignificantDigits),
-         {:ok, max_sd} <- significant_digits_option(func_opts, :maximumSignificantDigits),
-         {:ok, min_id} <- minimum_integer_digits_option(func_opts),
-         {:ok, trailing_zero} <- trailing_zero_display_option(func_opts),
-         {:ok, rounding_priority} <- rounding_priority_option(func_opts) do
-      actual_symbol = resolve_currency_symbol(currency_struct, currency_symbol)
+         {:ok, number_system} <- resolve_number_system(locale, func_opts) do
+      {:ok, [locale: locale, number_system: number_system]}
+    end
+  end
 
-      # Default fractional digits from currency when not explicitly set
-      default_fd = currency_struct.digits
+  # The options every numeric function shares, `:unit` included, as those of
+  # `Localize.Number.to_string/2`. One that is not given is left out, as a
+  # unit may carry a rounding of its own.
+  defp number_options(func_opts, number) do
+    with {:ok, minimum_integer} <- minimum_integer_digits_option(func_opts),
+         {:ok, minimum_fraction} <- digit_size_option(func_opts, :minimumFractionDigits),
+         {:ok, maximum_fraction} <- digit_size_option(func_opts, :maximumFractionDigits),
+         {:ok, minimum_significant} <-
+           significant_digits_option(func_opts, :minimumSignificantDigits),
+         {:ok, maximum_significant} <-
+           significant_digits_option(func_opts, :maximumSignificantDigits),
+         {:ok, sign_display} <- named_option(func_opts, :signDisplay, @mf2_sign_displays),
+         {:ok, use_grouping} <- named_option(func_opts, :useGrouping, @mf2_use_groupings),
+         {:ok, trailing_zero_display} <-
+           named_option(func_opts, :trailingZeroDisplay, @mf2_trailing_zero_displays),
+         {:ok, rounding_priority} <-
+           named_option(func_opts, :roundingPriority, @mf2_rounding_priorities),
+         {:ok, rounding_modes} <- named_option(func_opts, :roundingMode, @mf2_rounding_modes) do
+      number_options =
+        []
+        |> put_present(:minimum_integer_digits, minimum_integer)
+        |> put_present(:min_fractional_digits, minimum_fraction)
+        |> put_present(:max_fractional_digits, maximum_fraction)
+        |> put_present(:min_significant_digits, minimum_significant)
+        |> put_present(:max_significant_digits, maximum_significant)
+        |> put_present(:sign_display, sign_display)
+        |> put_present(:use_grouping, use_grouping)
+        |> put_present(:trailing_zero_display, trailing_zero_display)
+        |> put_present(:rounding_priority, rounding_priority)
+        |> put_present(:rounding_mode, rounding_mode(rounding_modes, number))
 
-      fractional_digits =
-        if is_nil(min_fd) and is_nil(max_fd) do
-          default_fd
-        else
-          nil
-        end
+      {:ok, number_options}
+    end
+  end
 
-      options_struct =
-        struct!(NumberOptions,
-          locale: locale,
-          number_system: number_system,
-          format: format_string,
-          symbols: Localize.Number.Symbol.for_currency(symbols, currency_struct),
-          rounding_mode: :half_even,
-          fractional_digits: fractional_digits,
-          min_fractional_digits: min_fd,
-          max_fractional_digits: max_fd,
-          minimum_integer_digits: min_id,
-          min_significant_digits: min_sd,
-          max_significant_digits: max_sd,
-          trailing_zero_display: trailing_zero,
-          rounding_priority: rounding_priority,
-          minimum_grouping_digits: nil,
-          pattern: :positive,
-          currency: currency_struct,
-          currency_symbol: actual_symbol,
-          currency_spacing: resolve_currency_spacing(locale, number_system),
-          currency_digits: :accounting
-        )
+  # An option whose values TR35 names. Any other value is a Bad Option.
+  defp named_option(func_opts, key, values) do
+    case Map.fetch(func_opts, key) do
+      {:ok, value} when is_map_key(values, value) ->
+        {:ok, Map.fetch!(values, value)}
 
-      {:ok, options_struct}
+      {:ok, value} when not is_nil(value) ->
+        names =
+          values
+          |> Map.keys()
+          |> Enum.sort()
+          |> Enum.join(", ")
+
+        {:error, "the #{key} option must be one of #{names}, got #{inspect(value)}"}
+
+      _not_given ->
+        {:ok, nil}
+    end
+  end
+
+  defp rounding_mode(nil, _number) do
+    nil
+  end
+
+  defp rounding_mode({mode, mode}, _number) do
+    mode
+  end
+
+  defp rounding_mode({not_negative, negative}, number) do
+    if negative_number?(number) do
+      negative
+    else
+      not_negative
+    end
+  end
+
+  defp negative_number?(%Decimal{sign: sign}) do
+    sign == -1
+  end
+
+  defp negative_number?(number) do
+    number < 0
+  end
+
+  # As in ECMA-402, `roundingIncrement` counts units of the last fraction
+  # digit, which is the maximum given, or else the function's default:
+  # `roundingIncrement=5 maximumFractionDigits=2` rounds to multiples of 0.05.
+  # Nor does it go with significant digits.
+  defp put_rounding_increment(number_options, name, _func_opts, _default_digits)
+       when name in @no_rounding_increment do
+    {:ok, number_options}
+  end
+
+  defp put_rounding_increment(number_options, _name, func_opts, default_digits) do
+    with {:ok, increment} <- rounding_increment_option(func_opts) do
+      cond do
+        increment in [nil, 1] ->
+          {:ok, number_options}
+
+        number_options[:min_significant_digits] || number_options[:max_significant_digits] ->
+          {:error, "the roundingIncrement option cannot be used with significant digits"}
+
+        true ->
+          places = increment_places(Map.new(number_options), default_digits)
+          {:ok, Keyword.put(number_options, :round_nearest, Decimal.new(1, increment, -places))}
+      end
+    end
+  end
+
+  defp increment_places(%{max_fractional_digits: maximum}, _default_digits) do
+    maximum
+  end
+
+  defp increment_places(number_options, default_digits) do
+    default_digits = Map.get(number_options, :fractional_digits, default_digits)
+    max(default_digits, Map.get(number_options, :min_fractional_digits, 0))
+  end
+
+  defp rounding_increment_option(func_opts) do
+    case digit_size_option(func_opts, :roundingIncrement) do
+      {:ok, increment} when is_nil(increment) or increment in @mf2_rounding_increments ->
+        {:ok, increment}
+
+      _not_an_increment ->
+        {:error,
+         "the roundingIncrement option must be one of " <>
+           "#{Enum.join(@mf2_rounding_increments, ", ")}, " <>
+           "got #{inspect(func_opts[:roundingIncrement])}"}
     end
   end
 
@@ -2419,91 +2435,16 @@ defmodule Localize.Message.Interpreter do
             ok
 
           {:error, _exception} ->
-            {:error, "unknown numbering system #{inspect(system)}"}
-        end
-    end
-  end
-
-  defp resolve_format_and_grouping(use_grouping, overrides) do
-    base_format = Keyword.get(overrides, :format)
-
-    cond do
-      # Explicit format override (like :percent)
-      base_format != nil and is_atom(base_format) ->
-        {base_format, nil}
-
-      # useGrouping=never
-      use_grouping == "never" ->
-        {"##0.###", nil}
-
-      # useGrouping=min2
-      use_grouping == "min2" ->
-        {:standard, 2}
-
-      # Default
-      true ->
-        {:standard, nil}
-    end
-  end
-
-  defp resolve_currency_format(locale, number_system, format_atom) do
-    with {:ok, formats} <- formats_with_fallback(locale, number_system) do
-      case Map.get(formats, format_atom) do
-        nil -> {:ok, Map.get(formats, :currency) || "¤#,##0.00"}
-        format -> {:ok, format}
-      end
-    end
-  end
-
-  defp resolve_currency_struct(nil, _locale) do
-    {:error, "currency option is required for :currency format"}
-  end
-
-  defp resolve_currency_struct(currency_code, locale) when is_binary(currency_code) do
-    with {:ok, code} <- Localize.Currency.validate_currency(currency_code) do
-      locale_id =
-        case locale do
-          %Localize.LanguageTag{matched_locale_id: id} when not is_nil(id) -> id
-          _ -> :en
+            unknown_numbering_system(system)
         end
 
-      # Like the number formatter, use the parent locale's data for a
-      # currency this locale does not name.
-      Localize.Currency.currency_for_code(code, locale: locale_id, fallback: true)
+      system ->
+        unknown_numbering_system(system)
     end
   end
 
-  defp resolve_currency_struct(currency_code, locale) when is_atom(currency_code) do
-    resolve_currency_struct(Atom.to_string(currency_code), locale)
-  end
-
-  @dialyzer {:nowarn_function, resolve_currency_symbol: 2}
-  defp resolve_currency_symbol(currency_struct, nil) do
-    currency_struct.symbol
-  end
-
-  defp resolve_currency_symbol(currency_struct, :narrow) do
-    currency_struct.narrow_symbol || currency_struct.symbol
-  end
-
-  defp resolve_currency_symbol(currency_struct, :iso) do
-    to_string(currency_struct.code)
-  end
-
-  defp resolve_currency_spacing(locale, number_system) do
-    case Localize.Number.Format.currency_spacing(locale, number_system) do
-      {:error, _} ->
-        case Localize.Number.System.number_system_from_locale(locale) do
-          {:ok, default_system} when default_system != number_system ->
-            Localize.Number.Format.currency_spacing(locale, default_system)
-
-          _ ->
-            nil
-        end
-
-      spacing ->
-        spacing
-    end
+  defp unknown_numbering_system(system) do
+    {:error, "unknown numbering system #{inspect(system)}"}
   end
 
   # ── Date/time option mapping ───────────────────────────────────
@@ -2869,11 +2810,14 @@ defmodule Localize.Message.Interpreter do
 
   # ── Unit option mapping ────────────────────────────────────────
 
-  defp map_unit_options(localize_opts, func_opts) do
-    with {:ok, digit_options} <- unit_digit_options(func_opts) do
+  defp map_unit_options(unit, localize_options, func_opts) do
+    with {:ok, usage_options} <- unit_usage_option(unit, func_opts),
+         {:ok, system_options} <- unit_number_system(localize_options, func_opts),
+         options = localize_options ++ usage_options ++ system_options,
+         {:ok, number_options} <- number_options(func_opts, written_quantity(unit, options)),
+         {:ok, number_options} <- put_rounding_increment(number_options, "unit", func_opts, 0) do
       unit_options =
-        localize_opts
-        |> Keyword.merge(digit_options)
+        (options ++ number_options)
         |> add_unit_display(func_opts[:unitDisplay])
         |> add_unit_grammar(:grammatical_case, localize_option(func_opts, :grammaticalCase))
         |> add_unit_grammar(:grammatical_gender, localize_option(func_opts, :grammaticalGender))
@@ -2883,21 +2827,52 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  # An option left out stays out: the unit may carry a rounding of its own,
-  # which any digit option given overrides.
-  defp unit_digit_options(func_opts) do
-    with {:ok, min_fd} <- digit_size_option(func_opts, :minimumFractionDigits),
-         {:ok, max_fd} <- digit_size_option(func_opts, :maximumFractionDigits),
-         {:ok, min_sd} <- significant_digits_option(func_opts, :minimumSignificantDigits),
-         {:ok, max_sd} <- significant_digits_option(func_opts, :maximumSignificantDigits) do
-      digit_options =
-        []
-        |> put_present(:min_fractional_digits, min_fd)
-        |> put_present(:max_fractional_digits, max_fd)
-        |> put_present(:min_significant_digits, min_sd)
-        |> put_present(:max_significant_digits, max_sd)
+  # TR35 asks for an Unsupported Operation error where a usage does not suit
+  # the unit, as "road" does not a volume.
+  defp unit_usage_option(unit, func_opts) do
+    usage = func_opts[:usage]
 
-      {:ok, digit_options}
+    cond do
+      is_nil(usage) ->
+        {:ok, []}
+
+      Localize.Unit.Preference.usage_for_unit?(unit, usage) ->
+        {:ok, [usage: usage]}
+
+      true ->
+        {:error, "the usage option #{inspect(usage)} is not a usage of the unit #{unit.name}"}
+    end
+  end
+
+  defp unit_number_system(localize_options, func_opts) do
+    if func_opts[:numberingSystem] do
+      with {:ok, locale_options} <- number_locale_options(localize_options, func_opts) do
+        {:ok, Keyword.take(locale_options, [:number_system])}
+      end
+    else
+      {:ok, []}
+    end
+  end
+
+  # A number of the sign the unit is written with. A temperature can change
+  # sign as it is converted to the unit its usage prefers.
+  defp written_quantity(unit, options) do
+    localized =
+      if is_nil(options[:usage]) and is_nil(unit.usage) do
+        {:ok, [unit]}
+      else
+        Localize.Unit.localize(unit, Keyword.take(options, [:usage, :locale]))
+      end
+
+    case localized do
+      {:ok, units} ->
+        units
+        |> Enum.flat_map(&List.wrap(&1.value))
+        |> Enum.find(0, &negative_number?/1)
+
+      # The same error is returned when the unit is written.
+      {:error, _exception} ->
+        0
     end
   end
 

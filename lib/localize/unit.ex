@@ -77,9 +77,9 @@ defmodule Localize.Unit do
 
   @iec_humanize_bases ~w(bit byte)
 
-  # The number options that say how many digits to write or round to. They
-  # apply to the last unit of a mixed unit, the only one with a fraction.
-  @digit_options [
+  # The number options that say what to round to. Given by a caller, they
+  # replace the rounding a unit preference comes with.
+  @precision_options [
     :fractional_digits,
     :min_fractional_digits,
     :max_fractional_digits,
@@ -89,6 +89,14 @@ defmodule Localize.Unit do
     :maximum_significant_digits,
     :round_nearest
   ]
+
+  # The number options about digits, which apply to the last unit of a mixed
+  # unit, the only one with a fraction.
+  @digit_options [
+                   :minimum_integer_digits,
+                   :trailing_zero_display,
+                   :rounding_priority
+                 ] ++ @precision_options
 
   # Prefix ladders for humanize/2, largest factor first so the first
   # match is the prefix that scales the value into [1, 1000) or [1, 1024).
@@ -1739,6 +1747,17 @@ defmodule Localize.Unit do
     when rendering a unit list. Use it to pick a unit-specific list style
     (e.g. `list_options: [list_style: :unit_short]`).
 
+  * `:fractional_digits`, `:min_fractional_digits`,
+    `:max_fractional_digits`, `:min_significant_digits`,
+    `:max_significant_digits`, `:round_nearest`, `:rounding_mode`,
+    `:rounding_priority`, `:trailing_zero_display`,
+    `:minimum_integer_digits`, `:sign_display`, `:use_grouping` and
+    `:number_system` write the number as they do in
+    `Localize.Number.to_string/2`. A digit count or `:round_nearest`
+    replaces the rounding CLDR gives a `:usage`: 123.5 meters for
+    `usage: :road` in the US is "400 feet", and "405 feet" with
+    `max_fractional_digits: 0`.
+
   * `:grammatical_case` selects a case-keyed pattern variant for the
     unit (e.g. `:nominative`, `:dative`, `:genitive`). Defaults to
     `:nominative`.
@@ -1785,6 +1804,10 @@ defmodule Localize.Unit do
       iex> Localize.Unit.to_string(unit, usage: :road, locale: "de-DE")
       {:ok, "2 Kilometer"}
 
+      iex> unit = Localize.Unit.new!(1234.5, "meter")
+      iex> Localize.Unit.to_string(unit, use_grouping: :never, sign_display: :always)
+      {:ok, "+1234.5 meters"}
+
       iex> Localize.Unit.new!(1_500_000, "byte")
       ...> |> Localize.Unit.to_string(humanize: true, format: :narrow)
       {:ok, "1.5MB"}
@@ -1798,12 +1821,14 @@ defmodule Localize.Unit do
   def to_string(unit_or_units, options \\ [])
 
   def to_string([%__MODULE__{} | _] = units, options) when is_keyword_list(options) do
-    format_unit_list(units, options)
+    with {:ok, written} <- written_units(units, options) do
+      format_written(written)
+    end
   end
 
   def to_string(%__MODULE__{} = unit, options) when is_keyword_list(options) do
-    with {:ok, unit, options} <- maybe_humanize(unit, options) do
-      format_single_unit(unit, options)
+    with {:ok, written} <- written_units(unit, options) do
+      format_written(written)
     end
   end
 
@@ -1816,30 +1841,43 @@ defmodule Localize.Unit do
      Localize.Utils.Helpers.invalid_value(unit_or_units, "a Localize.Unit or a list of them")}
   end
 
-  defp format_single_unit(unit, options) do
-    if Keyword.has_key?(options, :usage) or not is_nil(unit.usage) do
-      preference_options = Keyword.take(options, [:usage, :locale])
-      list_options = Keyword.drop(options, [:usage])
+  # What a unit, or a list of units, is written as: `{:unit, unit, options}`,
+  # or `{:list, parts, list_options}` for units that are joined as a list, each
+  # part a unit with the options that write it.
+  defp written_units([_ | _] = units, options) do
+    written_list(units, options)
+  end
 
-      with {:ok, targets, format_options} <- preferred_targets(unit, preference_options),
-           {:ok, list_options, element_options} <- list_options(list_options),
-           {:ok, parts} <- written_targets(unit, targets, format_options, element_options) do
-        join_parts(parts, list_options)
+  defp written_units(unit, options) do
+    with {:ok, unit, options} <- maybe_humanize(unit, options) do
+      if Keyword.has_key?(options, :usage) or not is_nil(unit.usage) do
+        written_for_usage(unit, options)
+      else
+        written_value(unit, merge_struct_format_options(unit, options))
       end
-    else
-      format_unit_value(unit, merge_struct_format_options(unit, options))
+    end
+  end
+
+  defp written_for_usage(unit, options) do
+    preference_options = Keyword.take(options, [:usage, :locale])
+    list_options = Keyword.drop(options, [:usage])
+
+    with {:ok, targets, format_options} <- preferred_targets(unit, preference_options),
+         {:ok, list_options, element_options} <- list_options(list_options),
+         {:ok, parts} <- written_targets(unit, targets, format_options, element_options) do
+      {:ok, {:list, parts, list_options}}
     end
   end
 
   # A mixed unit's value, as `convert/2` returns it, is one number for each of
   # its units, written as the list of those units is.
-  defp format_unit_value(
+  defp written_value(
          %__MODULE__{parsed: {:mixed_unit, units}, value: [_ | _] = values},
          options
        ) do
     if length(units) == length(values) do
       with {:ok, components} <- mixed_components(units, values, []) do
-        format_unit_list(components, options)
+        written_list(components, options)
       end
     else
       {:error,
@@ -1847,8 +1885,8 @@ defmodule Localize.Unit do
     end
   end
 
-  defp format_unit_value(unit, options) do
-    Localize.Unit.Formatter.to_string(unit, options)
+  defp written_value(unit, options) do
+    {:ok, {:unit, unit, options}}
   end
 
   defp mixed_components([], [], components) do
@@ -1875,7 +1913,7 @@ defmodule Localize.Unit do
   end
 
   defp written_targets(unit, targets, format_options, options) do
-    last_options = Keyword.merge(format_options, options)
+    last_options = merge_format_options(format_options, options)
 
     with {:ok, units} <- target_units(unit, targets),
          {:ok, split} <-
@@ -1935,6 +1973,8 @@ defmodule Localize.Unit do
   # The last value was rounded with its sign, which a mode such as `:floor`
   # needs, so its digits are taken from that and not rounded again without.
   defp unsigned_part({%{value: value} = unit, options}, written) do
+    options = Keyword.replace(options, :sign_display, :never)
+
     cond do
       not negative_value?(value) -> {unit, options}
       is_integer(value) -> {%{unit | value: abs(value)}, options}
@@ -1985,19 +2025,30 @@ defmodule Localize.Unit do
   # stamped on by `localize/2` from CLDR's unitPreferenceData skeleton. Caller-
   # supplied options on `to_string/2` win, so the struct's options act as a
   # default that the caller can override.
-  defp merge_struct_format_options(%__MODULE__{format_options: []}, options) do
+  defp merge_struct_format_options(%__MODULE__{format_options: format_options}, options) do
+    merge_format_options(format_options, options)
+  end
+
+  # A precision the caller gives replaces the preference's rounding, as in ICU,
+  # rather than being applied after it: 405.18 feet at no fraction digits is
+  # "405 feet", not the "400 feet" of a road's increment of 50.
+  defp merge_format_options([], options) do
     options
   end
 
-  defp merge_struct_format_options(%__MODULE__{format_options: struct_options}, options) do
-    Keyword.merge(struct_options, options)
+  defp merge_format_options(format_options, options) do
+    if Enum.any?(@precision_options, &(not is_nil(options[&1]))) do
+      format_options
+      |> Keyword.drop(@precision_options)
+      |> Keyword.merge(options)
+    else
+      Keyword.merge(format_options, options)
+    end
   end
 
-  defp format_unit_list(units, options) do
+  defp written_list(units, options) do
     with {:ok, list_options, element_options} <- list_options(options) do
-      units
-      |> list_parts(element_options)
-      |> join_parts(list_options)
+      {:ok, {:list, list_parts(units, element_options), list_options}}
     end
   end
 
@@ -2092,19 +2143,55 @@ defmodule Localize.Unit do
     Enum.all?(rest, &Conversion.convertible?(first.parsed, &1.parsed))
   end
 
-  defp join_parts(parts, list_options) do
+  defp format_written({:unit, unit, options}) do
+    Localize.Unit.Formatter.to_string(unit, options)
+  end
+
+  defp format_written({:list, parts, list_options}) do
+    with {:ok, strings} <- format_each(parts, &Localize.Unit.Formatter.to_string/2) do
+      Localize.List.to_string(strings, list_options)
+    end
+  end
+
+  defp written_to_parts({:unit, unit, options}) do
+    Localize.Unit.Formatter.to_parts(unit, options)
+  end
+
+  defp written_to_parts({:list, parts, list_options}) do
+    with {:ok, unit_parts} <- format_each(parts, &Localize.Unit.Formatter.to_parts/2),
+         {:ok, joined} <- Localize.List.intersperse(unit_parts, list_options) do
+      {:ok, Enum.map(joined, &list_part/1)}
+    end
+  end
+
+  # The text a list pattern puts between its elements is literal.
+  defp list_part(%{type: _type} = part) do
+    part
+  end
+
+  defp list_part(text) do
+    %{type: :literal, value: text}
+  end
+
+  defp format_part({%__MODULE__{} = unit, options}, formatter) do
+    formatter.(unit, options)
+  end
+
+  defp format_part({not_a_unit, _options}, _formatter) do
+    {:error, invalid_unit(not_a_unit)}
+  end
+
+  defp format_each(parts, formatter) do
     formatted =
-      Enum.reduce_while(parts, {:ok, []}, fn {unit, options}, {:ok, formatted} ->
-        case Localize.Unit.Formatter.to_string(unit, options) do
-          {:ok, string} -> {:cont, {:ok, [string | formatted]}}
+      Enum.reduce_while(parts, {:ok, []}, fn part, {:ok, formatted} ->
+        case format_part(part, formatter) do
+          {:ok, written} -> {:cont, {:ok, [written | formatted]}}
           {:error, _exception} = error -> {:halt, error}
         end
       end)
 
     with {:ok, reversed} <- formatted do
-      reversed
-      |> Enum.reverse()
-      |> Localize.List.to_string(list_options)
+      {:ok, Enum.reverse(reversed)}
     end
   end
 
@@ -2341,11 +2428,11 @@ defmodule Localize.Unit do
   @doc """
   Formats a unit into a list of typed parts, mirroring ECMA-402's `formatToParts` for unit style.
 
-  The parts concatenate to exactly the string `to_string/2` produces with the same options. The number's segments come from `Localize.Number.to_parts/2`; the unit pattern text is tagged `:unit` with its surrounding whitespace as `:literal` parts.
+  The parts concatenate to exactly the string `to_string/2` produces with the same options, `:usage` and `:humanize` included. A list of units, and a single unit that is written as several, such as "6 feet and 1 inch", have the parts of each unit with the text that joins them as `:literal` parts. The number's segments come from `Localize.Number.to_parts/2`; the unit pattern text is tagged `:unit` with its surrounding whitespace as `:literal` parts.
 
   ### Arguments
 
-  * `unit` is a `t:Localize.Unit.t/0` struct.
+  * `unit_or_units` is a `t:Localize.Unit.t/0` struct or a non-empty list of them.
 
   * `options` is a keyword list of options.
 
@@ -2355,7 +2442,7 @@ defmodule Localize.Unit do
 
   * `:format` is `:long`, `:short`, or `:narrow`. The default is `:long`.
 
-  * The number-formatting options of `to_string/2` apply to the numeric segments.
+  * The other options of `to_string/2` apply too, except `:backend`: the parts are produced by the Elixir formatter.
 
   ### Returns
 
@@ -2374,13 +2461,34 @@ defmodule Localize.Unit do
          %{type: :unit, value: "meters"}
        ]}
 
+      iex> {:ok, unit} = Localize.Unit.new(70, "inch")
+      iex> Localize.Unit.to_parts(unit, usage: :person_height, locale: "en-US")
+      {:ok,
+       [
+         %{type: :integer, value: "5"},
+         %{type: :literal, value: " "},
+         %{type: :unit, value: "feet"},
+         %{type: :literal, value: " and "},
+         %{type: :integer, value: "10"},
+         %{type: :literal, value: " "},
+         %{type: :unit, value: "inches"}
+       ]}
+
   """
-  @spec to_parts(t(), Keyword.t()) ::
+  @spec to_parts(t() | [t(), ...], Keyword.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
-  def to_parts(unit, options \\ [])
+  def to_parts(unit_or_units, options \\ [])
+
+  def to_parts([%__MODULE__{} | _] = units, options) when is_keyword_list(options) do
+    with {:ok, written} <- written_units(units, options) do
+      written_to_parts(written)
+    end
+  end
 
   def to_parts(%__MODULE__{} = unit, options) when is_keyword_list(options) do
-    Localize.Unit.Formatter.to_parts(unit, options)
+    with {:ok, written} <- written_units(unit, options) do
+      written_to_parts(written)
+    end
   end
 
   def to_parts(unit, options) do
@@ -2392,7 +2500,7 @@ defmodule Localize.Unit do
 
   ### Arguments
 
-  * `unit` is a `t:Localize.Unit.t/0` struct.
+  * `unit_or_units` is a `t:Localize.Unit.t/0` struct or a non-empty list of them.
 
   * `options` is a keyword list of options. See `to_parts/2`.
 
@@ -2410,9 +2518,9 @@ defmodule Localize.Unit do
       3
 
   """
-  @spec to_parts!(t(), Keyword.t()) :: [%{type: atom(), value: String.t()}]
-  def to_parts!(unit, options \\ []) do
-    case to_parts(unit, options) do
+  @spec to_parts!(t() | [t(), ...], Keyword.t()) :: [%{type: atom(), value: String.t()}]
+  def to_parts!(unit_or_units, options \\ []) do
+    case to_parts(unit_or_units, options) do
       {:ok, parts} -> parts
       {:error, exception} -> raise exception
     end

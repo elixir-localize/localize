@@ -470,11 +470,11 @@ Two areas are explicitly out of scope:
 | Feature | Status | Notes |
 |---------|--------|-------|
 | `:string` | Implemented | |
-| `:number` | Implemented | Delegates to `Localize.Number.to_string/2`. All numeric functions but `:unit` support `signDisplay`, `minimumIntegerDigits`, the significant-digit options, `trailingZeroDisplay` and `roundingPriority`; `roundingMode` and `roundingIncrement` are not supported, and are ignored; an unannotated numeric operand formats with the locale-aware `:number` default. |
+| `:number` | Implemented | Delegates to `Localize.Number.to_string/2`. All numeric functions support `useGrouping`, `signDisplay`, `minimumIntegerDigits`, the significant-digit options, `trailingZeroDisplay`, `roundingPriority` and `roundingMode`, whose default is `halfEven` rather than `halfExpand`, and all but `:integer` and `:percent` support `roundingIncrement`; an unannotated numeric operand formats with the locale-aware `:number` default. |
 | `:integer` | Implemented | |
 | `:percent` | Implemented | |
-| `:currency` | Implemented | |
-| `:unit` | Implemented | Delegates to `Localize.Unit.to_string/2`. The fraction-digit and significant-digit options are supported; `usage`, `signDisplay`, `useGrouping`, `minimumIntegerDigits`, `trailingZeroDisplay`, `roundingPriority`, `roundingMode` and `roundingIncrement` are not, and are ignored. |
+| `:currency` | Implemented | `fractionDigits` and every `currencyDisplay` are supported. |
+| `:unit` | Implemented | Delegates to `Localize.Unit.to_string/2`. The number options and `usage` are supported. `unitDisplay` defaults to `long` rather than `short`. |
 | `:date` | Implemented | Draft. `fields` and `length` choose a semantic skeleton; the override options `timeZone` and `calendar` are supported, `calendar` through `calendrical`. |
 | `:time` | Implemented | Draft. `precision` and `timeZoneStyle` choose a semantic skeleton; the override options `timeZone`, `hour12` and `calendar` are supported. |
 | `:datetime` | Implemented | Draft. `dateFields`, `dateLength`, `timePrecision` and `timeZoneStyle` choose a semantic skeleton; the override options are supported and inherited on re-annotation. |

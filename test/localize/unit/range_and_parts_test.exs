@@ -1,6 +1,8 @@
 defmodule Localize.Unit.RangeAndPartsTest do
   use ExUnit.Case, async: true
 
+  alias Localize.Unit
+
   doctest Localize.Number.PluralRule.Range
 
   describe "Unit.to_range_string/3" do
@@ -111,6 +113,39 @@ defmodule Localize.Unit.RangeAndPartsTest do
   describe "PluralRule.Range" do
     test "language without plural-ranges data falls back to the end category" do
       assert {:ok, :other} = Localize.Number.PluralRule.Range.plural_rule(:one, :other, "tlh")
+    end
+  end
+
+  describe "Localize.Unit.to_parts/2 for several units" do
+    test "joins to what to_string/2 writes, for usages, mixed units and lists" do
+      {:ok, mixed} = Unit.convert(Unit.new!(70, "inch"), "foot-and-inch")
+
+      units = [
+        mixed,
+        Unit.new!(-1.83, "meter"),
+        Unit.new!(0, "meter"),
+        Unit.new!(1.83, "meter", usage: "person-height"),
+        Unit.new!(1500, "byte"),
+        [Unit.new!(5, "foot"), Unit.new!(6, "inch")],
+        [Unit.new!(1, "meter"), Unit.new!(3, "kilogram"), Unit.new!(2, "liter")]
+      ]
+
+      for unit <- units,
+          usage <- [[], [usage: :person_height], [humanize: true]],
+          number <- [[], [max_fractional_digits: 0], [sign_display: :always]],
+          locale <- ["en-US", "de", "ar"] do
+        options = usage ++ number ++ [locale: locale]
+        {:ok, string} = Unit.to_string(unit, options)
+        {:ok, parts} = Unit.to_parts(unit, options)
+        assert {options, Enum.map_join(parts, & &1.value)} == {options, string}
+      end
+    end
+
+    test "is an error for a list holding anything but units, as is to_string/2" do
+      for units <- [[], [1], [Unit.new!(1, "meter"), 3]] do
+        assert {:error, %Localize.InvalidValueError{}} = Unit.to_parts(units)
+        assert {:error, %Localize.InvalidValueError{}} = Unit.to_string(units)
+      end
     end
   end
 end

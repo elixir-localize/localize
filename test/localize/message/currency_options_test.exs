@@ -100,4 +100,39 @@ defmodule Localize.Message.CurrencyOptionsTest do
              ) == "$42"
     end
   end
+
+  describe "options the specification requires" do
+    defp currency(options, value, locale \\ "en") do
+      message = "{$n :currency #{options}}"
+      {:ok, formatted} = Localize.Message.format(message, %{"n" => value}, locale: locale)
+      String.replace(formatted, ["\u2066", "\u2067", "\u2068", "\u2069"], "")
+    end
+
+    test "fractionDigits sets the digits, and auto is the currency's own" do
+      assert currency("currency=USD fractionDigits=0", 1234.56) == "$1,235"
+      assert currency("currency=USD fractionDigits=3", 1234.56) == "$1,234.560"
+      assert currency("currency=JPY fractionDigits=auto", 1234.56) == "¥1,235"
+
+      assert {:error, %Localize.FormatError{}} =
+               Localize.Message.format("{$n :currency currency=USD fractionDigits=x}", %{"n" => 1})
+    end
+
+    test "currencyDisplay=name writes the currency's name in the plural of the number" do
+      assert currency("currency=USD currencyDisplay=name", 1234.5) == "1,234.50 US dollars"
+      assert currency("currency=USD currencyDisplay=name fractionDigits=0", 1) == "1 US dollar"
+      assert currency("currency=EUR currencyDisplay=name", 2, "de") == "2,00 Euro"
+    end
+
+    test "currencyDisplay=never writes the number alone, in its currency's digits" do
+      assert currency("currency=USD currencyDisplay=never", 1234.5) == "1,234.50"
+
+      assert currency("currency=USD currencyDisplay=never currencySign=accounting", -1234.5) ==
+               "(1,234.50)"
+    end
+
+    test "a digit option given alone keeps the currency's other digits" do
+      assert currency("currency=JPY maximumFractionDigits=2", 5) == "¥5"
+      assert currency("currency=JPY minimumFractionDigits=1", 1234.56) == "¥1,234.6"
+    end
+  end
 end

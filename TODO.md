@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **MessageFormat 2 `:unit` ignores required options** (found 2026-12-24) — `signDisplay`, `useGrouping`, `minimumIntegerDigits`, `roundingPriority`, `roundingIncrement`, `roundingMode` and the recommended `usage` are not passed to `Localize.Unit.to_string/2`, where `:number` maps them all. `Localize.Unit.to_parts/2` also ignores `:usage` and takes no list, so it cannot write a mixed unit.
-
 * [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
 
 * [ ] **Lenient date and time reads a person would not make** (found 2026-12-07 in the 1.12.0 review, all as in 1.11.0) — the default read drops a weekday that contradicts its date ("Tuesday, December 7, 2026" is the 7th, a Monday) where a format refuses it; a bare number is an hour, so "12/7 - 9" and "7 Dec 10" are 09:00 and 10:00 on the 7th; "11:30 noon" is 12:30, "2:30 at night" is 14:30, and a trailing "at" is Atlantic Time.
@@ -91,6 +89,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **MessageFormat 2 numeric options** — every option TR35 requires of `:number`, `:percent`, `:currency` and `:unit` is followed, `usage` included, and `Localize.Unit.to_parts/2` writes a mixed unit, a list and `:usage`. 2026-12-24, v1.15.0.
 
 * [x] **The number rounding paths** — fixed, currency, scientific and compact rounding have laws, the formatter's calls are tested against them, and the other callers that round were audited and fixed; the plan's table says which paths have tests and no law. [plans/formal-verification.md](plans/formal-verification.md). 2026-12-24, v1.15.0.
 

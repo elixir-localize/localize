@@ -405,4 +405,139 @@ defmodule Localize.Message.NumberOptionsTest do
       end
     end
   end
+
+  # The expected values are those of `Intl.NumberFormat` in Node 23.
+  describe "useGrouping in every numeric function" do
+    test "is followed whatever the locale groups by default" do
+      for {function, option, locale, expected} <- [
+            {":number", "auto", "es", "1234,5"},
+            {":number", "always", "es", "1.234,5"},
+            {":number", "min2", "en", "1234.5"},
+            {":percent", "never", "en", "123450%"},
+            {":currency currency=USD", "never", "en", "$1234.50"},
+            {":currency currency=USD", "min2", "en", "$1234.50"},
+            {":currency currency=USD", "always", "es", "1.234,50\u00A0US$"},
+            {":unit unit=meter", "never", "en", "1234.5 meters"},
+            {":unit unit=meter", "always", "es", "1.234,5 metros"}
+          ] do
+        message = "{$n #{function} useGrouping=#{option}}"
+        assert {message, format_message(message, 1234.5, locale)} == {message, expected}
+      end
+    end
+
+    test "is an error for a value the specification does not list" do
+      assert_bad_option("{$n :number useGrouping=sometimes}", "useGrouping")
+    end
+  end
+
+  describe "roundingMode option" do
+    @modes %{
+      "ceil" => {"2", "3", "-2", "-3"},
+      "floor" => {"1", "2", "-3", "-4"},
+      "expand" => {"2", "3", "-3", "-4"},
+      "trunc" => {"1", "2", "-2", "-3"},
+      "halfCeil" => {"1", "3", "-2", "-3"},
+      "halfFloor" => {"1", "2", "-3", "-3"},
+      "halfExpand" => {"1", "3", "-3", "-3"},
+      "halfTrunc" => {"1", "2", "-2", "-3"},
+      "halfEven" => {"1", "2", "-2", "-3"}
+    }
+
+    test "rounds each way the specification lists, for every type of number" do
+      for {mode, {low, tie, negative_tie, negative}} <- @modes,
+          {value, expected} <- [{1.4, low}, {2.5, tie}, {-2.5, negative_tie}, {-3.1, negative}],
+          operand <- [value, Decimal.from_float(value), Float.to_string(value)] do
+        message = "{$n :number maximumFractionDigits=0 roundingMode=#{mode}}"
+        assert {mode, operand, format_message(message, operand)} == {mode, operand, expected}
+      end
+    end
+
+    test "applies to percentages, currencies and units" do
+      assert format_message("{$n :percent roundingMode=ceil}", 0.121) == "13%"
+      assert format_message("{$n :currency currency=USD roundingMode=trunc}", 1.239) == "$1.23"
+
+      assert format_message(
+               "{$n :unit unit=meter maximumFractionDigits=0 roundingMode=expand}",
+               1.1
+             ) ==
+               "2 meters"
+    end
+
+    test "decides the plural category of a selector" do
+      message = """
+      .input {$n :number maximumFractionDigits=0 roundingMode=ceil}
+      .match $n
+      one {{one}}
+      * {{other}}
+      """
+
+      assert format_message(message, 0.2) == "one"
+    end
+
+    test "is an error for a value the specification does not list" do
+      assert_bad_option("{$n :number roundingMode=up}", "roundingMode")
+    end
+  end
+
+  describe "roundingIncrement option" do
+    test "counts units of the last fraction digit" do
+      for {options, value, expected} <- [
+            {"roundingIncrement=5", 1234.56, "1,235"},
+            {"roundingIncrement=250", 1234.56, "1,250"},
+            {"roundingIncrement=5 maximumFractionDigits=1", 1234.7, "1,234.5"},
+            {"roundingIncrement=25 minimumFractionDigits=2", 1.3, "1.25"},
+            {"roundingIncrement=1 maximumFractionDigits=1", 1234.56, "1,234.6"}
+          ] do
+        message = "{$n :number #{options}}"
+        assert {message, format_message(message, value)} == {message, expected}
+      end
+    end
+
+    test "counts units of a currency's own digits" do
+      assert format_message("{$n :currency currency=USD roundingIncrement=5}", 1.23) == "$1.25"
+      assert format_message("{$n :currency currency=JPY roundingIncrement=5}", 1233) == "¥1,235"
+
+      assert format_message(
+               "{$n :currency currency=USD fractionDigits=0 roundingIncrement=5}",
+               13
+             ) ==
+               "$15"
+    end
+
+    test "is discarded by :integer and :percent, as the specification has it" do
+      declaration = ".local $x = {$n :number roundingIncrement=5}"
+
+      assert format_message("#{declaration} {{{$x} {$x :integer} {$x :percent}}}", 12) ==
+               "10 12 1,200%"
+    end
+
+    test "is an error for another increment, or with significant digits" do
+      assert_bad_option("{$n :number roundingIncrement=3}", "roundingIncrement")
+
+      assert_bad_option(
+        "{$n :number roundingIncrement=5 maximumSignificantDigits=2}",
+        "roundingIncrement"
+      )
+    end
+  end
+
+  test "an option set from a variable of any type is an error, not a raise" do
+    for option <- ~w(signDisplay useGrouping roundingMode roundingIncrement numberingSystem),
+        value <- [1.5, %{}, [], {1}, ~D[2026-01-01], self()] do
+      assert_bad_option("{$n :number #{option}=$value}", "", %{"value" => value})
+    end
+  end
+
+  defp format_message(message, value, locale \\ "en") do
+    {:ok, formatted} = Localize.Message.format(message, %{"n" => value}, locale: locale)
+    String.replace(formatted, ["\u2066", "\u2067", "\u2068", "\u2069"], "")
+  end
+
+  defp assert_bad_option(message, option, bindings \\ %{}) do
+    assert {:error, %Localize.FormatError{} = error} =
+             Localize.Message.format(message, Map.put(bindings, "n", 1), locale: "en")
+
+    assert Exception.message(error) =~ option
+    refute Exception.message(error) =~ "clause"
+  end
 end

@@ -589,6 +589,10 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # ── Scientific notation ─────────────────────────────────────
 
+  defp apply_grouping(digit_tuple, _meta, %{use_grouping: :never}) do
+    Digits.group_output(digit_tuple, {0, 0, 0}, 0, @group_separator)
+  end
+
   defp apply_grouping(
          digit_tuple,
          %{grouping: %{integer: integer_groups, fraction: fraction_groups}},
@@ -600,6 +604,16 @@ defmodule Localize.Number.Formatter.Decimal do
       fraction_groups.first,
       @group_separator
     )
+  end
+
+  # `:always` groups wherever the pattern does and `:min2` where two digits
+  # precede the separator, whatever the locale's own minimum is.
+  defp minimum_group_size(%{first: group_size}, %{use_grouping: :always}) do
+    group_size + 1
+  end
+
+  defp minimum_group_size(%{first: group_size}, %{use_grouping: :min2}) do
+    group_size + 2
   end
 
   defp minimum_group_size(%{first: group_size}, %{minimum_grouping_digits: min_digits} = options) do

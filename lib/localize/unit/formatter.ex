@@ -7,6 +7,12 @@ defmodule Localize.Unit.Formatter do
 
   @number_format_options [
     :locale,
+    :number_system,
+    :use_grouping,
+    :sign_display,
+    :minimum_integer_digits,
+    :trailing_zero_display,
+    :rounding_priority,
     :fractional_digits,
     :min_fractional_digits,
     :max_fractional_digits,

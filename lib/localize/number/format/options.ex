@@ -31,6 +31,7 @@ defmodule Localize.Number.Format.Options do
     :currency_spacing,
     :currency_symbol,
     :symbols,
+    :use_grouping,
     :minimum_grouping_digits,
     :locale_minimum_grouping_digits,
     :pattern,
@@ -54,6 +55,9 @@ defmodule Localize.Number.Format.Options do
   @exponent_styles [:e, :superscript]
 
   @sign_displays Rounding.sign_displays()
+
+  # ECMA-402's `useGrouping`, whose `false` is `:never` as in MessageFormat 2.
+  @use_groupings [:auto, :always, :min2, :never]
 
   # Which of a currency's digit counts sets the fraction digits: CLDR's
   # (accounting), CLDR's cash digits and increment, or ISO 4217's. An
@@ -224,6 +228,8 @@ defmodule Localize.Number.Format.Options do
            ),
          :ok <- validate_currency_terms(currency_struct, currency_digits),
          :ok <- validate_exponent_style(Keyword.get(options, :exponent_style)),
+         :ok <- validate_use_grouping(Keyword.get(options, :use_grouping)),
+         :ok <- validate_grouping_digits(Keyword.get(options, :minimum_grouping_digits)),
          {:ok, rounding} <-
            validate_rounding(options, rounding_mode, format, currency_struct, currency_digits),
          :ok <- validate_wrapper(Keyword.get(options, :wrapper)),
@@ -624,6 +630,33 @@ defmodule Localize.Number.Format.Options do
   # — the `1.23 × 10⁴` form. Anything else is rejected so unfamiliar
   # values surface as clear errors rather than silently emitting the
   # default.
+  defp validate_use_grouping(use_grouping)
+       when is_nil(use_grouping) or use_grouping in @use_groupings do
+    :ok
+  end
+
+  defp validate_use_grouping(use_grouping) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: use_grouping,
+       expected: :use_grouping,
+       allowed_values: @use_groupings
+     )}
+  end
+
+  defp validate_grouping_digits(digits)
+       when is_nil(digits) or (is_integer(digits) and digits >= 0) do
+    :ok
+  end
+
+  defp validate_grouping_digits(digits) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: digits,
+       expected: "minimum_grouping_digits to be a non-negative integer"
+     )}
+  end
+
   defp validate_exponent_style(nil) do
     :ok
   end
