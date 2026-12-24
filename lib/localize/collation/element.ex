@@ -77,7 +77,7 @@ defmodule Localize.Collation.Element do
 
   A `{primary, secondary, tertiary, variable}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Element.new(0x23EC, 0x0020, 0x0008, false)
       {0x23EC, 0x0020, 0x0008, false}
@@ -100,7 +100,7 @@ defmodule Localize.Collation.Element do
 
   The primary weight as a non-negative integer.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Element.primary({0x23EC, 0x0020, 0x0008, false})
       0x23EC
@@ -122,7 +122,7 @@ defmodule Localize.Collation.Element do
 
   The secondary weight as a non-negative integer.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Element.secondary({0x23EC, 0x0020, 0x0008, false})
       0x0020
@@ -144,7 +144,7 @@ defmodule Localize.Collation.Element do
 
   The tertiary weight as a non-negative integer.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Element.tertiary({0x23EC, 0x0020, 0x0008, false})
       0x0008
@@ -366,7 +366,7 @@ defmodule Localize.Collation.Element do
 
   An eight-member element that `numeric_lead?/1` recognises.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Element.numeric_lead(0x2278)
       {0x2277, 0x0020, 0x0002, false, 0, 0xFFFF, 0xFFFF, 0xFFFF}
@@ -431,7 +431,7 @@ defmodule Localize.Collation.Element do
 
   An eight-member element.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Element.numeric_weight(3)
       {0, 0, 0, false, 0, 3, 0, 0}

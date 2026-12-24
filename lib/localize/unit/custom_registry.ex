@@ -419,7 +419,7 @@ defmodule Localize.Unit.CustomRegistry do
   * `{:error, reason}` if the process cannot start, as for
     `GenServer.start_link/3`.
 
-  ### Examples
+  ### Example
 
       iex> {:error, {:already_started, _pid}} = Localize.Unit.CustomRegistry.start_link()
 

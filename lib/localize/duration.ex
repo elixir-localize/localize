@@ -561,7 +561,7 @@ defmodule Localize.Duration do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Duration.to_parts!(%Localize.Duration{hour: 2}, locale: :en) |> length()
       3

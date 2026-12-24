@@ -63,4 +63,20 @@ defmodule Localize.UnitRangeTest do
     assert_raise Localize.InvalidValueError, fn -> Localize.Unit.to_range_string!(start, mass) end
     assert_raise Localize.InvalidValueError, fn -> Localize.Unit.to_range_parts!(start, mass) end
   end
+
+  test "a unit with no value is an error at either end, which the bang functions raise", %{
+    start: start
+  } do
+    {:ok, valueless} = Localize.Unit.new("kilometer")
+
+    assert {:error, %Localize.InvalidValueError{value: nil}} =
+             Localize.Unit.to_range_string(valueless, start)
+
+    assert {:error, %Localize.InvalidValueError{value: nil}} =
+             Localize.Unit.to_range_parts(start, valueless)
+
+    assert_raise Localize.InvalidValueError, fn ->
+      Localize.Unit.to_range_string!(valueless, start)
+    end
+  end
 end

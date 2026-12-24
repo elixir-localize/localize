@@ -157,7 +157,7 @@ defmodule Localize.Supervisor do
 
   * A `t:Supervisor.child_spec/0` map.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Supervisor.child_spec([]).type
       :supervisor

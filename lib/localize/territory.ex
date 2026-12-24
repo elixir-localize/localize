@@ -72,7 +72,7 @@ defmodule Localize.Territory do
 
   * `[:short, :standard, :variant]`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.known_styles()
       [:short, :standard, :variant]
@@ -395,7 +395,7 @@ defmodule Localize.Territory do
 
   * Raises an exception if the name cannot be translated.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.translate_territory!("United Kingdom", :en, to: :pt)
       "Reino Unido"
@@ -516,7 +516,7 @@ defmodule Localize.Territory do
 
   * Raises an exception if the name cannot be resolved.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.to_territory_code!("United Kingdom", :en)
       :GB
@@ -598,7 +598,7 @@ defmodule Localize.Territory do
 
   * Raises an exception if the territory is unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.parent!(:GB)
       [:"154", :UN]
@@ -942,7 +942,7 @@ defmodule Localize.Territory do
 
   * Raises an exception if the territory is unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.to_currency_code!(:US)
       :USD
@@ -971,7 +971,7 @@ defmodule Localize.Territory do
 
   * `{:error, exception}` if the territory is unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.to_currency_codes(:US)
       {:ok, [:USD]}
@@ -1017,7 +1017,7 @@ defmodule Localize.Territory do
 
   * Raises an exception if the territory is unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.to_currency_codes!(:US)
       [:USD]
@@ -1154,7 +1154,7 @@ defmodule Localize.Territory do
 
   * Raises an exception if the territory is unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.unicode_flag!(:US)
       "🇺🇸"
@@ -1187,7 +1187,7 @@ defmodule Localize.Territory do
 
   * The atom `:"001"`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.the_world()
       :"001"
@@ -1299,7 +1299,7 @@ defmodule Localize.Territory do
 
   * A normalized string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.normalize_name("Congo - Brazzaville")
       "congo - brazzaville"

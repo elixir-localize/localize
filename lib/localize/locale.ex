@@ -135,7 +135,7 @@ defmodule Localize.Locale do
 
   * Raises an exception if the locale cannot be resolved.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.display_name!("en-AU")
       "English (Australia)"
@@ -809,7 +809,7 @@ defmodule Localize.Locale do
 
   * The module implementing `Localize.Locale.Provider`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.default_provider()
       Localize.Locale.Provider.PersistentTerm
@@ -955,7 +955,7 @@ defmodule Localize.Locale do
   * `{:error, Localize.UnknownLocaleError.t()}` if the locale data
     could not be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.load_and_store(:en)
       :ok
@@ -1147,7 +1147,7 @@ defmodule Localize.Locale do
 
   * The value at the requested key path.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.get!(:en, [:delimiters, :quotation_start, :default])
       "“"
@@ -1341,7 +1341,7 @@ defmodule Localize.Locale do
 
   * What `matched_locale_id_from/1` returns.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.cldr_locale_id_from(:en)
       {:ok, :en}
@@ -1385,7 +1385,7 @@ defmodule Localize.Locale do
   * `{:error, exception}` if the locale is not valid, or no Gettext
     locale of the backend is within the default distance of it.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.gettext_locale_id(:en, Localize.Gettext)
       {:error,

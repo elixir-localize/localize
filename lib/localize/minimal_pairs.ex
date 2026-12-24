@@ -230,7 +230,7 @@ defmodule Localize.MinimalPairs do
 
   * `[:cardinal, :ordinal, :case, :gender]`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.MinimalPairs.categories()
       [:cardinal, :ordinal, :case, :gender]

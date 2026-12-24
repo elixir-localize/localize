@@ -214,7 +214,7 @@ defmodule Localize.DateTime.Relative do
 
   * Raises an exception if `relative` or the options are invalid.
 
-  ### Examples
+  ### Example
 
       iex> Localize.DateTime.Relative.to_parts!(-1, unit: :day, locale: :en)
       [%{type: :literal, value: "yesterday"}]
@@ -239,7 +239,7 @@ defmodule Localize.DateTime.Relative do
 
   * The unit atoms the `:unit` option accepts.
 
-  ### Examples
+  ### Example
 
       iex> Localize.DateTime.Relative.known_units()
       [:day, :fri, :hour, :minute, :mon, :month, :quarter, :sat, :second, :sun, :thu, :tue, :wed, :week, :year]

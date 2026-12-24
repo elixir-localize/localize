@@ -76,7 +76,7 @@ defmodule Localize.Number.Format do
 
   * A list of atoms: `[:decimal_long, :decimal_short, :currency_short, :currency_long]`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.short_format_styles()
       [:decimal_long, :decimal_short, :currency_short, :currency_long]
@@ -308,7 +308,7 @@ defmodule Localize.Number.Format do
 
   * Raises an exception if the locale or number system is invalid.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.formats_for!(:en).percent
       "#,##0%"
@@ -344,7 +344,7 @@ defmodule Localize.Number.Format do
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.minimum_grouping_digits_for(:en)
       {:ok, 1}
@@ -374,7 +374,7 @@ defmodule Localize.Number.Format do
 
   * Raises an exception if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.minimum_grouping_digits_for!(:en)
       1
@@ -408,7 +408,7 @@ defmodule Localize.Number.Format do
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.default_grouping_for(:en)
       {:ok, %{fraction: %{first: 0, rest: 0}, integer: %{first: 3, rest: 3}}}
@@ -440,7 +440,7 @@ defmodule Localize.Number.Format do
 
   * Raises an exception if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.default_grouping_for!(:en)
       %{fraction: %{first: 0, rest: 0}, integer: %{first: 3, rest: 3}}
@@ -601,7 +601,7 @@ defmodule Localize.Number.Format do
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.format_system_types_for(:en)
       {:ok, [:default, :native]}
@@ -632,7 +632,7 @@ defmodule Localize.Number.Format do
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.format_system_names_for(:th)
       {:ok, [:latn, :thai]}

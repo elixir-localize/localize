@@ -250,7 +250,7 @@ defmodule Localize.Locale.Provider.Cache do
   * `{:error, exception}` if `locale_id` is not an atom or `content`
     is not a binary.
 
-  ### Examples
+  ### Example
 
   A store writes the cache file, so the example shows the answer that
   writes nothing, for content that is not a binary:
@@ -336,7 +336,7 @@ defmodule Localize.Locale.Provider.Cache do
   * `false` if the cache file is present, its version matches and
     its bytes match the manifest.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.Provider.Cache.stale?(:"xx-NOPE")
       true

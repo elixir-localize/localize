@@ -46,7 +46,7 @@ defmodule Localize.Locale.Reads do
 
         with :ok <- validate_provider(provider) do
           case provider.get(locale, keys, []) do
-            {:ok, _} = ok -> transformed(ok, locale, keys, [])
+            {:ok, _} = ok -> transformed(ok, locale, keys, [], provider)
             {:error, _} -> load_and_retry(locale, keys, provider, [], false, nil)
           end
         end
@@ -71,7 +71,7 @@ defmodule Localize.Locale.Reads do
             # Hot path: a successful lookup returns directly, paying neither
             # the load check nor the fallback dispatch.
             {:ok, _} = ok ->
-              transformed(ok, locale, keys, options)
+              transformed(ok, locale, keys, options, provider)
 
             {:error, _} ->
               load_and_retry(locale, keys, provider, options, fallback?, default_fallback_id)
@@ -111,7 +111,7 @@ defmodule Localize.Locale.Reads do
         with :ok <- load_and_store(locale, provider: provider) do
           case provider.get(locale, keys, options) do
             {:ok, _} = ok ->
-              transformed(ok, locale, keys, options)
+              transformed(ok, locale, keys, options, provider)
 
             {:error, _} = error ->
               try_fallbacks(
@@ -249,7 +249,7 @@ defmodule Localize.Locale.Reads do
         with :ok <- load_and_store(fallback_id, provider: provider) do
           fallback_id
           |> provider.get(keys, options)
-          |> transformed(fallback_id, keys, options)
+          |> transformed(fallback_id, keys, options, provider)
           |> default_locale_result(original_id, keys)
         end
       end
@@ -301,7 +301,7 @@ defmodule Localize.Locale.Reads do
               find_in_parents(rest, original_id, keys, provider, options)
 
             result ->
-              transformed(result, parent_id, keys, options)
+              transformed(result, parent_id, keys, options, provider)
           end
         end
       end
@@ -313,34 +313,65 @@ defmodule Localize.Locale.Reads do
       # The value a successful read returns, passed through the transformer
       # with the id of the locale whose data it is.
       if unquote(transformer) do
-        defp transformed({:ok, value}, locale, keys, options) do
-          {:ok,
-           unquote(transformer).transform(transformed_locale_id(locale), keys, options, value)}
-        end
-
-        defp transformed(error, _locale, _keys, _options) do
-          error
-        end
-
-        # A validated tag carries the id; anything else the provider read
-        # successfully resolves to one, as the provider resolved it.
-        defp transformed_locale_id(%Localize.LanguageTag{matched_locale_id: locale_id})
-             when not is_nil(locale_id) do
-          locale_id
-        end
-
-        defp transformed_locale_id(locale) do
-          case data_load_locale_id(locale) do
-            {:ok, locale_id} -> locale_id
-            {:error, _exception} -> locale
-          end
-        end
+        unquote(transformer_definitions(transformer))
+        unquote(transformed_locale_id_definitions())
       else
-        @compile {:inline, transformed: 4}
+        unquote(untransformed_definitions())
+      end
+    end
+  end
 
-        defp transformed(result, _locale, _keys, _options) do
-          result
+  defp transformer_definitions(transformer) do
+    quote do
+      # The transformer is the host application's module, compiled after
+      # Localize, so it is undefined while Localize compiles.
+      @compile {:no_warn_undefined, unquote(transformer)}
+
+      defp transformed({:ok, value}, locale, keys, options, provider) do
+        locale_id = transformed_locale_id(locale, provider)
+        {:ok, unquote(transformer).transform(locale_id, keys, options, value)}
+      end
+
+      defp transformed(error, _locale, _keys, _options, _provider) do
+        error
+      end
+    end
+  end
+
+  defp transformed_locale_id_definitions do
+    quote do
+      # The data names the locale it is, which is not the locale read when
+      # the provider served it from a fallback, such as `en` for a `fr`
+      # whose data could not be loaded.
+      defp transformed_locale_id(locale, provider) do
+        case provider.get(locale, [:name], []) do
+          {:ok, locale_id} when is_atom(locale_id) and not is_nil(locale_id) -> locale_id
+          _no_name -> requested_locale_id(locale)
         end
+      end
+
+      # A validated tag carries the id; anything else the provider read
+      # successfully resolves to one, as the provider resolved it.
+      defp requested_locale_id(%Localize.LanguageTag{matched_locale_id: locale_id})
+           when not is_nil(locale_id) do
+        locale_id
+      end
+
+      defp requested_locale_id(locale) do
+        case data_load_locale_id(locale) do
+          {:ok, locale_id} -> locale_id
+          {:error, _exception} -> locale
+        end
+      end
+    end
+  end
+
+  defp untransformed_definitions do
+    quote do
+      @compile {:inline, transformed: 5}
+
+      defp transformed(result, _locale, _keys, _options, _provider) do
+        result
       end
     end
   end

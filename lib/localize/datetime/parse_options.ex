@@ -267,7 +267,7 @@ defmodule Localize.DateTime.ParseOptions do
 
   * The bound, in bytes.
 
-  ### Examples
+  ### Example
 
       iex> Localize.DateTime.ParseOptions.max_parse_length()
       1024

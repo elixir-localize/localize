@@ -295,7 +295,7 @@ defmodule Localize.Date do
 
   * `{:error, exception}` if the date cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Date.to_parts(~D[2017-07-10], locale: :en)
       {:ok,
@@ -335,7 +335,7 @@ defmodule Localize.Date do
 
   * Raises an exception if the date cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Date.to_parts!(~D[2017-07-10], locale: :en) |> length()
       5

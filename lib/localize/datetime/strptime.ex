@@ -158,7 +158,7 @@ defmodule Localize.DateTime.Strptime do
   * `{:error, exception}`, a `t:Localize.InvalidValueError.t/0` if
     `options` is not a keyword list or `pattern` is not a string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.DateTime.Strptime.parse_options([locale: :de, preferred_date: "%d.%m.%Y"], "dd.MM.y")
       {:ok, [format: "dd.MM.y", locale: :de]}

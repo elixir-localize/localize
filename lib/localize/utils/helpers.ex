@@ -107,7 +107,7 @@ defmodule Localize.Utils.Helpers do
   * `{:error, exception}` if `fun` raised, threw or exited, with the
     reason normalised to an exception.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Helpers.run_isolated(fn -> 1 + 1 end)
       {:ok, 2}

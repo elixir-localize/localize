@@ -281,7 +281,7 @@ defmodule Localize.Inflection.Dictionary do
   * A list of grammeme bitmasks, one for each reading, or `[]` when
     the word is unknown.
 
-  ### Examples
+  ### Example
 
       iex> for set <- Localize.Inflection.Dictionary.grammeme_sets(:en, "cats") do
       ...>   Enum.sort(Localize.Inflection.Dictionary.property_names(:en, set))

@@ -24,7 +24,7 @@ defmodule Localize.Utils.String do
 
   * A non-negative integer hash value.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.String.hash("hello")
       61_454_117
@@ -55,7 +55,7 @@ defmodule Localize.Utils.String do
 
   * A new string with all `"-"` characters replaced by `"_"`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.String.to_underscore("this-one")
       "this_one"

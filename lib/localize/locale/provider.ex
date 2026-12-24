@@ -170,7 +170,7 @@ defmodule Localize.Locale.Provider do
 
   * `false` otherwise.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.Provider.allow_download?()
       false
@@ -414,7 +414,7 @@ defmodule Localize.Locale.Provider do
 
   * A string path to the locale cache directory.
 
-  ### Examples
+  ### Example
 
       iex> is_binary(Localize.Locale.Provider.locale_cache_dir())
       true
@@ -506,7 +506,7 @@ defmodule Localize.Locale.Provider do
 
   Raises `Localize.LocaleCacheDirError` for a malformed one.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.Provider.validate_locale_cache_dir!()
       :ok
@@ -529,7 +529,7 @@ defmodule Localize.Locale.Provider do
 
   * A string path to the default locale cache directory.
 
-  ### Examples
+  ### Example
 
       iex> String.ends_with?(Localize.Locale.Provider.default_locale_cache_dir(), "localize/locales")
       true
@@ -551,7 +551,7 @@ defmodule Localize.Locale.Provider do
 
   * A string URL.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.Provider.base_url()
       "https://elixir-localize.com/locales"
@@ -575,7 +575,7 @@ defmodule Localize.Locale.Provider do
 
   Raises `ArgumentError` if the locale identifier does not have the shape of a CLDR locale id (letters, digits, `-` and `_` only). Locale ids reaching this function have already been validated, so this is a defense-in-depth guard: the file name is interpolated into cache paths and download URLs, and a tampered identifier must not be able to traverse outside them.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.Provider.locale_file_name(:en)
       "en.etf"
@@ -629,7 +629,7 @@ defmodule Localize.Locale.Provider do
   * A string of the form `"v{major}.{minor}.{patch}"` matching
     `Localize.version/0` with a `v` prefix.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Locale.Provider.version_segment() =~ ~r/^v\\d+\\.\\d+\\.\\d+$/
       true
@@ -658,7 +658,7 @@ defmodule Localize.Locale.Provider do
   * `{:error, exception}` if the locale could not be downloaded, or
     `locale_id` is not an atom.
 
-  ### Examples
+  ### Example
 
   An atom is downloaded, so the example shows the one answer that needs
   no network, for an identifier that is not an atom:

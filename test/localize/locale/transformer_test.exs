@@ -130,14 +130,17 @@ defmodule Localize.Locale.TransformerTest do
     Localize.Locale.Reads.define(Localize.Locale.TransformerTest.NarrowUnitSpaces)
   end
 
-  # Fixed data for four locales. `en-GB` lacks `:only_en`, which its parent
-  # `en` has, and `de` is not loaded until the loader stores it.
+  # Fixed data for five locales. `en-GB` lacks `:only_en`, which its parent
+  # `en` has, `de` is not loaded until the loader stores it, and `fr` holds
+  # `en`'s data, named `en`, as a provider holds a fallback's data under the
+  # locale it could not load.
   defmodule StaticProvider do
     @moduledoc false
     @behaviour Localize.Locale.Provider
 
     @data %{
       en: %{greeting: "hello", only_en: "from en"},
+      fr: %{greeting: "hello", name: :en},
       "en-GB": %{greeting: "hiya"},
       de: %{greeting: "hallo"},
       und: %{greeting: "root"}
@@ -223,6 +226,13 @@ defmodule Localize.Locale.TransformerTest do
       options = [provider: StaticProvider, fallback: false, fallback_to_default: false]
 
       assert RecordedReads.get(:en, [:greeting], options) ==
+               {:ok, {:transformed, :en, [:greeting], [], "hello"}}
+    end
+  end
+
+  describe "a locale the provider served from a fallback" do
+    test "passes the id of the locale whose data it is, not the one read" do
+      assert RecordedReads.get(:fr, [:greeting], provider: StaticProvider) ==
                {:ok, {:transformed, :en, [:greeting], [], "hello"}}
     end
   end

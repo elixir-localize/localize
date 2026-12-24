@@ -97,7 +97,7 @@ defmodule Localize.Collation.Han do
 
   A 64-bit integer encoding all components of the radical-stroke sort key.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Han.compute_key(1, 0, 0, 0, 0x4E00)
       17592186064384

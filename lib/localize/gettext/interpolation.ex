@@ -194,7 +194,7 @@ defmodule Localize.Gettext.Interpolation do
 
   * The sentinel map `%{__localize_skip_interpolation__: true}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Gettext.Interpolation.skip_interpolation_sentinel()
       %{__localize_skip_interpolation__: true}

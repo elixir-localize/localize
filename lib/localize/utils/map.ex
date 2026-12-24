@@ -59,7 +59,7 @@ defmodule Localize.Utils.Map do
 
   * The argument unchanged.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.identity(:anything)
       :anything
@@ -400,7 +400,7 @@ defmodule Localize.Utils.Map do
 
   * A map with string keys converted to atom keys.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.atomize_keys %{"a" => %{"b" => %{1 => "c"}}}
       %{a: %{b: %{1 => "c"}}}
@@ -445,7 +445,7 @@ defmodule Localize.Utils.Map do
 
   * A map with string values converted to atom values.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.atomize_values %{"a" => %{"b" => %{1 => "c"}}}
       %{"a" => %{"b" => %{1 => :c}}}
@@ -492,7 +492,7 @@ defmodule Localize.Utils.Map do
 
   * A map with string keys converted to integer keys where possible.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.integerize_keys %{a: %{"1" => "value"}}
       %{a: %{1 => "value"}}
@@ -529,7 +529,7 @@ defmodule Localize.Utils.Map do
 
   * A map with string values converted to integer values where possible.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.integerize_values %{a: %{b: "1"}}
       %{a: %{b: 1}}
@@ -627,7 +627,7 @@ defmodule Localize.Utils.Map do
 
   * A map with atom keys converted to string keys.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.stringify_keys %{a: %{"1" => "value"}}
       %{"a" => %{"1" => "value"}}
@@ -657,7 +657,7 @@ defmodule Localize.Utils.Map do
 
   * A map with atom values converted to string values.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.stringify_values %{a: %{"1" => :value}}
       %{a: %{"1" => "value"}}
@@ -681,7 +681,7 @@ defmodule Localize.Utils.Map do
 
   * A map with camelCase string keys converted to snake_case.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.underscore_keys %{"a" => %{"thisOne" => "value"}}
       %{"a" => %{"this_one" => "value"}}
@@ -719,7 +719,7 @@ defmodule Localize.Utils.Map do
 
   * A map with keys matching `from` renamed to `to`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.rename_keys %{"a" => %{"this_one" => "value"}}, "this_one", "that_one"
       %{"a" => %{"that_one" => "value"}}
@@ -782,7 +782,7 @@ defmodule Localize.Utils.Map do
 
   * A map with leading underscores removed from string keys.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.remove_leading_underscores %{"a" => %{"_b" => "b"}}
       %{"a" => %{"b" => "b"}}
@@ -812,7 +812,7 @@ defmodule Localize.Utils.Map do
 
   * A single map that is the result of deep merging all maps in the list.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.merge_map_list [%{a: "a", b: "b"}, %{c: "c", d: "d"}]
       %{a: "a", b: "b", c: "c", d: "d"}
@@ -894,7 +894,7 @@ defmodule Localize.Utils.Map do
 
   * The map with all matching keys removed at any depth.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Map.delete_in %{a: "a", b: "b"}, [:a]
       %{b: "b"}

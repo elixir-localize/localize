@@ -703,7 +703,7 @@ defmodule Localize.Number.Parser do
 
   * A list with currency strings replaced by currency code atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Parser.scan("100 US dollars")
       ...> |> Localize.Number.Parser.resolve_currencies()
@@ -1229,7 +1229,7 @@ defmodule Localize.Number.Parser do
   * A list with percent/permille strings replaced by `:percent`
     or `:permille` atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Parser.scan("100%")
       ...> |> Localize.Number.Parser.resolve_pers()
@@ -1269,7 +1269,7 @@ defmodule Localize.Number.Parser do
 
   * `{:error, exception}` if no symbol found.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Parser.resolve_per("11%")
       ["11", :percent]

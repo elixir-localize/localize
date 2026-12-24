@@ -593,7 +593,7 @@ defmodule Localize.Collation do
 
   * `:ok` - tables are loaded and ready.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.ensure_loaded()
       :ok
@@ -620,7 +620,7 @@ defmodule Localize.Collation do
   * `nil` when the collation table could not be loaded, which is
     logged when Localize starts.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.unicode_version()
       "18.0.0"

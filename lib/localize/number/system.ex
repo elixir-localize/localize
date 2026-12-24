@@ -49,7 +49,7 @@ defmodule Localize.Number.System do
 
   * The atom `:default`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.default_number_system_type()
       :default
@@ -71,7 +71,7 @@ defmodule Localize.Number.System do
 
   * A map of `%{system_name => system_definition}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_systems()[:latn]
       %{type: :numeric, digits: "0123456789"}
@@ -93,7 +93,7 @@ defmodule Localize.Number.System do
 
   * A map of `%{system_name => %{type: :numeric, digits: String.t()}}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.numeric_systems()[:thai]
       %{type: :numeric, digits: "๐๑๒๓๔๕๖๗๘๙"}
@@ -121,7 +121,7 @@ defmodule Localize.Number.System do
 
   * A map of `%{system_name => %{type: :algorithmic, rules: String.t()}}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.algorithmic_systems()[:roman]
       %{type: :algorithmic, rules: "roman-upper"}
@@ -146,7 +146,7 @@ defmodule Localize.Number.System do
 
   * A list of atoms: `[:default, :native, :traditional, :finance]`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.known_number_system_types()
       [:default, :native, :traditional, :finance]
@@ -164,7 +164,7 @@ defmodule Localize.Number.System do
 
   * A list of atoms representing all known number system names.
 
-  ### Examples
+  ### Example
 
       iex> :latn in Localize.Number.System.known_number_systems()
       true
@@ -191,7 +191,7 @@ defmodule Localize.Number.System do
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_systems_for(:en)
       {:ok, %{default: :latn, native: :latn}}
@@ -230,7 +230,7 @@ defmodule Localize.Number.System do
 
   * Raises an exception if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_systems_for!(:en)
       %{default: :latn, native: :latn}
@@ -279,7 +279,7 @@ defmodule Localize.Number.System do
 
   * `{:error, exception}` if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_system_names_for(:en)
       {:ok, [:latn]}
@@ -317,7 +317,7 @@ defmodule Localize.Number.System do
 
   * Raises an exception if the locale data cannot be loaded.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_system_names_for!(:th)
       [:latn, :thai]
@@ -503,7 +503,7 @@ defmodule Localize.Number.System do
 
   * Raises an exception if the system name cannot be resolved.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.system_name_from!(:native, :ar)
       :arab
@@ -585,7 +585,7 @@ defmodule Localize.Number.System do
 
   * `{:error, exception}` if the system is not numeric or unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_system_digits(:latn)
       {:ok, "0123456789"}
@@ -625,7 +625,7 @@ defmodule Localize.Number.System do
 
   * Raises an exception if the system is not numeric or unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.number_system_digits!(:latn)
       "0123456789"
@@ -716,7 +716,7 @@ defmodule Localize.Number.System do
 
   * Raises an exception if the system is unknown.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.to_system!(123, :deva)
       "१२३"
@@ -745,7 +745,7 @@ defmodule Localize.Number.System do
 
   * `{:error, exception}` if the strings are not the same length.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.System.generate_transliteration_map("0123456789", "9876543210")
       %{

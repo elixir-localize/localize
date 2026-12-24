@@ -88,7 +88,7 @@ defmodule Localize.Exception do
   * The interpolated message string, or `msgid` unchanged if
     interpolation failed.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Exception.safe_message("number", "Could not parse {$input}", input: "abc")
       "Could not parse abc"

@@ -32,7 +32,7 @@ defmodule Localize.Utils.Decimal do
 
   * A normalized `Decimal.t()`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Decimal.reduce(Decimal.new("1.20"))
       Decimal.new("1.2")
@@ -403,7 +403,7 @@ defmodule Localize.Utils.Decimal do
 
   * `:gt` if `decimal_1` is greater than `decimal_2`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Decimal.compare(Decimal.new("1.0"), Decimal.new("2.0"))
       :lt

@@ -338,7 +338,7 @@ defmodule Localize.DateTime do
 
   * `{:error, exception}` if the datetime cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.DateTime.to_parts(~N[2017-07-10 14:30:00], format: :hm, locale: :en, prefer: :ascii)
       {:ok,
@@ -374,7 +374,7 @@ defmodule Localize.DateTime do
 
   * Raises an exception if the datetime cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.DateTime.to_parts!(~N[2017-07-10 14:30:00], format: :hm, locale: :en, prefer: :ascii) |> length()
       5

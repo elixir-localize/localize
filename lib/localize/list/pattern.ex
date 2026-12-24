@@ -64,7 +64,7 @@ defmodule Localize.List.Pattern do
 
   * `{:error, reason}` if any required key is missing.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.Pattern.new(
       ...>   two: "{0} and {1}",
@@ -113,7 +113,7 @@ defmodule Localize.List.Pattern do
 
   * `{:error, exception}` if `data` is not a map.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.Pattern.from_locale_data(%{
       ...>   2 => [0, " and ", 1],

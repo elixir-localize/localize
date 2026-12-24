@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-* Locale data is CLDR 49.1, data version `v49.1.0`. CLDR-19873 writes the calendar year `y` where 19 locales, among them `de`, `pt`, `gl`, `ak` and `te`, had the week-based year `Y`, so their dates no longer show the ISO week year near January 1st.
+* Locale data is CLDR 49.1, data version `v49.1.0`. CLDR-19873 writes the calendar year `y` where 13 locales, among them `de`, `pt`, `gl`, `ak` and `te`, and the locales that inherit from them had the week-based year `Y`, so a date near the turn of the year no longer shows the year its week belongs to.
 
 * A unit format validates its locale and number options once, where it resolved a locale given as text up to seven times and validated number options twice, a unit range four times and a list once for each unit; a list or mixed unit validates each distinct set of options once, and a number range validates once rather than once for each end. `Localize.Unit.to_string/2` of "12 µg" is about 18% faster.
 
@@ -30,9 +30,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
-* The `Localize.Number.Format.Options` fields `:minimum_significant_digits` and `:maximum_significant_digits`, so code that updates a validated struct by those names no longer compiles; the keyword options of those names are still read until 2.0. The unused fields `:currency_format` and `:separators` are removed too.
+* The `Localize.Number.Format.Options` fields `:minimum_significant_digits` and `:maximum_significant_digits`, with the unused `:currency_format` and `:separators`, so updating a validated struct by the first two names raises `KeyError`, or fails to compile as `%Options{options | ...}`; use `:min_significant_digits` and `:max_significant_digits`. The keyword options of the old names are still read until 2.0.
 
 ### Fixed
+
+* `number_system: :finance` or `:traditional` for a locale with no such system is an error whatever was formatted before it, where a tag's `-u-nu-finance` or `-u-nu-traditio` formatted first made it the default system.
 
 * A number option given twice, such as `:use_grouping`, is held as the first value, the one validated, where the options struct held the last, unvalidated.
 

@@ -850,11 +850,14 @@ defmodule Localize.Number.Format.Options do
   end
 
   # A tag's `-u-nu-` names the system a `:default` request resolves to,
-  # as `resolve_number_system/2` reads it, so it is the key's system.
+  # as `resolve_number_system/2` reads it. It is kept apart from the same
+  # name given as `:number_system`, which resolves differently: `-u-nu-`
+  # with a system type the locale lacks, such as `finance` in `en`, is the
+  # default system, where the option is an error.
   defp system_key(%Localize.LanguageTag{locale: locale}, number_system)
        when number_system in [:default, nil] do
     case locale do
-      %{nu: system_name} when not is_nil(system_name) -> system_name
+      %{nu: system_name} when not is_nil(system_name) -> {:nu, system_name}
       _no_number_system -> :default
     end
   end

@@ -62,7 +62,7 @@ defmodule Localize.Inflection.DataDir do
 
   * An absolute directory path as a string.
 
-  ### Examples
+  ### Example
 
       iex> is_binary(Localize.Inflection.DataDir.base_dir())
       true

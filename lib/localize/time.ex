@@ -198,7 +198,7 @@ defmodule Localize.Time do
 
   * Raises an exception if the time cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Time.to_string!(~T[14:30:00], locale: :en, prefer: :ascii)
       "2:30:00 PM"
@@ -233,7 +233,7 @@ defmodule Localize.Time do
 
   * `{:error, exception}` if the time cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Time.to_parts(~T[14:30:05], locale: :en, format: "HH:mm")
       {:ok,
@@ -270,7 +270,7 @@ defmodule Localize.Time do
 
   * Raises an exception if the time cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Time.to_parts!(~T[14:30:05], locale: :en, format: "HH:mm") |> length()
       3
@@ -365,7 +365,7 @@ defmodule Localize.Time do
 
   Raises the exception `hour_format_from_locale/1` returns.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Time.hour_format_from_locale!(:ja)
       :h23

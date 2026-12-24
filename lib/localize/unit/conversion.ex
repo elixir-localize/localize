@@ -150,7 +150,7 @@ defmodule Localize.Unit.Conversion do
 
   * Raises an exception if `convert/3` returns an error.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Conversion.convert!(1000, "meter", "kilometer")
       1.0

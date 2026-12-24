@@ -61,7 +61,7 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   * A sorted list of locale name atoms.
 
-  ### Examples
+  ### Example
 
       iex> :en in Localize.Number.PluralRule.Cardinal.available_locale_names()
       true
@@ -208,7 +208,7 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   * `{:error, exception}` if the locale identifier is invalid.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.PluralRule.Cardinal.plural_rules_for(:en) |> Keyword.keys() |> Enum.sort()
       [:one, :other]

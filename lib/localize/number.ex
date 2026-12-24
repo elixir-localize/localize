@@ -326,7 +326,8 @@ defmodule Localize.Number do
 
   * `number` is an integer, float, or Decimal.
 
-  * `options` is a keyword list of options.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`.
 
   ### Options
 
@@ -340,13 +341,13 @@ defmodule Localize.Number do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_string!(1234)
       "1,234"
 
   """
-  @spec to_string!(number() | Decimal.t(), Keyword.t()) :: String.t()
+  @spec to_string!(number() | Decimal.t(), Keyword.t() | Options.t()) :: String.t()
   def to_string!(number, options \\ []) do
     case to_string(number, options) do
       {:ok, string} -> string
@@ -420,7 +421,8 @@ defmodule Localize.Number do
 
   * `number` is an integer, float, or Decimal.
 
-  * `options` is a keyword list of options.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`.
 
   ### Options
 
@@ -434,13 +436,14 @@ defmodule Localize.Number do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_parts!(42, minimum_integer_digits: 3)
       [%{type: :integer, value: "042"}]
 
   """
-  @spec to_parts!(number() | Decimal.t(), Keyword.t()) :: [%{type: atom(), value: String.t()}]
+  @spec to_parts!(number() | Decimal.t(), Keyword.t() | Options.t()) ::
+          [%{type: atom(), value: String.t()}]
   def to_parts!(number, options \\ []) do
     case to_parts(number, options) do
       {:ok, parts} -> parts
@@ -463,7 +466,7 @@ defmodule Localize.Number do
 
   def source_number(number, %Options{} = validated_options) do
     number
-    |> dispatch_parts(%{validated_options | number_system: :latn})
+    |> to_parts(%{validated_options | number_system: :latn})
     |> number_from_parts(number)
   end
 
@@ -586,7 +589,8 @@ defmodule Localize.Number do
 
   * `range` is an Elixir `t:Range.t/0` (e.g., `3..5`).
 
-  * `options` is a keyword list of options. See `to_range_string/3`.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`. See `to_range_string/3`.
 
   ### Returns
 
@@ -594,13 +598,13 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_range_string(3..5, locale: :en)
       {:ok, "3–5"}
 
   """
-  @spec to_range_string(Range.t(), Keyword.t()) ::
+  @spec to_range_string(Range.t(), Keyword.t() | Options.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def to_range_string(%Range{first: first, last: last}, options) do
     to_range_string(first, last, options)
@@ -740,7 +744,8 @@ defmodule Localize.Number do
 
   * `range` is an Elixir `t:Range.t/0` (e.g., `3..5`).
 
-  * `options` is a keyword list of options. See `to_range_string/3`.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`. See `to_range_string/3`.
 
   ### Returns
 
@@ -748,13 +753,13 @@ defmodule Localize.Number do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_range_string!(3..5, locale: :en)
       "3–5"
 
   """
-  @spec to_range_string!(Range.t(), Keyword.t()) :: String.t()
+  @spec to_range_string!(Range.t(), Keyword.t() | Options.t()) :: String.t()
   def to_range_string!(%Range{} = range, options) do
     case to_range_string(range, options) do
       {:ok, string} -> string
@@ -773,7 +778,8 @@ defmodule Localize.Number do
   * `number_end` is the end of the range (integer, float, or
     Decimal).
 
-  * `options` is a keyword list of options.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`.
 
   ### Options
 
@@ -783,13 +789,17 @@ defmodule Localize.Number do
 
   * A formatted string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_range_string!(3, 5, locale: :en)
       "3–5"
 
   """
-  @spec to_range_string!(number() | Decimal.t(), number() | Decimal.t(), Keyword.t()) ::
+  @spec to_range_string!(
+          number() | Decimal.t(),
+          number() | Decimal.t(),
+          Keyword.t() | Options.t()
+        ) ::
           String.t()
   def to_range_string!(number_start, number_end, options \\ []) do
     case to_range_string(number_start, number_end, options) do
@@ -875,7 +885,8 @@ defmodule Localize.Number do
 
   * `number_end` is the end of the range.
 
-  * `options` is a keyword list of options. See `to_range_parts/3`.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`. See `to_range_parts/3`.
 
   ### Returns
 
@@ -885,13 +896,17 @@ defmodule Localize.Number do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_range_parts!(3, 5, locale: :en) |> length()
       3
 
   """
-  @spec to_range_parts!(number() | Decimal.t(), number() | Decimal.t(), Keyword.t()) ::
+  @spec to_range_parts!(
+          number() | Decimal.t(),
+          number() | Decimal.t(),
+          Keyword.t() | Options.t()
+        ) ::
           [%{type: atom(), value: String.t(), source: atom()}]
   def to_range_parts!(number_start, number_end, options \\ []) do
     case to_range_parts(number_start, number_end, options) do
@@ -961,7 +976,7 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_at_least_string(5, locale: :en)
       {:ok, "5+"}
@@ -990,7 +1005,7 @@ defmodule Localize.Number do
 
   * A formatted string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_at_least_string!(5, locale: :en)
       "5+"
@@ -1025,7 +1040,7 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_at_most_string(5, locale: :en)
       {:ok, "≤5"}
@@ -1054,7 +1069,7 @@ defmodule Localize.Number do
 
   * A formatted string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_at_most_string!(5, locale: :en)
       "≤5"
@@ -1089,7 +1104,7 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_approximately_string(5, locale: :en)
       {:ok, "~5"}
@@ -1118,7 +1133,7 @@ defmodule Localize.Number do
 
   * A formatted string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_approximately_string!(5, locale: :en)
       "~5"
@@ -1231,7 +1246,7 @@ defmodule Localize.Number do
 
   * Raises an exception if the number cannot be converted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.to_ratio_string!(0.5)
       "1⁄2"
@@ -1367,7 +1382,7 @@ defmodule Localize.Number do
   * `{:error, exception}` if `list` is not a list or `options` is not a
     keyword list.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.scan("100 US dollars") |> Localize.Number.resolve_currencies()
       [100, :USD]
@@ -1407,7 +1422,7 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if no currency can be resolved.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.resolve_currency("US dollars")
       [:USD]
@@ -1451,7 +1466,7 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if the string is not one currency amount.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.parse_currency_amount("1.234,56 €", locale: :de)
       {:ok, {:EUR, Decimal.new("1234.56")}}
@@ -1496,7 +1511,7 @@ defmodule Localize.Number do
   * `{:error, exception}` if `list` is not a list or `options` is not a
     keyword list.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.scan("11%") |> Localize.Number.resolve_pers()
       [11, :percent]
@@ -1538,7 +1553,7 @@ defmodule Localize.Number do
 
   * `{:error, exception}` if no symbol is found.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.resolve_per("11%")
       ["11", :percent]

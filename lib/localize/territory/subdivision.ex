@@ -128,7 +128,7 @@ defmodule Localize.Territory.Subdivision do
 
   * Raises an exception if the subdivision name cannot be returned.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Territory.Subdivision.display_name!(:caon, locale: :en)
       "Ontario"

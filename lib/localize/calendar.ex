@@ -971,7 +971,7 @@ defmodule Localize.Calendar do
 
   * A list of atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Calendar.acceptable_calendars()
       [:gregorian, :buddhist, :chinese, :coptic, :dangi, :ethiopic, :ethiopic_amete_alem, :hebrew, :indian, :islamic, :islamic_civil, :islamic_rgsa, :islamic_tbla, :islamic_umalqura, :japanese, :persian, :roc]
@@ -2320,7 +2320,7 @@ defmodule Localize.Calendar do
 
   * The provider module, or `nil` where none is registered.
 
-  ### Examples
+  ### Example
 
       iex> is_nil(Localize.Calendar.calendar_provider()) or
       ...>   is_atom(Localize.Calendar.calendar_provider())

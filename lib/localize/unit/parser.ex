@@ -131,7 +131,7 @@ defmodule Localize.Unit.Parser do
 
   * The parsed unit AST.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Parser.parse!("meter")
       {:unit, type: nil, numerator: [{:single_unit, prefix: nil, power: nil, base: "meter"}], denominator: []}
@@ -271,7 +271,7 @@ defmodule Localize.Unit.Parser do
   * `{:error, reason, rest, context, line, byte_offset}` on failure,
     including a `binary` that is not a string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Parser.unit_identifier("meter")
       {:ok, [unit: [type: nil, numerator: [single_unit: [prefix: nil, power: nil, base: "meter"]], denominator: []]], "", %{}, {1, 0}, 5}

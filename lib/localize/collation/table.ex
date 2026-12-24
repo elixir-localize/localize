@@ -36,7 +36,7 @@ defmodule Localize.Collation.Table do
 
   * `:ok` - the table is loaded and ready for lookups.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Collation.Table.ensure_loaded()
       :ok

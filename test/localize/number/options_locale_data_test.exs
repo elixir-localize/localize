@@ -85,6 +85,18 @@ defmodule Localize.Number.OptionsLocaleDataTest do
       assert Localize.Number.to_string(1234.5, options) == {:ok, "๑,๒๓๔.๕"}
     end
 
+    test "named by a tag's -u-nu- is apart from the same name given as an option" do
+      for _round <- 1..2 do
+        assert {:error, %Localize.UnknownNumberSystemError{}} =
+                 Localize.Number.to_string(1234, locale: :en, number_system: :finance)
+
+        assert Localize.Number.to_string(1234, locale: "en-u-nu-finance") == {:ok, "1,234"}
+
+        assert {:error, %Localize.UnknownNumberSystemError{}} =
+                 Localize.Number.to_string(1234, locale: "en-u-nu-hebr", number_system: :finance)
+      end
+    end
+
     test "is an error when unknown" do
       assert {:error, %Localize.UnknownNumberSystemError{}} =
                Options.validate_options(0, locale: :en, number_system: :nonesuch)

@@ -76,7 +76,7 @@ defmodule Localize.ContextTransform do
 
   * A list of usage atoms.
 
-  ### Examples
+  ### Example
 
       iex> :languages in Localize.ContextTransform.usages()
       true
@@ -94,7 +94,7 @@ defmodule Localize.ContextTransform do
 
   * A list of context atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.ContextTransform.contexts()
       [:middle_of_sentence, :begin_sentence, :ui_list_or_menu, :stand_alone]

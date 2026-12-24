@@ -45,7 +45,7 @@ defmodule Localize.Number.PluralRule do
 
   * A list of plural type atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.PluralRule.known_plural_types()
       [:zero, :one, :two, :few, :many, :other]

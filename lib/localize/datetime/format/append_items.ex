@@ -115,7 +115,7 @@ defmodule Localize.DateTime.Format.AppendItems do
 
   * `{:error, exception}` if the locale's data cannot be read.
 
-  ### Examples
+  ### Example
 
   `en` has no format with a quarter, so the closest match takes the
   locale's append item for it:

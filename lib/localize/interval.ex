@@ -219,7 +219,7 @@ defmodule Localize.Interval do
 
   * `{:error, exception}` on failure or when an endpoint is `nil`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Interval.to_parts(~D[2022-04-22], ~D[2022-04-25], locale: :en)
       {:ok,
@@ -270,7 +270,7 @@ defmodule Localize.Interval do
 
   * Raises an exception if the interval cannot be decomposed into parts.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Interval.to_parts!(~D[2022-04-22], ~D[2022-04-25], locale: :en) |> length()
       7
@@ -2251,7 +2251,7 @@ defmodule Localize.Interval do
     (`:short`, `:medium`, `:long`, `:full`) to the CLDR
     skeleton atom used for that combination.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Interval.known_fields()
       %{
@@ -2399,7 +2399,7 @@ defmodule Localize.Interval do
   * `{:error, exception}` if the pattern is malformed, has no
     repeating field, or is not a string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Interval.split_interval("MMM d – d")
       {:ok, ["MMM d – ", "d"]}

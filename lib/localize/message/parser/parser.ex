@@ -26,7 +26,7 @@ defmodule Localize.Message.Parser do
 
   * `{:error, reason}` if the message cannot be parsed.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.Parser.parse("{{Hello, world!}}")
       {:ok, [{:complex, [], {:quoted_pattern, [{:text, "Hello, world!"}]}}]}
@@ -99,7 +99,7 @@ defmodule Localize.Message.Parser do
 
   * The parsed message AST.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.Parser.parse!("{{Hello, world!}}")
       [{:complex, [], {:quoted_pattern, [{:text, "Hello, world!"}]}}]

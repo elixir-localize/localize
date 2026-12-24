@@ -94,7 +94,7 @@ defmodule Localize.Utils.Digits do
 
   * An integer representing the fractional digits.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Digits.fraction_as_integer(1.456, 3)
       456
@@ -329,7 +329,7 @@ defmodule Localize.Utils.Digits do
 
   * An integer count of leading zeros.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Digits.number_of_leading_zeros(Decimal.new("0.0001"))
       3
@@ -370,7 +370,7 @@ defmodule Localize.Utils.Digits do
 
   * An integer count of trailing zeros.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Digits.number_of_trailing_zeros(123000)
       3
@@ -501,7 +501,7 @@ defmodule Localize.Utils.Digits do
   * A tuple `{integer_digits, fraction_digits, sign}` where each digit
     list contains integers 0..9 and `sign` is `1` or `-1`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Digits.to_tuple(123.456)
       {[1, 2, 3], [4, 5, 6], 1}
@@ -668,7 +668,7 @@ defmodule Localize.Utils.Digits do
 
   * A float.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Digits.to_float({[1, 2, 3, 4], 2, 1})
       12.34
@@ -724,7 +724,7 @@ defmodule Localize.Utils.Digits do
 
   * A `%Decimal{}` struct.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Digits.to_decimal({[1, 2, 3], 2, 1})
       Decimal.new("12.3")

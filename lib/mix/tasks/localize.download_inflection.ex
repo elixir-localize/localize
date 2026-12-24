@@ -110,7 +110,7 @@ defmodule Mix.Tasks.Localize.DownloadInflection do
 
   * The number of failed downloads, `0` when every download succeeded.
 
-  ### Examples
+  ### Example
 
   A locale the inflection project does not support is skipped, so
   nothing is downloaded:

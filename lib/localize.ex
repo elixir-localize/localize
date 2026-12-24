@@ -155,7 +155,7 @@ defmodule Localize do
 
   * A `t:Version.t/0` representing the CLDR version.
 
-  ### Examples
+  ### Example
 
       iex> %Version{} = Localize.version()
 
@@ -682,7 +682,7 @@ defmodule Localize do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.to_string!(1234.5, locale: :de)
       "1.234,5"
@@ -716,7 +716,7 @@ defmodule Localize do
 
   * Raises an exception if formatting fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.to_string!(~D[2025-07-10], locale: :de, format: :long)
       "10. Juli 2025"
@@ -1248,7 +1248,7 @@ defmodule Localize do
 
   * A list of calendar type atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.known_calendars()
       [:gregorian, :buddhist, :chinese, :coptic, :dangi, :ethiopic,
@@ -1289,7 +1289,7 @@ defmodule Localize do
 
   * A sorted list of collation identifier strings.
 
-  ### Examples
+  ### Example
 
       iex> "phonebk" in Localize.known_collations()
       true
@@ -1309,7 +1309,7 @@ defmodule Localize do
 
   * A sorted list of IANA time zone name strings.
 
-  ### Examples
+  ### Example
 
       iex> "Australia/Sydney" in Localize.known_timezones()
       true
@@ -1932,7 +1932,7 @@ defmodule Localize do
 
   * A list of measurement system atoms.
 
-  ### Examples
+  ### Example
 
       iex> Localize.measurement_systems()
       [:metric, :uk, :us]

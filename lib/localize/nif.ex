@@ -86,7 +86,7 @@ defmodule Localize.Nif do
 
   * `false` if the NIF is not compiled or ICU libraries are missing.
 
-  ### Examples
+  ### Example
 
       iex> is_boolean(Localize.Nif.available?())
       true
@@ -112,7 +112,7 @@ defmodule Localize.Nif do
 
   * `{:error, reason}` if the message is invalid.
 
-  ### Examples
+  ### Example
 
   The NIF is optional, so the example calls it only where it is loaded.
 
@@ -169,7 +169,7 @@ defmodule Localize.Nif do
     `args` is neither a map nor a JSON object, if `message` or `locale`
     is not a string, or if an option is not valid.
 
-  ### Examples
+  ### Example
 
   The NIF is optional, so the example calls it only where it is loaded.
 
@@ -340,7 +340,7 @@ defmodule Localize.Nif do
 
   * `false` if the NIF is not compiled or ICU libraries are missing.
 
-  ### Examples
+  ### Example
 
       iex> is_boolean(Localize.Nif.collation_available?())
       true
@@ -383,7 +383,7 @@ defmodule Localize.Nif do
 
   * An integer: `-1` (less than), `0` (equal), or `1` (greater than).
 
-  ### Examples
+  ### Example
 
   The NIF is optional, so the example calls it only where it is loaded.
 
@@ -452,7 +452,7 @@ defmodule Localize.Nif do
   * `{:error, reason}` when a string is over 1 MB, the collator pool is
     exhausted or a sort key cannot be made.
 
-  ### Examples
+  ### Example
 
   The NIF is optional, so the example calls it only where it is loaded.
 
@@ -590,7 +590,7 @@ defmodule Localize.Nif do
 
   * `{:ok, formatted_string}` or `{:error, reason}`.
 
-  ### Examples
+  ### Example
 
   The NIF is optional, so the example calls it only where it is loaded.
 
@@ -668,7 +668,7 @@ defmodule Localize.Nif do
 
   * `{:ok, formatted_string}` or `{:error, reason}`.
 
-  ### Examples
+  ### Example
 
   The NIF is optional, so the example calls it only where it is loaded.
 

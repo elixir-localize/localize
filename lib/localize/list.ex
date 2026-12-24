@@ -198,7 +198,7 @@ defmodule Localize.List do
 
   * A formatted string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.to_string!(["a", "b", "c"], locale: :en)
       "a, b, and c"
@@ -284,7 +284,7 @@ defmodule Localize.List do
 
   * Raises an exception if the list cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.to_parts!(["a", "b"], locale: :en)
       [
@@ -440,7 +440,7 @@ defmodule Localize.List do
 
   * An interspersed list.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.intersperse!(["a", "b", "c"], locale: :en)
       ["a", ", ", "b", ", and ", "c"]
@@ -505,7 +505,7 @@ defmodule Localize.List do
 
   * `{:error, exception}` if the locale is invalid.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.list_styles_for(:en)
       {:ok, [:or, :or_narrow, :or_short, :standard, :standard_narrow, :standard_short, :unit, :unit_narrow, :unit_short]}
@@ -527,7 +527,7 @@ defmodule Localize.List do
 
   * A list of atoms representing the known list style names.
 
-  ### Examples
+  ### Example
 
       iex> Localize.List.known_list_styles()
       [:or, :or_narrow, :or_short, :standard, :standard_narrow, :standard_short, :unit, :unit_narrow, :unit_short]

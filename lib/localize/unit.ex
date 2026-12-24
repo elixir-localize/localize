@@ -409,7 +409,7 @@ defmodule Localize.Unit do
 
   * Raises an exception if the string cannot be parsed.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.parse!("1kg").name
       "kilogram"
@@ -490,7 +490,7 @@ defmodule Localize.Unit do
 
   * Raises an exception if the name cannot be resolved.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.parse_unit_name!("kg")
       "kilogram"
@@ -1357,7 +1357,7 @@ defmodule Localize.Unit do
   * raises an exception if the unit has no value, has an unsupported
     base unit, or the prefix system is invalid.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.new!(2_750_000_000, "byte")
       ...> |> Localize.Unit.humanize!()
@@ -1504,7 +1504,7 @@ defmodule Localize.Unit do
 
   * `{:error, reason}` if validation fails.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.define_unit("smoot", %{
       ...>   base_unit: "meter",
@@ -2416,7 +2416,7 @@ defmodule Localize.Unit do
 
   * Raises an exception if the range cannot be formatted.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.to_range_string!(Localize.Unit.new!(2, "kilometer"), Localize.Unit.new!(5, "kilometer"), locale: :en)
       "2–5 kilometers"
@@ -2498,7 +2498,7 @@ defmodule Localize.Unit do
 
   * Raises an exception if the range cannot be decomposed into parts.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.to_range_parts!(Localize.Unit.new!(2, "kilometer"), Localize.Unit.new!(5, "kilometer"), locale: :en) |> length()
       5
@@ -2600,7 +2600,7 @@ defmodule Localize.Unit do
 
   * Raises an exception if the unit cannot be decomposed into parts.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.to_parts!(Localize.Unit.new!(42, "meter"), locale: :en) |> length()
       3

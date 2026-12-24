@@ -109,7 +109,7 @@ defmodule Localize.Unit.BaseUnit do
 
   * A canonical CLDR base unit string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.BaseUnit.base_unit!("foot")
       "meter"
@@ -186,7 +186,7 @@ defmodule Localize.Unit.BaseUnit do
 
   * A canonical CLDR base unit string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.BaseUnit.recompose(%{"kilogram" => 1, "meter" => 1, "second" => -2})
       "kilogram-meter-per-square-second"

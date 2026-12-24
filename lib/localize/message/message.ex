@@ -933,7 +933,7 @@ defmodule Localize.Message do
   * Raises an exception on parse or format error, including
     unbalanced markup or unbound variables.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.format_to_safe_list!("Hello {$name}!", %{"name" => "World"})
       [text: "Hello World!"]
@@ -971,7 +971,7 @@ defmodule Localize.Message do
 
   * `{:error, reason}` on parse error.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.canonical_message("{{Hello {$name}!}}")
       {:ok, "{{Hello {$name}!}}"}
@@ -1009,7 +1009,7 @@ defmodule Localize.Message do
 
   * The canonical message as a string.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.canonical_message!("{{Hello {$name}!}}")
       "{{Hello {$name}!}}"
@@ -1180,7 +1180,7 @@ defmodule Localize.Message do
 
   * `{:error, reason}` on parse error.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.jaro_distance("{{Hello}}", "{{Hello}}")
       {:ok, 1.0}
@@ -1229,7 +1229,7 @@ defmodule Localize.Message do
 
   * A float distance between 0.0 and 1.0.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Message.jaro_distance!("{{Hello}}", "{{Hello}}")
       1.0

@@ -244,7 +244,7 @@ defmodule Localize.Utils.Math do
 
   * The quotient of the two numbers as a Decimal.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.div(Decimal.new(10), 2)
       Decimal.new("5")
@@ -337,7 +337,7 @@ defmodule Localize.Utils.Math do
 
   * An integer (`#{@default_rounding}`).
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.default_rounding()
       3
@@ -355,7 +355,7 @@ defmodule Localize.Utils.Math do
 
   * The atom `:half_even`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.default_rounding_mode()
       :half_even
@@ -678,7 +678,7 @@ defmodule Localize.Utils.Math do
 
   * A float value.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.to_float(Decimal.new("1.5"))
       1.5
@@ -1499,7 +1499,7 @@ defmodule Localize.Utils.Math do
 
   * The rounded number.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.round(1.5, 0, :half_even)
       2.0
@@ -1941,7 +1941,7 @@ defmodule Localize.Utils.Math do
 
   * A list of `{numerator, denominator}` tuples.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.convergents([3, 7, 15, 1])
       [{333, 106}, {355, 113}, {22, 7}, {333, 106}, {3, 1}, {22, 7}]
@@ -1984,7 +1984,7 @@ defmodule Localize.Utils.Math do
 
   * The absolute error as a float.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Math.approximation_error(0.75, {3, 4})
       0.0

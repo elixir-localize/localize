@@ -110,7 +110,7 @@ defmodule Localize.Number.Format.Compiler do
 
   * `{:ok, tokens, end_line}` or an error tuple.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Number.Format.Compiler.tokenize("0.00")
       {:ok, [{:format, 1, ~c"0.00"}], 1}

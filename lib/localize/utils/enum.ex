@@ -26,7 +26,7 @@ defmodule Localize.Utils.Enum do
 
   * The final accumulator value.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Utils.Enum.reduce_peeking([1, 2, 3], [], fn head, tail, acc ->
       ...>   {:cont, [{head, length(tail)} | acc]}

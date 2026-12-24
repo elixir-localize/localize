@@ -32,7 +32,7 @@ defmodule Localize.TimeZoneDatabase do
 
   * `Calendar.UTCOnlyTimeZoneDatabase`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.TimeZoneDatabase.wrapped()
       Tz.TimeZoneDatabase
@@ -118,7 +118,7 @@ defmodule Localize.TimeZoneDatabase do
 
   * whatever the wrapped database returns for any other zone.
 
-  ### Examples
+  ### Example
 
       iex> Localize.TimeZoneDatabase.time_zone_period_from_utc_iso_days({739_418, {0, 86_400}}, "+05:30")
       {:ok, %{utc_offset: 19800, std_offset: 0, zone_abbr: "+05:30"}}
@@ -147,7 +147,7 @@ defmodule Localize.TimeZoneDatabase do
 
   * whatever the wrapped database returns for any other zone.
 
-  ### Examples
+  ### Example
 
       iex> Localize.TimeZoneDatabase.time_zone_periods_from_wall_datetime(~N[2026-06-16 10:00:00], "-05:00")
       {:ok, %{utc_offset: -18000, std_offset: 0, zone_abbr: "-05:00"}}

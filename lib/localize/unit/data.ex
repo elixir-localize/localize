@@ -74,7 +74,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["arc", "british", "dessert", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "arc" in Localize.Unit.Data.prefix_components()
       true
@@ -92,7 +92,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["force", "imperial", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "force" in Localize.Unit.Data.suffix_components()
       true
@@ -110,7 +110,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["square", "cubic", "pow2", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "square" in Localize.Unit.Data.power_components()
       true
@@ -128,7 +128,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["kilo", "milli", "mega", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "kilo" in Localize.Unit.Data.si_prefix_names()
       true
@@ -198,7 +198,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["meter", "kilogram", "second", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "meter" in Localize.Unit.Data.base_units()
       true
@@ -216,7 +216,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["length-kilometer", "mass-kilogram", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "length-kilometer" in Localize.Unit.Data.valid_unit_identifiers()
       true
@@ -234,7 +234,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings.
 
-  ### Examples
+  ### Example
 
       iex> "acceleration-meter-per-second-squared" in Localize.Unit.Data.deprecated_unit_identifiers()
       true
@@ -259,7 +259,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["acceleration", "angle", "area", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "length" in Localize.Unit.Data.categories()
       true
@@ -295,7 +295,7 @@ defmodule Localize.Unit.Data do
 
   * A map such as `%{"foot" => "meter", "newton" => "kilogram-meter-per-square-second", ...}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Data.conversions()["foot"]
       "meter"
@@ -335,7 +335,7 @@ defmodule Localize.Unit.Data do
 
   * A list of strings such as `["candela", "kilogram", "meter", "second", ...]`.
 
-  ### Examples
+  ### Example
 
       iex> "kilogram" in Localize.Unit.Data.simple_base_units()
       true
@@ -376,7 +376,7 @@ defmodule Localize.Unit.Data do
 
   * A map such as `%{"ft_to_m" => 0.3048, "lb_to_kg" => 0.45359237, ...}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Data.unit_constants()["ft_to_m"]
       0.3048
@@ -396,7 +396,7 @@ defmodule Localize.Unit.Data do
 
   * A map such as `%{"foot" => %{factor: 0.3048, offset: 0.0}, ...}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Data.conversion_factors()["foot"].factor
       0.3048
@@ -414,7 +414,7 @@ defmodule Localize.Unit.Data do
 
   * A map such as `%{"kilo" => 1000.0, "milli" => 0.001, ...}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Data.si_prefix_multipliers()["kilo"]
       1000.0
@@ -432,7 +432,7 @@ defmodule Localize.Unit.Data do
 
   * A map such as `%{"meter" => "length", "kilogram" => "mass", ...}`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Unit.Data.base_unit_to_quantity()["meter"]
       "length"

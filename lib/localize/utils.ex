@@ -32,7 +32,7 @@ defmodule Localize.Utils do
   * A string representing the full OTP version (e.g., `"27.0"`),
     or the major release string if the full version cannot be determined.
 
-  ### Examples
+  ### Example
 
       iex> is_binary(Localize.Utils.otp_version())
       true

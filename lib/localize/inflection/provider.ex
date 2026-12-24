@@ -71,7 +71,7 @@ defmodule Localize.Inflection.Provider do
   * The first 12 characters of the pinned upstream commit and the data
     revision, joined by `-r`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Inflection.Provider.data_version()
       "ae92d425e57a-r3"
@@ -92,7 +92,7 @@ defmodule Localize.Inflection.Provider do
 
   * The configured `:inflection_base_url`, or the Localize CDN's.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Inflection.Provider.base_url()
       "https://elixir-localize.com/inflection"
@@ -114,7 +114,7 @@ defmodule Localize.Inflection.Provider do
 
   * The file's URL under `base_url/0` and `data_version/0`.
 
-  ### Examples
+  ### Example
 
       iex> Localize.Inflection.Provider.file_url("ru.etf")
       "https://elixir-localize.com/inflection/ae92d425e57a-r3/ru.etf"
@@ -141,7 +141,7 @@ defmodule Localize.Inflection.Provider do
   * `{:ok, binary}` with the verified contents, or
     `{:error, exception}`.
 
-  ### Examples
+  ### Example
 
   A string name is downloaded, so the example shows the one answer that
   needs no network, for a name that is not a string:
