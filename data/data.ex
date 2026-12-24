@@ -1313,7 +1313,7 @@ defmodule Localize.Data do
     filename
     |> supplemental_json_path()
     |> File.read!()
-    |> :json.decode()
+    |> json_object()
   end
 
   @doc """
@@ -1334,7 +1334,14 @@ defmodule Localize.Data do
     [cldr_source_dir(), "cldr-bcp47", "bcp47", filename]
     |> Path.join()
     |> File.read!()
-    |> :json.decode()
+    |> json_object()
+  end
+
+  # Every CLDR JSON source file holds one JSON object; anything else is a
+  # damaged source, which stops generation.
+  defp json_object(json) do
+    %{} = object = :json.decode(json)
+    object
   end
 
   @doc """
