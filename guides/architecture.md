@@ -121,6 +121,8 @@ The default provider is `Localize.Locale.Provider.PersistentTerm`, which reads E
 
 `ex_cldr` has no equivalent abstraction — data access is hard-wired through the compiled backend module.
 
+Between the provider and its callers sits an optional `Localize.Locale.Transformer`, configured at compile time, which is given every value a successful read returns and may change it: a house rule about CLDR data becomes application code rather than a formatting option. With none configured the reads are unchanged and cost nothing more. See [Transforming locale data](transforming_locale_data.html).
+
 ## Consolidated library
 
 ### ex_cldr

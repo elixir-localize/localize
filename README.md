@@ -154,7 +154,7 @@ All formatting functions default their `:locale` option to `Localize.get_locale(
 
 ## Configuration
 
-Localize requires no compile-time configuration. All options are set in your application config and take effect at runtime. It is also perfectly reasonable to have no configuration, at least when you are just exploring the library. The `:en` locale is always installed so that will be used for formatting and parsing until you add some configuration.
+Localize requires no compile-time configuration. All options but one are set in your application config and take effect at runtime; `:locale_transformer` is read when Localize is compiled. It is also perfectly reasonable to have no configuration, at least when you are just exploring the library. The `:en` locale is always installed so that will be used for formatting and parsing until you add some configuration.
 
 ```elixir
 config :localize,
@@ -204,6 +204,8 @@ Why `:otp_app` is the recommended anchor: `Application.app_dir/2` is re-resolved
 * `:supported_locales` is a list of locale identifiers that your application supports. Each entry is an atom matching a known CLDR locale (e.g. `:en`, `:"fr-CA"`), a wildcard string (e.g. `"en-*"`), a coverage-level keyword (`:modern`, `:moderate`, `:basic`), or a Gettext-style string (e.g. `"pt_BR"`, `"zh_Hans"`). POSIX-style underscores are normalised to hyphens and entries are resolved to their CLDR canonical form via likely-subtag resolution (e.g. `"pt_BR"` → `:pt`). Only exact matches (score 0) are accepted — entries that cannot be resolved log a warning with `domain: :localize` and are skipped. When set, `validate_locale/1` negotiates a locale against this list as ICU's `LocaleMatcher` does, so `pt-BE` is `pt-PT` where both `pt` and `pt-PT` are listed, and a locale close to none of them takes the default locale. The root locale `:und` is always included, named or not: its data ships with Localize and every locale's parent chain ends at it. A locale whose RBNF spellout rules CLDR keeps in a parent (`nb` and `nn` in `no`, `en-GB` in `en`) needs that parent listed too, since only a supported locale's data is installed. Accessible at runtime via `Localize.supported_locales/0`. The default is `nil`.
 
 * `:locale_provider` is a module implementing the `Localize.Locale.Provider` behaviour, for loading and caching per-locale data. The default is `Localize.Locale.Provider.PersistentTerm`.
+
+* `:locale_transformer` is a module implementing the `Localize.Locale.Transformer` behaviour, which may change any value read from locale data before it is used, for example to put a no-break space between a number and its unit. It is read at compile time, so recompile Localize with `mix deps.compile localize --force` after changing it. See the [Transforming locale data](https://hexdocs.pm/localize/transforming_locale_data.html) guide. The default is none.
 
 * `:locale_cache_max_entries` is the number of validated locales the ETS cache is trimmed to. A background sweeper runs every 10 seconds and evicts entries above it, and between sweeps the cache takes no entry once it holds twice this many, so distinct inputs cannot grow it without bound; a locale that finds the cache full is validated without being cached. The default is `1_000`.
 

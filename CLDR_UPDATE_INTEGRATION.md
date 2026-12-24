@@ -206,7 +206,7 @@ Data regeneration alone is not an update. Work through the Phase 0 artifacts:
 
 ### Phase 5 — Ship: versioning, CDN, manifest, release (ORDER MATTERS)
 
-1. Update `mix.exs` `@version`, the CHANGELOG (a "CLDR <N> base data" entry linking to `plans/cldr-<N>-changes.md`, plus user-visible output changes), and the README if the install snippet's `~>` floor needs moving.
+1. Update `mix.exs` `@version`, the CHANGELOG (a "CLDR <N> base data" entry linking to `plans/cldr-<N>-changes.md`, plus user-visible output changes), and the README if the install snippet's `~>` floor needs moving. A change to the stored shape of locale data, or to a key path a formatter reads, gets a CHANGELOG entry of its own even where output is unchanged: a host's `Localize.Locale.Transformer` matches both.
 
 2. Regenerate every locale with `mix localize.generate_locales`, which rewrites the hash manifest `priv/localize/locale_hashes.etf` from the generated files.
 

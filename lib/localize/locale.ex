@@ -34,10 +34,17 @@ defmodule Localize.Locale do
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
+  require Localize.Locale.Reads
+
   alias Localize.LanguageTag
   alias Localize.Locale.Inheritance
   alias Localize.Locale.Provider
   alias Localize.SupplementalData
+
+  # The host's `Localize.Locale.Transformer`, or nil. Read at compile time so
+  # that with none the reads in `get/3` are the code they were before the
+  # hook existed; a host that changes it recompiles Localize.
+  @locale_transformer Application.compile_env(:localize, :locale_transformer)
 
   # The coverage levels CLDR ranks locales by, lowest first.
   @coverage_levels [:basic, :moderate, :modern]
@@ -1103,50 +1110,7 @@ defmodule Localize.Locale do
           {:ok, term()} | {:error, term()}
   def get(locale, keys, options \\ [])
 
-  # A read with no options is the common one and every formatter's hot
-  # path (#67): it goes straight to the default provider, with no option
-  # handling and no fallback to resolve, and loads the locale only on a
-  # miss.
-  def get(locale, keys, []) when is_list(keys) do
-    provider = default_provider()
-
-    with :ok <- validate_provider(provider) do
-      case provider.get(locale, keys, []) do
-        {:ok, _} = ok -> ok
-        {:error, _} -> load_and_retry(locale, keys, provider, [], false, nil)
-      end
-    end
-  end
-
-  def get(locale, keys, options) when is_list(keys) and is_keyword_list(options) do
-    {provider, options} = Keyword.pop_lazy(options, :provider, &default_provider/0)
-    {fallback?, options} = Keyword.pop(options, :fallback, false)
-    {fallback_to_default, options} = Keyword.pop(options, :fallback_to_default, false)
-
-    with {:ok, default_fallback_id} <- resolve_default_fallback(fallback_to_default),
-         :ok <- validate_provider(provider) do
-      # Read first and load only on a miss. The overwhelmingly common
-      # case is a locale that is already loaded, and checking that it is
-      # loaded costs more than the read itself.
-      case provider.get(locale, keys, options) do
-        # Hot path: a successful lookup returns directly, paying neither
-        # the load check nor the fallback dispatch.
-        {:ok, _} = ok ->
-          ok
-
-        {:error, _} ->
-          load_and_retry(locale, keys, provider, options, fallback?, default_fallback_id)
-      end
-    end
-  end
-
-  def get(_locale, _keys, options) when not is_keyword_list(options) do
-    {:error, Localize.Utils.Helpers.invalid_options(options)}
-  end
-
-  def get(_locale, keys, _options) do
-    {:error, Localize.Utils.Helpers.invalid_value(keys, "a list of keys")}
-  end
+  Localize.Locale.Reads.define(@locale_transformer)
 
   @doc """
   Retrieves a value from locale data, raising on error.
@@ -1227,160 +1191,6 @@ defmodule Localize.Locale do
     get!(locale, [:name])
   end
 
-  # An error from the optimistic read in `get/3` is ambiguous: a provider
-  # reports a locale that is not loaded and a key path that is absent as
-  # the same `ItemNotFoundError`. Load the locale and read again before
-  # conceding the miss to the fallbacks. A locale that was already loaded
-  # makes the load a no-op and the second read returns the same error,
-  # which is the price of the cheaper hit path.
-  @spec load_and_retry(Provider.locale(), list(), module(), Keyword.t(), boolean(), atom() | nil) ::
-          {:ok, term()} | {:error, term()}
-  defp load_and_retry(locale, keys, provider, options, fallback?, default_fallback_id) do
-    with :ok <- load_and_store(locale, provider: provider) do
-      case provider.get(locale, keys, options) do
-        {:ok, _} = ok ->
-          ok
-
-        {:error, _} = error ->
-          try_fallbacks(error, locale, keys, provider, options, fallback?, default_fallback_id)
-      end
-    end
-  end
-
-  # Dispatch table for the `:fallback` and `:fallback_to_default`
-  # option combinations. The clause heads encode the policy so the
-  # bodies stay one or two lines each; the hot success path in `get/3`
-  # never reaches this function.
-
-  # Parent-chain walk requested. Walk, then maybe try the default
-  # locale if the walk also misses.
-  defp try_fallbacks(
-         {:error, %Localize.ItemNotFoundError{}},
-         locale,
-         keys,
-         provider,
-         options,
-         true,
-         default_fallback_id
-       ) do
-    locale
-    |> fallback_through_parents(keys, provider, options)
-    |> maybe_fallback_to_default(locale, default_fallback_id, keys, provider, options)
-  end
-
-  # No parent walk, but `:fallback_to_default` is set — try the
-  # default locale directly.
-  defp try_fallbacks(
-         {:error, %Localize.ItemNotFoundError{}},
-         locale,
-         keys,
-         provider,
-         options,
-         false,
-         default_fallback_id
-       )
-       when not is_nil(default_fallback_id) do
-    try_default_locale(locale, default_fallback_id, keys, provider, options)
-  end
-
-  # Either a non-`ItemNotFoundError` (load failure, etc.) or
-  # `ItemNotFoundError` with no fallback options enabled — propagate
-  # the error unchanged.
-  defp try_fallbacks({:error, _} = error, _locale, _keys, _provider, _options, _fb, _df_id) do
-    error
-  end
-
-  # Final step after a parent-chain walk: only try the default locale
-  # when the walk produced a not-found AND a default-fallback id is
-  # set. Any other walk outcome (success, load error) propagates.
-  defp maybe_fallback_to_default(
-         {:error, %Localize.ItemNotFoundError{}},
-         locale,
-         default_fallback_id,
-         keys,
-         provider,
-         options
-       )
-       when not is_nil(default_fallback_id) do
-    try_default_locale(locale, default_fallback_id, keys, provider, options)
-  end
-
-  defp maybe_fallback_to_default(result, _locale, _df_id, _keys, _provider, _options) do
-    result
-  end
-
-  # Resolve the `:fallback_to_default` option to a locale id atom (or
-  # nil when the option is disabled). Strings and atoms are run through
-  # `Localize.validate_locale/1`, which performs no provider key-path
-  # lookups, so this cannot recurse back into `get/3`.
-  @spec resolve_default_fallback(boolean() | atom() | String.t() | Localize.LanguageTag.t()) ::
-          {:ok, atom() | nil} | {:error, Exception.t()}
-  defp resolve_default_fallback(false) do
-    {:ok, nil}
-  end
-
-  defp resolve_default_fallback(true) do
-    matched_locale_id_from(Localize.default_locale())
-  end
-
-  defp resolve_default_fallback(locale) do
-    with {:ok, tag} <- Localize.validate_locale(locale) do
-      matched_locale_id_from(tag)
-    end
-  end
-
-  # Try the resolved fallback locale as a final step. Returns an
-  # ItemNotFoundError referencing the *original* locale so callers see a
-  # consistent error identity regardless of which locale was actually
-  # visited last. Load errors against the fallback locale propagate.
-  @spec try_default_locale(Provider.locale(), atom(), list(), module(), Keyword.t()) ::
-          {:ok, term()} | {:error, term()}
-  defp try_default_locale(original_locale, fallback_id, keys, provider, options) do
-    with {:ok, original_id} <- data_load_locale_id(original_locale) do
-      if fallback_id == original_id do
-        {:error, Localize.ItemNotFoundError.exception(locale: original_id, keys: keys)}
-      else
-        get_from_default_locale(fallback_id, original_id, keys, provider, options)
-      end
-    end
-  end
-
-  # Load the fallback locale and read `keys` from it, rewriting any
-  # not-found error to reference the originally requested locale.
-  @spec get_from_default_locale(atom(), atom(), list(), module(), Keyword.t()) ::
-          {:ok, term()} | {:error, term()}
-  defp get_from_default_locale(fallback_id, original_id, keys, provider, options) do
-    with :ok <- load_and_store(fallback_id, provider: provider) do
-      default_locale_result(provider.get(fallback_id, keys, options), original_id, keys)
-    end
-  end
-
-  defp default_locale_result({:ok, _} = ok, _original_id, _keys) do
-    ok
-  end
-
-  defp default_locale_result({:error, %Localize.ItemNotFoundError{}}, original_id, keys) do
-    {:error, Localize.ItemNotFoundError.exception(locale: original_id, keys: keys)}
-  end
-
-  defp default_locale_result({:error, _} = error, _original_id, _keys) do
-    error
-  end
-
-  # Look `keys` up in each locale the data inherits from, nearest first.
-  # Each is loaded through the same provider before being read. The
-  # not-found error returned at the end references the originally requested
-  # locale, not the deepest parent walked.
-  @spec fallback_through_parents(Provider.locale(), list(), module(), Keyword.t()) ::
-          {:ok, term()} | {:error, term()}
-  defp fallback_through_parents(original_locale, keys, provider, options) do
-    with {:ok, original_id} <- data_load_locale_id(original_locale) do
-      original_id
-      |> data_parents()
-      |> find_in_parents(original_id, keys, provider, options)
-    end
-  end
-
   # The locales a locale's data inherits from: its fallback chain without
   # itself, kept to the supported locales, whose data is the data installed,
   # then the root, which is always supported. Each parent is named by the
@@ -1403,22 +1213,6 @@ defmodule Localize.Locale do
       end
 
     Enum.filter(parents, &(&1 in supported)) ++ [:und]
-  end
-
-  defp find_in_parents([], original_id, keys, _provider, _options) do
-    {:error, Localize.ItemNotFoundError.exception(locale: original_id, keys: keys)}
-  end
-
-  defp find_in_parents([parent_id | rest], original_id, keys, provider, options) do
-    with :ok <- load_and_store(parent_id, provider: provider) do
-      case provider.get(parent_id, keys, options) do
-        {:error, %Localize.ItemNotFoundError{}} ->
-          find_in_parents(rest, original_id, keys, provider, options)
-
-        result ->
-          result
-      end
-    end
   end
 
   # ── CLDR Locale ID resolution ────────────────────────────────────────

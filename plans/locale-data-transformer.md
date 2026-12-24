@@ -1,6 +1,8 @@
 # Locale data transformer
 
-**Status:** planning, 2026-12-24
+**Status:** in progress, 2026-12-25
+
+Implemented; only the release task is open. The status becomes implemented when 1.16.0 ships.
 
 Localize gains one optional, general-purpose hook: a host-supplied transformer module that sits between the configured locale provider and the callers of `Localize.Locale.get/3`. It is called after every successful provider read, with the provider's arguments and the raw value it returned, and the value it returns is what the caller gets. Any house rule about CLDR data, in any subsystem, becomes host code instead of a formatting option or a configuration flag: no-break spaces in unit, currency or interval patterns, a preferred quotation mark, a replaced display name, a corrected pattern for one locale. [Issue #73](https://github.com/elixir-localize/localize/issues/73), the space between a number and its unit, is the first use and serves below as an example only; nothing in the design is specific to it.
 
@@ -76,17 +78,19 @@ end
 
 ## Tasks
 
-* [ ] **Behaviour** — `Localize.Locale.Transformer` with `transform/4` and its moduledoc: the raw value in the internal format, which with the read paths is not public API; identity for unknown paths; must not raise; must be pure; cost scales with the value; compile-time configuration and the recompile it needs.
+* [ ] **Release** — 1.16.0: `mix.exs`, the CHANGELOG date and the release checks. The CHANGELOG section is already retitled `[1.16.0] — Unreleased` with the entry.
 
-* [ ] **Dispatch** — the success-return definition generated once with the transformer as a parameter, instantiated in `Localize.Locale` from `Application.compile_env/3`, at all five provider read sites; the test instance and its tests; a benchmark showing the unconfigured `get/3` unchanged.
+### Done
 
-* [ ] **Derived caches audited** — each cache built from locale data confirmed to read through `get/3`.
+* [x] **Behaviour** — `Localize.Locale.Transformer` (`lib/localize/locale/transformer.ex`) with `transform/4` and the contract in its moduledoc. 2026-12-25.
 
-* [ ] **Guide** — a "Transforming locale data" section after "Configurable data providers" in `guides/architecture.md`: configuration, the recompile step, the contract and the example; `:locale_transformer` listed beside `:locale_provider` in the README's configuration section.
+* [x] **Dispatch** — `Localize.Locale.Reads.define/1` generates `get/3` and its read chain with the transformer as a parameter; `Localize.Locale` passes `Application.compile_env(:localize, :locale_transformer)`, and with none the success return is an inlined identity. `test/localize/locale/transformer_test.exs` instantiates it with recording and example transformers; removing the call at any one of the five sites fails a test. Unconfigured `get/3` unchanged within noise (110–121 ns before, 110–118 after). A scratch build configured with the unit example formats every unit path through the real `Localize.Locale.get/3`. 2026-12-25.
 
-* [ ] **Shape and path changes recorded** — a line in `CLDR_UPDATE_INTEGRATION.md`'s release checklist: a change to the stored shape of locale data, or to the path a formatter reads, is recorded in the CHANGELOG, because host transformers depend on both.
+* [x] **Derived caches audited** — the unit name index, language names by subtags, the lexicon's currency strings and the decimal and date-time pattern caches all read through `get/3`; nothing reads the provider's store directly. One edge: when a locale cannot be loaded, the loader stores a parent's data under the requested id, so the transformer sees the requested id with the parent's data. 2026-12-25.
 
-* [ ] **Release** — CHANGELOG entry; the release is 1.16.0, as the issue was told, so the CLDR 49.1 section now headed `[1.15.1] — Unreleased` becomes `[1.16.0]`.
+* [x] **Guide** — its own guide, `guides/transforming_locale_data.md` (Kip called it "the new transformer guide"), in the Advanced group, with the guillemet example and Kip's unit-space example corrected (below); a paragraph in `guides/architecture.md`; `:locale_transformer` in the README configuration. 2026-12-25.
+
+* [x] **Shape and path changes recorded** — Phase 5 step 1 of `CLDR_UPDATE_INTEGRATION.md`. 2026-12-25.
 
 ## Decisions
 
@@ -97,3 +101,7 @@ end
 * 2026-12-24 — Kip: `transform/4` returns the bare value; it cannot fail a read.
 
 * 2026-12-24 — Kip: the transformer receives the provider's raw value in the internal format, and is a general-purpose hook, not a unit-specific one.
+
+* 2026-12-25 — The `locale` argument is what the provider was given, as decided: on a direct read the caller's locale, usually a validated `Localize.LanguageTag`; on a fallback read the id atom of the locale whose data it is. The guide says so and its examples match the data rather than the locale.
+
+* 2026-12-25 — Kip's unit-space example raised on every short and long unit format (`fn … end |> Map.new()` pipes the function into `Map.new/1`) and on compound patterns, which `[:units, style, _category, _unit]` also matches, for want of a clause without `:nominative`; it changed the nominative case only and set an unused `@nnbsp`. The guide's version maps every case, passes other values through and uses U+202F, which the issue asked for.

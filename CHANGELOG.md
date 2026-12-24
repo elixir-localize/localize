@@ -4,9 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.15.1] — Unreleased
+## [1.16.0] — Unreleased
 
 ### Added
+
+* `Localize.Locale.Transformer`, an optional module configured as `:locale_transformer` that may change any value read from locale data, such as a unit pattern's space before its unit ([#73](https://github.com/elixir-localize/localize/issues/73)). It is read at compile time, so with none configured the reads cost nothing more; see the transforming locale data guide.
 
 * `Localize.Number.to_parts/2`, `to_range_string/3` and `to_range_parts/3` take the struct `Localize.Number.Format.Options.validate_options/2` returns, as `to_string/2` does, and use it without validating it again.
 

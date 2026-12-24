@@ -4,8 +4,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **An optional locale data transformer** (#73, Kip 2026-12-24) — a general-purpose host module called with the provider's `get/3` arguments and its raw value on every successful read, so house rules about CLDR data (the unit separator of #73 among them) need no formatting option; free when unconfigured. Plan in [plans/locale-data-transformer.md](plans/locale-data-transformer.md).
-
 * [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
 
 * [ ] **Lenient date and time reads a person would not make** (found 2026-12-07 in the 1.12.0 review, all as in 1.11.0) — the default read drops a weekday that contradicts its date ("Tuesday, December 7, 2026" is the 7th, a Monday) where a format refuses it; a bare number is an hour, so "12/7 - 9" and "7 Dec 10" are 09:00 and 10:00 on the 7th; "11:30 noon" is 12:30, "2:30 at night" is 14:30, and a trailing "at" is Atlantic Time.
@@ -89,6 +87,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **An optional locale data transformer** (#73) — `Localize.Locale.Transformer`, configured at compile time as `:locale_transformer`, is given every value a successful read returns; guide `guides/transforming_locale_data.md`. 2026-12-25, for 1.16.0.
 
 * [x] **Unit formatting reads only the units it writes** — the formatter reads `[:units, style, category, unit]` through a category map built from CLDR's unit identifiers, not the whole unit tree. 2026-12-25.
 
