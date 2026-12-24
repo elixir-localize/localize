@@ -299,4 +299,20 @@ defmodule Localize.Unit.ConversionTest do
       end
     end
   end
+
+  describe "negative_zero?/1" do
+    # `0.0 === -0.0` is true before OTP 27, where every float zero was taken
+    # for a negative one and 0 feet was written "-0 feet".
+    test "tells the two float zeros apart by their sign" do
+      <<negative_zero::float>> = <<1::1, 0::63>>
+      <<zero::float>> = <<0::64>>
+
+      assert Conversion.negative_zero?(negative_zero)
+      refute Conversion.negative_zero?(zero)
+      refute Conversion.negative_zero?(-1.0)
+      refute Conversion.negative_zero?(0)
+      assert Conversion.negative_zero?(Decimal.new("-0"))
+      refute Conversion.negative_zero?(Decimal.new("0"))
+    end
+  end
 end

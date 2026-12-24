@@ -362,26 +362,8 @@ defmodule Localize.Number.Formatter.Ratio do
   end
 
   defp format_fraction(fraction, formats, prefer, ratio_options, number_options) do
-    case Localize.Utils.Math.float_to_ratio(abs(fraction), ratio_options) do
-      {numerator, denominator} ->
-        prefer_precomposed? = :precomposed in prefer
-
-        format_ratio(
-          {numerator, denominator},
-          formats,
-          prefer,
-          number_options,
-          prefer_precomposed?
-        )
-
-      _other ->
-        {:error,
-         Localize.InvalidValueError.exception(
-           value: fraction,
-           expected: "a number convertible to a ratio",
-           context: "Localize.Number.Formatter.Ratio.to_ratio_string/2"
-         )}
-    end
+    ratio = Localize.Utils.Math.float_to_ratio(abs(fraction), ratio_options)
+    format_ratio(ratio, formats, prefer, number_options, :precomposed in prefer)
   end
 
   defp format_ratio({numerator, denominator}, _formats, _prefer, _number_options, true)

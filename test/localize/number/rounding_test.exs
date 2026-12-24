@@ -14,7 +14,7 @@ defmodule Localize.Number.RoundingTest do
   # these tests check what is written from end to end, and that the compact
   # rules of every locale are ones the law of compact notation takes.
 
-  alias Localize.Locale.Provider.PersistentTerm
+  alias Localize.Locale.Provider.Cache
   alias Localize.Number
 
   @modes [:down, :up, :floor, :ceiling, :half_even, :half_up, :half_down]
@@ -127,10 +127,13 @@ defmodule Localize.Number.RoundingTest do
     assert Enum.all?([:currency_short, :decimal_long, :decimal_short], &(&1 in checked))
   end
 
+  # The locale data already in the cache, read without loading: a load
+  # generates or downloads a locale that is absent or out of date, and CI
+  # has the test locales only.
   defp number_formats(locale) do
-    case PersistentTerm.load(locale) do
+    case Cache.get(locale) do
       {:ok, data} -> data.number_formats
-      {:error, _not_downloaded} -> %{}
+      {:error, _absent_or_stale} -> %{}
     end
   end
 

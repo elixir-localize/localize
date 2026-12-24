@@ -756,7 +756,8 @@ defmodule Localize.Number.Rbnf.Processor do
   # The nearest integer to the magnitude of a finite `Decimal` times a
   # positive integer, a half up, as `round/1` rounds a float.
   @spec decimal_multiple(Decimal.t(), pos_integer()) :: non_neg_integer()
-  def decimal_multiple(%Decimal{coef: coef, exp: exp}, divisor) when exp >= 0 do
+  def decimal_multiple(%Decimal{coef: coef, exp: exp}, divisor)
+      when is_integer(coef) and is_integer(divisor) and exp >= 0 do
     coef * divisor * Integer.pow(10, exp)
   end
 
@@ -769,11 +770,12 @@ defmodule Localize.Number.Rbnf.Processor do
   # The whole part of a finite `Decimal`, toward zero, as `trunc/1` takes
   # a float's.
   @spec decimal_whole(Decimal.t()) :: integer()
-  def decimal_whole(%Decimal{sign: sign, coef: coef, exp: exp}) when exp >= 0 do
+  def decimal_whole(%Decimal{sign: sign, coef: coef, exp: exp})
+      when is_integer(sign) and is_integer(coef) and exp >= 0 do
     sign * coef * Integer.pow(10, exp)
   end
 
-  def decimal_whole(%Decimal{sign: sign, coef: coef, exp: exp}) do
+  def decimal_whole(%Decimal{sign: sign, coef: coef, exp: exp}) when is_integer(sign) do
     sign * div(coef, Integer.pow(10, -exp))
   end
 

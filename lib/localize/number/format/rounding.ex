@@ -1273,7 +1273,8 @@ defmodule Localize.Number.Format.Rounding do
   # with the fraction digits those digits ask for at the mantissa, so that
   # writing it rounds nothing more.
   @doc false
-  @spec put_places(map(), digits(), Decimal.t()) :: map()
+  @spec put_places(Localize.Number.Format.Options.t(), digits(), Decimal.t()) ::
+          Localize.Number.Format.Options.t()
   def put_places(options, digits, mantissa) do
     put_digits(options, {:fraction, compact_places(digits, mantissa), {nil, nil, nil}})
   end
