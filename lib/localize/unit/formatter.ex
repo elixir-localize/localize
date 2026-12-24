@@ -77,8 +77,8 @@ defmodule Localize.Unit.Formatter do
 
       :elixir ->
         with {:ok, language_tag} <- Localize.validate_locale(locale),
-             {:ok, unit_data} <- load_unit_data(language_tag, format) do
-          format_unit(unit, unit_data, language_tag, options, number_options)
+             {:ok, locale_units} <- units_source(language_tag, format) do
+          format_unit(unit, locale_units, language_tag, options, number_options)
         end
     end
   end
@@ -102,10 +102,17 @@ defmodule Localize.Unit.Formatter do
     format = Keyword.get(options, :format, :long)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, unit_data} <- load_unit_data(language_tag, format),
+         {:ok, locale_units} <- units_source(language_tag, format),
          {:ok, number_options} <- number_options(options),
          {:ok, tokens} <-
-           range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options),
+           range_pattern_tokens(
+             locale_units,
+             unit_1,
+             unit_2,
+             language_tag,
+             number_options,
+             options
+           ),
          {:ok, range_string} <-
            Localize.Number.to_range_string(unit_1.value, unit_2.value, number_options) do
       result = Localize.Substitution.substitute(range_string, tokens)
@@ -122,10 +129,10 @@ defmodule Localize.Unit.Formatter do
      )}
   end
 
-  defp range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options) do
+  defp range_pattern_tokens(locale_units, unit_1, unit_2, language_tag, number_options, options) do
     unit_name = normalize_unit_name(unit_1.name)
 
-    case find_unit_formats(unit_data, unit_name) do
+    case find_unit_formats(locale_units, unit_name) do
       unit_formats when is_map(unit_formats) ->
         range_tokens(unit_formats, unit_1, unit_2, language_tag, number_options, options)
 
@@ -192,10 +199,17 @@ defmodule Localize.Unit.Formatter do
     format = Keyword.get(options, :format, :long)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, unit_data} <- load_unit_data(language_tag, format),
+         {:ok, locale_units} <- units_source(language_tag, format),
          {:ok, number_options} <- number_options(options),
          {:ok, tokens} <-
-           range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options),
+           range_pattern_tokens(
+             locale_units,
+             unit_1,
+             unit_2,
+             language_tag,
+             number_options,
+             options
+           ),
          {:ok, range_parts} <-
            Localize.Number.to_range_parts(unit_1.value, unit_2.value, number_options) do
       parts =
@@ -263,10 +277,10 @@ defmodule Localize.Unit.Formatter do
     format = Keyword.get(options, :format, :long)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, unit_data} <- load_unit_data(language_tag, format),
+         {:ok, locale_units} <- units_source(language_tag, format),
          {:ok, number_options} <- given_number_options(given_number_options, options),
          {:ok, tokens} <-
-           parts_pattern_tokens(unit_data, name, value, language_tag, number_options, options),
+           parts_pattern_tokens(locale_units, name, value, language_tag, number_options, options),
          {:ok, number_parts} <- Localize.Number.to_parts(value, number_options) do
       parts =
         [number_parts]
@@ -277,10 +291,10 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp parts_pattern_tokens(unit_data, name, value, language_tag, number_options, options) do
+  defp parts_pattern_tokens(locale_units, name, value, language_tag, number_options, options) do
     unit_name = normalize_unit_name(name)
 
-    case find_unit_formats(unit_data, unit_name) do
+    case find_unit_formats(locale_units, unit_name) do
       unit_formats when is_map(unit_formats) ->
         parts_tokens(unit_formats, name, value, language_tag, number_options, options)
 
@@ -347,10 +361,10 @@ defmodule Localize.Unit.Formatter do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, unit_data} <- load_unit_data(language_tag, :long) do
+         {:ok, locale_units} <- units_source(language_tag, :long) do
       unit_name = normalize_unit_name(name)
 
-      case find_unit_formats(unit_data, unit_name) do
+      case find_unit_formats(locale_units, unit_name) do
         nil ->
           {:error,
            Localize.InvalidValueError.exception(
@@ -367,74 +381,80 @@ defmodule Localize.Unit.Formatter do
 
   # ── Data loading ───────────────────────────────────────────
 
-  defp load_unit_data(language_tag, style) do
-    with {:ok, all_units} <- Localize.Locale.get(language_tag, [:units]) do
-      style_key = to_style_key(style)
+  # Where a format reads its unit data: the locale and the style, from which
+  # `units_item/2` reads each unit and compound pattern the format needs,
+  # `[:units, style, category, unit]`, and nothing else.
+  defp units_source(language_tag, style) when style in [:long, :short, :narrow] do
+    {:ok, {language_tag, style}}
+  end
 
-      case Map.get(all_units, style_key) do
-        nil ->
-          {:error,
-           Localize.InvalidValueError.exception(
-             value: style,
-             expected: "a valid unit style (:long, :short, :narrow)",
-             context: "Localize.Unit.Formatter"
-           )}
+  defp units_source(_language_tag, style) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: style,
+       expected: "a valid unit style (:long, :short, :narrow)",
+       context: "Localize.Unit.Formatter"
+     )}
+  end
 
-        data ->
-          {:ok, data}
-      end
+  # The item at `[:units, style | keys]` in the locale's data, or nil where
+  # the locale has none.
+  defp units_item({language_tag, style}, keys) do
+    case Localize.Locale.get(language_tag, [:units, style | keys]) do
+      {:ok, item} -> item
+      {:error, _exception} -> nil
     end
   end
 
-  defp to_style_key(:long) do
-    :long
-  end
-
-  defp to_style_key(:short) do
-    :short
-  end
-
-  defp to_style_key(:narrow) do
-    :narrow
-  end
-
-  defp to_style_key(style) do
-    style
+  # A compound pattern is read as a unit of the `:compound` category is,
+  # `[:units, style, :compound, :per]`.
+  defp compound_item(locale_units, key, field) do
+    case units_item(locale_units, [:compound, key]) do
+      %{^field => tokens} when is_list(tokens) -> tokens
+      _no_pattern -> nil
+    end
   end
 
   # ── Unit formatting ────────────────────────────────────────
 
   defp format_unit(
          %Localize.Unit{value: value, parsed: parsed} = unit,
-         unit_data,
+         locale_units,
          locale,
          options,
          number_options
        ) do
     case currency_unit_parts(parsed) do
       {:ok, currency_code, denominator_units} ->
-        format_currency_unit(value, currency_code, denominator_units, unit_data, locale, options)
+        format_currency_unit(
+          value,
+          currency_code,
+          denominator_units,
+          locale_units,
+          locale,
+          options
+        )
 
       :not_currency ->
-        format_measure_unit(unit, unit_data, locale, options, number_options)
+        format_measure_unit(unit, locale_units, locale, options, number_options)
     end
   end
 
   defp format_measure_unit(
          %Localize.Unit{value: value, name: name, parsed: parsed},
-         unit_data,
+         locale_units,
          locale,
          options,
          given_number_options
        ) do
     with {:ok, number_options} <- given_number_options(given_number_options, options) do
-      case find_unit_formats(unit_data, normalize_unit_name(name)) do
+      case find_unit_formats(locale_units, normalize_unit_name(name)) do
         nil ->
           format_compound_or_fallback(
             value,
             name,
             parsed,
-            unit_data,
+            locale_units,
             locale,
             number_options,
             options
@@ -479,7 +499,14 @@ defmodule Localize.Unit.Formatter do
     :not_currency
   end
 
-  defp format_currency_unit(value, currency_code, denominator_units, unit_data, locale, options) do
+  defp format_currency_unit(
+         value,
+         currency_code,
+         denominator_units,
+         locale_units,
+         locale,
+         options
+       ) do
     # `currency_code` arrives upper-cased and validated by
     # `Localize.Unit.validate_currency_codes/1` before parsing reaches
     # the formatter, so the atom is guaranteed to exist. Use
@@ -494,7 +521,7 @@ defmodule Localize.Unit.Formatter do
           value,
           currency_atom,
           denominator_units,
-          unit_data,
+          locale_units,
           locale,
           options
         )
@@ -505,7 +532,7 @@ defmodule Localize.Unit.Formatter do
          value,
          currency_atom,
          denominator_units,
-         unit_data,
+         locale_units,
          locale,
          options
        ) do
@@ -526,7 +553,7 @@ defmodule Localize.Unit.Formatter do
             currency_string,
             count,
             denominator_base,
-            unit_data,
+            locale_units,
             value,
             locale
           )
@@ -537,23 +564,23 @@ defmodule Localize.Unit.Formatter do
   # Composes a formatted numerator string ("$2.00", "2 feet") with the
   # denominator's per-unit pattern ("{0} per second"). Shared by the
   # currency-unit path and pattern-less per-compounds like "foot-per-second".
-  defp format_per_denominator(numerator_string, count, names, unit_data, _value, _locale)
+  defp format_per_denominator(numerator_string, count, names, locale_units, _value, _locale)
        when is_list(names) do
-    nouns = product_nouns(names, unit_data)
-    compose_per_compound(numerator_string, count, Enum.join(names, "-"), nouns, unit_data)
+    nouns = product_nouns(names, locale_units)
+    compose_per_compound(numerator_string, count, Enum.join(names, "-"), nouns, locale_units)
   end
 
   defp format_per_denominator(
          numerator_string,
          count,
          denominator_base,
-         unit_data,
+         locale_units,
          value,
          locale
        ) do
     denominator_name = normalize_unit_name(denominator_base)
-    pattern = find_per_unit_pattern(unit_data, denominator_name, value, locale)
-    nouns = denominator_nouns(unit_data, denominator_name)
+    pattern = find_per_unit_pattern(locale_units, denominator_name, value, locale)
+    nouns = denominator_nouns(locale_units, denominator_name)
 
     # A precomposed `per_unit_pattern` states "per one X" (TR35), so it
     # cannot carry a denominator count: "{0}/d" has nowhere to put the
@@ -561,7 +588,7 @@ defmodule Localize.Unit.Formatter do
     # the counted denominator through the locale's `compound.per`
     # pattern instead, exactly as a denominator with no per-pattern does.
     if is_nil(pattern) or not is_nil(count) do
-      compose_per_compound(numerator_string, count, denominator_base, nouns, unit_data)
+      compose_per_compound(numerator_string, count, denominator_base, nouns, locale_units)
     else
       format_per_unit(numerator_string, pattern)
     end
@@ -575,10 +602,10 @@ defmodule Localize.Unit.Formatter do
   # denominator constant (as in "liter-per-100-kilometer") makes it a
   # counted plural. Falls back to a bare "per" only when the locale has
   # no `compound.per` pattern at all.
-  defp compose_per_compound(numerator_string, count, denominator_base, nouns, unit_data) do
+  defp compose_per_compound(numerator_string, count, denominator_base, nouns, locale_units) do
     denominator = per_denominator_display(count, nouns, denominator_base)
 
-    case per_compound_pattern_tokens(unit_data) do
+    case per_compound_pattern_tokens(locale_units) do
       nil ->
         {:ok, "#{numerator_string} per #{denominator}"}
 
@@ -591,17 +618,17 @@ defmodule Localize.Unit.Formatter do
   # units, each unit's singular noun joined by the locale's
   # `compound.times` pattern, the last made plural for the plural noun:
   # "kilogram-kelvin" in English.
-  defp product_nouns(names, unit_data) do
-    nouns = Enum.map(names, &unit_nouns(&1, unit_data))
+  defp product_nouns(names, locale_units) do
+    nouns = Enum.map(names, &unit_nouns(&1, locale_units))
     {leading, [{last_singular, last_plural}]} = Enum.split(nouns, -1)
     singulars = Enum.map(leading, &elem(&1, 0))
 
-    {join_times(singulars ++ [last_singular], unit_data),
-     join_times(singulars ++ [last_plural], unit_data)}
+    {join_times(singulars ++ [last_singular], locale_units),
+     join_times(singulars ++ [last_plural], locale_units)}
   end
 
-  defp unit_nouns(name, unit_data) do
-    case denominator_nouns(unit_data, normalize_unit_name(name)) do
+  defp unit_nouns(name, locale_units) do
+    case denominator_nouns(locale_units, normalize_unit_name(name)) do
       {singular, plural} ->
         {singular, plural}
 
@@ -611,8 +638,8 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp join_times(nouns, unit_data) do
-    case times_pattern_tokens(unit_data) do
+  defp join_times(nouns, locale_units) do
+    case times_pattern_tokens(locale_units) do
       tokens when is_list(tokens) -> combine_times_nouns(nouns, tokens)
       _no_times_pattern -> Enum.join(nouns, " ")
     end
@@ -629,11 +656,8 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp per_compound_pattern_tokens(unit_data) do
-    case get_in(unit_data, [:compound, :per, :compound_unit_pattern]) do
-      tokens when is_list(tokens) -> tokens
-      _other -> nil
-    end
+  defp per_compound_pattern_tokens(locale_units) do
+    compound_item(locale_units, :per, :compound_unit_pattern)
   end
 
   # Substitutes the formatted numerator into the denominator's
@@ -656,8 +680,8 @@ defmodule Localize.Unit.Formatter do
   # distinction (zh, ja) carry only an `:other` form, which is reused
   # for the singular. Returns nil when the unit has no nominative
   # `:other` form in the locale data.
-  defp denominator_nouns(unit_data, denominator_name) do
-    case find_unit_formats(unit_data, denominator_name) do
+  defp denominator_nouns(locale_units, denominator_name) do
+    case find_unit_formats(locale_units, denominator_name) do
       %{nominative: %{other: other_pattern} = nominative} ->
         nominative_nouns(nominative, pattern_noun(other_pattern))
 
@@ -746,20 +770,12 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp find_per_unit_pattern(unit_data, denominator_name, _value, _locale) do
-    denominator_atom = safe_to_atom(denominator_name)
-
+  defp find_per_unit_pattern(locale_units, denominator_name, _value, _locale) do
     per_unit_pattern =
-      Enum.find_value(unit_data, fn
-        {_category, units} when is_map(units) ->
-          case Map.get(units, denominator_atom) || Map.get(units, denominator_name) do
-            %{per_unit_pattern: pattern} -> pattern
-            _ -> nil
-          end
-
-        _ ->
-          nil
-      end)
+      case direct_unit_formats(locale_units, denominator_name) do
+        %{per_unit_pattern: pattern} -> pattern
+        _no_per_unit_pattern -> nil
+      end
 
     case per_unit_pattern do
       [position, pattern_str] when is_integer(position) ->
@@ -963,11 +979,11 @@ defmodule Localize.Unit.Formatter do
   # is `pixel`) takes whatever the locale leaves out of it, a display
   # name marked `↑↑↑` or the whole entry, from the unit the alias names
   # in the same locale and length, as TR35's inheritance resolves it.
-  defp find_unit_formats(unit_data, unit_name) do
-    own = own_unit_formats(unit_data, unit_name)
+  defp find_unit_formats(locale_units, unit_name) do
+    own = own_unit_formats(locale_units, unit_name)
 
     case Map.fetch(Localize.Unit.Data.display_aliases(), unit_name) do
-      {:ok, target_name} -> with_alias_formats(own, own_unit_formats(unit_data, target_name))
+      {:ok, target_name} -> with_alias_formats(own, own_unit_formats(locale_units, target_name))
       :error -> own
     end
   end
@@ -990,8 +1006,8 @@ defmodule Localize.Unit.Formatter do
     own
   end
 
-  defp own_unit_formats(unit_data, unit_name) do
-    direct = direct_unit_formats(unit_data, unit_name)
+  defp own_unit_formats(locale_units, unit_name) do
+    direct = direct_unit_formats(locale_units, unit_name)
 
     if formattable_unit_formats?(direct) do
       direct
@@ -1000,7 +1016,7 @@ defmodule Localize.Unit.Formatter do
       # `%{gender: ...}` for units like "day-person" with no patterns of
       # their own) counts as a miss, so the suffix fallback can resolve
       # the base unit's display.
-      suffixed_unit_formats(unit_data, unit_name) || direct
+      suffixed_unit_formats(locale_units, unit_name) || direct
     end
   end
 
@@ -1015,17 +1031,14 @@ defmodule Localize.Unit.Formatter do
     false
   end
 
-  defp direct_unit_formats(unit_data, unit_name) do
-    unit_atom = safe_to_atom(unit_name)
-
-    # Search through all categories for this unit name
-    Enum.find_value(unit_data, fn
-      {_category, units} when is_map(units) ->
-        Map.get(units, unit_atom) || Map.get(units, unit_name)
-
-      _ ->
-        nil
-    end)
+  # A unit's own display data, read under the category CLDR files it in. A
+  # name that is not a CLDR unit (a prefixed or compound unit) has none and
+  # is not read.
+  defp direct_unit_formats(locale_units, unit_name) do
+    case Localize.Unit.Data.unit_category(unit_name) do
+      {category, unit} -> units_item(locale_units, [category, unit])
+      nil -> nil
+    end
   end
 
   # CLDR marks components such as "person" as unit-id suffixes
@@ -1038,10 +1051,10 @@ defmodule Localize.Unit.Formatter do
   # lookup misses, strip a trailing recognized suffix component and retry
   # against the base unit — which only resolves when that base is itself
   # a real unit, so it is a no-op for identifiers without display data.
-  defp suffixed_unit_formats(unit_data, unit_name) do
+  defp suffixed_unit_formats(locale_units, unit_name) do
     case strip_suffix_component(unit_name) do
       nil -> nil
-      base_name -> direct_unit_formats(unit_data, base_name)
+      base_name -> direct_unit_formats(locale_units, base_name)
     end
   end
 
@@ -1077,33 +1090,41 @@ defmodule Localize.Unit.Formatter do
          value,
          name,
          parsed,
-         unit_data,
+         locale_units,
          locale,
          number_options,
          options
        ) do
-    case compound_per_formats(parsed, unit_data) do
+    case compound_per_formats(parsed, locale_units) do
       {:ok, numerator_formats, denominator_units} ->
         format_compound_per_unit(
           value,
           numerator_formats,
           denominator_units,
-          unit_data,
+          locale_units,
           locale,
           number_options,
           options
         )
 
       _not_a_per_compound ->
-        format_times_or_fallback(value, name, parsed, unit_data, locale, number_options, options)
+        format_times_or_fallback(
+          value,
+          name,
+          parsed,
+          locale_units,
+          locale,
+          number_options,
+          options
+        )
     end
   end
 
   # The locale's pattern for each half of a per-unit compound.
-  defp compound_per_formats(parsed, unit_data) do
+  defp compound_per_formats(parsed, locale_units) do
     with {:ok, numerator_name, denominator_units} <- compound_per_parts(parsed),
          numerator_formats when not is_nil(numerator_formats) <-
-           find_unit_formats(unit_data, normalize_unit_name(numerator_name)),
+           find_unit_formats(locale_units, normalize_unit_name(numerator_name)),
          {_count, denominator_base} when not is_nil(denominator_base) <-
            extract_denominator_parts(denominator_units) do
       {:ok, numerator_formats, denominator_units}
@@ -1117,8 +1138,16 @@ defmodule Localize.Unit.Formatter do
   # When composition is not possible (a component has no locale pattern,
   # or the times pattern is absent) fall back to the custom-unit / raw
   # path so nothing regresses to an error.
-  defp format_times_or_fallback(value, name, parsed, unit_data, locale, number_options, options) do
-    case times_compound(value, parsed, unit_data, locale, number_options, options) do
+  defp format_times_or_fallback(
+         value,
+         name,
+         parsed,
+         locale_units,
+         locale,
+         number_options,
+         options
+       ) do
+    case times_compound(value, parsed, locale_units, locale, number_options, options) do
       {:ok, string} ->
         {:ok, string}
 
@@ -1127,7 +1156,7 @@ defmodule Localize.Unit.Formatter do
           value,
           name,
           parsed,
-          unit_data,
+          locale_units,
           locale,
           number_options,
           options
@@ -1135,9 +1164,9 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp times_compound(value, parsed, unit_data, locale, number_options, options) do
+  defp times_compound(value, parsed, locale_units, locale, number_options, options) do
     with {:ok, single_units} <- compound_times_parts(parsed) do
-      format_times_compound(value, single_units, unit_data, locale, number_options, options)
+      format_times_compound(value, single_units, locale_units, locale, number_options, options)
     end
   end
 
@@ -1150,20 +1179,20 @@ defmodule Localize.Unit.Formatter do
          value,
          name,
          parsed,
-         unit_data,
+         locale_units,
          locale,
          number_options,
          options
        ) do
-    case prefixed_unit(value, parsed, unit_data, locale, number_options, options) do
+    case prefixed_unit(value, parsed, locale_units, locale, number_options, options) do
       {:ok, string} -> {:ok, string}
       _not_prefixed -> format_custom_or_fallback(value, name, locale, number_options, options)
     end
   end
 
-  defp prefixed_unit(value, parsed, unit_data, locale, number_options, options) do
+  defp prefixed_unit(value, parsed, locale_units, locale, number_options, options) do
     with {:ok, prefix, base} <- prefixed_single_unit(parsed) do
-      format_prefixed_unit(value, prefix, base, unit_data, locale, number_options, options)
+      format_prefixed_unit(value, prefix, base, locale_units, locale, number_options, options)
     end
   end
 
@@ -1194,15 +1223,15 @@ defmodule Localize.Unit.Formatter do
     :not_prefixed
   end
 
-  defp format_prefixed_unit(value, prefix, base, unit_data, locale, number_options, options) do
+  defp format_prefixed_unit(value, prefix, base, locale_units, locale, number_options, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
     count_plural = plural_form(value, Localize.Locale.data_locale_id(locale), number_options)
 
     composed =
       with prefix_tokens when is_list(prefix_tokens) <-
-             si_prefix_pattern_tokens(unit_data, prefix),
+             si_prefix_pattern_tokens(locale_units, prefix),
            base_formats when not is_nil(base_formats) <-
-             find_unit_formats(unit_data, normalize_unit_name(base)),
+             find_unit_formats(locale_units, normalize_unit_name(base)),
            base_pattern when is_list(base_pattern) <-
              resolve_pattern(base_formats, grammatical_case, count_plural),
            base_noun when is_binary(base_noun) <- pattern_noun(base_pattern) do
@@ -1260,18 +1289,15 @@ defmodule Localize.Unit.Formatter do
     end)
   end
 
-  defp si_prefix_pattern_tokens(unit_data, prefix) do
+  defp si_prefix_pattern_tokens(locale_units, prefix) do
     case si_prefix_compound_key(prefix) do
-      key when is_binary(key) -> prefix_pattern_tokens(unit_data, key)
+      key when is_binary(key) -> prefix_pattern_tokens(locale_units, key)
       _no_power_of_ten -> nil
     end
   end
 
-  defp prefix_pattern_tokens(unit_data, key) do
-    case get_in(unit_data, [:compound, safe_to_atom(key)]) do
-      %{unit_prefix_pattern: tokens} when is_list(tokens) -> tokens
-      _no_prefix_pattern -> nil
-    end
+  defp prefix_pattern_tokens(locale_units, key) do
+    compound_item(locale_units, safe_to_atom(key), :unit_prefix_pattern)
   end
 
   # Maps an SI prefix atom (`:mega`, `:nano`) to the CLDR `compound` key
@@ -1292,7 +1318,7 @@ defmodule Localize.Unit.Formatter do
          value,
          numerator_formats,
          denominator_units,
-         unit_data,
+         locale_units,
          locale,
          number_options,
          options
@@ -1309,7 +1335,15 @@ defmodule Localize.Unit.Formatter do
              options
            ) do
       {count, denominator_base} = extract_denominator_parts(denominator_units)
-      format_per_denominator(numerator_string, count, denominator_base, unit_data, value, locale)
+
+      format_per_denominator(
+        numerator_string,
+        count,
+        denominator_base,
+        locale_units,
+        value,
+        locale
+      )
     end
   end
 
@@ -1368,7 +1402,7 @@ defmodule Localize.Unit.Formatter do
     :not_compound
   end
 
-  defp format_times_compound(value, single_units, unit_data, locale, number_options, options) do
+  defp format_times_compound(value, single_units, locale_units, locale, number_options, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
     count_plural = plural_form(value, Localize.Locale.data_locale_id(locale), number_options)
 
@@ -1393,8 +1427,9 @@ defmodule Localize.Unit.Formatter do
         [{trailing_unit, trailing_case, trailing_plural}]
 
     composed =
-      with times_tokens when is_list(times_tokens) <- times_pattern_tokens(unit_data),
-           {:ok, [leading_pattern | _] = patterns} <- resolve_times_components(specs, unit_data),
+      with times_tokens when is_list(times_tokens) <- times_pattern_tokens(locale_units),
+           {:ok, [leading_pattern | _] = patterns} <-
+             resolve_times_components(specs, locale_units),
            nouns when is_list(nouns) <- every_noun(patterns) do
         combined_noun = combine_times_nouns(nouns, times_tokens)
 
@@ -1419,12 +1454,12 @@ defmodule Localize.Unit.Formatter do
   # Resolves each `{single_unit, case, plural}` spec to its CLDR pattern,
   # or `:error` if any component has no pattern in the locale (an exotic
   # component the composed path cannot name).
-  defp resolve_times_components(specs, unit_data) do
+  defp resolve_times_components(specs, locale_units) do
     patterns =
       Enum.map(specs, fn {{:single_unit, keyword}, grammatical_case, plural} ->
         unit_name = normalize_unit_name(denominator_unit_name(keyword))
 
-        case find_unit_formats(unit_data, unit_name) do
+        case find_unit_formats(locale_units, unit_name) do
           nil -> nil
           formats -> resolve_pattern(formats, grammatical_case, plural)
         end
@@ -1468,11 +1503,8 @@ defmodule Localize.Unit.Formatter do
     end)
   end
 
-  defp times_pattern_tokens(unit_data) do
-    case get_in(unit_data, [:compound, :times, :compound_unit_pattern]) do
-      tokens when is_list(tokens) -> tokens
-      _other -> nil
-    end
+  defp times_pattern_tokens(locale_units) do
+    compound_item(locale_units, :times, :compound_unit_pattern)
   end
 
   # The `{plural, case}` derivations for a "times" compound in the given

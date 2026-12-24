@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A unit format validates its number options once, where it validated them twice and a unit range four times; a mixed unit validates each set of options its units are written with once, and a number range validates once rather than once for each end. `Localize.Unit.to_string/2` of "12 µg" is about 18% faster.
 
+* Unit formatting reads only the display data of the units and compound patterns it writes, at `[:units, style, category, unit]`, where it read the locale's whole unit tree and searched every category. A composed unit such as "3 feet per second" is about 25% faster.
+
 ### Fixed
 
 * `Localize.Number.to_string/2` given an options struct and a value that is not a number returns an error instead of raising.

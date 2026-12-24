@@ -5,6 +5,36 @@ defmodule Localize.Unit.DataTest do
 
   alias Localize.Unit.Data
 
+  describe "unit_category/1" do
+    test "gives the category and key of a CLDR unit" do
+      assert Data.unit_category("kilowatt_hour") == {:energy, :kilowatt_hour}
+      assert Data.unit_category("microgram") == {:mass, :microgram}
+    end
+
+    test "gives nil for a name that is not a CLDR unit" do
+      assert is_nil(Data.unit_category("megajoule"))
+      assert is_nil(Data.unit_category("foot_per_second"))
+      assert is_nil(Data.unit_category("kilowatt-hour"))
+      assert is_nil(Data.unit_category(""))
+    end
+
+    # The formatter reads a unit at `[:units, style, category, unit]` with
+    # the category this map gives, so a unit any locale files elsewhere
+    # would never be found. `:compound` holds the compound patterns and
+    # `:coordinate` the compass directions, neither of them units.
+    test "agrees with the category every available locale files each unit under" do
+      for path <- Path.wildcard(Path.join(Localize.Locale.Provider.locale_cache_dir(), "*.etf")),
+          %{units: units} = path |> File.read!() |> :erlang.binary_to_term(),
+          {style, categories} <- units,
+          {category, members} <- categories,
+          category not in [:compound, :coordinate],
+          {unit, _formats} <- members do
+        assert Data.unit_category(Atom.to_string(unit)) == {category, unit},
+               "#{Path.basename(path)} files #{inspect(unit)} under #{inspect([style, category])}"
+      end
+    end
+  end
+
   describe "prefix_components/0" do
     test "returns a non-empty list" do
       refute Enum.empty?(Data.prefix_components())

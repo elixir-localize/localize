@@ -47,6 +47,17 @@ defmodule Localize.Unit.Data do
   @categories @data.categories
   @display_aliases @data.display_aliases
 
+  # The category each unit's display data is keyed by in a locale,
+  # `[:units, style, category, unit]`, keyed by the unit name as the
+  # formatter writes it ("kilowatt_hour"). A CLDR unit identifier is
+  # `category-unit` ("energy-kilowatt-hour") and every locale keys the unit
+  # under that category, so the map is built from the identifiers.
+  @unit_categories Map.new(@valid_unit_identifiers, fn identifier ->
+                     [category, unit] = String.split(identifier, "-", parts: 2)
+                     unit = String.replace(unit, "-", "_")
+                     {unit, {String.to_atom(category), String.to_atom(unit)}}
+                   end)
+
   # Pre-built `string => atom` map for SI prefix names. Used by the
   # unit parser to convert a parsed prefix string to its atom form
   # without calling `String.to_atom/1` at runtime — the prefix set is
@@ -257,6 +268,15 @@ defmodule Localize.Unit.Data do
   @spec categories() :: [String.t()]
   def categories do
     @categories
+  end
+
+  # The category and key of a unit's display data in a locale, so the
+  # formatter reads `[:units, style, category, unit]` and nothing more, or
+  # nil for a name that is not a CLDR unit (a prefixed or compound unit).
+  @doc false
+  @spec unit_category(String.t()) :: {atom(), atom()} | nil
+  def unit_category(unit_name) do
+    Map.get(@unit_categories, unit_name)
   end
 
   # Root's unit aliases, keyed as the unit formatter names units: a unit

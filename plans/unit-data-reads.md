@@ -1,6 +1,8 @@
 # Unit data reads
 
-**Status:** planning, 2026-12-24
+**Status:** in progress, 2026-12-25
+
+All three tasks are done; the change ships in 1.16.0 with `plans/locale-data-transformer.md`, and the status becomes implemented then.
 
 `Localize.Unit.to_string/2`, `to_parts/2`, `to_range_string/3`, `to_range_parts/3` and `grammatical_gender/2` all start from `load_unit_data/2` in `Localize.Unit.Formatter`, which reads the locale's whole `[:units]` tree (all three styles, 705 strings in `en`) and keeps one style of it. A format needs only the patterns of the units it writes and, for a compound, a few compound patterns. Kip asked (2026-12-24) why the whole tree is read; this is the answer and the change.
 
@@ -29,9 +31,9 @@ The scans are about 5–8% of a plain format (`mix profile.tprof`: `direct_unit_
 
 ## The change
 
-* **A static unit-to-category map.** The data pipeline writes `unit_categories.etf` (supplemental), mapping each unit key to its category, built from the category every locale already puts it under and refusing to generate if two locales disagree. `Localize.Unit.Data` reads it once at compile time, as it reads its other unit tables.
+* **A static unit-to-category map.** `Localize.Unit.Data.unit_category/1` maps each unit key to its category. A CLDR unit identifier is `category-unit` (`energy-kilowatt-hour`), so the map is built at compile time from the valid identifiers `unit_data.etf` already holds, and no new data file is needed (the plan first proposed `unit_categories.etf`). A test checks that every unit in every available locale is filed under the category the map gives; 657 locales agree, `:compound` and `:coordinate` (compass directions) aside.
 
-* **One read per thing needed.** The formatter stops carrying a style tree. A private `unit_formats(language_tag, style, unit)` reads `[:units, style, category, unit]`; the compound patterns read `[:units, style, :compound, key]` (`:per`, `:times`, the prefix and power keys) directly. `find_unit_formats/2`, `find_per_unit_pattern/4`, `denominator_nouns/2`, `product_nouns/2` and the compound helpers take the tag and style instead of `unit_data`. A unit with no category in the map has no locale data and is the same miss it is today.
+* **One read per thing needed.** The formatter stops carrying a style tree. `units_item/2` reads `[:units, style, category, unit]`; the compound patterns read `[:units, style, :compound, key]` (`:per`, `:times`, the prefix and power keys), so every read has the same shape. `find_unit_formats/2`, `find_per_unit_pattern/4`, `denominator_nouns/2`, `product_nouns/2` and the compound helpers take the tag and style instead of `unit_data`. A unit with no category in the map has no locale data and is the same miss it is today.
 
 * **What it costs.** One narrow read (about 160 ns) replaces one scan (165–327 ns), and the initial whole-tree read goes, so a plain format makes one or two reads where it made one read and 21 probes. The four formats above are benchmarked before and after; the change is kept only if none is slower (formatting is a hotspot).
 
@@ -41,12 +43,10 @@ The scans are about 5–8% of a plain format (`mix profile.tprof`: `direct_unit_
 
 ## Tasks
 
-* [ ] **Category map** — `unit_categories.etf` generated with the other supplemental data, with the consistency check; read into `Localize.Unit.Data`; a test that every unit key in `en` and `und` has the category the map gives.
-
-* [ ] **`[:units, style]`** — `load_unit_data/2` reads one style, as a first step that changes nothing else.
-
-* [ ] **Narrow reads** — the formatter reads per unit and per compound pattern through the category map; the whole unit suite and the conformance tests unchanged; the four benchmarks before and after.
-
 ### Done
+
+* [x] **Category map** — `Localize.Unit.Data.unit_category/1`, built from the valid unit identifiers, with a test against every available locale. 2026-12-25.
+
+* [x] **Narrow reads** — the formatter reads per unit and per compound pattern; `load_unit_data/2` became `units_source/2`, which reads nothing. Same output; 12 µg 6.8 to 6.2 µs, 3 ft/s 12.2 to 8.8, 3 kWh 7.3 to 6.2, 3 MJ 12.3 to 9.2, fr narrow 7.1 to 7.0. 2026-12-25.
 
 * [x] **Number options validated once** — a unit format validated its number options twice, a unit range four times and a number range once per end; each now validates once and passes the `Localize.Number.Format.Options` struct on, and a mixed unit validates each distinct set of options once. 2026-12-25.
