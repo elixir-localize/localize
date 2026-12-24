@@ -610,11 +610,49 @@ defmodule Localize.Interval do
   defp standard_date_skeleton(format, language_tag, {_locale_id, calendar}, options) do
     alias Localize.DateTime.Format
 
-    with {:ok, pattern} <- Format.resolve_format(:date, format, language_tag, calendar, options),
-         {:ok, skeletons} <- Format.date_formats(language_tag, calendar) do
-      fields = Format.Match.pattern_skeleton(pattern)
-      {:ok, fields |> with_named_month(pattern, Map.get(skeletons, format)) |> skeleton_atom()}
+    with {:ok, pattern} <- Format.resolve_format(:date, format, language_tag, calendar, options) do
+      case generated_date_skeleton(format, pattern, language_tag, calendar) do
+        {:ok, skeleton} -> {:ok, skeleton}
+        :none -> derived_date_skeleton(format, pattern, language_tag, calendar)
+      end
     end
+  end
+
+  # The data pipeline stores each standard date format's pattern and
+  # skeleton in the calendar's `:date_format_skeletons`, from
+  # `date_skeleton/2`, since deriving it costs several microseconds. The
+  # stored skeleton serves a pattern the options left as the locale data
+  # holds it. Locale data generated before it was stored, and a read while
+  # a `Localize.Locale.Transformer` is configured, derive it.
+  defp generated_date_skeleton(format, pattern, language_tag, calendar) do
+    if Localize.Locale.transformer?() do
+      :none
+    else
+      keys = [:dates, :calendars, calendar, :date_format_skeletons]
+
+      case Localize.Locale.get(language_tag, keys) do
+        {:ok, %{^format => {^pattern, skeleton}}} -> {:ok, skeleton}
+        _not_generated -> :none
+      end
+    end
+  end
+
+  defp derived_date_skeleton(format, pattern, language_tag, calendar) do
+    with {:ok, skeletons} <- Localize.DateTime.Format.date_formats(language_tag, calendar) do
+      {:ok, date_skeleton(pattern, Map.get(skeletons, format))}
+    end
+  end
+
+  @doc false
+  # The skeleton of a standard date format's pattern, given the skeleton
+  # CLDR gives the format. The data pipeline stores it for each standard
+  # format of each calendar.
+  @spec date_skeleton(String.t(), atom() | nil) :: atom()
+  def date_skeleton(pattern, cldr_skeleton) do
+    pattern
+    |> Localize.DateTime.Format.Match.pattern_skeleton()
+    |> with_named_month(pattern, cldr_skeleton)
+    |> skeleton_atom()
   end
 
   defp with_named_month(fields, pattern, skeleton)

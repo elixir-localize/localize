@@ -100,6 +100,22 @@ defmodule Localize.Data do
   # `report_curated/3`.
   @curated_baseline_file "curated_upstream_baseline.txt"
 
+  # The fields of a number system's formats that hold one pattern each,
+  # whose metadata `Localize.Number.Format.Patterns` compiles.
+  @standard_number_pattern_fields [
+    :standard,
+    :currency,
+    :percent,
+    :permille,
+    :accounting,
+    :scientific,
+    :engineering,
+    :accounting_alpha_next_to_number,
+    :accounting_no_symbol,
+    :currency_alpha_next_to_number,
+    :currency_no_symbol
+  ]
+
   @generators [
     {"aliases.etf", &Localize.Data.Supplemental.generate_aliases/0},
     {"calendar_preferences.etf", &Localize.Data.Supplemental.generate_calendar_preferences/0},
@@ -957,12 +973,63 @@ defmodule Localize.Data do
 
     IO.puts("All #{total} locale ETF files generated.")
 
+    generate_number_patterns(output)
+
     # Regenerate the download-integrity manifest so it always matches
     # the freshly generated data — a CLDR refresh cannot leave stale
     # hashes behind.
     generate_locale_hashes(output)
 
     :ok
+  end
+
+  @doc """
+  Writes `number_patterns.etf`, the standard number format patterns of
+  every generated locale, to the supplemental data directory.
+
+  The standard formats of all locales hold a few dozen distinct patterns.
+  `Localize.Number.Format.Patterns` compiles each of them when Localize is
+  compiled, so formatting reads a pattern's metadata rather than compiling
+  it or copying it out of `Localize.FormatCache`. Compact patterns are
+  left out: there are thousands of them, several megabytes compiled.
+
+  ### Arguments
+
+  * `locales_dir` is the directory of the generated locale ETF files.
+
+  ### Returns
+
+  * `:ok`.
+
+  """
+  @spec generate_number_patterns(String.t()) :: :ok
+  def generate_number_patterns(locales_dir) do
+    patterns =
+      locales_dir
+      |> File.ls!()
+      |> Enum.filter(&String.ends_with?(&1, ".etf"))
+      |> Enum.flat_map(&locale_number_patterns(Path.join(locales_dir, &1)))
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    IO.puts("Generating number_patterns.etf (#{length(patterns)} patterns)...")
+    save_etf("number_patterns.etf", patterns)
+  end
+
+  defp locale_number_patterns(path) do
+    path
+    |> File.read!()
+    |> :erlang.binary_to_term()
+    |> Map.get(:number_formats, %{})
+    |> Map.values()
+    |> Enum.flat_map(&standard_patterns/1)
+  end
+
+  defp standard_patterns(formats) do
+    formats
+    |> Map.take(@standard_number_pattern_fields)
+    |> Map.values()
+    |> Enum.filter(&is_binary/1)
   end
 
   @doc """

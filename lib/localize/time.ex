@@ -697,10 +697,11 @@ defmodule Localize.Time do
     format
   end
 
-  defp do_strip_zone_chars(format, {locale_id, calendar}) when format in @standard_formats do
-    case Localize.DateTime.Format.time_format_patterns(locale_id, calendar) do
-      {:ok, %{} = patterns} -> zoneless_format(format, patterns)
-      {:error, _no_time_patterns} -> format
+  defp do_strip_zone_chars(format, {locale_id, calendar} = lookup)
+       when format in @standard_formats do
+    case generated_zoneless_format(format, lookup) do
+      {:ok, zoneless} -> zoneless
+      :none -> derived_zoneless_format(format, locale_id, calendar)
     end
   end
 
@@ -712,9 +713,37 @@ defmodule Localize.Time do
     format
   end
 
-  # The format itself where the locale's pattern carries no zone field, or
-  # carries nothing but zone fields.
-  defp zoneless_format(format, patterns) do
+  # The data pipeline stores each standard format's zoneless skeleton in the
+  # calendar's `:time_format_zoneless`, from `zoneless_format/2`, since
+  # deriving it scans the pattern with two regexes on every format. Locale
+  # data generated before it was stored, and a read while a
+  # `Localize.Locale.Transformer` is configured, derive it.
+  defp generated_zoneless_format(format, {locale_id, calendar}) do
+    if Localize.Locale.transformer?() do
+      :none
+    else
+      case Localize.Locale.get(locale_id, [:dates, :calendars, calendar, :time_format_zoneless]) do
+        {:ok, %{^format => zoneless}} -> {:ok, zoneless}
+        _not_generated -> :none
+      end
+    end
+  end
+
+  defp derived_zoneless_format(format, locale_id, calendar) do
+    case Localize.DateTime.Format.time_format_patterns(locale_id, calendar) do
+      {:ok, %{} = patterns} -> zoneless_format(format, patterns)
+      {:error, _no_time_patterns} -> format
+    end
+  end
+
+  @doc false
+  # The skeleton a time with no zone is formatted with for a standard
+  # format: the format itself where the locale's pattern carries no zone
+  # field, or carries nothing but zone fields, and else the skeleton of the
+  # pattern's other fields. The data pipeline stores it for each standard
+  # format of each calendar.
+  @spec zoneless_format(atom(), map()) :: atom()
+  def zoneless_format(format, patterns) do
     case Localize.DateTime.Format.resolve_variant(Map.get(patterns, format), []) do
       pattern when is_binary(pattern) -> zoneless_skeleton(format, pattern)
       _no_pattern -> format

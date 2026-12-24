@@ -185,17 +185,35 @@ defmodule Localize.Number.Symbol do
     }
   end
 
-  # A locale carries symbols for every numbering system whose symbols
-  # differ from its `latn` ones, its own or root's (`arab` and `arabext`),
-  # so symbols for any other system are the first of
-  # `Localize.Number.System.fallback_systems/2` the locale has: its `latn`,
-  # to which root aliases them. Only systems in the CLDR inventory inherit,
-  # so an unknown system name still errors.
+  @doc false
+  # The symbols of a number system, from a locale's symbols and number
+  # systems maps: what `number_symbols_for/2` returns for a system in the
+  # CLDR inventory, and what the data pipeline stores in each locale's
+  # number data. A locale carries symbols for every numbering system whose
+  # symbols differ from its `latn` ones, its own or root's (`arab` and
+  # `arabext`), so symbols for any other system are the first of
+  # `Localize.Number.System.fallback_systems_in/2` the locale has: its
+  # `latn`, to which root aliases them. A `nil` system is one the locale
+  # does not list.
+  @spec symbols_in(map(), map(), atom() | nil) :: t() | nil
+  def symbols_in(symbols, number_systems, system_name) do
+    Map.get(symbols, system_name) ||
+      number_systems
+      |> Localize.Number.System.fallback_systems_in(system_name)
+      |> Enum.find_value(&Map.get(symbols, &1))
+  end
+
+  # Only systems in the CLDR inventory inherit, so an unknown system name
+  # still errors.
   defp inherited_symbols(symbols, locale_id, system_name) do
     if Map.has_key?(Localize.Number.System.number_systems(), system_name) do
-      locale_id
-      |> Localize.Number.System.fallback_systems(system_name)
-      |> Enum.find_value(&Map.get(symbols, &1))
+      number_systems =
+        case Localize.Number.System.number_systems_for(locale_id) do
+          {:ok, systems} -> systems
+          _error -> %{}
+        end
+
+      symbols_in(symbols, number_systems, system_name)
     end
   end
 

@@ -162,9 +162,18 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   # # metadata/1
-  # Returns the parsed metadata for a format string.
+  # Returns the parsed metadata for a format string: a pattern of the
+  # locale data's standard formats is compiled already, and any other is
+  # compiled once and kept in `Localize.FormatCache`.
   @doc false
   def metadata(format) when is_binary(format) do
+    case Localize.Number.Format.Patterns.metadata(format) do
+      {:ok, meta} -> {:ok, meta}
+      :error -> cached_metadata(format)
+    end
+  end
+
+  defp cached_metadata(format) do
     key = {:localize, :number_format_meta, format}
 
     case Localize.FormatCache.lookup(key) do

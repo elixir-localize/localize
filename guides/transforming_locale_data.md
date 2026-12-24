@@ -18,6 +18,8 @@ mix deps.compile localize --force
 
 Mix refuses to start a release whose runtime configuration differs from the value Localize was compiled with, so a stale build is caught rather than silently ignoring the change.
 
+Some values the formatters read are derived from a locale's data when the data is generated: each number system's symbols and standard patterns, and the skeletons of the standard date and time formats. With a transformer configured, Localize derives these from transformed reads instead, so a transformer that changes `[:number_symbols]`, `[:number_formats]`, `[:dates, :calendars, calendar, :date_format_patterns]` or `[:dates, :calendars, calendar, :time_format_patterns]` changes what is formatted. The tables used to match a skeleton to an available format and to parse currency names are always the ones generated.
+
 ## Writing a transformer
 
 The behaviour has one callback, `c:Localize.Locale.Transformer.transform/4`. It is given the locale and the key path the provider read, the options the provider was given, and the value the provider returned, and it returns the value the caller gets:

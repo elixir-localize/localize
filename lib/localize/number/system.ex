@@ -252,20 +252,6 @@ defmodule Localize.Number.System do
   # locale data, not from a `-u-nu-` extension, which names the very system
   # a fallback is being found for.
   @doc false
-  @spec fallback_systems(Localize.LanguageTag.t() | atom() | String.t(), atom()) :: [atom()]
-  def fallback_systems(locale, system_name) do
-    number_systems =
-      case number_systems_for(locale) do
-        {:ok, systems} -> systems
-        _error -> %{}
-      end
-
-    fallback_systems_in(number_systems, system_name)
-  end
-
-  # The same, from a locale's number systems map already read, so a caller
-  # that has the map does not read the locale again.
-  @doc false
   @spec fallback_systems_in(map(), atom()) :: [atom()]
   def fallback_systems_in(number_systems, system_name) do
     default =

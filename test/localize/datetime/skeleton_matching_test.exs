@@ -236,4 +236,50 @@ defmodule Localize.DateTime.SkeletonMatchingTest do
                Localize.DateTime.to_string(@datetime, format: :Ez, locale: :"zh-Hant-TW")
     end
   end
+
+  # A match is kept per locale data, calendar and skeleton once `j`, `J` and
+  # `C` are replaced, so two locales that share data and differ in their hour
+  # cycle each get their own match.
+  describe "a kept match" do
+    test "is the match for the hour cycle of the locale that asked" do
+      {:ok, us} = Localize.validate_locale("en-US")
+      {:ok, brazil} = Localize.validate_locale("en-BR")
+
+      assert us.matched_locale_id == brazil.matched_locale_id
+
+      for _repeat <- 1..2 do
+        assert {:ok, :hm} = Match.best_match(:jm, us)
+        assert {:ok, :Hm} = Match.best_match(:jm, brazil)
+
+        assert {:ok, "2:30\u202FPM"} =
+                 Localize.Time.to_string(~T[14:30:00], format: :jm, locale: us)
+
+        assert {:ok, "14:30"} = Localize.Time.to_string(~T[14:30:00], format: :jm, locale: brazil)
+      end
+    end
+
+    test "is the match a locale given by name finds" do
+      skeletons = [:yMMMEdjm, :MMMMEEEEd, :GyMMMd, :yMMMMEEEEdhms, :hmsv, :yQQQ, :MEd]
+
+      for locale <- [:en, :fr, :ja, :ar, :"zh-Hant"], skeleton <- skeletons do
+        {:ok, tag} = Localize.validate_locale(locale)
+        expected = Match.best_match(skeleton, locale)
+
+        assert Match.best_match(skeleton, tag) == expected
+        assert Match.best_match(skeleton, tag) == expected
+
+        assert Match.best_interval_match(skeleton, tag) ==
+                 Match.best_interval_match(skeleton, locale)
+
+        assert Match.subset_match(skeleton, tag) == Match.subset_match(skeleton, locale)
+      end
+    end
+
+    test "is not kept for an error, which names the skeleton as given" do
+      {:ok, tag} = Localize.validate_locale(:en)
+
+      assert {:error, %{format: :jjjjjjxyz}} = Match.best_match(:jjjjjjxyz, tag)
+      assert {:error, %{format: "jjjjjjxyz"}} = Match.best_match("jjjjjjxyz", tag)
+    end
+  end
 end

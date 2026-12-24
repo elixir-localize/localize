@@ -732,17 +732,99 @@ defmodule Localize.Number.Format.Options do
 
   # The locale data a format reads: the number system the request
   # resolves to, and the symbols, standard format patterns, currency
-  # spacing and minimum grouping digits of that system. Each is a read of
-  # the locale through `Localize.Locale.get/3`, and the formats merge the
-  # system's own with the locale's default system's, so together they
-  # were most of a format's cost (#67). They are resolved once per locale
-  # and number system and kept in `Localize.FormatCache`, where a hit is
-  # one ETS read. The read copies the entry, so it holds the format
-  # fields of `@cached_format_fields` and not the compact formats. The
-  # key carries the number system as it was asked for, since a type such
-  # as `:default` resolves against the locale; an error is not kept, so
-  # an unknown system name stays an error and leaves nothing.
+  # spacing and minimum grouping digits of that system. The data pipeline
+  # stores them in each locale's `:number_data` (`number_data/4`), so a
+  # format reads them from the locale data, which copies nothing, and
+  # only the number system is resolved here.
+  #
+  # Locale data generated before `:number_data` was stored, and any read
+  # while a `Localize.Locale.Transformer` is configured (the stored data
+  # has not been through it), derive them from reads of the locale. Those
+  # reads and the merge of the system's formats with its fallbacks' were
+  # most of a format's cost (#67), so their result is kept in
+  # `Localize.FormatCache` per locale and number system.
   defp locale_number_data(language_tag, number_system) do
+    case generated_number_data(language_tag) do
+      {:ok, number_data} -> system_number_data(number_data, language_tag, number_system)
+      :none -> cached_locale_number_data(language_tag, number_system)
+    end
+  end
+
+  defp generated_number_data(language_tag) do
+    if Localize.Locale.transformer?() do
+      :none
+    else
+      case Localize.Locale.get(language_tag, [:number_data]) do
+        {:ok, %{by_system: _} = number_data} -> {:ok, number_data}
+        _not_generated -> :none
+      end
+    end
+  end
+
+  # A system the locale lists has its own entry; any other system in the
+  # CLDR inventory takes its symbols and formats from the same fallback
+  # systems, so they share one entry, given the system's name here.
+  defp system_number_data(number_data, language_tag, number_system) do
+    with {:ok, system_name} <- system_in(number_data.systems, language_tag, number_system) do
+      case Map.fetch(number_data.by_system, system_name) do
+        {:ok, system_data} -> {:ok, system_data}
+        :error -> {:ok, %{number_data.unlisted | system_name: system_name}}
+      end
+    end
+  end
+
+  # As `Localize.Number.System.number_system_from_locale/1` and
+  # `system_name_from/2` resolve it, from the locale's number systems the
+  # number data holds.
+  defp system_in(systems, %Localize.LanguageTag{locale: locale}, number_system)
+       when number_system in [:default, nil] do
+    case locale do
+      %{nu: type} when type in [:native, :traditional, :finance] ->
+        {:ok, Map.get_lazy(systems, type, fn -> Map.fetch!(systems, :default) end)}
+
+      %{nu: system_name} when not is_nil(system_name) ->
+        {:ok, system_name}
+
+      _no_number_system ->
+        {:ok, Map.fetch!(systems, :default)}
+    end
+  end
+
+  defp system_in(systems, _language_tag, number_system) do
+    System.resolve_system_name(number_system, systems)
+  end
+
+  @doc false
+  # A locale's number data, as the data pipeline stores it under
+  # `:number_data`: for each number system the locale has data for, the
+  # entry a format reads, and one entry for every other system, whose
+  # symbols and formats come from the same fallback systems. The entries
+  # are built by `Localize.Number.Symbol.symbols_in/3` and
+  # `Localize.Number.Format.formats_in/3`, which the readers of a single
+  # system call too, so the two cannot differ.
+  @spec number_data(map(), map(), map(), non_neg_integer() | nil) :: map()
+  def number_data(number_systems, symbols, formats, minimum_grouping_digits) do
+    listed =
+      (Map.values(number_systems) ++ Map.keys(symbols) ++ Map.keys(formats))
+      |> Enum.uniq()
+
+    entry = fn system_name ->
+      %{
+        system_name: system_name,
+        symbols: Symbol.symbols_in(symbols, number_systems, system_name),
+        formats: cached_formats(Format.formats_in(formats, number_systems, system_name)),
+        minimum_grouping_digits: minimum_grouping_digits
+      }
+    end
+
+    %{
+      systems: number_systems,
+      by_system: Map.new(listed, &{&1, entry.(&1)}),
+      unlisted: entry.(nil)
+    }
+  end
+
+  defp cached_locale_number_data(language_tag, number_system) do
     key =
       {:localize, :number_locale_data, language_tag.matched_locale_id,
        system_key(language_tag, number_system)}

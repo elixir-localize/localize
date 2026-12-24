@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Number.Format.Options.validate_options/2` is about 2.5 times as fast, and a number format given keyword options a quarter to a third faster: the options struct is now a flat map of 31 keys, which costs tens of nanoseconds to build where a hash map of 35 cost about a microsecond.
 
+* A date or time skeleton that a locale's available formats do not hold, such as `:yMMMEdjm`, is matched once per locale and kept; `Localize.DateTime.to_string/2` with one is about four times as fast.
+
+* Each locale's number data per number system, the skeletons of its standard date and time formats, and the compiled metadata of every standard number pattern are generated with the locale data. `Localize.Time.to_string/2` and a time interval are about twice as fast, a date interval and a number format about 30% faster.
+
 * Unit formatting reads only the display data of the units and compound patterns it writes, at `[:units, style, category, unit]`, where it read the locale's whole unit tree and searched every category. A composed unit such as "3 feet per second" is about 25% faster.
 
 ### Removed

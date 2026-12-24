@@ -205,22 +205,7 @@ defmodule Localize.Number.Format do
          {:ok, number_systems} <- System.number_systems_for(language_tag),
          {:ok, system_name} <- System.resolve_system_name(number_system, number_systems),
          {:ok, formats} <- Localize.Locale.get(language_tag, [:number_formats]) do
-      requested = Map.get(formats, system_name)
-
-      # CLDR inheritance: a format element for a numbering system the
-      # locale carries no data for (or only partial data for) is the first
-      # of `System.fallback_systems_in/2` the locale has formats for: its
-      # `latn`, which root aliases the rest to. Each field inherits
-      # independently, so a partially-populated entry (for example `zh`'s
-      # `:hans` entry, which is present but empty, or `arab` currency
-      # formats without short forms) is filled rather than left with `nil`
-      # patterns.
-      fallback =
-        number_systems
-        |> System.fallback_systems_in(system_name)
-        |> Enum.find_value(&Map.get(formats, &1))
-
-      case with_permille(merge_formats(requested, fallback)) do
+      case formats_in(formats, number_systems, system_name) do
         nil ->
           {:error,
            Localize.InvalidValueError.exception(
@@ -233,6 +218,29 @@ defmodule Localize.Number.Format do
           {:ok, format}
       end
     end
+  end
+
+  @doc false
+  # The formats of a number system, from a locale's formats and number
+  # systems maps: what `formats_for/2` returns and the data pipeline stores
+  # in each locale's number data. CLDR inheritance: a format element for a
+  # numbering system the locale carries no data for (or only partial data
+  # for) is the first of `System.fallback_systems_in/2` the locale has
+  # formats for: its `latn`, which root aliases the rest to. Each field
+  # inherits independently, so a partially-populated entry (for example
+  # `zh`'s `:hans` entry, which is present but empty, or `arab` currency
+  # formats without short forms) is filled rather than left with `nil`
+  # patterns. A `nil` system is one the locale does not list.
+  @spec formats_in(map(), map(), atom() | nil) :: t() | nil
+  def formats_in(formats, number_systems, system_name) do
+    requested = Map.get(formats, system_name)
+
+    fallback =
+      number_systems
+      |> System.fallback_systems_in(system_name)
+      |> Enum.find_value(&Map.get(formats, &1))
+
+    with_permille(merge_formats(requested, fallback))
   end
 
   # CLDR has no per mille pattern. A per mille is written as the

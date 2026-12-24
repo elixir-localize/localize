@@ -214,9 +214,13 @@ defmodule Localize.DateTime.Format.Match do
       |> Kernel.to_string()
       |> replace_time_symbols(locale_id)
 
-    with {:ok, skeleton_tokens} <- tokenize_skeleton(skeleton) do
-      available_format_tokens = get_available_format_tokens(locale_id, calendar_type)
+    cached_match(:best_match, skeleton, locale_id, calendar_type, fn ->
+      find_best_match(skeleton, original_skeleton, locale_id, calendar_type)
+    end)
+  end
 
+  defp find_best_match(skeleton, original_skeleton, locale_id, calendar_type) do
+    with {:ok, skeleton_tokens} <- tokenize_skeleton(skeleton) do
       skeleton_ordered = sort_tokens(skeleton_tokens)
 
       skeleton_keys =
@@ -225,8 +229,8 @@ defmodule Localize.DateTime.Format.Match do
         |> canonical_keys()
 
       candidates =
-        available_format_tokens
-        |> Enum.filter(&candidates_with_the_same_tokens(&1, skeleton_keys))
+        locale_id
+        |> available_candidates(calendar_type, skeleton_keys)
         |> Enum.map(&distance_from(&1, skeleton_ordered))
         |> Enum.sort_by(&rank/1)
 
@@ -279,7 +283,18 @@ defmodule Localize.DateTime.Format.Match do
       |> Kernel.to_string()
       |> replace_time_symbols(locale_id)
 
-    {:ok, skeleton_tokens} = tokenize_skeleton(skeleton)
+    cached_match(:best_interval_match, skeleton, locale_id, calendar_type, fn ->
+      find_best_interval_match(skeleton, locale_id, calendar_type)
+    end)
+  end
+
+  defp find_best_interval_match(skeleton, locale_id, calendar_type) do
+    with {:ok, skeleton_tokens} <- tokenize_skeleton(skeleton) do
+      closest_interval_format(skeleton_tokens, locale_id, calendar_type)
+    end
+  end
+
+  defp closest_interval_format(skeleton_tokens, locale_id, calendar_type) do
     skeleton_ordered = sort_tokens(skeleton_tokens)
 
     skeleton_keys =
@@ -288,8 +303,7 @@ defmodule Localize.DateTime.Format.Match do
       |> canonical_keys()
 
     locale_id
-    |> interval_format_tokens(calendar_type)
-    |> Enum.filter(&candidates_with_the_same_tokens(&1, skeleton_keys))
+    |> interval_candidates(calendar_type, skeleton_keys)
     |> Enum.map(&distance_from(&1, skeleton_ordered))
     |> Enum.sort_by(&rank/1)
     |> case do
@@ -328,6 +342,12 @@ defmodule Localize.DateTime.Format.Match do
       |> Kernel.to_string()
       |> replace_time_symbols(locale_id)
 
+    cached_match(:subset_match, skeleton, locale_id, calendar_type, fn ->
+      find_subset_match(skeleton, locale_id, calendar_type)
+    end)
+  end
+
+  defp find_subset_match(skeleton, locale_id, calendar_type) do
     with {:ok, skeleton_tokens} <- tokenize_skeleton(skeleton) do
       skeleton_ordered = sort_tokens(skeleton_tokens)
       skeleton_keys = skeleton_ordered |> :proplists.get_keys() |> canonical_keys()
@@ -737,6 +757,20 @@ defmodule Localize.DateTime.Format.Match do
     end
   end
 
+  # The formats of a table whose fields are the skeleton's, in canonical
+  # form.
+  defp available_candidates(locale, calendar_type, skeleton_keys) do
+    locale
+    |> get_available_format_tokens(calendar_type)
+    |> Enum.filter(&candidates_with_the_same_tokens(&1, skeleton_keys))
+  end
+
+  defp interval_candidates(locale, calendar_type, skeleton_keys) do
+    locale
+    |> interval_format_tokens(calendar_type)
+    |> Enum.filter(&candidates_with_the_same_tokens(&1, skeleton_keys))
+  end
+
   defp interval_format_tokens(locale, calendar_type) do
     case Format.interval_format_tokens(locale, calendar_type) do
       {:ok, tokens} when is_list(tokens) ->
@@ -1004,6 +1038,44 @@ defmodule Localize.DateTime.Format.Match do
       key in @time_zone -> "v"
       true -> key
     end
+  end
+
+  # ── Match cache ─────────────────────────────────────────────
+
+  # A match reads nothing but the locale's formats, so its result is kept in
+  # `Localize.FormatCache`, keyed by the id of the locale data it read, the
+  # calendar and the skeleton once `j`, `J` and `C` are replaced, which
+  # carries the locale's hour preference. Matching ranks every format the
+  # locale has (28 to 81 µs for `en`); a cached result is one read. An
+  # error is not kept, since it names the skeleton as the caller wrote it,
+  # nor is anything matched for a locale that is not a validated tag.
+  defp cached_match(
+         kind,
+         skeleton,
+         %Localize.LanguageTag{matched_locale_id: locale_id},
+         calendar,
+         match
+       )
+       when not is_nil(locale_id) do
+    key = {:localize, :skeleton_match, kind, locale_id, calendar, skeleton}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, result} -> result
+      :miss -> kept_match(key, match.())
+    end
+  end
+
+  defp cached_match(_kind, _skeleton, _locale, _calendar, match) do
+    match.()
+  end
+
+  defp kept_match(_key, {:error, _reason} = error) do
+    error
+  end
+
+  defp kept_match(key, result) do
+    Localize.FormatCache.store(key, result)
+    result
   end
 
   # ── Split date/time skeletons ───────────────────────────────

@@ -1112,6 +1112,15 @@ defmodule Localize.Locale do
 
   Localize.Locale.Reads.define(@locale_transformer)
 
+  @doc false
+  # Whether a `Localize.Locale.Transformer` is configured. Data a reader
+  # derives from locale data at generation time has not been through it, so
+  # a reader with a transformer configured derives the data from reads.
+  @spec transformer?() :: boolean()
+  def transformer? do
+    not is_nil(@locale_transformer)
+  end
+
   @doc """
   Retrieves a value from locale data, raising on error.
 

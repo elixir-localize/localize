@@ -95,6 +95,36 @@ defmodule Localize.Data.Locale do
     |> generate_locale()
     |> Localize.Data.LocaleTransformer.transform()
     |> put_currency_strings()
+    |> put_number_data()
+  end
+
+  # The number data a format reads, per number system: its symbols, its
+  # standard formats merged with its fallback systems' and the locale's
+  # minimum grouping digits. Formatting read them from four places of the
+  # locale data and merged the formats on first use, then copied the
+  # result out of `Localize.FormatCache` on every format.
+  #
+  # It comes from `Localize.Number.Format.Options.number_data/4`, the module
+  # that consumes it, so the two cannot drift apart; a change to it means
+  # regenerating the locale data. It runs after the transform because it
+  # reads `Localize.Number.Symbol` and `Localize.Number.Format` structs.
+  defp put_number_data(
+         %{number_systems: systems, number_symbols: symbols, number_formats: formats} = content
+       )
+       when is_map(systems) and is_map(symbols) and is_map(formats) do
+    number_data =
+      Localize.Number.Format.Options.number_data(
+        systems,
+        symbols,
+        formats,
+        Map.get(content, :minimum_grouping_digits)
+      )
+
+    Map.put(content, :number_data, number_data)
+  end
+
+  defp put_number_data(content) do
+    content
   end
 
   # The index from every string that names a currency — its name, symbol,
@@ -282,9 +312,52 @@ defmodule Localize.Data.Locale do
       &Match.tokenize_available_formats/1
     )
     |> put_tokens(:interval_formats, :interval_format_tokens, &Match.tokenize_interval_formats/1)
+    |> put_date_format_skeletons()
+    |> put_time_format_zoneless()
   end
 
   defp put_calendar_format_tokens(calendar) do
+    calendar
+  end
+
+  # Each standard date format's pattern and the skeleton an interval
+  # derives from it (`Localize.Interval.date_skeleton/2`), which costs
+  # several microseconds to derive. The pattern is kept so the reader can
+  # tell the stored skeleton is the one for the pattern it resolved.
+  defp put_date_format_skeletons(%{date_format_patterns: patterns} = calendar)
+       when is_map(patterns) do
+    cldr_skeletons = Map.get(calendar, :date_formats, %{})
+
+    skeletons =
+      for {format, value} <- patterns,
+          pattern = Localize.DateTime.Format.resolve_variant(value, []),
+          is_binary(pattern),
+          into: %{} do
+        {format,
+         {pattern, Localize.Interval.date_skeleton(pattern, Map.get(cldr_skeletons, format))}}
+      end
+
+    Map.put(calendar, :date_format_skeletons, skeletons)
+  end
+
+  defp put_date_format_skeletons(calendar) do
+    calendar
+  end
+
+  # Each standard time format's skeleton for a time with no zone
+  # (`Localize.Time.zoneless_format/2`), which scans the pattern with two
+  # regexes to derive.
+  defp put_time_format_zoneless(%{time_format_patterns: patterns} = calendar)
+       when is_map(patterns) do
+    zoneless =
+      Map.new(patterns, fn {format, _value} ->
+        {format, Localize.Time.zoneless_format(format, patterns)}
+      end)
+
+    Map.put(calendar, :time_format_zoneless, zoneless)
+  end
+
+  defp put_time_format_zoneless(calendar) do
     calendar
   end
 
