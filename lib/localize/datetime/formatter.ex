@@ -952,12 +952,7 @@ defmodule Localize.DateTime.Formatter do
     invalid = Enum.reject(fields -- missing, &valid_field?(&1, Map.get(value, &1)))
     unusable = missing ++ invalid
 
-    missing =
-      Enum.uniq(
-        missing ++
-          unsettled_era_fields(value, tokens, unusable) ++
-          unsettled_week_fields(value, tokens, unusable)
-      )
+    missing = Enum.uniq(missing ++ unsettled_fields(value, tokens, unusable))
 
     if missing == [] and invalid == [] do
       :ok
@@ -991,6 +986,20 @@ defmodule Localize.DateTime.Formatter do
 
   defp required_fields(handler, _value) do
     Map.get(@required_fields, handler, [])
+  end
+
+  # A whole date is one day, so its calendar answers its era, its year and
+  # its week outright, or with an exception that is reported where the
+  # field is written: neither names a field that would settle it, and the
+  # calendar need not be asked here as well as there.
+  defp unsettled_fields(%{year: year, month: month, day: day}, _tokens, _unusable)
+       when is_integer(year) and is_integer(month) and is_integer(day) do
+    []
+  end
+
+  defp unsettled_fields(value, tokens, unusable) do
+    unsettled_era_fields(value, tokens, unusable) ++
+      unsettled_week_fields(value, tokens, unusable)
   end
 
   defp unsettled_era_fields(value, tokens, unusable) do
@@ -1059,7 +1068,12 @@ defmodule Localize.DateTime.Formatter do
     is_integer(value)
   end
 
-  defp tokenize_cached(format_string) do
+  @doc false
+  # A pattern's tokens depend on nothing but its text, so they are kept in
+  # `Localize.FormatCache` once lexed: a read costs a fraction of the 1 to
+  # 2 µs the lexer takes. An error is not kept.
+  @spec tokenize_cached(String.t()) :: {:ok, list(), term()} | term()
+  def tokenize_cached(format_string) do
     key = {:localize, :datetime_format_tokens, format_string}
 
     case Localize.FormatCache.lookup(key) do
@@ -1161,9 +1175,11 @@ defmodule Localize.DateTime.Formatter do
   # `U` names (`Localize.Calendar.cycle_place/2`): 43 for the Chinese year
   # that began in 2026, as TR35 has it and ICU writes it, with `u` for 4663.
   defp written_year(date, locale_id) do
-    case Localize.Calendar.cycle_place(date, locale_id) do
+    displayed = Localize.Calendar.displayed_year(date)
+
+    case Localize.Calendar.cycle_place(date, locale_id, displayed) do
       {:ok, place} -> place
-      :none -> era_year(date)
+      :none -> era_year(date, displayed)
     end
   end
 
@@ -1300,8 +1316,8 @@ defmodule Localize.DateTime.Formatter do
   # on, and `validate_fields/3` has already asked for the
   # fields of one whose days do not, so its own year is only
   # a fallback.
-  defp era_year(%{year: year} = date) do
-    case Localize.Calendar.displayed_year(date) do
+  defp era_year(%{year: year}, displayed_year) do
+    case displayed_year do
       {:ok, displayed} -> displayed
       {:error, fields} when is_list(fields) -> year
       {:error, _exception} = error -> error

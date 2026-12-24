@@ -2213,4 +2213,38 @@ defmodule Localize.IntervalTest do
                Localize.Interval.to_parts(~D[2022-04-22], nil, locale: :en)
     end
   end
+
+  # Two whole `Calendar.ISO` dates that differ in a day, a month or a year
+  # the format writes are told apart without writing either; any other two
+  # are compared as written. Each case is answered both ways, so the two
+  # agree.
+  describe "the visible difference of two dates" do
+    test "a day, month or year the format writes is a range" do
+      assert Localize.Interval.to_string(~D[2025-06-02], ~D[2025-06-09], format: :yMMMd) ==
+               {:ok, "Jun 2\u2009–\u20099, 2025"}
+
+      assert Localize.Interval.to_string(~D[2025-06-02], ~D[2025-08-09], format: :yMMM) ==
+               {:ok, "Jun\u2009–\u2009Aug 2025"}
+
+      assert Localize.Interval.to_string(~D[0000-06-15], ~D[0001-06-15], format: :yMMMd) ==
+               {:ok, "Jun 15, 1\u2009–\u2009Jun 15, 1"}
+    end
+
+    test "a unit the format does not write is one date" do
+      assert Localize.Interval.to_string(~D[2025-06-15], ~D[2026-06-15], format: :MMMd) ==
+               {:ok, "Jun 15"}
+
+      assert Localize.Interval.to_string(~D[2025-06-02], ~D[2025-06-09], format: :yMMM) ==
+               {:ok, "Jun 2025"}
+    end
+
+    test "a date without a calendar is compared as written" do
+      assert Localize.Interval.to_string(
+               %{year: 2025, month: 6, day: 2},
+               %{year: 2025, month: 6, day: 9},
+               format: :yMMMd
+             ) ==
+               {:ok, "Jun 2\u2009–\u20099, 2025"}
+    end
+  end
 end

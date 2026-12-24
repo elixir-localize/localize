@@ -77,6 +77,10 @@ defmodule Localize.Interval do
   # name. A year's place in the sixty-year cycle, which `y` and `U` write in
   # a calendar of cyclic years, is shared by years sixty apart, so a year
   # is compared by its number through every cycle as well, `u`.
+  # The comparison field that writes each unit of a whole `Calendar.ISO`
+  # date as the number it holds.
+  @numbered_fields %{day: "d", month: "M", year: "u"}
+
   @comparison_fields %{
     "G" => "GGGG",
     "y" => ~w(y u),
@@ -488,6 +492,40 @@ defmodule Localize.Interval do
     Localize.DateTime.Format.interval_formats(locale_id, cldr_calendar_for(value))
   end
 
+  # The plan of an interval, everything about it that does not depend on its
+  # two values, is kept in `Localize.FormatCache` step by step, each step
+  # keyed by exactly what it reads: the fields and format resolved for the
+  # locale and calendar, the item's split pattern for a difference, the
+  # hour cycle applied to it, the order the locale writes the values in and
+  # the numbering of a standard format. An error is not kept.
+  defp planned(key, plan) do
+    case Localize.FormatCache.lookup(key) do
+      {:ok, value} -> value
+      :miss -> kept_plan(key, plan.())
+    end
+  end
+
+  defp kept_plan(_key, {:error, _reason} = error) do
+    error
+  end
+
+  defp kept_plan(key, value) do
+    Localize.FormatCache.store(key, value)
+    value
+  end
+
+  # A locale in a plan's key. A validated tag is named by the locale whose
+  # data it reads and the identifier it was asked for, extensions and all,
+  # since a key that held the whole tag would cost more to look up than the
+  # step it keeps.
+  defp plan_locale(%Localize.LanguageTag{} = language_tag) do
+    {language_tag.matched_locale_id, language_tag.canonical_locale_id}
+  end
+
+  defp plan_locale(locale) do
+    locale
+  end
+
   # ── Date-only interval (the original path) ──────────────────
 
   defp format_date_interval(from, to, options, output) do
@@ -504,7 +542,7 @@ defmodule Localize.Interval do
     fields = Keyword.get(options, :fields, @default_fields)
 
     with {:ok, language_tag} <- resolve_locale(locale) do
-      case resolve_date_fields(fields, format, language_tag, {from, to}, options) do
+      case planned_date_fields(fields, format, language_tag, {from, to}, options) do
         {:ok, {:fallback_style, fallback_format}} ->
           # CLDR ships no skeleton-keyed interval-format data for the
           # per-locale skeleton (e.g. ja's `:yMMdd` for `:short`,
@@ -536,6 +574,17 @@ defmodule Localize.Interval do
           error
       end
     end
+  end
+
+  # The fields and format resolved for an interval read the dates' fields and
+  # calendar, and nothing else of them.
+  defp planned_date_fields(fields, format, language_tag, {from, to}, options) do
+    key =
+      {:localize, :interval_date_fields, fields, format, plan_locale(language_tag),
+       cldr_calendar_for(from), date_fields(from), date_fields(to),
+       Keyword.delete(options, :locale)}
+
+    planned(key, fn -> resolve_date_fields(fields, format, language_tag, {from, to}, options) end)
   end
 
   defp resolve_date_fields(:date, format, language_tag, {from, to}, options)
@@ -768,13 +817,12 @@ defmodule Localize.Interval do
     if date_fields(from) == @date_fields and date_fields(to) == @date_fields do
       # The options map carries the locale, whose tag form the lookup reads
       # directly; the id is the fallback for a map that has none.
+      locale = Map.get(options_map, :locale, locale_id)
+
       numbers =
-        Localize.DateTime.Format.number_system_overrides(
-          :date,
-          format,
-          Map.get(options_map, :locale, locale_id),
-          calendar
-        )
+        planned({:localize, :interval_numbering, format, plan_locale(locale), calendar}, fn ->
+          Localize.DateTime.Format.number_system_overrides(:date, format, locale, calendar)
+        end)
 
       Map.update(options_map, :number_system_overrides, numbers, &over_format(&1, numbers))
     else
@@ -834,6 +882,12 @@ defmodule Localize.Interval do
   # two are written in full, each as the format writes a date alone (user,
   # 2026-10-06), as ICU, which holds the cycle as an era, writes them:
   # "5/2/2026 – 5/2/2086". TR35 does not say whether the cycle is a field.
+  # `Calendar.ISO` answers a year's place in the cycle with the year itself,
+  # which `Localize.Calendar.cycle/2` reads as no cycle.
+  defp across_cycles?(%{calendar: Calendar.ISO}, %{calendar: Calendar.ISO}, _locale_id) do
+    false
+  end
+
   defp across_cycles?(from, to, locale_id) do
     case {Localize.Calendar.cycle(from, locale_id), Localize.Calendar.cycle(to, locale_id)} do
       {{:ok, from_cycle}, {:ok, to_cycle}} -> from_cycle != to_cycle
@@ -1422,7 +1476,7 @@ defmodule Localize.Interval do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, wrapper} <-
            Localize.DateTime.date_time_wrapper(date_format, language_tag, style, calendar),
-         {:ok, tokens, _end_line} <- Localize.DateTime.Format.Compiler.tokenize(wrapper),
+         {:ok, tokens, _end_line} <- Localize.DateTime.Formatter.tokenize_cached(wrapper),
          {:ok, date_value} <- date_half(output, from, date_options),
          {:ok, time_value} <-
            format_split(output, from, to, left, right, language_tag, options_map) do
@@ -1586,25 +1640,63 @@ defmodule Localize.Interval do
   end
 
   defp date_difference_visible?(format, difference, {from, to}, locale_id, options) do
-    case written_difference(format, {from, to}, locale_id, options) do
+    case written_difference(format, difference, {from, to}, locale_id, options) do
       {:ok, differ?} -> differ?
       :error -> difference_visible?(format, difference)
     end
   end
 
-  defp written_difference(format, {from, to}, locale_id, options) do
+  defp written_difference(format, difference, {from, to}, locale_id, options) do
     case Localize.Date.resolve_pattern(from, format, locale_id, options) do
-      {:ok, pattern} -> written_fields_differ?(pattern, {from, to}, locale_id, options)
-      {:error, _no_pattern} -> :error
+      {:ok, pattern} ->
+        written_fields_differ?(pattern, difference, {from, to}, locale_id, options)
+
+      {:error, _no_pattern} ->
+        :error
     end
   end
 
   # A pattern writing none of the comparison fields compares nothing.
-  defp written_fields_differ?(pattern, {from, to}, locale_id, options) do
+  defp written_fields_differ?(pattern, difference, {from, to}, locale_id, options) do
     case comparison_pattern(pattern) do
-      "" -> :error
-      comparison -> compared_fields(comparison, from, to, locale_id, Map.new(options))
+      {"", _fields} ->
+        :error
+
+      {comparison, fields} ->
+        if written_apart?(fields, difference, from, to) do
+          {:ok, true}
+        else
+          compared_fields(comparison, from, to, locale_id, Map.new(options))
+        end
     end
+  end
+
+  # Two whole dates of `Calendar.ISO` that differ in a day, a month or a
+  # year the comparison writes as a number differ as written, so neither
+  # need be formatted to find it: the day `d` and the month `M` are the
+  # numbers the dates hold, and the extended year `u`, which the comparison
+  # writes beside every year, is the year itself, years before 1 included.
+  # Any other two dates are compared as they are written.
+  defp written_apart?(
+         fields,
+         difference,
+         %{calendar: Calendar.ISO} = from,
+         %{calendar: Calendar.ISO} = to
+       )
+       when difference in [:day, :month, :year] do
+    whole_date?(from) and whole_date?(to) and Map.fetch!(@numbered_fields, difference) in fields
+  end
+
+  defp written_apart?(_fields, _difference, _from, _to) do
+    false
+  end
+
+  defp whole_date?(%{year: year, month: month, day: day}) do
+    is_integer(year) and is_integer(month) and is_integer(day)
+  end
+
+  defp whole_date?(_partial) do
+    false
   end
 
   defp compared_fields(comparison, from, to, locale_id, options_map) do
@@ -1621,12 +1713,31 @@ defmodule Localize.Interval do
     end
   end
 
+  # The comparison pattern, with the fields it writes, depends on nothing
+  # but the pattern, and reading its letters takes a regex and a grapheme
+  # split, so it is kept in `Localize.FormatCache`.
   defp comparison_pattern(pattern) do
-    pattern
-    |> format_letters()
-    |> Enum.flat_map(&List.wrap(Map.get(@comparison_fields, &1)))
-    |> Enum.uniq()
-    |> Enum.join("'|'")
+    key = {:localize, :interval_comparison_pattern, pattern}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, comparison} ->
+        comparison
+
+      :miss ->
+        comparison = written_comparison_pattern(pattern)
+        Localize.FormatCache.store(key, comparison)
+        comparison
+    end
+  end
+
+  defp written_comparison_pattern(pattern) do
+    fields =
+      pattern
+      |> format_letters()
+      |> Enum.flat_map(&List.wrap(Map.get(@comparison_fields, &1)))
+      |> Enum.uniq()
+
+    {Enum.join(fields, "'|'"), fields}
   end
 
   # TR35's step 4 for a date and a time: the two are one value where "there
@@ -1703,8 +1814,24 @@ defmodule Localize.Interval do
     for {unit, symbols} <- @unit_symbols, Enum.any?(symbols, &(&1 in letters)), do: unit
   end
 
-  # The characters of a skeleton or a pattern outside its quoted text.
+  # The characters of a skeleton or a pattern outside its quoted text. They
+  # depend on nothing but the format, and reading them takes a regex and a
+  # grapheme split, so they are kept in `Localize.FormatCache`.
   defp format_letters(format) do
+    key = {:localize, :interval_format_letters, format}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, letters} ->
+        letters
+
+      :miss ->
+        letters = read_format_letters(format)
+        Localize.FormatCache.store(key, letters)
+        letters
+    end
+  end
+
+  defp read_format_letters(format) do
     format
     |> format_text()
     |> then(&Regex.replace(~r/'[^']*'/, &1, ""))
@@ -1770,8 +1897,23 @@ defmodule Localize.Interval do
 
   # The item's pattern for `key`, adjusted to the requested widths and split
   # in two, or `{:fallback, skeleton}` when the table has no such pattern.
+  # The split reads the item of the format, and of the options only the
+  # variant preferred.
   defp interval_split(formats, format_key, requested_skeleton, key, options, fallback_skeleton) do
-    case item_pattern(Map.get(formats, format_key), key) do
+    item = Map.get(formats, format_key)
+    prefer = Keyword.get(options, :prefer)
+
+    plan_key =
+      {:localize, :interval_split, item, format_key, requested_skeleton, key, prefer,
+       fallback_skeleton}
+
+    planned(plan_key, fn ->
+      item_split(item, format_key, requested_skeleton, key, options, fallback_skeleton)
+    end)
+  end
+
+  defp item_split(item, format_key, requested_skeleton, key, options, fallback_skeleton) do
+    case item_pattern(item, key) do
       nil ->
         {:fallback, fallback_skeleton}
 
@@ -1982,6 +2124,12 @@ defmodule Localize.Interval do
   end
 
   defp latest_first?(locale_id, value) do
+    planned({:localize, :interval_order, plan_locale(locale_id), cldr_calendar_for(value)}, fn ->
+      locale_order(locale_id, value)
+    end)
+  end
+
+  defp locale_order(locale_id, value) do
     case interval_formats(locale_id, value) do
       {:ok, formats} -> Localize.DateTime.Format.interval_order(formats) == :latest_first
       {:error, _no_formats} -> false

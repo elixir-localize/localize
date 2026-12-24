@@ -256,6 +256,23 @@ defmodule Localize.DateTime.FormatResolutionTest do
     end
   end
 
+  describe "Match.tokenize_skeleton/1" do
+    test "reads runs of one ASCII letter" do
+      assert Match.tokenize_skeleton(:yMMMMEEEEd) ==
+               {:ok, [{"y", 1}, {"M", 4}, {"E", 4}, {"d", 1}]}
+
+      assert Match.tokenize_skeleton("") == {:ok, []}
+    end
+
+    # A combining mark makes one grapheme of the letter before it, and CRLF
+    # is one grapheme, so neither is read as a run of its first byte.
+    test "reads a skeleton holding other characters by grapheme" do
+      assert Match.tokenize_skeleton("yy\u0301M") == {:ok, [{"y", 1}, {"y\u0301", 1}, {"M", 1}]}
+      assert Match.tokenize_skeleton("y\r\nM") == {:ok, [{"y", 1}, {"\r\n", 1}, {"M", 1}]}
+      assert Match.tokenize_skeleton("日日y") == {:ok, [{"日", 2}, {"y", 1}]}
+    end
+  end
+
   describe "Match.adjust_field_lengths/2" do
     test "widens and narrows fields to the requested lengths" do
       assert {:ok, "MMMMM dd, yy"} =
@@ -274,6 +291,19 @@ defmodule Localize.DateTime.FormatResolutionTest do
     test "numeric-to-alpha width changes are not crossed" do
       # M (numeric, width 1-2) is not widened into MMM (alpha, 3+).
       assert {:ok, "M/d/y"} = Match.adjust_field_lengths("M/d/y", [{"M", 3}, {"d", 1}, {"y", 1}])
+    end
+
+    # The result is kept for the pattern, the request and the matched id
+    # together, so one never answers for another: `ru`'s `yMd` keeps its
+    # "dd.MM.y" only when the id it came from states those widths.
+    test "an adjustment read again answers for its own matched id" do
+      request = [{"y", 1}, {"M", 1}, {"d", 1}]
+
+      for _round <- 1..2 do
+        assert Match.adjust_field_lengths("dd.MM.y", request, :yMMdd) == {:ok, "d.M.y"}
+        assert Match.adjust_field_lengths("dd.MM.y", request, :yMd) == {:ok, "dd.MM.y"}
+        assert Match.adjust_field_lengths("dd.MM.y", request) == {:ok, "d.M.y"}
+      end
     end
 
     test "a variant map adjusts each binary pattern" do

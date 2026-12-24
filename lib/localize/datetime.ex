@@ -435,7 +435,7 @@ defmodule Localize.DateTime do
   end
 
   defp tokenize_wrapper(wrapper) do
-    case Localize.DateTime.Format.Compiler.tokenize(wrapper) do
+    case Localize.DateTime.Formatter.tokenize_cached(wrapper) do
       {:ok, tokens, _end_line} ->
         {:ok, tokens}
 
@@ -1154,7 +1154,7 @@ defmodule Localize.DateTime do
   defp wrapper_length(format) when is_atom(format) or is_binary(format) do
     fields = format |> Kernel.to_string() |> String.replace(["j", "J", "C"], "h")
 
-    case Localize.DateTime.Format.Compiler.tokenize(fields) do
+    case Localize.DateTime.Formatter.tokenize_cached(fields) do
       {:ok, tokens, _end_line} -> length_for_date_fields(tokens)
       _error -> :medium
     end

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.1] — Unreleased
+
+### Changed
+
+* A date, time or interval format whose pattern is adjusted to the requested field widths is about 40% faster: the adjusted pattern is cached and a skeleton is read without splitting it into graphemes, so `Localize.Date.to_string(date, format: :yMMMMEEEEd)` takes 6.7 µs, down from 12.3 µs.
+
+* `Localize.Interval.to_string/3` is about 2.5 times faster for two dates (21 µs to 8.5 µs in `en`): the parts of an interval that do not depend on its dates are cached, and two `Calendar.ISO` dates that differ in a field the format writes are no longer written twice to compare them.
+
 ## [1.16.0] — December 25th, 2026
 
 ### Added

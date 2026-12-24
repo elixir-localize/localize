@@ -437,19 +437,34 @@ defmodule Localize.DateTime.Format.Match do
     {:ok, revised}
   end
 
+  # The adjustment reads nothing but its arguments, and a formatter asks for
+  # the same few patterns at the same widths call after call, so its result
+  # is kept in `Localize.FormatCache`: a read costs a fraction of the 3 to
+  # 5 µs that tokenising and adjusting the pattern does.
   def adjust_field_lengths(format, skeleton_tokens, matched_id) when is_binary(format) do
+    key = {:localize, :adjusted_pattern, format, skeleton_tokens, matched_id}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, adjusted} ->
+        {:ok, adjusted}
+
+      :miss ->
+        adjusted = adjusted_pattern(format, skeleton_tokens, matched_id)
+        Localize.FormatCache.store(key, adjusted)
+        {:ok, adjusted}
+    end
+  end
+
+  defp adjusted_pattern(format, skeleton_tokens, matched_id) do
     id_tokens = id_tokens(matched_id)
 
-    adjusted =
-      format
-      |> tokenize_format_string()
-      |> Enum.reduce([], &adjust_field_length(&1, &2, skeleton_tokens, id_tokens))
-      |> Enum.reverse()
-      |> List.flatten()
-      |> List.to_string()
-      |> strip_day_periods_for_capital_j(skeleton_tokens)
-
-    {:ok, adjusted}
+    format
+    |> tokenize_format_string()
+    |> Enum.reduce([], &adjust_field_length(&1, &2, skeleton_tokens, id_tokens))
+    |> Enum.reverse()
+    |> List.flatten()
+    |> List.to_string()
+    |> strip_day_periods_for_capital_j(skeleton_tokens)
   end
 
   # TR35's `J` asks for the locale's preferred hour "but, unlike 'j', it
@@ -675,12 +690,42 @@ defmodule Localize.DateTime.Format.Match do
     skeleton |> Atom.to_string() |> tokenize_skeleton()
   end
 
+  # A skeleton is a run of ASCII letters, read byte by byte. Anything else
+  # (a non-ASCII character, which may combine with the letter before it,
+  # or a control character such as the CR of a CRLF) is read by grapheme,
+  # so a run is always of one grapheme.
   def tokenize_skeleton(skeleton) when is_binary(skeleton) do
+    case ascii_runs(skeleton, []) do
+      :not_ascii -> {:ok, grapheme_runs(skeleton)}
+      runs -> {:ok, runs}
+    end
+  end
+
+  defp ascii_runs(<<>>, runs) do
+    Enum.reverse(runs)
+  end
+
+  defp ascii_runs(<<char, rest::binary>>, runs) when char in 32..126 do
+    ascii_run(rest, char, 1, runs)
+  end
+
+  defp ascii_runs(_skeleton, _runs) do
+    :not_ascii
+  end
+
+  defp ascii_run(<<char, rest::binary>>, char, count, runs) do
+    ascii_run(rest, char, count + 1, runs)
+  end
+
+  defp ascii_run(rest, char, count, runs) do
+    ascii_runs(rest, [{<<char>>, count} | runs])
+  end
+
+  defp grapheme_runs(skeleton) do
     skeleton
     |> String.graphemes()
     |> Enum.chunk_by(& &1)
     |> Enum.map(fn chars -> {hd(chars), length(chars)} end)
-    |> then(&{:ok, &1})
   end
 
   @doc false

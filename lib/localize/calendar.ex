@@ -1798,30 +1798,35 @@ defmodule Localize.Calendar do
   # calendar with imperial eras does, which `y` then writes.
   @spec cycle_place(term(), Localize.locale()) :: {:ok, pos_integer()} | :none
   def cycle_place(%{year: year} = date, locale) when is_integer(year) do
-    calendar = Map.get(date, :calendar, Calendar.ISO)
-    month = integer_or_first(Map.get(date, :month))
-    day = integer_or_first(Map.get(date, :day))
-
-    # The calendar is asked before the locale's data is read: a calendar with
-    # no cycle answers the year itself, and most dates are in one.
-    with :ok <- year_is_displayed(date, year),
-         {:ok, number} <- cyclic_year_of(calendar, year, month, day),
-         :ok <- locale_names_cycles(locale, date) do
-      {:ok, Localize.Utils.Math.amod(number, 60)}
-    end
+    cycle_place(date, locale, displayed_year(date))
   end
 
   def cycle_place(_date, _locale) do
     :none
   end
 
-  # A date whose displayed year is not its `:year` field is written by some
-  # other reckoning than the cycle's.
-  defp year_is_displayed(date, year) do
-    case displayed_year(date) do
-      {:ok, ^year} -> :ok
-      _otherwise -> :none
+  @doc false
+  # `cycle_place/2` for a date whose `displayed_year/1` is already known,
+  # so a formatter that writes the displayed year where there is no cycle
+  # asks the calendar for it once. A date whose displayed year is not its
+  # `:year` field is written by some other reckoning than the cycle's.
+  @spec cycle_place(term(), Localize.locale(), {:ok, Calendar.year()} | {:error, term()}) ::
+          {:ok, pos_integer()} | :none
+  def cycle_place(%{year: year} = date, locale, {:ok, year}) when is_integer(year) do
+    calendar = Map.get(date, :calendar, Calendar.ISO)
+    month = integer_or_first(Map.get(date, :month))
+    day = integer_or_first(Map.get(date, :day))
+
+    # The calendar is asked before the locale's data is read: a calendar with
+    # no cycle answers the year itself, and most dates are in one.
+    with {:ok, number} <- cyclic_year_of(calendar, year, month, day),
+         :ok <- locale_names_cycles(locale, date) do
+      {:ok, Localize.Utils.Math.amod(number, 60)}
     end
+  end
+
+  def cycle_place(_date, _locale, _displayed_year) do
+    :none
   end
 
   # A calendar that answers the year it was given names no cycle of its own.
