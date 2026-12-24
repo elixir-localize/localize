@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.1] — Unreleased
+
+### Changed
+
+* Locale data is CLDR 49.1, data version `v49.1.0`. CLDR-19873 writes the calendar year `y` where 19 locales, among them `de`, `pt`, `gl`, `ak` and `te`, had the week-based year `Y`, so their dates no longer show the ISO week year near January 1st.
+
 ## [1.15.0] — December 24th, 2026
 
 ### Added

@@ -20,8 +20,9 @@ defmodule Localize.Data.CldrJson do
 
   * `Ldml2JsonConverter` converts that into the JSON packages, for the
     types generation reads: `main` (the `cldr-*-full` packages),
-    `supplemental` (`cldr-core`), `rbnf` (`cldr-rbnf`) and
-    `subdivisions` (`cldr-subdivisions-full`).
+    `supplemental` (`cldr-core`), `rbnf` (`cldr-rbnf`),
+    `subdivisions` (`cldr-subdivisions-full`) and `bcp47` (`cldr-bcp47`,
+    the `-u-` and `-t-` extension keys and their types).
 
   Both need Maven, running a JDK at least as recent as the
   `<java-release>` the repository's `tools/pom.xml` declares (21 for CLDR
@@ -37,10 +38,11 @@ defmodule Localize.Data.CldrJson do
   """
 
   # The converter types generation reads: the per-locale `cldr-*-full`
-  # packages, `cldr-core`, `cldr-rbnf` and `cldr-subdivisions-full`. Each
+  # packages, `cldr-core`, `cldr-rbnf`, `cldr-subdivisions-full` and
+  # `cldr-bcp47`. Each
   # type is converted on its own, as cldr-json's `-t all` also does, one
   # converter per type.
-  @types ["main", "supplemental", "rbnf", "subdivisions"]
+  @types ["main", "supplemental", "rbnf", "subdivisions", "bcp47"]
 
   # CLDR 49's GenerateProductionData drops every locale that is not in ICU
   # and whose coverage is below Basic unless `keepPreBasic` is set: 657

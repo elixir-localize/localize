@@ -1,6 +1,7 @@
 defmodule Localize.Data.Validity do
   @moduledoc """
-  Generates validity ETF files from CLDR validity XML and BCP47 XML sources.
+  Generates validity ETF files from the CLDR validity XML, which has no
+  JSON, and the `-u-` and `-t-` extension keys from the BCP 47 JSON.
 
   Produces ETF files for language, script, territory, subdivision,
   variant, and unit validity data, plus BCP47 U and T extension
@@ -21,24 +22,26 @@ defmodule Localize.Data.Validity do
     "unit.xml" => "validity_units"
   }
 
+  # The BCP 47 JSON files, in the JSON's `cldr-bcp47/bcp47/`, that hold
+  # the `-u-` and the `-t-` extension keys.
   @u_files [
-    "collation.xml",
-    "calendar.xml",
-    "currency.xml",
-    "measure.xml",
-    "number.xml",
-    "segmentation.xml",
-    "timezone.xml",
-    "variant.xml"
+    "collation.json",
+    "calendar.json",
+    "currency.json",
+    "measure.json",
+    "number.json",
+    "segmentation.json",
+    "timezone.json",
+    "variant.json"
   ]
 
   @t_files [
-    "transform.xml",
-    "transform_hybrid.xml",
-    "transform_ime.xml",
-    "transform_keyboard.xml",
-    "transform_mt.xml",
-    "transform-destination.xml"
+    "transform.json",
+    "transform_hybrid.json",
+    "transform_ime.json",
+    "transform_keyboard.json",
+    "transform_mt.json",
+    "transform-destination.json"
   ]
 
   @doc """
@@ -99,15 +102,12 @@ defmodule Localize.Data.Validity do
   end
 
   @doc """
-  Generates BCP47 U extension validity data from BCP47 XML files.
+  Generates BCP47 U extension validity data from the BCP 47 JSON files.
 
   """
   def generate_bcp47_u do
-    bcp47_dir = Localize.Data.bcp47_source_dir()
-
-    Enum.reduce(@u_files, [], fn file, acc ->
-      acc ++ extract_u(bcp47_dir, file)
-    end)
+    @u_files
+    |> Enum.flat_map(&extract_u/1)
     |> Enum.map(&flatten_u_list/1)
     |> Map.new()
     |> split_timezone_names()
@@ -121,15 +121,12 @@ defmodule Localize.Data.Validity do
   end
 
   @doc """
-  Generates BCP47 T extension validity data from BCP47 XML files.
+  Generates BCP47 T extension validity data from the BCP 47 JSON files.
 
   """
   def generate_bcp47_t do
-    bcp47_dir = Localize.Data.bcp47_source_dir()
-
-    Enum.reduce(@t_files, [], fn file, acc ->
-      acc ++ extract_t(bcp47_dir, file)
-    end)
+    @t_files
+    |> Enum.flat_map(&extract_t/1)
     |> Enum.map(&flatten_t_list/1)
     |> Map.new()
     |> LMap.deep_map(fn
@@ -168,32 +165,49 @@ defmodule Localize.Data.Validity do
     end
   end
 
-  defp extract_u(bcp47_dir, file) do
-    bcp47_dir
-    |> Path.join(file)
-    |> File.read!()
-    |> String.replace(~r/<!DOCTYPE.*>\n/, "")
-    |> xpath(~x"//keyword/key"l,
-      name: ~x"./@name"s,
-      valid: [
-        ~x"./type"l,
-        name: ~x"./@name"s,
-        alias: ~x"./@alias"s,
-        deprecated: ~x"./@deprecated"s,
-        preferred: ~x"./@preferred"s
-      ]
-    )
+  defp extract_u(file) do
+    for {name, types} <- extension_keys(file, "u") do
+      valid =
+        for {type, attributes} <- types do
+          %{
+            name: type,
+            alias: Map.get(attributes, "_alias", ""),
+            deprecated: deprecated(attributes),
+            preferred: Map.get(attributes, "_preferred", "")
+          }
+        end
+
+      %{name: name, valid: valid}
+    end
   end
 
-  defp extract_t(bcp47_dir, file) do
-    bcp47_dir
-    |> Path.join(file)
-    |> File.read!()
-    |> String.replace(~r/<!DOCTYPE.*>\n/, "")
-    |> xpath(~x"//keyword/key"l,
-      name: ~x"./@name"s,
-      valid: [~x"./type"l, name: ~x"./@name"s]
-    )
+  defp extract_t(file) do
+    for {name, types} <- extension_keys(file, "t") do
+      %{name: name, valid: for({type, _attributes} <- types, do: %{name: type})}
+    end
+  end
+
+  # The keys of one extension in a BCP 47 JSON file, each with its types.
+  # A key's own attributes (`_description`, `_alias`, `_since`, ...) sit
+  # beside its types and begin with `_`, which no key or type name does.
+  defp extension_keys(file, extension) do
+    file
+    |> Localize.Data.read_bcp47_json()
+    |> get_in(["keyword", extension])
+    |> Enum.map(fn {name, key} -> {name, Enum.reject(key, &attribute?/1)} end)
+  end
+
+  defp attribute?({name, _value}) do
+    String.starts_with?(name, "_")
+  end
+
+  # The JSON writes the XML's `deprecated="true"` as `true`.
+  defp deprecated(%{"_deprecated" => true}) do
+    "true"
+  end
+
+  defp deprecated(_attributes) do
+    ""
   end
 
   defp flatten_u_list(%{name: name, valid: valid}) do
@@ -224,8 +238,13 @@ defmodule Localize.Data.Validity do
     {name, flatten_t_valid(valid)}
   end
 
+  # The types are a set, read only for membership (`Localize.Validity.T`).
+  # They are sorted so the file does not depend on the order the source
+  # or the JSON decoder gives them in.
   defp flatten_t_valid(list) do
-    Enum.map(list, fn %{name: name} -> name end)
+    list
+    |> Enum.map(fn %{name: name} -> name end)
+    |> Enum.sort()
   end
 
   defp split_timezone_names(map) do

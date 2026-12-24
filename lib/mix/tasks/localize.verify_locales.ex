@@ -43,9 +43,9 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
   published to:
 
       Localize version:  1.3.0
-      CLDR version:      49.0.0
-      CLDR repo tag:     release-49
-      Reference CDN:     https://elixir-localize.com/locales/v49.0.0
+      CLDR version:      49.1.0
+      CLDR repo tag:     release-49-1
+      Reference CDN:     https://elixir-localize.com/locales/v49.1.0
 
   Each `.etf` file in the directory is then one of:
 

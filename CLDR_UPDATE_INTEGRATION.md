@@ -18,10 +18,11 @@ $CLDR_PRODUCTION/                  # CLDR JSON built from $CLDR_REPO, outside th
 ├── cldr-core/supplemental/        # Supplemental JSON
 ├── cldr-rbnf/rbnf/                # RBNF JSON and rule files
 ├── cldr-subdivisions-full/subdivisions/<locale>/   # Localized subdivision names
+├── cldr-bcp47/bcp47/              # BCP 47 -u- and -t- extension keys
 └── localize_build.txt             # Stamp: the commit and options it was built from
 
 $CLDR_REPO/                        # CLDR repository checkout, outside the project
-├── common/{supplemental,bcp47,validity,collation}/   # XML
+├── common/{supplemental,validity,collation}/   # XML
 ├── common/uca/FractionalUCA.txt   # Fractional UCA table (collation + reorder data)
 └── tools/                         # CLDR's tools, which build the JSON
     └── …/Script_Metadata.csv      # Script metadata (script name → subtag)
@@ -163,7 +164,9 @@ The JSON is built from the same checkout the XML is read from, so the two cannot
 mix localize.generate_supplemental
 ```
 
-Reads the supplemental JSON from `$CLDR_PRODUCTION` and the supplemental, validity, bcp47 and collation XML from `$CLDR_REPO`, and writes the ETFs under `priv/localize/`. Every module that embeds this data at compile time declares it with `@external_resource`, so the regeneration automatically recompiles the timezone, time-preference, validity, script-mapping and collation modules — a stale-module bug class that existed before 0.46.0. Do not hand-edit or hand-generate any ETF; everything comes from the pipeline.
+Reads the supplemental and BCP 47 JSON from `$CLDR_PRODUCTION` and, where the JSON cannot give the same data, the XML from `$CLDR_REPO`, and writes the ETFs under `priv/localize/`. Every module that embeds this data at compile time declares it with `@external_resource`, so the regeneration automatically recompiles the timezone, time-preference, validity, script-mapping and collation modules — a stale-module bug class that existed before 0.46.0. Do not hand-edit or hand-generate any ETF; everything comes from the pipeline.
+
+The XML that is still read has no JSON that gives the same data: the validity files (`common/validity/`), the collation tailorings and `FractionalUCA.txt`, plural ranges (the JSON lists each locale on its own, and `Localize.SupplementalData.plural_ranges/0` returns the XML's groups of locales), `units.xml` (the JSON sorts `unitQuantities`, `unitPrefixes` and `convertUnits` by name, where the order of `unitQuantity` elements decides the canonical order of a unit identifier's units), and root's unit aliases, which the resolved JSON no longer has. `Localize.Data.XmlExtractors` documents each.
 
 **Gate:** `mix compile --warnings-as-errors` then `mix test`. Failures here usually mean a CLDR data-shape change that a normalizer in `data/normalize/` must accommodate — fix the normalizer, never the generated file.
 
@@ -267,7 +270,7 @@ These land with the CLDR 49 cycle and then disappear from this guide. Detail and
 1. ✅ **Done.** Every generated ETF is encoded with `:deterministic`, so regeneration is byte-stable across OTP releases: a rebuild from the same sources reproduces the published bytes.
 2. **Collation ETF: reorder-group starts.** Emit the FDD1 group-marker fractions (SPACE/PUNCTUATION/SYMBOL/CURRENCY/DIGIT first-primary `{lead, sub}` bytes) from `FractionalUCA.txt` into the collation ETF; read them in `Localize.Collation.Variable.primary_range/1` and delete the pinned `@group_starts` constants there.
 3. ✅ **Done.** The `:alt` shim is removed: the pipeline's `restore_alt_language_code/1` in `data/locale.ex` writes Southern Altai's code as the string `"alt"`, so `fix_alt_language_key/1` had nothing left to correct and is gone from `Localize.Locale.Provider.PersistentTerm`.
-4. ✅ **Done.** The conversion is our own: `mix localize.build_cldr_json` runs CLDR's converter from the CLDR repository with `fullnumbers`, and neither cldr-json's driver nor its published packages are used. The build converts only the types generation reads — `main`, `supplemental` and `rbnf` — so the annotations types need adding to `Localize.Data.CldrJson` when item 6's `localize_emoji` lands.
+4. ✅ **Done.** The conversion is our own: `mix localize.build_cldr_json` runs CLDR's converter from the CLDR repository with `fullnumbers`, and neither cldr-json's driver nor its published packages are used. The build converts only the types generation reads — `main`, `supplemental`, `rbnf`, `subdivisions` and `bcp47` — so the annotations types need adding to `Localize.Data.CldrJson` when item 6's `localize_emoji` lands.
 5. ✅ **RBNF source-format change handled.** `data/normalize/rbnf.ex` reads CLDR 49's externalised ICU-text rule files through the `_rbnfRulesFile` pointer and still accepts the older inline shape. There is no *remove rule from ruleset* mechanic to adapt to — TR35's "Planned removal of ruleset and rule tags" is the deprecation of the `<ruleset>` and `<rule>` XML tags in favour of `<rbnfrules>`, not a data feature; no CLDR 49 RBNF source carries a removal marker. RBNF matches ICU on all 52,691 conformance cases.
 6. **Remaining feature items** from `plans/cldr-49.md`: `localize_emoji` (item 11, needs the annotations packages v2 now emits). Both 48-retrospective follow-ups are closed. `FractionalUCA_blanked.txt` needs nothing — it is not a data source but a maintainer's diffing aid, with every weight byte replaced by a placeholder (`0041; [pp, ss, tt]` where `FractionalUCA.txt` has `[2B, 05, 9C]`), so that a diff between CLDR releases shows reordering and weight-length changes without every byte shifting. There is nothing in it to ingest, and the shape-change signal it would give is covered far more strongly by the 210,155 UCA conformance pairs. The `gmtUnknownFormat` consumer has landed: CLDR removed `gmtZeroFormat` from the spec, so the reader for it resolved to nothing in every locale and a hard-coded English `"GMT"` stood in for both a zero and an absent offset. A known offset is now always spelled out and an unknown one renders the locale's `gmtUnknownFormat`. Semantic skeletons, append items, minimal pairs, min/max significant digits and the `common/testData` audit have all landed.
 

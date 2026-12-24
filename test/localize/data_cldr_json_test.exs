@@ -14,7 +14,7 @@ defmodule Localize.Data.CldrJsonTest do
   converter -m .* -p true -o true -r true -s contributed -n true
   draft_status subdivisions=provisional
   production_data --keepPreBasic false
-  types main supplemental rbnf subdivisions
+  types main supplemental rbnf subdivisions bcp47
   """
 
   @moduletag :tmp_dir

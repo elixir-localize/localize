@@ -1,9 +1,24 @@
 defmodule Localize.Data.XmlExtractors do
   @moduledoc """
-  Generates supplemental data ETF files from raw CLDR XML source data.
+  Generates supplemental data ETF files from the CLDR JSON and, where the
+  JSON cannot give the same data, from the CLDR XML.
 
-  Uses SweetXml for XML parsing. Source files include BCP47 timezone
-  data, plural range rules, subdivision containment, and unit data.
+  Primary zones, subdivision containment, grammatical derivations, the
+  BCP 47 timezones and the measurement systems are read from the JSON.
+  Three readers stay on the XML, read with SweetXml:
+
+  * **Plural ranges** — the JSON lists each locale on its own, and
+    `Localize.SupplementalData.plural_ranges/0` returns the XML's groups
+    of locales that share their ranges.
+
+  * **Units** — the JSON sorts `unitQuantities`, `unitPrefixes` and
+    `convertUnits` by name, where the XML's order is data: TR35 orders the
+    units of a canonical unit identifier by the position of their
+    quantity among the `unitQuantity` elements. Unit preferences also
+    lose their grouping of regions. Unit validity has no JSON.
+
+  * **Root's unit aliases** — the resolved JSON has no aliases left to
+    read.
 
   """
 
@@ -16,17 +31,15 @@ defmodule Localize.Data.XmlExtractors do
   # Maps short names to their directory and file in the CLDR repository.
   @xml_local_paths %{
     "plural_ranges.xml" => {:supplemental, "pluralRanges.xml"},
-    "subdivisions.xml" => {:supplemental, "subdivisions.xml"},
-    "bcp47/timezone.xml" => {:bcp47, "timezone.xml"},
-    "bcp47/measure.xml" => {:bcp47, "measure.xml"},
     "units.xml" => {:supplemental, "units.xml"},
-    "grammatical_features.xml" => {:supplemental, "grammaticalFeatures.xml"},
-    "meta_zones.xml" => {:supplemental, "metaZones.xml"},
     "validity/unit.xml" => {:validity, "unit.xml"},
     "main/root.xml" => {:main, "root.xml"}
   }
 
   @unit_alias_target ~r/unit\[@type='([^']+)'\]/
+
+  # The key of a grammatical derivation row in `grammaticalFeatures.json`.
+  @derivation_key ~r/^derive(Component|Compound)-feature-(.+)-structure-(.+)$/
 
   @doc """
   Generates plural range data from `plural_ranges.xml`.
@@ -58,7 +71,7 @@ defmodule Localize.Data.XmlExtractors do
   end
 
   @doc """
-  Generates primary zone data from `metaZones.xml`.
+  Generates primary zone data from `primaryZones.json`.
 
   A primary zone is the timezone that names its whole territory, even
   where the territory has several zones. TR35 uses the list to decide
@@ -74,18 +87,14 @@ defmodule Localize.Data.XmlExtractors do
   """
   @spec generate_primary_zones() :: %{String.t() => atom()}
   def generate_primary_zones do
-    read_xml("meta_zones.xml")
-    |> xpath(~x"//primaryZones/primaryZone"l,
-      territory: ~x"./@iso3166"s,
-      zone: ~x"./text()"s
-    )
-    |> Map.new(fn %{territory: territory, zone: zone} ->
-      {String.trim(zone), String.to_atom(territory)}
-    end)
+    "primaryZones.json"
+    |> Localize.Data.read_json()
+    |> get_in(["supplemental", "primaryZones"])
+    |> Map.new(fn {territory, zone} -> {zone, String.to_atom(territory)} end)
   end
 
   @doc """
-  Generates timezone data from `bcp47/timezone.xml`.
+  Generates timezone data from the BCP 47 `timezone.json`.
 
   Returns a map of BCP47 timezone name strings to maps with
   `:aliases` (list of strings), `:territory` (atom or nil),
@@ -93,19 +102,17 @@ defmodule Localize.Data.XmlExtractors do
 
   """
   def generate_timezones do
-    [%{timezones: timezones}] =
-      read_xml("bcp47/timezone.xml")
-      |> xpath(~x"//key"l,
-        timezones: [
-          ~x"./type"l,
-          name: ~x"./@name"s,
-          alias: ~x"./@alias"s,
-          region: ~x"./@region"s,
-          preferred: ~x"./@preferred"s
-        ]
-      )
-
-    Enum.map(timezones, fn
+    "timezone.json"
+    |> bcp47_types("tz")
+    |> Enum.map(fn {name, type} ->
+      %{
+        name: name,
+        alias: Map.get(type, "_alias", ""),
+        region: Map.get(type, "_region", ""),
+        preferred: Map.get(type, "_preferred", "")
+      }
+    end)
+    |> Enum.map(fn
       %{alias: aliases, name: "ut" <> _rest = name, preferred: preferred} ->
         preferred =
           if preferred == "" do
@@ -156,24 +163,17 @@ defmodule Localize.Data.XmlExtractors do
   end
 
   @doc """
-  Generates territory subdivision data from `subdivisions.xml`.
+  Generates territory subdivision data from `subdivisionContainment.json`.
 
   Returns a map of territory/subdivision atoms to lists of
   contained subdivision atoms.
 
   """
   def generate_territory_subdivisions do
-    read_xml("subdivisions.xml")
-    |> xpath(~x"//subgroup"l,
-      type: ~x"./@type"s,
-      contains: ~x"./@contains"s
-    )
-    |> Enum.map(fn map ->
-      key = safe_to_atom(map.type)
-      values = String.split(map.contains) |> Enum.map(&safe_to_atom/1)
-      {key, values}
+    generate_territory_subdivisions_raw()
+    |> Map.new(fn {type, contains} ->
+      {String.to_atom(type), Enum.map(contains, &String.to_atom/1)}
     end)
-    |> Map.new()
   end
 
   @doc """
@@ -464,7 +464,7 @@ defmodule Localize.Data.XmlExtractors do
 
   @doc """
   Generates the compound-unit grammatical-derivation table from
-  `grammaticalFeatures.xml`.
+  `grammaticalFeatures.json`.
 
   CLDR derives the plural category, grammatical case, and gender of a
   compound unit's components from the compound as a whole (TR35
@@ -493,28 +493,11 @@ defmodule Localize.Data.XmlExtractors do
   """
   def generate_unit_grammatical_derivations do
     raw =
-      "grammatical_features.xml"
-      |> read_xml()
-      |> SweetXml.parse()
-      |> xpath(~x"//grammaticalDerivations"l,
-        locales: ~x"./@locales"s,
-        components: [
-          ~x"./deriveComponent"l,
-          feature: ~x"./@feature"s,
-          structure: ~x"./@structure"s,
-          value0: ~x"./@value0"s,
-          value1: ~x"./@value1"s
-        ],
-        compounds: [
-          ~x"./deriveCompound"l,
-          feature: ~x"./@feature"s,
-          structure: ~x"./@structure"s,
-          value: ~x"./@value"s
-        ]
-      )
-      |> Map.new(fn %{locales: locales, components: components, compounds: compounds} ->
-        {locales, build_derivation_map(components, compounds)}
-      end)
+      "grammaticalFeatures.json"
+      |> Localize.Data.read_json()
+      |> get_in(["supplemental", "grammaticalData"])
+      |> Enum.flat_map(&derivation_block/1)
+      |> Map.new()
 
     root = Map.get(raw, "root", %{})
 
@@ -524,6 +507,53 @@ defmodule Localize.Data.XmlExtractors do
       for locale <- String.split(locales), do: {locale, merged}
     end)
     |> Map.new()
+  end
+
+  # A `grammaticalData` entry holding a locale's `grammaticalDerivations`:
+  # its keys name a row's element, feature and structure
+  # (`deriveComponent-feature-case-structure-per`). The entries that hold
+  # grammatical features instead (`de-targets-nominal`) have no such key.
+  # The converter writes the XML's `root` block as `und`; the table keeps
+  # `"root"`, the key `Localize.SupplementalData.unit_grammatical_derivations/0`
+  # has always had.
+  defp derivation_block({locales, entries}) do
+    rows = Enum.flat_map(entries, &derivation_row/1)
+
+    if match?([_ | _], rows) do
+      components = for {:component, row} <- rows, do: row
+      compounds = for {:compound, row} <- rows, do: row
+      [{root_block(locales), build_derivation_map(components, compounds)}]
+    else
+      []
+    end
+  end
+
+  defp root_block("und") do
+    "root"
+  end
+
+  defp root_block(locales) do
+    locales
+  end
+
+  defp derivation_row({key, value}) do
+    case Regex.run(@derivation_key, key) do
+      [_key, "Component", feature, structure] ->
+        row = %{
+          feature: feature,
+          structure: structure,
+          value0: Map.get(value, "_value0", ""),
+          value1: Map.get(value, "_value1", "")
+        }
+
+        [{:component, row}]
+
+      [_key, "Compound", feature, structure] ->
+        [{:compound, %{feature: feature, structure: structure, value: value}}]
+
+      nil ->
+        []
+    end
   end
 
   # Folds a block's `deriveComponent`/`deriveCompound` rows into the
@@ -565,7 +595,7 @@ defmodule Localize.Data.XmlExtractors do
   end
 
   @doc """
-  Generates measurement system data from `bcp47/measure.xml`.
+  Generates measurement system data from the BCP 47 `measure.json`.
 
   Returns a map with two keys:
 
@@ -581,16 +611,16 @@ defmodule Localize.Data.XmlExtractors do
 
   """
   def generate_measurement_systems do
-    [%{types: types}] =
-      read_xml("bcp47/measure.xml")
-      |> xpath(~x"//key[@name='ms']"l,
-        types: [
-          ~x"./type"l,
-          name: ~x"./@name"s,
-          description: ~x"./@description"s,
-          alias: ~x"./@alias"s
-        ]
-      )
+    types =
+      "measure.json"
+      |> bcp47_types("ms")
+      |> Enum.map(fn {name, type} ->
+        %{
+          name: name,
+          description: Map.get(type, "_description", ""),
+          alias: Map.get(type, "_alias", "")
+        }
+      end)
 
     canonical_name_map = %{
       "metric" => :metric,
@@ -624,7 +654,7 @@ defmodule Localize.Data.XmlExtractors do
     end
   end
 
-  # Adds any explicit aliases from the XML.
+  # Adds any explicit aliases the source gives.
   defp add_explicit_aliases(aliases, "", _canonical) do
     aliases
   end
@@ -693,13 +723,22 @@ defmodule Localize.Data.XmlExtractors do
 
   # ── Private helpers ─────────────────────────────────────────────
 
+  # The types of a `-u-` key in a BCP 47 JSON file, as `{name, attributes}`
+  # pairs. The key's own attributes (`_description`, `_alias`, `_since`,
+  # ...) sit beside its types and begin with `_`, which no type name does.
+  defp bcp47_types(filename, key) do
+    filename
+    |> Localize.Data.read_bcp47_json()
+    |> get_in(["keyword", "u", key])
+    |> Enum.reject(fn {name, _attributes} -> String.starts_with?(name, "_") end)
+  end
+
   defp read_xml(short_name) do
     {dir_type, filename} = Map.fetch!(@xml_local_paths, short_name)
 
     dir =
       case dir_type do
         :supplemental -> Localize.Data.supplemental_xml_dir()
-        :bcp47 -> Localize.Data.bcp47_source_dir()
         :validity -> Localize.Data.validity_source_dir()
         :main -> Path.join([Localize.Data.cldr_repo_dir(), "common", "main"])
       end
@@ -711,13 +750,10 @@ defmodule Localize.Data.XmlExtractors do
   end
 
   defp generate_territory_subdivisions_raw do
-    read_xml("subdivisions.xml")
-    |> xpath(~x"//subgroup"l,
-      type: ~x"./@type"s,
-      contains: ~x"./@contains"s
-    )
-    |> Enum.map(fn map -> {map.type, String.split(map.contains)} end)
-    |> Map.new()
+    "subdivisionContainment.json"
+    |> Localize.Data.read_json()
+    |> get_in(["supplemental", "subdivisionContainment"])
+    |> Map.new(fn {type, %{"_contains" => contains}} -> {type, contains} end)
   end
 
   defp parents(_territory_parents, nil) do
@@ -769,14 +805,6 @@ defmodule Localize.Data.XmlExtractors do
 
     if child_string == territory_string do
       parent
-    end
-  end
-
-  defp safe_to_atom(str) when is_binary(str) do
-    if String.match?(str, ~r/^[A-Z]{2}$/) do
-      String.to_atom(str)
-    else
-      String.to_atom(str)
     end
   end
 end

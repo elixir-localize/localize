@@ -1275,15 +1275,6 @@ defmodule Localize.Data do
   end
 
   @doc """
-  Returns the repository directory holding the BCP 47 XML.
-
-  """
-  @spec bcp47_source_dir() :: String.t()
-  def bcp47_source_dir do
-    Path.join([cldr_repo_dir(), "common", "bcp47"])
-  end
-
-  @doc """
   Returns the path to the repository's `FractionalUCA.txt`, the UCA
   weight table the collation implementation is built from.
 
@@ -1321,6 +1312,27 @@ defmodule Localize.Data do
   def read_json(filename) do
     filename
     |> supplemental_json_path()
+    |> File.read!()
+    |> :json.decode()
+  end
+
+  @doc """
+  Reads and decodes a BCP 47 JSON source file, from the JSON's
+  `cldr-bcp47/bcp47/`.
+
+  ### Arguments
+
+  * `filename` is the JSON filename (e.g., `"timezone.json"`).
+
+  ### Returns
+
+  * The decoded JSON data as a map.
+
+  """
+  @spec read_bcp47_json(String.t()) :: map()
+  def read_bcp47_json(filename) do
+    [cldr_source_dir(), "cldr-bcp47", "bcp47", filename]
+    |> Path.join()
     |> File.read!()
     |> :json.decode()
   end

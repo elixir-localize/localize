@@ -52,9 +52,9 @@ With no argument the task checks the directory configured in step 1. Pass a path
 
 ```text
 Localize version:  1.4.0
-CLDR version:      49.0.0
-CLDR repo tag:     release-49
-Reference CDN:     https://elixir-localize.com/locales/v49.0.0
+CLDR version:      49.1.0
+CLDR repo tag:     release-49-1
+Reference CDN:     https://elixir-localize.com/locales/v49.1.0
 
 657 file(s) in /path/to/my_app/priv/localize/locales
   657 verified
@@ -75,7 +75,7 @@ Mirror the files downloaded in step 2, preserving the version segment in the pat
 
 ```elixir
 iex> Localize.Locale.Provider.version_segment()
-"v49.0.0"
+"v49.1.0"
 
 iex> Localize.Inflection.Provider.data_version()
 "ae92d425e57a-r3"
@@ -84,7 +84,7 @@ iex> Localize.Inflection.Provider.data_version()
 A mirror must therefore serve the two trees at these paths:
 
 ```text
-https://cdn.example.com/locales/v49.0.0/fr.etf
+https://cdn.example.com/locales/v49.1.0/fr.etf
 https://cdn.example.com/inflection/ae92d425e57a-r3/ru.etf
 ```
 
@@ -107,7 +107,7 @@ With step 2 done, a locale already in the cache is never fetched over the networ
 
 ## The version segment tracks the data, not the package
 
-`Localize.version/0` is not the Localize package version. It is the CLDR release version with Localize's own data patch counter as its patch component — `49.0.0` for CLDR 49 at patch 0 — and `version_segment/0` prefixes it with `v`. A mirror published under `v49.0.0` therefore keeps working across Localize package upgrades.
+`Localize.version/0` is not the Localize package version. It is the CLDR release version with Localize's own data patch counter as its patch component — `49.1.0` for CLDR 49.1 at patch 0 — and `version_segment/0` prefixes it with `v`. A mirror published under `v49.1.0` therefore keeps working across Localize package upgrades.
 
 The segment moves only when the locale data itself is regenerated, which happens in two cases:
 
