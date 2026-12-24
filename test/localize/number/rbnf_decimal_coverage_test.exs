@@ -63,6 +63,44 @@ defmodule Localize.Number.RbnfDecimalCoverageTest do
     end
   end
 
+  describe "a Decimal with a fraction" do
+    # Through a float, 9007199254740993.5 is 9007199254740994.0.
+    test "is spelled with every digit it has" do
+      {:ok, whole} = Number.to_string(9_007_199_254_740_993, format: :spellout, locale: :en)
+      assert String.ends_with?(whole, "nine hundred ninety-three")
+
+      for {digits, words} <- [
+            {"9007199254740993.5", whole <> " point five"},
+            {"9007199254740993.50", whole <> " point five"},
+            {"-9007199254740993.25", "minus " <> whole <> " point two five"},
+            {"1.23456789012345678901",
+             "one point two three four five six seven eight nine zero one two three four five six seven eight nine zero one"},
+            {"0.10000000000000000001",
+             "zero point one" <> String.duplicate(" zero", 18) <> " one"}
+          ] do
+        assert {digits, Number.to_string(Decimal.new(digits), format: :spellout, locale: :en)} ==
+                 {digits, {:ok, words}}
+      end
+    end
+
+    test "is spelled as the float of the same digits in every rule set" do
+      for locale <- [:en, :de, :fr, :ru, :ja, :ko, :ky, :ca, :fi],
+          {:ok, names} = Localize.Number.Rbnf.rule_names_for_locale(locale),
+          name <- names,
+          number <- [0.5, 0.05, 1.5, -1.5, -0.25, 22.6, 101.125, 1_000_000.5] do
+        decimal = Decimal.from_float(number)
+
+        assert {locale, name, Localize.Number.Rbnf.to_string(decimal, name, locale: locale)} ==
+                 {locale, name, Localize.Number.Rbnf.to_string(number, name, locale: locale)}
+      end
+    end
+
+    test "of more digits than a decimal128 holds is read as a float" do
+      assert Number.to_string(Decimal.new(1, 1, -1_000_000), format: :spellout, locale: :en) ==
+               {:ok, "zero point zero"}
+    end
+  end
+
   describe "plural-keyed substitutions in rule bodies" do
     test "Russian millions select the cardinal many form" do
       # 5_000_000 keeps the quotient (5) and the full number in the same

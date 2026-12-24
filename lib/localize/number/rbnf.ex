@@ -38,12 +38,19 @@ defmodule Localize.Number.Rbnf do
   alias Localize.Number.Rbnf.{Processor, Resolver}
   alias Localize.Utils.Helpers
 
+  # The most fraction digits a decimal128 value can have, and the most of a
+  # `Decimal` that are spelled one by one. A number with more is read as a
+  # float, which has at most 324.
+  @max_fraction_digits 6_176
+
   @doc """
   Formats a number using RBNF rules.
 
   ### Arguments
 
-  * `number` is an integer or float.
+  * `number` is an integer, a float or a `t:Decimal.t/0`. A
+    `Decimal` is spelled exactly, unless it has more than 6,176
+    fraction digits, when it is spelled as the nearest float.
 
   * `rule_name` is the rule set name atom or string
     (e.g., `:spellout_cardinal`, `"roman-upper"`), or a family:
@@ -146,16 +153,9 @@ defmodule Localize.Number.Rbnf do
     {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
   end
 
-  # Coerce Decimal inputs to a native numeric type so the
-  # `Localize.Number.Rbnf.Processor` (whose dispatch is built on
-  # `is_integer/1`, `is_float/1`, `trunc/1`, `abs/1`, `<`, etc.)
-  # doesn't need its own Decimal-aware arithmetic. Whole-valued
-  # Decimals become integers (preserving exact integer-rule
-  # dispatch for very large numbers); fractional Decimals become
-  # floats. This means callers passing a Decimal whose value isn't
-  # representable in IEEE 754 may see floating-point rounding —
-  # acceptable for spellout output, where the typical use case is
-  # small or whole numbers.
+  # The number as `Localize.Number.Rbnf.Processor` takes it, exactly: a
+  # whole-valued `Decimal` as an integer, for the integer rules, and any
+  # other as itself without trailing zeros, "1.50" being spelled as 1.5 is.
   # NaN and ±Infinity have no native numeric form for the processor, so
   # they are tagged and formatted by `format_non_finite/4`.
   defp rbnf_value(%Decimal{coef: :NaN}) do
@@ -175,10 +175,10 @@ defmodule Localize.Number.Rbnf do
   end
 
   defp coerce_number(%Decimal{} = decimal) do
-    if Decimal.integer?(decimal) do
-      Decimal.to_integer(decimal)
-    else
-      Localize.Utils.Decimal.to_float(decimal)
+    cond do
+      Decimal.integer?(decimal) -> Decimal.to_integer(decimal)
+      decimal.exp < -@max_fraction_digits -> Localize.Utils.Decimal.to_float(decimal)
+      true -> Localize.Utils.Decimal.reduce(decimal)
     end
   end
 

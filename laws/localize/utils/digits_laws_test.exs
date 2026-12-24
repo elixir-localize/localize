@@ -13,6 +13,8 @@ defmodule Localize.Utils.DigitsLawsTest do
   # `String`, which an integer and a `Decimal` never reach.
   laws "digit tuple to integer" do
     postlude ["digits_lemmas", "digit_count_lemmas"]
+    # `Localize.Utils.Float.to_decimal/1` is proven in its own group.
+    cutoff &Localize.Utils.Float.to_decimal/1
 
     cutoff Enum
     cutoff String
@@ -142,6 +144,8 @@ defmodule Localize.Utils.DigitsLawsTest do
   # counts. The float and `Decimal` clauses reach `to_digits/1`.
   laws "digit list zeros" do
     postlude ["digit_zeros_lemmas"]
+    # `Localize.Utils.Float.to_decimal/1` is proven in its own group.
+    cutoff &Localize.Utils.Float.to_decimal/1
 
     cutoff Enum
     cutoff String
@@ -342,6 +346,8 @@ defmodule Localize.Utils.DigitsLawsTest do
   # as the value, and a zero ends the fraction only to make up the minimum.
   laws "fraction digits" do
     postlude ["fraction_digits_lemmas", "fraction_integer_lemmas"]
+    # `Localize.Utils.Float.to_decimal/1` is proven in its own group.
+    cutoff &Localize.Utils.Float.to_decimal/1
 
     cutoff Enum
     cutoff String

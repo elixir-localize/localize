@@ -157,6 +157,7 @@ theorem currency_terms_hold (currency choice : Term) (hc : «currency?/1» curre
   case inr.inr.inr.inl =>
     rcases hi with rfl | ⟨n, rfl, n0, n1⟩
     · simp [«currency_terms_chosen:ensures/2», Elixir.Localize.Currency.«rounding_terms/2»,
+        Elixir.Localize.Currency.«currency_digits_choice/1»,
         Elixir.Localize.Currency.«currency_struct/1», Elixir.Localize.Currency.«currency_terms/2»,
         «chosen_terms/2», Elixir.Keyword.«get/2», Elixir.Keyword.«get/3», Erlang.lists.«keyfind/3»,
         Term.getMapKeys_map, List.mapM_cons, List.mapM_nil, fs, fd, fr, fk, fq, fi, Term.list,
@@ -165,6 +166,7 @@ theorem currency_terms_hold (currency choice : Term) (hc : «currency?/1» curre
         Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«hd/1»,
         Erlang.erlang.«element/2», Term.true, Term.false, pure, Except.pure, bind, Except.bind]
     · simp [«currency_terms_chosen:ensures/2», Elixir.Localize.Currency.«rounding_terms/2»,
+        Elixir.Localize.Currency.«currency_digits_choice/1»,
         Elixir.Localize.Currency.«currency_struct/1», Elixir.Localize.Currency.«currency_terms/2»,
         «chosen_terms/2», Elixir.Keyword.«get/2», Elixir.Keyword.«get/3», Erlang.lists.«keyfind/3»,
         Term.getMapKeys_map, List.mapM_cons, List.mapM_nil, fs, fd, fr, fk, fq, fi, Term.list,
@@ -174,6 +176,7 @@ theorem currency_terms_hold (currency choice : Term) (hc : «currency?/1» curre
         Erlang.erlang.«element/2», Term.true, Term.false, pure, Except.pure, bind, Except.bind]
   all_goals
     simp [«currency_terms_chosen:ensures/2», Elixir.Localize.Currency.«rounding_terms/2»,
+        Elixir.Localize.Currency.«currency_digits_choice/1»,
         Elixir.Localize.Currency.«currency_struct/1», Elixir.Localize.Currency.«currency_terms/2»,
         «chosen_terms/2», Elixir.Keyword.«get/2», Elixir.Keyword.«get/3», Erlang.lists.«keyfind/3»,
         Term.getMapKeys_map, List.mapM_cons, List.mapM_nil, fs, fd, fr, fk, fq, fi, Term.list,

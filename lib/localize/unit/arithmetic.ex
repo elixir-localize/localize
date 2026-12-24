@@ -174,7 +174,7 @@ defmodule Localize.Unit.Arithmetic do
     # The root's digits times 10^k, built on the struct, since
     # `Decimal.mult/2` would round a k past the context's range to infinity.
     %Decimal{coef: root_coef, exp: root_exp} =
-      Decimal.from_float(:math.pow(mantissa, 1.0 / degree))
+      Localize.Utils.Float.to_decimal(:math.pow(mantissa, 1.0 / degree))
 
     root = Decimal.new(1, root_coef, root_exp + k)
 
@@ -290,7 +290,7 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   defp to_decimal(number) when is_float(number) do
-    Decimal.from_float(number)
+    Localize.Utils.Float.to_decimal(number)
   end
 
   defp division_by_zero(divisor) do

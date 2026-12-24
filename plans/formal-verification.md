@@ -1,6 +1,6 @@
 # Formal verification with Lynx
 
-**Status:** in progress, 2026-12-24
+**Status:** implemented (v1.15.0), 2026-12-24
 
 This plan looks at where formal verification with José Valim's Lynx would pay off in Localize, read against TR35. It ranks the candidates by how much of Localize rests on them, then picks two. The first is locale identity: likely subtags and locale inheritance. Every locale passed to the public API is resolved through it. The second is plural operands and rule selection. Every plural choice, in numbers, units, currencies and MF2, rests on it. While surveying the second, I found three defects in the plural operands, two of which change a category through the public API. They are listed under pick 2 and were fixed in 1.14.2, together with the float reading below.
 
@@ -292,9 +292,78 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 * **`#E0`** — `Intl` writes at most three fraction digits by default. TR35 gives the pattern infinite precision, which is followed.
 
-* **A priority compared before the exponent carries** — 0.09999999999999999 with one to four fraction and three to five significant digits is "1.0E-1" under `:more_precision`, where `Intl`, which compares after the carry, writes "1.00E-1".
-
 * **"@@##E0" with a rounding priority** — the pattern's own mantissa precision still rounds when the fraction digits are chosen. `Intl` has no such patterns.
+
+### What the 1.15.0 release review found
+
+Number rounding is **not** proven on every path; the table below says what each path has, and this plan must not be read as saying more. When the laws of this pick were first called done, a release review on 2026-12-24 found four rounding defects that none of them could see, and the reference model and comparisons written in answer found five more. All nine are fixed in 1.15.0, as are the ones the later work on the open paths found, listed after them.
+
+Found by the review:
+
+* **The long currency formats ignored a rounding increment** — `:currency_long` passed the formatter no currency, so CHF 1.23 `:cash` was "1.23 Swiss francs". Compact formats rounded the abbreviated mantissa to the increment.
+
+* **A rounding priority on a float below the smallest normal float** — its rounded digits underflowed.
+
+* **`:round_nearest` took a negative or malformed increment**.
+
+* **A `Decimal` below 1E-6176 with significant digits** was written as thousands of zeros, and fraction digits had no upper bound.
+
+Found in answer to it:
+
+* **Compact arithmetic on floats** — 1,400,000 rounded `:up` at no fraction digits was three million, and digits past a float's precision appeared.
+
+* **Compact formats lost the minus sign** of a number that rounds to zero.
+
+* **A pattern's own precision and the caller's digits rounded in turn** — 1.2451 half up in "0.00E0" at one fraction digit was "1.3E0", and "@@#" the same.
+
+* **A rounding priority was compared at the exponent before a carry**.
+
+* **A long currency's plural was not that of the digits displayed** — one dollar at one significant digit was "1 US dollars".
+
+Found while the scientific and compact paths were proven, and the other callers audited:
+
+* **The integer digits of a mantissa** — `:minimum_integer_digits` and `:maximum_integer_digits` with a pattern such as "0.00E0" cut or lost digits (12345 at a minimum of three was "3.00E2"), a zero in "00.0E0" had the exponent -1, and an engineering pattern rounded before the caller's minimum fraction digits were read.
+
+* **Twenty-one defects in the callers that round for themselves** — ranges that print alike, a unit range's plural, mixed units, `Unit.compare/2`, zero with a `:usage`, seconds in durations and relative times, plural operands of a float, quantified nouns, Turkish suffixes and MessageFormat functions. Each is in the CHANGELOG under 1.15.0.
+
+Why the laws did not find them:
+
+* **A law's `requires` was never checked against what the public API accepts.** This plan said the priority laws took fraction digits from 0 to 100 "as the options are validated", and the options had no upper bound. It said the join held "for every option `Options` accepts", which was false of a malformed increment. An input outside `requires` is one the law says nothing about.
+
+* **The laws are about `Rounding`, not about its callers.** That the formatter passes both stages the same currency was "read from the code, not proven". `:currency_long` passed none, and no test looked.
+
+* **Gaps were written down and left.** "A float's magnitude is not covered", and "scientific notation's exponent steps" not covered, were each a sentence in a done task, not an open one. Each held a defect. The compact steps were not mentioned at all.
+
+* **The specification was partly read off the code.** The laws specify a negative increment as its magnitude and cap places at 6176 because the code did, and a unit test asserted the thousands of zeros. A law can only show that the code does what the specification says.
+
+The rules that follow from it: a gap is an open task, never a sentence in a done one; a `requires` that claims to match validation has a test at its bounds; and nothing here or in a report says rounding is verified while a row below has no law.
+
+### What covers each path
+
+Three kinds of evidence, which are not the same:
+
+* **A law** — proven for every input its `requires` admits. No law of the formatter's rounding limits the size of a number, its exponent, its digits or its increment; the caller's options are bounded as `Options` validates them.
+
+* **The call test** — "Localize.Number.to_string/2 and to_parts/2" in `laws/localize/utils/decimal_laws_test.exs` formats generated numbers with generated options in 24 formats, traces every call to `Rounding`, and checks with the laws' own predicates that the arguments are ones the laws take and say what the caller, the currency and the pattern asked for. It is a test over random inputs, not a proof. Each of four wrong calls put in a copy of `lib/` fails it.
+
+* **The reference model** — `test/localize/number/rounding_test.exs`: ECMA-402 and TR35 rounding in integer arithmetic, calling nothing in Localize or `Decimal`, against `to_string/2` and `to_parts/2` for 26 formats, 18 sets of digit options, all seven modes, and integers, floats and `Decimal`s of both signs. It is a test over chosen inputs.
+
+| Path | Law | Tests | Status |
+|---|---|---|---|
+| Digits and sign from a resolved rounding, no exponent | `number_written/11`, `integer_written/9`, `sign_shown/3` | call test, model | Proven |
+| Options and currency to a resolved rounding | `options_resolved/17`, `priority_resolved/19`, `integer_priority_resolved/17`, `resolved_rounding/21` | call test, model | Proven |
+| The formatter's entry, `Rounding.digit_tuple/3`, for any number, pattern and options | `plain_digits/5`, `scientific_digits/5`, `not_a_number_passed/3`, `infinity_passed/3`, `string_passed/3`, `overflow_infinite/5` | call test, model | Proven |
+| Options `Options` accepts meet each law's `requires` | `options_validated/13` | call test | Proven |
+| `Localize.Currency.round/3` | `currency_amount_rounded/12`, `currency_integer_rounded/10` | unit tests | Proven |
+| Scientific and engineering mantissa and exponent | `scientific_written/14`, `scientific_prioritised/26` | call test, model | Proven |
+| Compact: increment, one rounding and the rule, places written | `nearest_rounded/8`, `compact_rounded/12`, `compact_places_kept/7`, then `plain_digits/5` | call test, model, rules of all 657 locales | Proven |
+| A float's shortest decimal | `shortest_decimal/2`, `presented_value/3` | unit tests | Proven but for OTP's candidate digits |
+| `Localize.Unit.Math.round/3`, `ceil/1`, `floor/1`, `trunc/1` | `unit_decimal_rounded/6`, `unit_integer_rounded/4`, `unit_ceil_whole/4`, `unit_floor_whole/4`, `unit_trunc_whole/4` | unit tests | Proven for `Decimal` and integer values |
+| Exact unit conversion, mixed units, preferences | `laws/localize/unit` (13 laws) | unit tests | Proven |
+| Ratios, RBNF, MessageFormat numbers, durations, relative times, plural operands, Turkish fractions, inflection's whole part | the laws under `laws/localize/number`, `message`, `datetime`, `inflection` and `duration_laws_test.exs`, and `concept_whole_truncated/3` | unit tests | Proven |
+| Pattern text to metadata, and the format and options a locale and style choose | none | call test, model | Tested, no law |
+
+`Formatter.Decimal` passes the options it is given and the compiled pattern's metadata to `Rounding.digit_tuple/3` unchanged, so every digit it writes is one `plain_digits/5` or `scientific_digits/5` specifies for them. Compact notation passes the mantissa `compact/3` rounded with the places `compact_places/2` gives, at which `plain_digits/5` rounds nothing more. What no law covers is the pattern compiler (pattern text to metadata) and which format and options a locale and style choose; neither rounds.
 
 ## Infrastructure both picks need
 
@@ -322,19 +391,39 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ## Tasks
 
+### Deferred
+
+* [ ] **A float's candidate digits** — `Localize.Utils.Float.to_decimal/1` takes its candidate from `:erlang.float_to_binary/2` and converts back with `:erlang.binary_to_float/1`, which Lynx cannot translate. `shortest/2` is proven for every candidate and `present/3` for every value, so only OTP's own digits are taken on trust; a float rounded by `Unit.Math.round/3` rests on the same two functions. Revived if Lynx models those built-ins.
+
+* [ ] **Float built-ins outside the formatter** — `Kernel.trunc/1`, `ceil/1` and `floor/1` on a float in `Unit.Math`, `NumberConcept.whole/1`, the MessageFormat interpreter (below 2^53, where they are exact) and the Beaufort scale, and float arithmetic in `Unit.Arithmetic` and the special conversions. Each is a BEAM instruction Lynx cannot see into; the `Decimal` and integer clauses beside them have laws.
+
+* [ ] **The pattern compiler** — that `Compiler.format_to_metadata/1` reads a pattern's digits and increment as TR35 says. It parses and does not round; the call test checks 24 formats.
+
 ### Done
+
+* [x] **The formatter's calls, compact notation and unit rounding** — `plain_digits/5` and `scientific_digits/5` cover `Rounding.digit_tuple/3` for every exponent, refusing significant digits that need more than 6176 places; compact notation is `nearest_rounded/8`, `compact_rounded/12` and `compact_places_kept/7`; `Unit.Math.round/3`, `ceil/1`, `floor/1` and `trunc/1` have laws. 2026-12-24.
+
+* [x] **Validation, a float's shortest decimal, and the other callers** — `options_validated/13`; `shortest_decimal/2` and `presented_value/3`; laws for exact unit conversion and mixed units, ratios, the RBNF processor, MessageFormat numbers, durations, relative times, plural operands and Turkish fractions. 2026-12-24.
+
+* [x] **Pick 8: the other callers that round, audited** — ranges, units, ratios, the RBNF processor, MessageFormat functions, relative times, durations, plural operands and inflection were each read against their specification and compared with `Intl` or exact arithmetic. Twenty-one defects were found and fixed, with tests. 2026-12-24.
+
+* [x] **Pick 8: the formatter's calls checked against the laws** — the call test above, which needed the laws' limits on size removed, since `Options` and a pattern accept numbers and digits past them. It found the minimum integer digits passed above the maximum. The compact rules of all 657 locales are ones `compact_rounded/12` takes. 2026-12-24.
+
+* [x] **Pick 8: compact rounding proven** — `compact_rounded/12`: the mantissa in its unit is the number rounded once at the place its digits ask for, and the unit is the largest the rounded number reaches, through a carry and a rounding priority. 2026-12-24.
+
+* [x] **Pick 8: scientific and engineering rounding proven** — `scientific_written/14` and `scientific_prioritised/26`: the mantissa times ten to the exponent is the number rounded once at the coarsest place asked for, with its integer digits in the layout's range. The specification refused the integer digit defects above, which are fixed. 2026-12-24.
 
 * [x] **Pick 8: the laws checked by mutation** — three defects, each put in a scratch copy of `lib/`, make the laws of group "round" fail, and each makes a law false, proven in Lean from a counterexample that satisfies the law's requirements. `:iso` passing `iso_digits` as the increment, which was [the original currency rounding bug](https://github.com/elixir-localize/localize/issues/74): `currency_terms_chosen/2` for USD, and `currency_amount_rounded/12` for 19.99 USD by evaluation. `Rounding.increment/3` taking the digits for the units: `options_resolved/17` for the terms `{2, 5}`, and `currency_amount_rounded/12` for 1.23 CHF `:cash` by evaluation. No fallback to CLDR's digits for a currency with no ISO digits: `currency_terms_chosen/2` for ADP. On the code as it is, the same counterexamples hold. 2026-12-24.
 
-* [x] **Pick 8: an integer under a rounding priority** — `integer_priority_chosen/10` and `integer_priority_resolved/17`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`IntegerPriorityLemmas`): for any integer, `Rounding.priority_digits/6` on its own, and the options and the currency resolved under `:more_precision` and `:less_precision`, choose the bounds `priority_chosen?/6` specifies for the integer's rounded magnitude. That is the specification `priority_chooses_bounds/12` and `priority_resolved/19` give a `Decimal`; that an integer and its `Decimal` choose alike is therefore by one specification, and tested directly, not a law of its own. The two `Decimal` proofs and the two integer ones share `priority_chosen_holds` and `priority_resolved_steps`. 2026-12-24.
+* [x] **Pick 8: an integer under a rounding priority** — `integer_priority_chosen/10` and `integer_priority_resolved/17`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`IntegerPriorityLemmas`): for any integer, `Rounding.priority_digits/6` on its own, and the options and the currency resolved under `:more_precision` and `:less_precision`, choose the bounds `priority_chosen?/6` specifies for the integer's rounded magnitude, for fraction digits from 0 to 6176. That is the specification `priority_chooses_bounds/12` and `priority_resolved/19` give a `Decimal`; that an integer and its `Decimal` choose alike is therefore by one specification, and tested directly, not a law of its own. The two `Decimal` proofs and the two integer ones share `priority_chosen_holds` and `priority_resolved_steps`. 2026-12-24.
 
 * [x] **Pick 8: `Localize.Currency.round/3` agrees with the formatter** — `currency_amount_rounded/12` for a finite `Decimal` and `currency_integer_rounded/10` for an integer, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`AmountLemmas`, `AgreementLemmas`): for any currency, any `:currency_digits` and any rounding mode or none, the rounded amount has the amount's sign, the places of the terms chosen, and the multiple of their increment the mode chooses; the digits the formatter writes for the amount in a currency format are those of the rounded amount; and a rounded `Decimal` is written the same as the amount it came from. The exponent bounds are those `round/3` checks. A float is covered from `Decimal.from_float/1` on, and that `Options` takes its fraction digits from the same terms is read from the code and tested. 2026-12-24.
 
-* [x] **Pick 8: the two halves joined** — `resolved_rounding/21`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`JoinLemmas`): for every option `Options` accepts, any currency terms or none, any pattern and any finite `Decimal` or integer, with a rounding priority or without, the options resolve to digits `rounding_digits?/1` accepts, one of the seven modes, and the increment given (the caller's, the currency's or the pattern's), which is what `number_written/11` and `integer_written/9` require. `number_written/11` first took only a zero, an integer or a positive `Decimal` as its increment, so not the float 0.0 of "#,##0.00". `Rounding.magnitude_rounding/2` now makes the increment exact once, zero or a positive `Decimal`, and the laws take zero in any form and either sign. A float increment other than zero is covered from `Decimal.from_float/1` on, as a float number is. 2026-12-24.
+* [x] **Pick 8: the two halves joined** — `resolved_rounding/21`, group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas` (`JoinLemmas`): for every set of options that meets its `requires` (written to match what `Options` accepts, not proven to), any currency terms or none, any pattern and any finite `Decimal` or integer, with a rounding priority or without, the options resolve to digits `rounding_digits?/1` accepts, one of the seven modes, and the increment given (the caller's, the currency's or the pattern's), which is what `number_written/11` and `integer_written/9` require. `number_written/11` first took only a zero, an integer or a positive `Decimal` as its increment, so not the float 0.0 of "#,##0.00". `Rounding.magnitude_rounding/2` now makes the increment exact once, zero or a positive `Decimal`, and the laws take zero in any form and either sign. A float increment other than zero is covered from `Decimal.from_float/1` on, as a float number is. 2026-12-24.
 
-* [x] **Pick 8: the digits** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas`. `number_written/11` (any finite `Decimal`) and `integer_written/9` (any integer): `Rounding.written/5` writes the number, times the pattern's multiplier, rounded to its significant digits, then to its increment, then to its fraction digits, each by the mode asked for on the signed number, for all seven modes, any increment, `:strip_if_integer` and any integer digits; and `Rounding.zero?/1` holds exactly when the digits kept are zero. `sign_shown/3`: `Rounding.sign_pattern/3` gives the specified sign for every `:sign_display`. The steps moved from the formatter's private functions into `Rounding`. Not covered: a float beyond `Decimal.from_float/1`, which it is read with; a number whose digits and fraction digits pass Decimal's 6178 places; and scientific notation's exponent steps. 2026-12-24.
+* [x] **Pick 8: the digits** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `written_lemmas`. `number_written/11` (any finite `Decimal`) and `integer_written/9` (any integer): `Rounding.written/5` writes the number, times the pattern's multiplier, rounded to its significant digits (or to the fraction digits given, where they stop first), then to its increment, then to its fraction digits, each by the mode asked for on the signed number, for all seven modes, any increment, `:strip_if_integer` and any integer digits; and `Rounding.zero?/1` holds exactly when the digits kept are zero. `sign_shown/3`: `Rounding.sign_pattern/3` gives the specified sign for every `:sign_display`. The steps moved from the formatter's private functions into `Rounding`. Not covered: a float beyond `Decimal.from_float/1`, which it is read with; a number whose digits and fraction digits pass Decimal's 6178 places; and scientific notation's exponent steps, which are open above. 2026-12-24.
 
-* [x] **Pick 8: the resolution** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `resolution_lemmas`. `currency_terms_chosen/2`: `Localize.Currency.rounding_terms/2` gives the digits and the increment `:currency_digits` chooses, for any currency whose digits are 0 to 6143 and whose rounding is `nil` or not negative, a custom one with no ISO digits included. `options_resolved/17`: with no rounding priority, `Rounding.currency_fraction/2` and then `Rounding.parameters/4` give the specified digits, increment and mode, for every combination of the fraction, significant and rounding options, any currency terms or none, and any pattern. `priority_resolved/19`: the same under `:more_precision` and `:less_precision`, where the digits are those `priority_chosen?/6` specifies for the caller's bounds with the currency's or the pattern's as defaults. It takes significant digits from 1 to 21 and fraction digits from 0 to 100, as the options are validated. That `Options` and the formatter pass both stages the same currency, and the currency's digits as defaults only for a currency pattern with no significant digits, is read from the code, not proven. 2026-12-24.
+* [x] **Pick 8: the resolution** — three laws in group "round" of `laws/localize/utils/decimal_laws_test.exs`, postlude `resolution_lemmas`. `currency_terms_chosen/2`: `Localize.Currency.rounding_terms/2` gives the digits and the increment `:currency_digits` chooses, for any currency whose digits are 0 to 6143 and whose rounding is `nil` or not negative, a custom one with no ISO digits included. `options_resolved/17`: with no rounding priority, `Rounding.currency_fraction/2` and then `Rounding.parameters/4` give the specified digits, increment and mode, for every combination of the fraction, significant and rounding options, any currency terms or none, and any pattern. `priority_resolved/19`: the same under `:more_precision` and `:less_precision`, where the digits are those `priority_chosen?/6` specifies for the caller's bounds with the currency's or the pattern's as defaults. It takes significant digits from 1 to 21 and fraction digits from 0 to 6176, the bounds `Options` enforces since the release review (it had none for fraction digits, and the law stopped at 100). That `Options` and the formatter pass both stages the same currency was read from the code, not proven, and was false of `:currency_long`: open above. 2026-12-24.
 
 * [x] **Pick 8: one pure resolution** — `Localize.Number.Format.Rounding` replaces the resolution spread over `Options`, `Formatter.Decimal` and `Formatter.Short`. Outputs with no significant digits and no float increment are unchanged over 80,766 combinations apart from the defects listed under the pick, and no format is slower. `priority_chooses_bounds/12` holds of the function in its new place. 2026-12-24.
 
@@ -342,7 +431,7 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 * [x] **Pick 6: assembling the formatted string** — `number_assembled/12`, group "grouping" in `laws/localize/utils/digits_laws_test.exs`, postlude `assembly_lemmas`: for every digit tuple, grouping sizes and exponent format, the characters `Digits.number_characters/3` writes for the tuple `Digits.group_output/4` groups read back, split at the decimal and exponent symbols, as the integer digits grouped as `integer_grouping/4` proves (or a single `0`), the decimal symbol and the fraction grouped as `fraction_grouping/2` proves exactly when there is a fraction, and the exponent symbol, its sign and its digits padded with zeros to the width. The formatter's `apply_grouping/3` and `reassemble_number_string/3` now call those two functions (same strings and parts on 23,664 inputs); transliteration, the superscript exponent and the pattern's affixes are not covered. 2026-12-16.
 
-* [x] **Pick 5: rounding priority** — `priority_chooses_bounds/12`, group "round" in `laws/localize/utils/decimal_laws_test.exs`, postlude `priority_lemmas`: for every finite `Decimal`, every rounding mode and every significant and fraction bound given or not, `:more_precision` and `:less_precision` default the missing bounds as ECMA-402's `SetNumberFormatDigitOptions` does and take the fraction digits exactly when `FormatNumericToString` does, comparing `ToRawFixed`'s rounding magnitude with `ToRawPrecision`'s for the value rounded to the maximum significant digits. The choice moved from the formatter's private `resolve_rounding_priority/3` into `Formatter.Decimal.priority_digits/6`, and `magnitude/1` counts an integer's or a coefficient's digits with `Localize.Utils.Decimal.coefficient_digits/1`; a float's magnitude is not covered. 2026-12-16.
+* [x] **Pick 5: rounding priority** — `priority_chooses_bounds/12`, group "round" in `laws/localize/utils/decimal_laws_test.exs`, postlude `priority_lemmas`: for every finite `Decimal`, every rounding mode and every significant and fraction bound given or not, `:more_precision` and `:less_precision` default the missing bounds as ECMA-402's `SetNumberFormatDigitOptions` does and take the fraction digits exactly when `FormatNumericToString` does, comparing `ToRawFixed`'s rounding magnitude with `ToRawPrecision`'s for the value rounded to the maximum significant digits. The choice moved from the formatter's private `resolve_rounding_priority/3` into `Formatter.Decimal.priority_digits/6`, and `magnitude/1` counts an integer's or a coefficient's digits with `Localize.Utils.Decimal.coefficient_digits/1`; a float's magnitude is not covered, and was wrong below the smallest normal float (fixed 2026-12-24). 2026-12-16.
 
 * [x] **Pick 4: the decimal formatter's digit pipeline** — move `output_to_tuple/1`, `adjust_leading_zeros/2` (minimum integer digits) and `set_max_integer_digits/2` from `Formatter.Decimal.do_to_string/3` into `Digits`, as the fraction step became `Math.fraction_digits/5`, and prove each; then prove the composed chain: for every `Decimal` and every set of format options, the digit tuple reads back as the rounded value with integer and fraction lengths within their minimums and maximums. Landed: `output_tuple/1` is now `Digits.output_tuple/1`, proven by `output_tuple_reads_back/4` (group "output tuple" in `laws/localize/utils/digits_laws_test.exs`, postlude `output_tuple_lemmas`). `adjust_leading_zeros/2` is now `Digits.pad_integer/2`, proven by `integer_padded/6` (group "pad integer", postlude `pad_integer_lemmas`). `set_max_integer_digits/2` is now `Digits.truncate_integer/2`, proven by `integer_truncated/6` (group "truncate integer", postlude `truncate_integer_lemmas`). The chain is proven by `digit_tuple_rounded/10` (group "round" in `laws/localize/utils/decimal_laws_test.exs`, postlude `digit_tuple_lemmas`): for every `Decimal` and every set of fraction and integer digit options, the tuple holds digits only, has at least the minimum and at most the maximum integer digits, carries the exponent and its sign, and reads back as the coefficient `round/3` gives, kept to its last integer maximum digits when that is not zero. 2026-12-16.
 

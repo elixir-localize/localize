@@ -486,6 +486,63 @@ defmodule Localize.DateTime.RelativeTest do
       assert {:ok, "in 52 weeks"} = Relative.to_string(31_556_926, locale: :en)
     end
 
+    # The unit is the largest the seconds reach, as for whole seconds, and
+    # the count is rounded once: 89.5 seconds is 1.49 minutes, though 90
+    # seconds is 1.5.
+    test "fractional seconds are counted to the nearest" do
+      for {seconds, expected} <- [
+            {"0.4", "now"},
+            {"0.49999999999999999999", "now"},
+            {"0.5", "in 1 second"},
+            {"0.9", "in 1 second"},
+            {"1.4", "in 1 second"},
+            {"1.9", "in 2 seconds"},
+            {"59.9", "in 60 seconds"},
+            {"60.0", "in 1 minute"},
+            {"89.5", "in 1 minute"},
+            {"89.9999", "in 1 minute"},
+            {"90.0", "in 2 minutes"},
+            {"5399.9", "in 1 hour"},
+            {"5400.5", "in 2 hours"},
+            {"-0.4", "now"},
+            {"-0.5", "1 second ago"},
+            {"-1.9", "2 seconds ago"},
+            {"-89.5", "1 minute ago"},
+            {"-90.0", "2 minutes ago"}
+          ] do
+        assert {seconds, Relative.to_string(Decimal.new(seconds), locale: :en)} ==
+                 {seconds, {:ok, expected}}
+      end
+
+      for {seconds, expected} <- [
+            {0.4, "now"},
+            {1.9, "in 2 seconds"},
+            {59.9, "in 60 seconds"},
+            {89.5, "in 1 minute"},
+            {90.0, "in 2 minutes"},
+            {-1.9, "2 seconds ago"}
+          ] do
+        assert {seconds, Relative.to_string(seconds, locale: :en)} == {seconds, {:ok, expected}}
+      end
+    end
+
+    # Every tenth of a second to an hour, worked out in tenths.
+    test "the count of tenths of seconds is their nearest whole unit" do
+      for tenths <- 3..36_009//7, sign <- [1, -1] do
+        {unit, length} =
+          cond do
+            tenths >= 36_000 -> {:hour, 36_000}
+            tenths >= 600 -> {:minute, 600}
+            true -> {:second, 10}
+          end
+
+        count = sign * div(2 * tenths + length, 2 * length)
+
+        assert Relative.to_string(sign * tenths / 10, locale: :en) ==
+                 Relative.to_string(count, unit: unit, locale: :en)
+      end
+    end
+
     # 604,800 × 10⁴⁰⁰ seconds is 10⁴⁰⁰ weeks, a number no float can hold:
     # "10" and then 133 groups of three zeros.
     test "a number of seconds beyond the range of a float" do
@@ -1164,7 +1221,7 @@ defmodule Localize.DateTime.RelativeTest do
       assert Relative.to_string(Decimal.new("1.5"), unit: :day) == {:ok, "in 1.5 days"}
     end
 
-    test "counts whole seconds with no unit" do
+    test "counts seconds with no unit, to the nearest" do
       assert Relative.to_string(Decimal.new("7200.9"), []) == {:ok, "in 2 hours"}
       assert Relative.to_string(Decimal.new("-90"), []) == {:ok, "2 minutes ago"}
     end

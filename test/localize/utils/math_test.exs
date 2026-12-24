@@ -264,6 +264,19 @@ defmodule Localize.Utils.MathTest do
   end
 
   describe "mod/2 and amod/2" do
+    test "mod of two decimals is exact at any size and takes the divisor's sign" do
+      large = Decimal.new(Integer.pow(10, 40) + 1)
+      assert Decimal.equal?(Math.mod(large, Decimal.new(7)), 5)
+      assert Decimal.equal?(Math.mod(Decimal.new("-7.5"), Decimal.new(2)), Decimal.new("0.5"))
+      assert Decimal.equal?(Math.mod(Decimal.new("7.5"), Decimal.new(-2)), Decimal.new("-0.5"))
+      assert Decimal.equal?(Math.mod(Decimal.new("-0.001"), Decimal.new(3)), Decimal.new("2.999"))
+
+      assert Decimal.equal?(
+               Math.mod(Decimal.new("1.25"), Decimal.new("0.1")),
+               Decimal.new("0.05")
+             )
+    end
+
     test "mod of floats uses floored division" do
       assert Math.mod(7.5, 2) == 1.5
       assert Math.mod(1234.0, 5) == 4.0
@@ -340,6 +353,12 @@ defmodule Localize.Utils.MathTest do
 
     test "a zero Decimal is returned unchanged" do
       assert Math.round_significant(Decimal.new(0), 2) == Decimal.new(0)
+    end
+
+    test "a float whose result is below the smallest normal float is a Decimal" do
+      assert Math.round_significant(1.6e-310, 1) == Decimal.new("2E-310")
+      assert Math.round_significant(-5.0e-324, 1) == Decimal.new("-5E-324")
+      assert Math.round_significant(2.5e-307, 1, :up) == 3.0e-307
     end
 
     test "fractional floats round to significant digits" do

@@ -405,37 +405,16 @@ defmodule Localize.DateTime.Relative do
     {:error, Localize.Utils.Helpers.invalid_value(relative, "a finite number of seconds")}
   end
 
-  # A `Decimal` number of seconds is counted as its whole seconds are.
-  defp relative_count(%Decimal{} = relative, relative_to, nil, locale) do
-    seconds =
-      relative
-      |> Localize.Utils.Decimal.round(0, :down)
-      |> Decimal.to_integer()
-
-    relative_count(seconds, relative_to, nil, locale)
-  end
-
   # A number with no unit is a number of seconds. Seconds have no calendar,
   # so they are counted, to the nearest, in the largest unit of a fixed
-  # length they reach: 5,000,000 seconds is "in 8 weeks". The count is
-  # rounded half away from zero in integers, as a number of seconds can be
-  # beyond the range of a float.
-  defp relative_count(relative, _relative_to, nil, _locale) when is_number(relative) do
-    seconds = trunc(relative)
-
-    {unit, length} =
-      Enum.find(@fixed_units, List.last(@fixed_units), fn {_unit, length} ->
-        abs(seconds) >= length
-      end)
-
-    count = div(2 * abs(seconds) + length, 2 * length)
-
-    {:ok,
-     {if seconds < 0 do
-        -count
-      else
-        count
-      end, unit}}
+  # length they reach: 5,000,000 seconds is "in 8 weeks", and 1.9 seconds
+  # "in 2 seconds". The count is rounded once, half away from zero, in
+  # integers, as a number of seconds can be beyond the range of a float.
+  # Whole half seconds are enough to round it: every unit is a whole number
+  # of seconds, so half a unit is a whole number of half seconds.
+  defp relative_count(relative, _relative_to, nil, _locale)
+       when is_number(relative) or is_struct(relative, Decimal) do
+    {:ok, seconds_count(relative)}
   end
 
   # A difference between two dates or times is counted with the calendar's
@@ -451,6 +430,54 @@ defmodule Localize.DateTime.Relative do
         {:ok, {count, unit}}
       end
     end
+  end
+
+  # The count and the unit of a number of seconds. A float is read by its
+  # shortest digits, as it is written.
+  @doc false
+  def seconds_count(seconds) when is_integer(seconds) do
+    {count, unit} = fixed_count(2 * abs(seconds), @fixed_units)
+
+    if seconds < 0 do
+      {-count, unit}
+    else
+      {count, unit}
+    end
+  end
+
+  def seconds_count(seconds) when is_float(seconds) do
+    seconds
+    |> Localize.Utils.Float.to_decimal()
+    |> decimal_count()
+  end
+
+  def seconds_count(%Decimal{} = seconds) do
+    decimal_count(seconds)
+  end
+
+  defp decimal_count(%Decimal{sign: sign, coef: coef, exp: exp}) do
+    {count, unit} = fixed_count(half_seconds(coef, exp), @fixed_units)
+    {sign * count, unit}
+  end
+
+  # The whole half seconds in `coef * 10^exp` seconds.
+  defp half_seconds(coef, exp) when exp >= 0 do
+    2 * coef * Integer.pow(10, exp)
+  end
+
+  defp half_seconds(coef, exp) do
+    div(2 * coef, Integer.pow(10, -exp))
+  end
+
+  # The nearest count, a half away from zero, of the largest unit the half
+  # seconds reach, or of seconds.
+  defp fixed_count(half_seconds, [{unit, length} | rest])
+       when half_seconds >= 2 * length or rest == [] do
+    {div(half_seconds + length, 2 * length), unit}
+  end
+
+  defp fixed_count(half_seconds, [_unit | rest]) do
+    fixed_count(half_seconds, rest)
   end
 
   # ── The two values measured ───────────────────────────────

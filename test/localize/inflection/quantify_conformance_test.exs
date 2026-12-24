@@ -528,6 +528,86 @@ defmodule Localize.Inflection.QuantifyConformanceTest do
     end
   end
 
+  # The noun and the spoken words agree with the number as it is written: 1
+  # is what `Localize.Number.to_string/2` writes for each of these, and what
+  # 1 itself is quantified as is what they are.
+  describe "a number written as a whole number" do
+    test "is quantified as that number, whatever its type" do
+      for {locale, noun} <- [
+            en: "kilometer",
+            de: "Haus",
+            es: "niña",
+            fr: "jour",
+            it: "chilometro",
+            pl: "dom",
+            ru: "час",
+            sr: "брод",
+            fi: "talo",
+            ar: "رسالة",
+            he: "בית"
+          ],
+          {whole, written_the_same} <- [
+            {1, [1.0, 0.9999, 1.0004, "1", "1.0", "1.00", "0.9999", "1.0001"]},
+            {2, [2.0, 2.0001, 1.9999, "2", "2.0", "2.0001", "1.9999"]},
+            {5, [5.0, 4.9999, "5.0", "5.0004"]},
+            {-1, [-1.0, -0.9999, "-1.0", "-1.0001"]}
+          ],
+          number <- written_the_same do
+        {:ok, concept} = Concept.new(locale, noun)
+
+        assert {locale, number, Quantify.quantify(locale, value(number), concept)} ==
+                 {locale, number, Quantify.quantify(locale, whole, concept)}
+      end
+    end
+
+    test "agrees in the languages' own words" do
+      for {locale, noun, expected} <- [
+            {:en, "kilometer", "1 kilometer"},
+            {:de, "Haus", "1 Haus"},
+            {:es, "niña", {"1 niña", "una niña"}},
+            {:fr, "jour", {"1 jour", "un jour"}},
+            {:it, "chilometro", "un chilometro"},
+            {:ru, "час", "1 час"},
+            {:fi, "talo", {"1 talo", "yksi talo"}}
+          ] do
+        {:ok, concept} = Concept.new(locale, noun)
+
+        assert {locale, Quantify.quantify(locale, Decimal.new("0.9999"), concept)} ==
+                 {locale, {:ok, expected}}
+      end
+    end
+  end
+
+  describe "a number written with a fraction" do
+    test "is not one, though its whole part is" do
+      {:ok, kilometre} = Concept.new(:it, "chilometro")
+      {:ok, house} = Concept.new(:he, "בית", constraints: %{"definiteness" => "definite"})
+
+      for number <- [1.5, Decimal.new("1.5"), Decimal.new("1.50")] do
+        assert Quantify.quantify(:it, number, kilometre) ==
+                 {:ok, {"1,5 chilometri", "un virgola cinque chilometri"}}
+
+        assert {:ok, {"1.5 הבתים", _spoken}} = Quantify.quantify(:he, number, house)
+      end
+    end
+
+    test "is spoken with the digits it is written with" do
+      {:ok, day} = Concept.new(:fr, "jour")
+
+      for number <- [2.3456, Decimal.new("2.3456")] do
+        assert Quantify.quantify(:fr, number, day) ==
+                 {:ok, {"2,346 jours", "deux virgule trois quatre six jours"}}
+      end
+    end
+
+    test "NaN and infinity are quantified as they are written" do
+      {:ok, kilometer} = Concept.new(:en, "kilometer")
+
+      assert Quantify.quantify(:en, Decimal.new("NaN"), kilometer) == {:ok, "NaN kilometers"}
+      assert Quantify.quantify(:en, Decimal.new("-Infinity"), kilometer) == {:ok, "-∞ kilometers"}
+    end
+  end
+
   # Serbo-Croatian routes every fraction to the genitive singular, and a
   # fraction may arrive as a `Decimal`, as MessageFormat 2 passes it, or
   # as a float. Croatian ships no synthesizer (see the inflection guide),
@@ -563,6 +643,15 @@ defmodule Localize.Inflection.QuantifyConformanceTest do
       assert {:ok, "1,1 brod"} = Quantify.quantify(:hr, Decimal.new("1.1"), ship)
       assert Quantify.quantify(:hr, Decimal.new("1.1"), ship) == Quantify.quantify(:hr, 1.1, ship)
     end
+  end
+
+  # A string is the `Decimal` of its digits.
+  defp value(digits) when is_binary(digits) do
+    Decimal.new(digits)
+  end
+
+  defp value(number) do
+    number
   end
 
   defp quantify(locale, string, constraints, formatted, category, number) do

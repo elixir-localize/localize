@@ -10,11 +10,21 @@ defmodule Localize.Number.Rbnf.Processor do
   alias Localize.Number.Rbnf.Rule
   alias Localize.Utils.Digits
 
+  # A number with a fraction, which the fraction rules spell: a float, or a
+  # `Decimal`, which keeps the digits a float would lose. A whole number is
+  # an integer, or a float such as 1.0.
+  defguardp is_fractional(number) when is_float(number) or is_struct(number, Decimal)
+
+  defguardp is_negative(number)
+            when (is_number(number) and number < 0) or
+                   (is_struct(number, Decimal) and number.sign == -1)
+
   # # process/5
   # Processes a number through an RBNF rule set.
   #
   # ### Arguments
-  # * `number` is an integer or float.
+  # * `number` is an integer, a float or a finite `Decimal` that is no
+  #   whole number.
   # * `rule_set_name` is the rule set name string.
   # * `rules` is a list of rule maps from the locale data.
   # * `all_rule_sets` is the complete map of rule sets for
@@ -30,7 +40,10 @@ defmodule Localize.Number.Rbnf.Processor do
   #
   # ### Returns
   # * `{:ok, formatted_string}` or `{:error, reason}`.
-  @spec process(number(), String.t(), list(), map(), %{locale: atom(), plural_locale: atom()}) ::
+  @spec process(number() | Decimal.t(), String.t(), list(), map(), %{
+          locale: atom(),
+          plural_locale: atom()
+        }) ::
           {:ok, String.t()} | {:error, String.t()}
   def process(
         number,
@@ -70,11 +83,11 @@ defmodule Localize.Number.Rbnf.Processor do
     # word ("マイナス"/"moins"/"minus"/etc.). Stripping the
     # sign here would hide that handler.
     need_minus =
-      number < 0 and special_base_other_than_minus_x?(rule_struct.base_value)
+      is_negative(number) and special_base_other_than_minus_x?(rule_struct.base_value)
 
     effective_number =
       if need_minus do
-        abs(number)
+        magnitude(number)
       else
         number
       end
@@ -153,27 +166,27 @@ defmodule Localize.Number.Rbnf.Processor do
 
   # ── Rule matching ──────────────────────────────────────────
 
-  defp find_matching_rule(number, rules, context) when is_number(number) and number < 0 do
+  defp find_matching_rule(number, rules, context) when is_negative(number) do
     # Look for -x rule first
     Enum.find(rules, fn rule ->
       base = get_base_value(rule)
       base == "-x"
-    end) || find_matching_rule(abs(number), rules, context)
+    end) || find_matching_rule(magnitude(number), rules, context)
   end
 
-  defp find_matching_rule(number, rules, context) when is_float(number) do
+  defp find_matching_rule(number, rules, context) when is_fractional(number) do
     # Per TR35: when the integer part is zero but the value is
     # non-zero (e.g. `0.05`), prefer the `0.x` rule if the locale
     # defines one. This is currently used by `ee` and `ko`. Falls
     # back to the locale-conventional `x.x`/`x,x` rule, then to
-    # integer rule selection on `trunc(number)`.
+    # integer rule selection on the whole part.
     zero_x_rule =
-      if trunc(number) == 0 and number != 0.0 do
+      if whole(number) == 0 and number != 0.0 do
         Enum.find(rules, fn rule -> get_base_value(rule) == "0.x" end)
       end
 
     zero_x_rule || decimal_separator_rule(rules, context) ||
-      find_matching_integer_rule(trunc(number), rules)
+      find_matching_integer_rule(whole(number), rules)
   end
 
   defp find_matching_rule(number, rules, _context) when is_integer(number) do
@@ -364,20 +377,20 @@ defmodule Localize.Number.Rbnf.Processor do
 
   # Modulo for negative numbers (-x rule)
   defp do_operation(:modulo, number, rule_set, _rule, argument, all_sets, context)
-       when is_number(number) and number < 0 do
+       when is_negative(number) do
     case argument do
       {:rule, rule_name} ->
-        apply_rule_set(abs(number), to_string(rule_name), all_sets, context)
+        apply_rule_set(magnitude(number), to_string(rule_name), all_sets, context)
 
       nil ->
-        apply_rule_set(abs(number), rule_set, all_sets, context)
+        apply_rule_set(magnitude(number), rule_set, all_sets, context)
 
       {:format, format} ->
-        format_with_pattern(abs(number), format, context)
+        format_with_pattern(magnitude(number), format, context)
     end
   end
 
-  # Modulo for float (fraction processing).
+  # Modulo for a number with a fraction (fraction processing).
   #
   # The `nil` arg case is the common one: `>>` on a fraction →
   # spell each digit. The `{:rule, _}` and `{:format, _}` cases
@@ -387,12 +400,12 @@ defmodule Localize.Number.Rbnf.Processor do
   # cases; we provide non-crashing best-effort handling here and
   # leave the full algorithm as a follow-up.
   defp do_operation(:modulo, number, rule_set, _rule, nil, all_sets, context)
-       when is_float(number) do
+       when is_fractional(number) do
     format_fraction(number, rule_set, all_sets, " ", context)
   end
 
   defp do_operation(:modulo, number, _rule_set, _rule, {:rule, rule_name}, all_sets, context)
-       when is_float(number) do
+       when is_fractional(number) do
     # Full TR35 fraction-with-rule numerator/denominator
     # algorithm: rule selection runs against the denominator
     # (smallest power of the radix ≥ the fractional part's
@@ -405,7 +418,7 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp do_operation(:modulo, number, _rule_set, _rule, {:format, format}, _all_sets, context)
-       when is_float(number) do
+       when is_fractional(number) do
     # Apply the decimal-format pattern to the fractional digits
     # treated as an integer.
     {digits, exp, _sign} = Digits.to_digits(number)
@@ -449,7 +462,7 @@ defmodule Localize.Number.Rbnf.Processor do
   # is not exercised by any locale in current CLDR data; for that
   # case we fall back to standard rule-selection on the remainder.
   defp do_operation(:modulo_preceding, number, rule_set, _rule, nil, all_sets, context)
-       when is_float(number) do
+       when is_fractional(number) do
     format_fraction(number, rule_set, all_sets, "", context)
   end
 
@@ -479,21 +492,21 @@ defmodule Localize.Number.Rbnf.Processor do
     do_operation(:modulo, number, rule_set, rule, argument, all_sets, context)
   end
 
-  # Quotient for float (integer part). The float case takes the
-  # integer part of the number (`trunc/1`) and then applies the
+  # Quotient for a number with a fraction. It takes the integer
+  # part of the number (`whole/1`) and then applies the
   # caller-specified rule set, named rule, or decimal format. The
   # named-rule and decimal-format variants are needed because
   # locale `0.x` rules use `<%spellout-cardinal-sinokorean<` on
   # the integer side (e.g. ko); without these clauses the `0.x`
   # path crashes on a float input.
   defp do_operation(:quotient, number, rule_set, _rule, nil, all_sets, context)
-       when is_float(number) do
-    apply_rule_set(trunc(number), rule_set, all_sets, context)
+       when is_fractional(number) do
+    apply_rule_set(whole(number), rule_set, all_sets, context)
   end
 
   defp do_operation(:quotient, number, _rule_set, _rule, {:rule, rule_name}, all_sets, context)
-       when is_float(number) do
-    apply_rule_set(trunc(number), to_string(rule_name), all_sets, context)
+       when is_fractional(number) do
+    apply_rule_set(whole(number), to_string(rule_name), all_sets, context)
   end
 
   defp do_operation(
@@ -505,8 +518,8 @@ defmodule Localize.Number.Rbnf.Processor do
          _all_sets,
          context
        )
-       when is_float(number) do
-    format_with_pattern(trunc(number), format, context)
+       when is_fractional(number) do
+    format_with_pattern(whole(number), format, context)
   end
 
   # Quotient for integers. The TR35 syntax allows three argument
@@ -618,8 +631,8 @@ defmodule Localize.Number.Rbnf.Processor do
   # Returning "" for every non-integer dropped the integer part from all of
   # them.
   defp do_operation(:conditional, number, rule_set, rule, argument, all_sets, context)
-       when is_float(number) do
-    if trunc(abs(number)) > 0 do
+       when is_fractional(number) do
+    if whole(magnitude(number)) > 0 do
       do_rule(number, rule_set, rule, argument, all_sets, context)
     else
       ""
@@ -708,15 +721,68 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp plural_operand(number, %Rule{divisor: divisor}) when is_integer(divisor) and divisor > 0 do
-    cond do
-      number >= 0 and number < 1 -> round(number * divisor)
-      is_integer(number) -> div(number, divisor)
-      true -> trunc(number / divisor)
+    whole = whole(number)
+
+    if whole == 0 and not is_negative(number) do
+      nearest_multiple(number, divisor)
+    else
+      div(whole, divisor)
     end
   end
 
   defp plural_operand(number, _rule) do
     number
+  end
+
+  # `round(number * divisor)`, in integers for a `Decimal`.
+  defp nearest_multiple(%Decimal{} = number, divisor) do
+    decimal_multiple(number, divisor)
+  end
+
+  defp nearest_multiple(number, divisor) do
+    round(number * divisor)
+  end
+
+  # The number without its fraction, as `trunc/1` truncates it.
+  defp whole(%Decimal{} = number) do
+    decimal_whole(number)
+  end
+
+  defp whole(number) do
+    trunc(number)
+  end
+
+  @doc false
+  # The nearest integer to the magnitude of a finite `Decimal` times a
+  # positive integer, a half up, as `round/1` rounds a float.
+  @spec decimal_multiple(Decimal.t(), pos_integer()) :: non_neg_integer()
+  def decimal_multiple(%Decimal{coef: coef, exp: exp}, divisor) when exp >= 0 do
+    coef * divisor * Integer.pow(10, exp)
+  end
+
+  def decimal_multiple(%Decimal{coef: coef, exp: exp}, divisor) do
+    scale = Integer.pow(10, -exp)
+    div(2 * coef * divisor + scale, 2 * scale)
+  end
+
+  @doc false
+  # The whole part of a finite `Decimal`, toward zero, as `trunc/1` takes
+  # a float's.
+  @spec decimal_whole(Decimal.t()) :: integer()
+  def decimal_whole(%Decimal{sign: sign, coef: coef, exp: exp}) when exp >= 0 do
+    sign * coef * Integer.pow(10, exp)
+  end
+
+  def decimal_whole(%Decimal{sign: sign, coef: coef, exp: exp}) do
+    sign * div(coef, Integer.pow(10, -exp))
+  end
+
+  defp magnitude(%Decimal{} = number) do
+    %{number | sign: 1}
+  end
+
+  defp magnitude(number) do
+    abs(number)
   end
 
   defp apply_rule_set(number, rule_set_name, all_rule_sets, context) do

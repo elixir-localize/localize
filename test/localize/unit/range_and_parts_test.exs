@@ -39,6 +39,30 @@ defmodule Localize.Unit.RangeAndPartsTest do
                )
     end
 
+    test "the category is that of the numbers as they are displayed" do
+      range = fn first, last, name, options ->
+        Localize.Unit.to_range_string(
+          Localize.Unit.new!(first, name),
+          Localize.Unit.new!(last, name),
+          options
+        )
+      end
+
+      # 1.4 and 1.9 are both singular in French, and 1 and 2 are not.
+      whole = [locale: :fr, fractional_digits: 0]
+      assert range.(1.4, 1.9, "day", whole) == {:ok, "1–2\u00A0jours"}
+      assert range.(1.4, 1.9, "day", whole) == range.(1, 2, "day", locale: :fr)
+
+      # The digits of a `Decimal` that are not displayed do not count.
+      for {first, last} <- [{"0", "1.0"}, {"0.0", "1.00"}, {"0", "1"}] do
+        assert range.(Decimal.new(first), Decimal.new(last), "day", locale: :fr) ==
+                 {:ok, "0–1\u00A0jour"}
+      end
+
+      assert range.(0.6, 0.9, "day", locale: :fr, fractional_digits: 1) ==
+               {:ok, "0,6–0,9\u00A0jour"}
+    end
+
     test "mismatched units are an error" do
       assert {:error, %Localize.InvalidValueError{}} =
                Localize.Unit.to_range_string(

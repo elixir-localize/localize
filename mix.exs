@@ -1,7 +1,7 @@
 defmodule Localize.MixProject do
   use Mix.Project
 
-  @version "1.14.4"
+  @version "1.15.0"
   @cldr_version_path "priv/localize/version"
   @localize_patch_version_path "priv/localize/localize_patch_version"
 
@@ -296,7 +296,7 @@ defmodule Localize.MixProject do
 
   # The Lynx laws live in `laws/`, outside `test/`, so `mix test` never
   # loads them: they need Lynx and Lean, which only the `:laws`
-  # environment has. Run them with `MIX_ENV=laws mix test --only laws`.
+  # environment has. Run them with `MIX_ENV=laws mix test`.
   defp test_paths(:laws) do
     ["laws"]
   end

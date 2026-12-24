@@ -404,11 +404,11 @@ All options accepted by `Localize.Number.to_string/2`:
 | `:grammatical_number` | atom or string | `nil` | `:singular`, `:plural` or `:dual`, for an RBNF family format. |
 | `:grammatical_definiteness` | atom or string | `nil` | `:indefinite`, `:definite`, `:construct` or `:unspecified`, for an RBNF family format. |
 | `:number_system` | atom | `:default` | Number system name (`:latn`, `:arab`, etc.) or type (`:default`, `:native`). |
-| `:fractional_digits` | non-negative integer | `nil` | Set both min and max fractional digits. |
-| `:min_fractional_digits` | non-negative integer | `nil` | Minimum trailing zeros after decimal. Overrides `:fractional_digits` for the minimum. |
-| `:max_fractional_digits` | non-negative integer | `nil` | Maximum decimal digits (rounds to this). Overrides `:fractional_digits` for the maximum. |
-| `:maximum_integer_digits` | integer | `nil` | Maximum integer digits to display. |
-| `:minimum_integer_digits` | integer | `nil` | Minimum integer digits (1–21); zero-pads and groups the padding. Mirrors ECMA-402 `minimumIntegerDigits`. |
+| `:fractional_digits` | integer from 0 to 6176 | `nil` | Set both min and max fractional digits. |
+| `:min_fractional_digits` | integer from 0 to 6176 | `nil` | Minimum trailing zeros after decimal. Overrides `:fractional_digits` for the minimum. |
+| `:max_fractional_digits` | integer from 0 to 6176 | `nil` | Maximum decimal digits (rounds to this). Overrides `:fractional_digits` for the maximum. |
+| `:maximum_integer_digits` | integer | `nil` | Maximum integer digits to display, leading digits dropped. In scientific notation, the most integer digits of the mantissa. |
+| `:minimum_integer_digits` | integer | `nil` | Minimum integer digits (1–21); zero-pads and groups the padding, or pads the mantissa in scientific notation. Mirrors ECMA-402 `minimumIntegerDigits`. |
 | `:min_significant_digits` | integer | `nil` | Minimum significant digits (1–21). Takes precedence over fractional digit settings. |
 | `:minimum_significant_digits` | integer | `nil` | Deprecated name of `:min_significant_digits`, accepted until Localize 2.0. |
 | `:max_significant_digits` | integer | `nil` | Maximum significant digits (1–21). Values are rounded to fit. |
@@ -418,7 +418,7 @@ All options accepted by `Localize.Number.to_string/2`:
 | `:sign_display` | atom | `:auto` | When to show the sign: `:auto`, `:always`, `:except_zero`, `:negative`, or `:never`. Mirrors ECMA-402 `signDisplay`. |
 | `:exponent_style` | atom | `:e` | Scientific exponent rendering: `:e` (`1.234E3`) or `:superscript` (`1.234 × 10³`). |
 | `:rounding_mode` | atom | `:half_even` | One of `:down`, `:up`, `:half_up`, `:half_down`, `:half_even`, `:ceiling`, `:floor`. |
-| `:round_nearest` | number or `Decimal` | `nil` | Round to a multiple of an increment (`5`, `0.05`), in place of a currency's own increment. |
+| `:round_nearest` | number or `Decimal`, not negative | `nil` | Round to a multiple of an increment (`5`, `0.05`), in place of a currency's own increment; `0` rounds to none. |
 | `:minimum_grouping_digits` | integer | `0` | Minimum integer digits before grouping is applied. |
 | `:currency_symbol` | atom or string | `nil` | Override currency symbol display: `:symbol`, `:narrow`, `:variant`, `:iso`, or a custom string. |
 | `:currency_digits` | atom or integer | `:accounting` | How to determine currency decimal places: `:accounting`, `:cash`, `:iso`, or that many digits with no rounding increment. They apply to currency formats and to pattern strings with a currency sign; `:fractional_digits` overrides them. |

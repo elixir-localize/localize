@@ -666,7 +666,7 @@ defmodule Localize.CurrencyTest do
     test "returns an error for an unknown currency, an invalid choice or invalid terms" do
       assert {:error, %Localize.UnknownCurrencyError{}} = Localize.Currency.rounding_terms(:XYZ)
 
-      for choice <- [:bogus, "iso", -1, 6144, 1.0] do
+      for choice <- [:bogus, "iso", -1, 6144, 1.0, false] do
         assert {:error, %Localize.InvalidValueError{value: ^choice}} =
                  Localize.Currency.rounding_terms(:USD, currency_digits: choice)
       end

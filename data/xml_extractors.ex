@@ -355,6 +355,22 @@ defmodule Localize.Data.XmlExtractors do
         {source, %{factor: factor_value, offset: offset_value}}
       end)
 
+    # The same factors and offsets as exact ratios, for the arithmetic that
+    # must not round: comparing units and splitting one into mixed units.
+    exact_constants =
+      raw_constants
+      |> Map.new(fn %{constant: constant, value: value} -> {constant, value} end)
+      |> Expression.resolve_exact()
+
+    exact_conversion_factors =
+      Map.new(raw_convert_units, fn unit ->
+        {unit.source,
+         %{
+           factor: exact_factor(unit, exact_constants),
+           offset: exact_offset(unit, exact_constants)
+         }}
+      end)
+
     # Valid Unit Identifiers (from validity XML)
     valid_unit_identifiers =
       validity_xml
@@ -392,11 +408,32 @@ defmodule Localize.Data.XmlExtractors do
       unit_preferences: unit_preferences,
       unit_constants: unit_constants,
       conversion_factors: conversion_factors,
+      exact_conversion_factors: exact_conversion_factors,
       valid_unit_identifiers: valid_unit_identifiers,
       deprecated_unit_identifiers: deprecated_unit_identifiers,
       categories: categories,
       display_aliases: unit_display_aliases()
     }
+  end
+
+  defp exact_factor(%{special: special}, _constants) when special != "" do
+    :special
+  end
+
+  defp exact_factor(%{factor: ""}, _constants) do
+    {1, 1}
+  end
+
+  defp exact_factor(%{factor: factor}, constants) do
+    Localize.Unit.Data.Expression.evaluate_exact(factor, constants)
+  end
+
+  defp exact_offset(%{offset: ""}, _constants) do
+    {0, 1}
+  end
+
+  defp exact_offset(%{offset: offset}, constants) do
+    Localize.Unit.Data.Expression.evaluate_exact(offset, constants)
   end
 
   # Root names some units only by an alias to another unit of the same

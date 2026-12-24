@@ -437,10 +437,10 @@ theorem priority_resolved_steps (a b f g h : Option Int) (t : Option (Int × Int
     simp only [bind, Except.bind, pure, Except.pure] at hr
     exact ⟨_, _, ho, z2, hr, (priority_resolved_eval o1 o2 o3 o4 o5 y2 z2 x r v cx).trans chosen⟩
 
-/-- The significant digits given are at most 21. -/
+/-- The significant digits given are at least 1. -/
 theorem given_significant_range (a b : Option Int) (p q : Int) (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21)
-    (hq : (p = 0 ∧ q = 0) ∨ (1 ≤ q ∧ q ≤ 21)) :
-    1 ≤ (givenSignificant a b p q).2.getD 21 ∧ (givenSignificant a b p q).2.getD 21 ≤ 21 := by
+    (hq : (p = 0 ∧ q = 0) ∨ 1 ≤ q) :
+    1 ≤ (givenSignificant a b p q).2.getD 21 := by
   cases a <;> cases b <;> by_cases z : p = 0 ∧ q = 0 <;> simp [givenSignificant, z] at * <;> omega
 
 /-- `priority_resolved/19` for a `Decimal`. -/
@@ -451,12 +451,12 @@ theorem priority_resolved_holds (s : Int) (c : Nat) (x : Int) (a b f g h : Optio
     (hz : Rounding.«mode/1» mode = .ok (.atom m))
     (hm : m = "down" ∨ m = "up" ∨ m = "ceiling" ∨ m = "floor" ∨ m = "half_up" ∨
       m = "half_down" ∨ m = "half_even")
-    (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21) (hq : (p = 0 ∧ q = 0) ∨ (1 ≤ q ∧ q ≤ 21)) :
+    (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21) (hq : (p = 0 ∧ q = 0) ∨ 1 ≤ q) :
     «priority_resolved:ensures/19» (.integer s) (.integer c) (.integer x) (opt a) (opt b) (opt f) (opt g) (opt h)
       nearest mode (.atom P) du uu (flagT k) (.integer p) (.integer q) (.integer dl) (.integer dh) i =
         .ok (.atom "true") := by
   have range := given_significant_range a b p q hb hq
-  obtain ⟨r, e', X, W, hrs, hsrm, hpm, hdc, hw⟩ := magnitudes s c x _ m range.1 (by omega) hm hs
+  obtain ⟨r, e', X, W, hrs, hsrm, hpm, hdc, hw⟩ := magnitudes s c x _ m range hm hs
   obtain ⟨o, y, ho, z2, hr, good⟩ := priority_resolved_steps a b f g h t k nearest mode P m p q dl dh i (dec s c x)
     (dec s r e') ht hP hz (priority_chosen_holds _ s r e' X W P hP _ _ f g h _ _ m hsrm hpm hdc hw)
   rw [resolved_parts _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (new3_eval s c x hs (by omega)) ho hu hr
@@ -519,15 +519,15 @@ theorem mode_or_nil (t : Term)
 
 /-- The pattern's significant digits: none, or at least one of each. -/
 theorem pattern_of (p q : Term) (h : «pattern_significant?/2» p q = .ok Term.true) :
-    ∃ x y : Int, p = .integer x ∧ q = .integer y ∧ ((x = 0 ∧ y = 0) ∨ (1 ≤ y ∧ y ≤ 21)) := by
+    ∃ x y : Int, p = .integer x ∧ q = .integer y ∧ ((x = 0 ∧ y = 0) ∨ 1 ≤ y) := by
   unfold «pattern_significant?/2» at h
   split at h
   · exact ⟨0, 0, rfl, rfl, .inl ⟨rfl, rfl⟩⟩
   · simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨hp, _⟩, _⟩, hq⟩, q1⟩, q2⟩ := h
+    obtain ⟨⟨⟨hp, _⟩, hq⟩, q1⟩ := h
     obtain ⟨x, rfl⟩ := integer_of _ hp
     obtain ⟨y, rfl⟩ := integer_of _ hq
-    simp [Erlang.erlang.«=</2», isLE_decide] at q1 q2
-    exact ⟨x, y, rfl, rfl, .inr ⟨q1, q2⟩⟩
+    simp [Erlang.erlang.«=</2», isLE_decide] at q1
+    exact ⟨x, y, rfl, rfl, .inr q1⟩
 
 end Elixir.Localize.Utils.DecimalLawsTest

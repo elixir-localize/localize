@@ -19,44 +19,51 @@ defmodule Localize.Unit.Preference do
 
   alias Localize.Unit
   alias Localize.Unit.{BaseUnit, Conversion, Data, Parser}
+  alias Localize.Unit.Conversion.Exact
 
+  # A preference's threshold is its `geq` in the preference's first unit,
+  # converted exactly to base units; `nil` when it has none or it is zero,
+  # where the size cascade applies. Its first unit's conversion is kept for
+  # the size cascade, so both comparisons are exact.
   @unit_preferences (
-                      geq_to_base = fn unit_name, geq_string ->
-                        case geq_string do
-                          nil ->
-                            0.0
+                      first_unit_linear = fn unit_name ->
+                        primary = unit_name |> String.split("-and-") |> hd()
 
-                          "" ->
-                            0.0
-
-                          s when is_binary(s) ->
-                            case Float.parse(s) do
-                              {+0.0, _} ->
-                                +0.0
-
-                              {geq_value, _} ->
-                                primary = unit_name |> String.split("-and-") |> hd()
-
-                                case Parser.parse(primary) do
-                                  {:ok, parsed} ->
-                                    case BaseUnit.base_unit(parsed) do
-                                      {:ok, base} ->
-                                        case Conversion.convert(geq_value, primary, base) do
-                                          {:ok, v} -> v
-                                          _ -> 0.0
-                                        end
-
-                                      _ ->
-                                        0.0
-                                    end
-
-                                  _ ->
-                                    0.0
-                                end
-
-                              :error ->
-                                0.0
+                        case Parser.parse(primary) do
+                          {:ok, parsed} ->
+                            case Exact.linear(parsed) do
+                              {:ok, linear} -> linear
+                              _not_linear -> nil
                             end
+
+                          _not_a_unit ->
+                            nil
+                        end
+                      end
+
+                      geq_to_base = fn linear, geq_string ->
+                        parsed =
+                          if is_binary(geq_string) and not is_nil(linear) do
+                            Decimal.parse(geq_string)
+                          else
+                            :error
+                          end
+
+                        case parsed do
+                          {geq_value, ""} ->
+                            case Exact.from_number(geq_value) do
+                              {:ok, {0, _denominator}} ->
+                                nil
+
+                              {:ok, {_numerator, _} = geq} ->
+                                Conversion.to_base(geq, linear, :offset)
+
+                              _not_finite ->
+                                nil
+                            end
+
+                          _no_threshold ->
+                            nil
                         end
                       end
 
@@ -71,9 +78,12 @@ defmodule Localize.Unit.Preference do
                               usage_entries
                               |> Enum.flat_map(fn entry ->
                                 Enum.map(entry.preferences, fn p ->
+                                  linear = first_unit_linear.(p.unit)
+
                                   %{
                                     unit: p.unit,
-                                    geq: geq_to_base.(p.unit, p[:geq]),
+                                    geq: geq_to_base.(linear, p[:geq]),
+                                    first_unit: linear,
                                     regions: String.split(p.regions, " ", trim: true),
                                     skeleton: p[:skeleton] || ""
                                   }
@@ -212,7 +222,7 @@ defmodule Localize.Unit.Preference do
          {:ok, territory_chain} <-
            Localize.Territory.territory_chain(resolve_territory(options)) do
       usage_chain = build_usage_chain(resolve_usage(options, unit))
-      find_preference(category, usage_chain, territory_chain, abs(base_value))
+      find_preference(category, usage_chain, territory_chain, base_value)
     end
   end
 
@@ -367,22 +377,25 @@ defmodule Localize.Unit.Preference do
 
   # ── Base unit value ─────────────────────────────────────────
 
-  defp base_unit_value(%Unit{value: value, name: name}) do
-    with {:ok, base} <- parsed_base_unit(name) do
-      Conversion.convert(to_float(value), name, base)
+  defp base_unit_value(%Unit{value: nil}) do
+    {:ok, {0, 1}}
+  end
+
+  # The magnitude of the quantity in base units, exactly. TR35: "If the input
+  # measure is NaN, let V be infinity", and an infinity is past every
+  # threshold.
+  defp base_unit_value(%Unit{value: value, parsed: parsed}) do
+    with {:ok, quantity} <- Conversion.quantity(value, parsed) do
+      {:ok, magnitude(quantity)}
     end
   end
 
-  defp to_float(%Decimal{} = d) do
-    Localize.Utils.Decimal.to_float(d)
+  defp magnitude({numerator, denominator}) do
+    {abs(numerator), denominator}
   end
 
-  defp to_float(n) when is_number(n) do
-    n * 1.0
-  end
-
-  defp to_float(nil) do
-    0.0
+  defp magnitude(_non_finite) do
+    :infinity
   end
 
   # ── Territory resolution ────────────────────────────────────
@@ -532,26 +545,10 @@ defmodule Localize.Unit.Preference do
   end
 
   defp find_by_geq(preferences, base_value) do
-    # Process preferences in order. For each:
-    # - If geq > 0: check if base_value >= geq (threshold match)
-    # - If geq == 0: convert to this unit, check if value >= 1 (size cascade)
-    # First match wins. If none match, use the last preference.
-    match =
-      Enum.find(preferences, fn pref ->
-        if pref.geq > 0.0 do
-          # Use a small epsilon for floating-point comparison to handle
-          # IEEE 754 rounding (e.g., 3.0 feet = 0.9144000000000001 meters)
-          base_value >= pref.geq * (1.0 - 1.0e-12)
-        else
-          # Size cascade: convert base value to this unit, check >= 1
-          primary_unit = pref.unit |> String.split("-and-") |> hd()
-          converted_value_gte_1?(base_value, primary_unit)
-        end
-      end)
-
-    case match do
+    # Process preferences in order; the first whose threshold the value meets
+    # wins, and with none the last (smallest) preference applies.
+    case Enum.find(preferences, &meets_threshold?(&1, base_value)) do
       nil ->
-        # Fall back to the last (smallest) preference
         case List.last(preferences) do
           nil -> nil
           pref -> format_result(pref)
@@ -562,18 +559,30 @@ defmodule Localize.Unit.Preference do
     end
   end
 
-  @dialyzer {:nowarn_function, converted_value_gte_1?: 2}
-  defp converted_value_gte_1?(base_value, unit_name) do
-    case converted_from_base(base_value, unit_name) do
-      {:ok, converted} -> abs(converted) >= 1.0 - 1.0e-8
-      {:error, _not_convertible} -> false
-    end
+  # CLDR's `geq` is "greater than or equal", compared exactly in base units.
+  # With no threshold the size cascade applies: the value is at least one of
+  # the preference's first unit.
+  defp meets_threshold?(%{geq: nil, first_unit: nil}, _quantity) do
+    false
   end
 
-  defp converted_from_base(base_value, unit_name) do
-    with {:ok, base} <- parsed_base_unit(unit_name) do
-      Conversion.convert(base_value, base, unit_name)
-    end
+  defp meets_threshold?(%{geq: nil, first_unit: %{factor: factor, offset: offset}}, quantity) do
+    quantity
+    |> Conversion.scaled(factor, offset)
+    |> magnitude()
+    |> at_least?({1, 1})
+  end
+
+  defp meets_threshold?(%{geq: geq}, quantity) do
+    at_least?(quantity, geq)
+  end
+
+  defp at_least?(:infinity, _threshold) do
+    true
+  end
+
+  defp at_least?(quantity, threshold) do
+    Exact.compare(quantity, threshold) != :lt
   end
 
   defp format_result(pref) do

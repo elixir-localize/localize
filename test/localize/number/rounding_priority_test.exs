@@ -83,7 +83,60 @@ defmodule Localize.Number.RoundingPriorityTest do
 
   # The expected strings are what JavaScript's `Intl.NumberFormat` writes,
   # which compares the digits of the mantissa.
+  describe "a subnormal float" do
+    test "is compared by its own digits, as its Decimal is" do
+      for number <- [2.2250738585072014e-308, 1.5e-310, 5.0e-324],
+          priority <- [:more_precision, :less_precision],
+          mode <- [:half_even, :down, :up] do
+        options = [
+          rounding_priority: priority,
+          rounding_mode: mode,
+          max_significant_digits: 1,
+          max_fractional_digits: 330
+        ]
+
+        assert Localize.Number.to_string(number, options) ==
+                 Localize.Number.to_string(Decimal.from_float(number), options),
+               inspect({number, options})
+      end
+    end
+
+    test "keeps the significant digits when they are the coarser" do
+      options = [
+        rounding_priority: :less_precision,
+        max_significant_digits: 1,
+        max_fractional_digits: 330
+      ]
+
+      assert {:ok, digits} = Localize.Number.to_string(1.6e-310, options)
+      assert digits == "0." <> String.duplicate("0", 309) <> "2"
+    end
+  end
+
   describe "in scientific notation" do
+    test "is chosen again for the exponent a mantissa carries into" do
+      options = [
+        locale: :en,
+        rounding_mode: :up,
+        max_significant_digits: 2,
+        min_fractional_digits: 1,
+        max_fractional_digits: 1
+      ]
+
+      # `Intl.NumberFormat`, `roundingMode: "expand"`.
+      for {format, priority, expected} <- [
+            {:scientific, :more_precision, "1E3"},
+            {:scientific, :less_precision, "1.0E3"},
+            {:engineering, :more_precision, "999.0E0"},
+            {:engineering, :less_precision, "1.0E3"}
+          ] do
+        assert Localize.Number.to_string(
+                 999,
+                 options ++ [format: format, rounding_priority: priority]
+               ) == {:ok, expected}
+      end
+    end
+
     test "the mantissa's digits are compared" do
       options = [
         locale: :en,

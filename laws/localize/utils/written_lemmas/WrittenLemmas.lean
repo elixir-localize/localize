@@ -100,14 +100,14 @@ specification does. -/
 theorem step_signed (s : Int) (r : Nat) (e units : Int) (p : Int) (m : String) (hm : Seven m)
     (hs : s = 1 ∨ s = -1) (hu : 0 < units) (V : Term)
     (hV : V = dec 1 r e ∨ (V = .integer r ∧ e = 0)) :
-    ∃ r' : Nat, Rounding.«round_to_increment/3» V (stepT units p) (.atom (swap m s)) =
-        .ok (dec 1 r' (min e p)) ∧
+    ∃ (r' : Nat) (x : Int), Rounding.«round_to_increment/3» V (stepT units p) (.atom (swap m s)) =
+        .ok (dec 1 r' x) ∧
       «step_value/4» (dec s r e) (.integer units) (.integer p) (.atom m) =
-        .ok (dec s r' (min e p)) ∧
-      «step_rounded?/5» (dec s r' (min e p)) (dec s r e) (.integer units) (.integer p)
+        .ok (dec s r' x) ∧
+      «step_rounded?/5» (dec s r' x) (dec s r e) (.integer units) (.integer p)
         (.atom m) = .ok (.atom "true") := by
   have hne : units ≠ 0 := by omega
-  obtain ⟨r', h1, h2⟩ := increment_signed s r e units (p) m hm hs (by omega)
+  obtain ⟨r', x, h1, h2⟩ := increment_signed s r e units (p) m hm hs (by omega)
   have law := increment_holds s r e units (p) m (by omega) hm hs
   have hstep := new3_eval 1 units p (Or.inl rfl) (by omega)
   have hnew := new3_eval s r e hs (by omega)
@@ -119,7 +119,7 @@ theorem step_signed (s : Int) (r : Nat) (e units : Int) (p : Int) (m : String) (
       have := new3_eval 1 r 0 (Or.inl rfl) (by omega)
       simp [Rounding.«to_decimal/1», Term.getMapKeys, Lynx.Except.guard, Erlang.erlang.«is_integer/1»,
         Erlang.erlang.«</2», Lynx.Except.andAlso, hlt, this]
-  refine ⟨r', ?_, ?_, ?_⟩
+  refine ⟨r', x, ?_, ?_, ?_⟩
   · simp only [dec] at dV h2 ⊢
     simp [Rounding.«round_to_increment/3», stepT, hne, dec, dV, h2]
   · simp [«step_value/4», hne, hstep, h1]
@@ -144,14 +144,13 @@ theorem written_finish (D V step units place : Term) (s : Int) (r1 r2 : Nat) (e1
     (hV : V = dec 1 r2 e2 ∨ (V = .integer r2 ∧ e2 = 0))
     (hstep : «step_value/4» (dec s r1 e1) units place (.atom m) = .ok (dec s r2 e2))
     (hrounded : «step_rounded?/5» (dec s r2 e2) (dec s r1 e1) units place (.atom m) = .ok (.atom "true"))
-    (hb : Bounded D V (dec s r2 e2) step units place e2)
+    (hb : Bounded D V (dec s r2 e2) step units place)
     (hmin : 0 ≤ imin) (hmax : 0 ≤ imax) (hle : imax = 0 ∨ imin ≤ imax) :
-    ∃ T, Rounding.«digit_tuple/5» (.tuple #[V, .integer 0]) (.tuple #[D, step, .atom (swap m s)]) (.atom "false")
+    ∃ T, Rounding.«digit_tuple/4» V (.tuple #[D, step, .atom (swap m s)])
         (boolAtom strip) (.tuple #[.integer imin, .integer imax]) = .ok T ∧
       «digits_written?/5» T (dec s r1 e1) (.tuple #[D, .tuple #[units, place], .atom m]) (boolAtom strip)
         (.tuple #[.integer imin, .integer imax]) = .ok (.atom "true") := by
-  obtain ⟨lo, hi, b1, b2, h0, h1, room⟩ := hb
-  have hroom : e2 + hi ≤ 6178 := room
+  obtain ⟨lo, hi, b1, b2, h0, h1⟩ := hb
   have seven := swap_seven m hm s hs
   have same := roundedCoef_magnitude m hm s hs r2 e2 hi
   obtain ⟨T, z, t1, t2, t3, t4⟩ : ∃ T z : Term,
@@ -167,15 +166,13 @@ theorem written_finish (D V step units place : Term) (s : Int) (r1 r2 : Nat) (e1
         fun k => «zero_coefficient?/1» k) = .ok z := by
     rw [← same]
     rcases hV with rfl | ⟨rfl, rfl⟩
-    · exact decimal_tuple r2 e2 lo hi imin imax (swap m s) strip seven room h0 h1 hmin hmax hle
+    · exact decimal_tuple r2 e2 lo hi imin imax (swap m s) strip seven h0 h1 hmin hmax hle
     · exact integer_tuple r2 lo hi imin imax (swap m s) strip h0 h1 hmin hmax hle
   refine ⟨T, ?_, ?_⟩
-  · simp only [Rounding.«digit_tuple/5», b1, bind, Except.bind] at t1 ⊢
+  · simp only [Rounding.«digit_tuple/4», Rounding.«output/5», b1, bind, Except.bind] at t1 ⊢
     exact t1
-  · have hround := round_eval s r2 e2 hi m hm hs hroom
-    have law := round_holds s r2 e2 hi m hm hs hroom
-    simp only [«round_chooses_neighbour:ensures/5», new3_eval s r2 e2 hs (by omega), hround, bind, Except.bind]
-      at law
+  · have hround := placed_eval s r2 e2 hi m hm hs
+    have law := placed_rounded s r2 e2 hi m hm hs
     generalize roundedCoef m s r2 e2 hi = R at hround law t2 t4
     have self := equal_self z
     cases hk : «kept/3» (dec 1 R (-hi)) (.integer hi) (.integer imax) with
@@ -198,42 +195,57 @@ theorem below_zero (s : Int) : Erlang.erlang.«</2» (.integer s) (.integer 0) =
   · simp [Erlang.erlang.«</2», lt_decide, h, boolAtom]
   · simp [Erlang.erlang.«</2», lt_decide, h, boolAtom]
 
+/-- The kind of digits a number is rounded to. -/
+def digitsT (fraction : Bool) (lo hi : Int) (f g h : Option Int) : Term :=
+  if fraction then fractionT lo hi (givenT f g h) else significantT lo hi f g h
+
 /-- The shapes `rounding_digits?/1` accepts, with what it says of them. -/
 def Shape (D : Term) (N : Int) : Prop :=
   (∃ lo hi g, D = fractionT lo hi g ∧ 0 ≤ lo ∧ lo ≤ hi ∧ N = hi) ∨
-  (∃ lo hi f g h, D = significantT lo hi f g h ∧ 1 ≤ lo ∧ lo ≤ hi ∧ hi ≤ 6178 ∧
+  (∃ lo hi f g h, D = significantT lo hi f g h ∧ 1 ≤ lo ∧ lo ≤ hi ∧
     (∀ x, f = some x → 0 ≤ x) ∧ (∀ x, g = some x → 0 ≤ x) ∧ (∀ x, h = some x → 0 ≤ x) ∧
     (∀ x y, f.or h = some x → g.or h = some y → x ≤ y) ∧ N = max hi (mostGiven f g h))
+
+/-- The bounds of any value the increment leaves. -/
+theorem bounds_of (D : Term) (N s units p : Int) (hD : Shape D N) (V : Term) (r : Nat) (e : Int)
+    (hV : V = dec 1 r e ∨ (V = .integer r ∧ e = 0)) :
+    Bounded D V (dec s r e) (stepT units p) (.integer units) (.integer p) := by
+  obtain ⟨q, q1, q2, -⟩ := step_places_eval units p
+  rcases hD with ⟨lo, hi, g, rfl, h0, h1, rfl⟩ | ⟨lo, hi, f, g, h, rfl, h1, h2, hf, hg, hh, ho, rfl⟩
+  · exact fraction_bounded lo _ g V _ _ _ _ h0 h1
+  · exact significant_bounded lo hi f g h s r e q V _ _ _ h2 hf hg hh ho hV q1 q2
+
+/-- Digits a number can be rounded to, with the caller's fraction digits in order. -/
+structure MantissaDigits (D : Term) (N : Int) (fraction : Bool) (lo hi : Int) (f g h : Option Int) : Prop where
+  term : D = digitsT fraction lo hi f g h
+  shape : Shape D N
+  low : if fraction then 0 ≤ lo else 1 ≤ lo
+  high : lo ≤ hi
+  least : ∀ x, f = some x → 0 ≤ x
+  most : ∀ x, g = some x → 0 ≤ x
+  both : ∀ x, h = some x → 0 ≤ x
+  ordered : ∀ x y, f.or h = some x → g.or h = some y → x ≤ y
 
 /-- The increment step and the final rounding of a value already rounded to its significant digits. -/
 theorem written_from_value (D : Term) (N : Int) (V : Term) (s : Int) (r : Nat) (e units imin imax : Int)
     (p : Int) (m : String) (strip : Bool) (hm : Seven m) (hs : s = 1 ∨ s = -1) (hu : 0 ≤ units)
-    (hD : Shape D N) (room : e + N ≤ 6178) (hV : V = dec 1 r e ∨ (V = .integer r ∧ e = 0))
+    (hD : Shape D N) (hV : V = dec 1 r e ∨ (V = .integer r ∧ e = 0))
     (hmin : 0 ≤ imin) (hmax : 0 ≤ imax) (hle : imax = 0 ∨ imin ≤ imax) :
     ∃ V' T, Rounding.«round_to_increment/3» V (stepT units p) (.atom (swap m s)) = .ok V' ∧
-      Rounding.«digit_tuple/5» (.tuple #[V', .integer 0]) (.tuple #[D, stepT units p, .atom (swap m s)])
-        (.atom "false") (boolAtom strip) (.tuple #[.integer imin, .integer imax]) = .ok T ∧
+      Rounding.«digit_tuple/4» V' (.tuple #[D, stepT units p, .atom (swap m s)])
+        (boolAtom strip) (.tuple #[.integer imin, .integer imax]) = .ok T ∧
       «digits_written?/5» T (dec s r e) (.tuple #[D, .tuple #[.integer units, .integer p], .atom m])
         (boolAtom strip) (.tuple #[.integer imin, .integer imax]) = .ok (.atom "true") := by
-  obtain ⟨q, q1, q2, q3⟩ := step_places_eval units p
-  have bounded : ∀ (V' : Term) (r' : Nat) (e' : Int), (V' = dec 1 r' e' ∨ (V' = .integer r' ∧ e' = 0)) → e' ≤ e →
-      (units = 0 ∨ e' ≤ p) →
-      Bounded D V' (dec s r' e') (stepT units p) (.integer units) (.integer p) e' := by
-    intro V' r' e' hV' he hp
-    rcases hD with ⟨lo, hi, g, rfl, h0, h1, rfl⟩ | ⟨lo, hi, f, g, h, rfl, h1, h2, h3, hf, hg, hh, ho, rfl⟩
-    · exact fraction_bounded lo _ e' g V' _ _ _ _ h0 h1 (by omega)
-    · exact significant_bounded lo hi f g h s r' e' q V' _ _ _ h1 h2 h3 hf hg hh ho hV' q1 q2
-        (by omega) (by omega)
   by_cases z : units = 0
   · subst z
-    have b := bounded V r e hV (by omega) (Or.inl rfl)
+    have b := bounds_of D N s 0 p hD V r e hV
     obtain ⟨T, t1, t2⟩ := written_finish D V (stepT 0 p) (.integer 0) (.integer p) s r r e e imin
       imax m strip hm hs hV (by simp [«step_value/4», pure, Except.pure])
       (by simp [«step_rounded?/5», pure, Except.pure]) b hmin hmax hle
     refine ⟨V, T, ?_, t1, t2⟩
     simp [Rounding.«round_to_increment/3», stepT, Lynx.Except.guard, Erlang.erlang.«==/2», pure, Except.pure]
-  · obtain ⟨r', c1, c2, c3⟩ := step_signed s r e units p m hm hs (by omega) V hV
-    have b := bounded (dec 1 r' (min e p)) r' _ (Or.inl rfl) (by omega) (Or.inr (by omega))
+  · obtain ⟨r', x, c1, c2, c3⟩ := step_signed s r e units p m hm hs (by omega) V hV
+    have b := bounds_of D N s units p hD (dec 1 r' x) r' _ (Or.inl rfl)
     obtain ⟨T, t1, t2⟩ := written_finish D _ (stepT units p) (.integer units) (.integer p) s r r' e _
       imin imax m strip hm hs (Or.inl rfl) c2 c3 b hmin hmax hle
     exact ⟨_, T, c1, t1, t2⟩
@@ -248,11 +260,104 @@ theorem scaled_decimal (s : Int) (c : Nat) (e k : Int) (hk : 1 ≤ k) :
       Lynx.Except.guard, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut, Erlang.erlang.«*/2», one,
       pure, Except.pure]
 
+/-- The significant step of a signed number, in the code and in the specification. -/
+theorem significant_stage (s : Int) (n : Nat) (e : Int) (D : Term) (N w : Int) (m : String) (hm : Seven m)
+    (hs : s = 1 ∨ s = -1) (hD : Shape D N) (hw : «coefficient_digits/1» (.integer n) = .ok (.integer w)) :
+    ∃ (r : Nat) (e' : Int),
+      «significant_value/3» (dec s n e) D (.atom m) = .ok (dec s r e') ∧
+      Rounding.«round_to_significant/3» (dec 1 n e) D (.atom (swap m s)) = .ok (dec 1 r e') ∧
+      «significant_rounded?/4» (dec s r e') (.tuple #[.integer s, .integer n, .integer e]) D (.atom m) =
+        .ok (.atom "true") := by
+  have hnew' := new3_eval s n e hs (by omega)
+  rcases hD with ⟨lo, hi, g, rfl, h0, h1, rfl⟩ | ⟨lo, hi, f, g, h, rfl, h1, h2, hf, hg, hh, ho, rfl⟩
+  · exact ⟨n, e, by simp [«significant_value/3», fractionT, pure, Except.pure],
+      by simp [Rounding.«round_to_significant/3», fractionT, pure, Except.pure],
+      by simp [«significant_rounded?/4», fractionT, pure, Except.pure]⟩
+  · obtain ⟨M, m1, m2, m3, -⟩ := first_eval s n e
+    obtain ⟨M', m1', -, -, -⟩ := first_eval 1 n e
+    have code := coarser_eval f g h hi M (dec 1 n e) m1
+    have spec := first_given_eval f g h hi M (dec s n e) m2
+    by_cases first : coarser g h hi M = true
+    · obtain ⟨x, hx, less⟩ : ∃ x, g.or h = some x ∧ x < hi - (M + 1) := by
+        unfold coarser at first
+        split at first
+        · simp at first
+        · rename_i x hx; exact ⟨x, hx, by simpa using first⟩
+      have x0 : 0 ≤ x := by
+        cases g <;> cases h <;> simp at hx <;> subst hx <;> first | exact hg _ rfl | exact hh _ rfl
+      obtain ⟨r, e', r1, r2, law⟩ : ∃ (r : Nat) (e' : Int),
+          «round/3» (dec s n e) (.integer x) (.atom m) = .ok (dec s r e') ∧
+          «round/3» (dec 1 n e) (.integer x) (.atom (swap m s)) = .ok (dec 1 r e') ∧
+          «placed?/4» (dec s r e') (.tuple #[.integer s, .integer n, .integer e]) (.integer x) (.atom m) =
+            .ok (.atom "true") := by
+        rcases Nat.eq_zero_or_pos n with rfl | hn
+        · have zero : ∀ e' : Int, «placed?/4» (dec s (0 : Nat) e')
+              (.tuple #[.integer s, .integer (0 : Nat), .integer e]) (.integer x) (.atom m) = .ok (.atom "true") := by
+            intro e'
+            simp [«placed?/4», dec, Term.getMapKeys, equal_self, Lynx.Except.andAlso]
+          by_cases small : e + x ≤ 6178
+          · have r1 := round_eval s 0 e x m hm hs small
+            have r2 := round_eval 1 0 e x (swap m s) (swap_seven m hm s hs) (Or.inl rfl) small
+            rw [roundedCoef_zero m hm] at r1
+            rw [roundedCoef_zero _ (swap_seven m hm s hs)] at r2
+            exact ⟨0, -x, r1, r2, zero _⟩
+          · exact ⟨0, e, round_past s _ e x _ (by omega), round_past 1 _ e x _ (by omega), zero _⟩
+        by_cases far : 6178 < e + x
+        · refine ⟨n, e, round_past s _ e x _ far, round_past 1 _ e x _ far, ?_⟩
+          have hne : n ≠ 0 := by omega
+          have self := equal_self (dec s n e)
+          have moved : ¬ e = -x := by omega
+          simp only [dec] at self hnew' ⊢
+          simp [«placed?/4», «rounded?/6», Term.getMapKeys, hne, hnew', self, moved, Term.compare,
+            Erlang.erlang.«==/2», Erlang.erlang.«-/1», Erlang.erlang.«+/2», Erlang.erlang.«>=/2», isGE_decide,
+            Lynx.Except.andAlso, Lynx.Except.orElse, show 0 ≤ e + x by omega]
+        · have small : e + x ≤ 6178 := by omega
+          have r1 := round_eval s n e x m hm hs small
+          have r2 := round_eval 1 n e x (swap m s) (swap_seven m hm s hs) (Or.inl rfl) small
+          rw [roundedCoef_magnitude m hm s hs] at r2
+          have law := placed_rounded s n e x m hm hs
+          obtain ⟨r, hr⟩ := Int.eq_ofNat_of_zero_le (roundedCoef_nonneg m s n e x)
+          rw [hr] at r1 r2 law
+          refine ⟨r, -x, r1, r2, ?_⟩
+          have hne : n ≠ 0 := by omega
+          simp only [dec] at law ⊢
+          simp [«placed?/4», Term.getMapKeys, hne, law, Lynx.Except.orElse]
+      have last := last_given_eval f g h
+      have most := given_maximum_eval lo hi f g h
+      rw [hx] at last most
+      simp only [opt] at last most
+      have math := math_round_eval 1 n e x (.atom (swap m s))
+      rw [r2] at math
+      refine ⟨r, e', ?_, ?_, ?_⟩
+      · simp only [first, boolAtom, ↓reduceIte] at spec
+        simp only [significantT] at *
+        simp [«significant_value/3», dec, Term.getMapKeys] at spec r1 ⊢
+        simp [spec, last, r1]
+      · simp only [first, boolAtom, ↓reduceIte] at code
+        simp only [significantT] at *
+        simp [Rounding.«round_to_significant/3», code, most, math]
+      · simp only [first, boolAtom, ↓reduceIte] at spec
+        simp only [significantT] at *
+        simp [«significant_rounded?/4», hnew', spec, last, law]
+    have second : coarser g h hi M = false := by simpa using first
+    rw [second] at code spec
+    simp only [boolAtom, Bool.false_eq_true, ↓reduceIte] at code spec
+    obtain ⟨r, e', r1, r2, r3⟩ := significant_signed s n e hi w m hm hs (by omega) hw
+    have law := significant_holds s n e hi m (by omega) hm hs
+    simp only [«significant_chooses_neighbour:ensures/5», hnew', r1, bind, Except.bind] at law
+    refine ⟨r, e', ?_, ?_, ?_⟩
+    · simp only [significantT] at *
+      simp [«significant_value/3», dec, Term.getMapKeys] at spec r1 ⊢
+      simp [spec, r1]
+    · simp only [significantT] at *
+      simp [Rounding.«round_to_significant/3», code, r2]
+    · simp only [significantT] at *
+      simp [«significant_rounded?/4», hnew', spec, law]
+
 /-- The law of a `Decimal`. -/
 theorem number_written_holds (s : Int) (c : Nat) (e k : Int) (D : Term) (N w imin imax : Int)
     (U P I : Term) (z p : Int) (m : String) (strip : Bool) (hm : Seven m) (hs : s = 1 ∨ s = -1) (hk : 1 ≤ k)
     (hI : Increment U P I z p) (hD : Shape D N) (hw : «coefficient_digits/1» (.integer (c * k)) = .ok (.integer w))
-    (hw1 : 1 ≤ w) (room : e + w + N ≤ 6178)
     (hmin : 0 ≤ imin) (hmax : 0 ≤ imax) (hle : imax = 0 ∨ imin ≤ imax) :
     «number_written:ensures/11» (.integer s) (.integer c) (.integer e) (.integer k) D U P
       (.atom m) (boolAtom strip) (.integer imin) (.integer imax) = .ok (.atom "true") := by
@@ -268,24 +373,9 @@ theorem number_written_holds (s : Int) (c : Nat) (e k : Int) (D : Term) (N w imi
   have hexact : Rounding.«exact/1» (dec s c e) = .ok (dec s c e) := by
     simp [Rounding.«exact/1», dec, pure, Except.pure]
   rw [hn] at hw hscaled
-  have value : ∃ (r : Nat) (e' : Int),
-      «significant_value/3» (dec s n e) D (.atom m) = .ok (dec s r e') ∧
-      Rounding.«round_to_significant/3» (dec 1 n e) D (.atom (swap m s)) = .ok (dec 1 r e') ∧
-      «significant_rounded?/4» (dec s r e') (.tuple #[.integer s, .integer n, .integer e]) D (.atom m) =
-        .ok (.atom "true") ∧ e' + N ≤ 6178 := by
-    rcases hD with ⟨lo, hi, g, rfl, h0, h1, rfl⟩ | ⟨lo, hi, f, g, h, rfl, h1, h2, h3, hf, hg, hh, ho, rfl⟩
-    · exact ⟨n, e, by simp [«significant_value/3», fractionT, pure, Except.pure],
-        by simp [Rounding.«round_to_significant/3», fractionT, pure, Except.pure],
-        by simp [«significant_rounded?/4», fractionT, pure, Except.pure], by omega⟩
-    · obtain ⟨r, e', r1, r2, r3⟩ := significant_signed s n e hi w m hm hs (by omega) h3 hw
-      have law := significant_holds s n e hi m (by omega) h3 hm hs
-      simp only [«significant_chooses_neighbour:ensures/5», hnew', r1, bind, Except.bind] at law
-      exact ⟨r, e', by simp [«significant_value/3», significantT, r1],
-        by simp [Rounding.«round_to_significant/3», significantT, r2],
-        by simp [«significant_rounded?/4», significantT, law], by omega⟩
-  obtain ⟨r, e', v1, v2, v3, v4⟩ := value
-  obtain ⟨V', T, w1, w2, w3⟩ := written_from_value D N (dec 1 r e') s r e' z.natAbs imin imax p m strip hm hs (by omega) hD
-    v4 (Or.inl rfl) hmin hmax hle
+  obtain ⟨r, e', v1, v2, v3⟩ := significant_stage s n e D N w m hm hs hD hw
+  obtain ⟨V', T, w1, w2, w3⟩ := written_from_value D N (dec 1 r e') s r e' z.natAbs imin imax p m strip hm hs (by omega)
+    hD (Or.inl rfl) hmin hmax hle
   have code : Rounding.«written/5» (dec s c e) (.integer k) (.tuple #[D, I, .atom m]) (boolAtom strip)
       (.tuple #[.integer imin, .integer imax]) = .ok T := by
     simp only [Rounding.«written/5», Rounding.«rounded/2», hexact, hmr, hscaled, v2, w1, w2, bind, Except.bind]
@@ -367,12 +457,30 @@ theorem integer_signed (z n w : Int) (m : String) (hm : Seven m) (hn : 1 ≤ n)
       · rw [s1, r1, Int.mul_assoc, hr]
       · rw [s2, r2, hr]
 
+/-- An integer has no digits after its units to round. -/
+theorem integer_places_kept (y places : Int) (mode : Term) (h : 0 ≤ places) :
+    Elixir.Localize.Utils.Math.«round/3» (.integer y) (.integer places) mode = .ok (.integer y) := by
+  have hge : (compare places 0).isGE = true := by rw [isGE_decide]; simpa using h
+  rw [Elixir.Localize.Utils.Math.«round/3».eq_def]
+  simp [Term.getMapKeys, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Lynx.Except.andAlso, hge]
+
+/-- As many significant digits as an integer has keep all of it. -/
+theorem integer_significant_kept (y n w : Int) (m : String) (hn : 1 ≤ n)
+    (hw : «coefficient_digits/1» (.integer y.natAbs) = .ok (.integer w)) (h : w ≤ n) :
+    Elixir.Localize.Utils.Math.«round_significant/3» (.integer y) (.integer n) (.atom m) = .ok (.integer y) := by
+  by_cases hy : y = 0
+  · subst hy
+    have hle : ¬ (compare n 0).isLE = true := by rw [isLE_decide]; simp; omega
+    rw [Elixir.Localize.Utils.Math.«round_significant/3».eq_def]
+    simp [Term.getMapKeys, Erlang.erlang.«=</2», Erlang.erlang.«==/2», Erlang.erlang.«is_number/1»,
+      Lynx.Except.andAlso, Term.compare, hle]
+  · rw [significant_integer_step y n m hy hn w hw, integer_places_kept y (n - w) _ (by omega)]
+
 /-- The law of an integer. -/
 theorem integer_written_holds (z k : Int) (D : Term) (N w imin imax : Int)
     (U P I : Term) (y p : Int) (m : String) (strip : Bool) (hm : Seven m) (hk : 1 ≤ k)
     (hI : Increment U P I y p) (hD : Shape D N)
     (hw : «coefficient_digits/1» (.integer ((z.natAbs : Int) * k)) = .ok (.integer w))
-    (hw1 : 1 ≤ w) (room : 0 + w + N ≤ 6178)
     (hmin : 0 ≤ imin) (hmax : 0 ≤ imax) (hle : imax = 0 ∨ imin ≤ imax) :
     «integer_written:ensures/9» (.integer z) (.integer k) D U P
       (.atom m) (boolAtom strip) (.integer imin) (.integer imax) = .ok (.atom "true") := by
@@ -408,7 +516,7 @@ theorem integer_written_holds (z k : Int) (D : Term) (N w imin imax : Int)
       Rounding.«round_to_significant/3» (.integer (z * k).natAbs) D (.atom (swap m (signOf z))) = .ok (.integer r) ∧
       «integer_significant_rounded?/4» (.integer (signOf z * r)) (.integer (z * k)) D (.atom m) =
         .ok (.atom "true") := by
-    rcases hD with ⟨lo, hi, g, rfl, h0, h1, rfl⟩ | ⟨lo, hi, f, g, h, rfl, h1, h2, h3, hf, hg, hh, ho, rfl⟩
+    rcases hD with ⟨lo, hi, g, rfl, h0, h1, rfl⟩ | ⟨lo, hi, f, g, h, rfl, h1, h2, hf, hg, hh, ho, rfl⟩
     · refine ⟨(z * k).natAbs, ?_, by simp [Rounding.«round_to_significant/3», fractionT, pure, Except.pure],
         by simp [«integer_significant_rounded?/4», fractionT, pure, Except.pure]⟩
       rw [← same, signOf_abs]
@@ -417,12 +525,45 @@ theorem integer_written_holds (z k : Int) (D : Term) (N w imin imax : Int)
       rw [same] at r1 r2
       have law := integer_significant_holds (z * k) hi m (by omega) hm
       simp only [«integer_significant_chooses_neighbour:ensures/3», r1, bind, Except.bind] at law
-      exact ⟨r, by simp [«significant_value/3», significantT, r1],
-        by simp [Rounding.«round_to_significant/3», significantT, r2],
+      refine ⟨r, by simp [«significant_value/3», significantT, Term.getMapKeys, r1], ?_,
         by simp [«integer_significant_rounded?/4», significantT, law]⟩
+      obtain ⟨M, -, -, -, m4⟩ := first_eval 1 (z * k).natAbs 0
+      have code := coarser_eval f g h hi M _ (m4 rfl)
+      by_cases first : coarser g h hi M = true
+      · obtain ⟨x, hx, less⟩ : ∃ x, g.or h = some x ∧ x < hi - (M + 1) := by
+          unfold coarser at first
+          split at first
+          · simp at first
+          · rename_i x hx; exact ⟨x, hx, by simpa using first⟩
+        have x0 : 0 ≤ x := by
+          cases g <;> cases h <;> simp at hx <;> subst hx <;> first | exact hg _ rfl | exact hh _ rfl
+        have most := given_maximum_eval lo hi f g h
+        rw [hx] at most
+        simp only [opt] at most
+        have width : M = w - 1 := by
+          have := m4 rfl
+          rw [Rounding.«magnitude/1».eq_def] at this
+          simp [Term.getMapKeys, Lynx.Except.guard, Erlang.erlang.«is_integer/1», Erlang.erlang.«abs/1», Term.true] at this
+          simp [hw, Erlang.erlang.«-/2»] at this
+          omega
+        have keep := integer_places_kept (z * k).natAbs x (.atom (swap m (signOf z))) x0
+        have whole := integer_significant_kept (z * k).natAbs hi w (swap m (signOf z)) (by omega) (by simpa using hw)
+          (by omega)
+        have same : ((z * k).natAbs : Int) = r := by
+          rw [whole] at r2; simpa using r2
+        simp only [first, boolAtom, ↓reduceIte] at code
+        simp only [significantT] at *
+        simp only [Rounding.«round_to_significant/3», code, most, bind, Except.bind]
+        rw [← same]
+        simpa [most] using keep
+      have second : coarser g h hi M = false := by simpa using first
+      rw [second] at code
+      simp only [boolAtom, Bool.false_eq_true, ↓reduceIte] at code
+      simp only [significantT] at *
+      simp [Rounding.«round_to_significant/3», code, r2]
   obtain ⟨r, v1, v2, v3⟩ := value
   obtain ⟨V', T, w1, w2, w3⟩ := written_from_value D N (.integer r) (signOf z) r 0 y.natAbs imin imax p m strip hm hs
-    (by omega) hD (by omega) (Or.inr ⟨rfl, rfl⟩) hmin hmax hle
+    (by omega) hD (Or.inr ⟨rfl, rfl⟩) hmin hmax hle
   have code : Rounding.«written/5» (.integer z) (.integer k) (.tuple #[D, I, .atom m]) (boolAtom strip)
       (.tuple #[.integer imin, .integer imax]) = .ok T := by
     simp only [Rounding.«written/5», Rounding.«rounded/2», hexact, hmr, hscaled, v2, w1, w2, bind, Except.bind]
@@ -453,38 +594,48 @@ theorem given_of (t : Term) (h : «places_given?/1» t = .ok Term.true) :
     Erlang.erlang.«==/2», Erlang.erlang.«>=/2», isGE_decide, Term.compare, Term.true] at h
   exact h
 
-theorem digits_of (D : Term) (h : «rounding_digits?/1» D = .ok Term.true) :
-    ∃ N, Shape D N ∧ «most_places/1» D = .ok (.integer N) := by
+theorem given_digits_of (a b c : Term) (h : «given_digits?/3» a b c = .ok (.atom "true")) :
+    ∃ f g h : Option Int, a = opt f ∧ b = opt g ∧ c = opt h ∧ (∀ x, f = some x → 0 ≤ x) ∧
+      (∀ x, g = some x → 0 ≤ x) ∧ (∀ x, h = some x → 0 ≤ x) ∧ ∀ x y, f.or h = some x → g.or h = some y → x ≤ y := by
+  simp only [«given_digits?/3», Lynx.Except.andAlso_eq_true] at h
+  obtain ⟨⟨⟨g1, g2⟩, g3⟩, g4⟩ := h
+  obtain ⟨f, rfl, hf⟩ := given_of _ g1
+  obtain ⟨g, rfl, hg⟩ := given_of _ g2
+  obtain ⟨b, rfl, hb⟩ := given_of _ g3
+  simp only [given_eval, bind, Except.bind] at g4
+  refine ⟨f, g, b, rfl, rfl, rfl, hf, hg, hb, ?_⟩
+  intro x y hx hy
+  rw [hx, hy] at g4
+  simpa [«ordered?/2», opt, Lynx.Except.orElse, Erlang.erlang.«==/2», Erlang.erlang.«=</2», Term.compare,
+    isLE_decide, Term.true] using g4
+
+theorem mantissa_digits_of (D : Term) (h : «rounding_digits?/1» D = .ok Term.true) :
+    ∃ N fraction lo hi f g h, MantissaDigits D N fraction lo hi f g h := by
   unfold «rounding_digits?/1» at h
   split at h
-  · rename_i lo hi g
+  · rename_i lo hi a b c
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨i1, i2⟩, h0⟩, h1⟩ := h
+    obtain ⟨⟨⟨⟨i1, i2⟩, h0⟩, h1⟩, h2⟩ := h
     obtain ⟨lo, rfl⟩ := integer_of _ i1
     obtain ⟨hi, rfl⟩ := integer_of _ i2
     simp [Erlang.erlang.«=</2», isLE_decide] at h0 h1
-    exact ⟨hi, Or.inl ⟨lo, hi, g, rfl, h0, h1, rfl⟩, by simp [«most_places/1», pure, Except.pure]⟩
-  · rename_i lo hi f g b
+    obtain ⟨f, g, b, rfl, rfl, rfl, hf, hg, hb, ho⟩ := given_digits_of _ _ _ h2
+    exact ⟨hi, true, lo, hi, f, g, b, ⟨rfl, Or.inl ⟨lo, hi, _, rfl, h0, h1, rfl⟩, h0, h1, hf, hg, hb, ho⟩⟩
+  · rename_i lo hi a b c
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨i1, i2⟩, h1⟩, h2⟩, h3⟩, h4⟩ := h
+    obtain ⟨⟨⟨⟨i1, i2⟩, h1⟩, h2⟩, h4⟩ := h
     obtain ⟨lo, rfl⟩ := integer_of _ i1
     obtain ⟨hi, rfl⟩ := integer_of _ i2
-    simp only [«given_digits?/3», Lynx.Except.andAlso_eq_true] at h4
-    obtain ⟨⟨⟨g1, g2⟩, g3⟩, g4⟩ := h4
-    obtain ⟨f, rfl, hf⟩ := given_of _ g1
-    obtain ⟨g, rfl, hg⟩ := given_of _ g2
-    obtain ⟨b, rfl, hb⟩ := given_of _ g3
-    simp only [given_eval, bind, Except.bind] at g4
-    simp [Erlang.erlang.«=</2», isLE_decide] at h1 h2 h3
-    refine ⟨max hi (mostGiven f g b), Or.inr ⟨lo, hi, f, g, b, rfl, h1, h2, h3, hf, hg, hb, ?_, rfl⟩, ?_⟩
-    · intro x y hx hy
-      rw [hx, hy] at g4
-      simpa [«ordered?/2», opt, Lynx.Except.orElse, Erlang.erlang.«==/2», Erlang.erlang.«=</2», Term.compare,
-        isLE_decide, Term.true] using g4
-    · have pn : ∀ o : Option Int, «places_or_none/1» (opt o) = .ok (.integer (o.getD 0)) := by
-        intro o; cases o <;> simp [«places_or_none/1», opt, pure, Except.pure]
-      simp [«most_places/1», pn, max_eval, mostGiven]
+    simp [Erlang.erlang.«=</2», isLE_decide] at h1 h2
+    obtain ⟨f, g, b, rfl, rfl, rfl, hf, hg, hb, ho⟩ := given_digits_of _ _ _ h4
+    exact ⟨max hi (mostGiven f g b), false, lo, hi, f, g, b,
+      ⟨rfl, Or.inr ⟨lo, hi, f, g, b, rfl, h1, h2, hf, hg, hb, ho, rfl⟩, h1, h2, hf, hg, hb, ho⟩⟩
   · simp [Term.true, pure, Except.pure] at h
+
+theorem digits_of (D : Term) (h : «rounding_digits?/1» D = .ok Term.true) :
+    ∃ N, Shape D N := by
+  obtain ⟨N, _, _, _, _, _, _, shaped⟩ := mantissa_digits_of D h
+  exact ⟨N, shaped.shape⟩
 
 theorem step_of (U P : Term) (h : «step?/2» U P = .ok Term.true) : ∃ I z p, Increment U P I z p := by
   simp only [«step?/2», Term.true, Lynx.Except.andAlso_eq_true] at h
@@ -524,13 +675,6 @@ theorem width_eval (n : Int) (h : 0 ≤ n) : ∃ w : Int, 1 ≤ w ∧ «coeffici
   · exact ⟨1, by omega, coefficient_digits_zero⟩
   · obtain ⟨m, hm, -, -⟩ := coefficient_digits_eval c hc
     exact ⟨1 + m, by omega, hm⟩
-
-theorem room_of (n e N : Int) (D : Term) (h0 : 0 ≤ n) (hN : «most_places/1» D = .ok (.integer N))
-    (h : «room?/3» (.integer n) (.integer e) D = .ok Term.true) :
-    ∃ w : Int, 1 ≤ w ∧ «coefficient_digits/1» (.integer n) = .ok (.integer w) ∧ e + w + N ≤ 6178 := by
-  obtain ⟨w, h1, hw⟩ := width_eval n h0
-  refine ⟨w, h1, hw, ?_⟩
-  simpa [«room?/3», hw, hN, Erlang.erlang.«+/2», Erlang.erlang.«=</2», isLE_decide, Term.true] using h
 
 /-- The law of the sign. -/
 theorem sign_shown_holds (d : Term) (n z : Bool)

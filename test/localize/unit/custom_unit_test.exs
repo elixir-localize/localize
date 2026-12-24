@@ -229,6 +229,19 @@ defmodule Localize.Unit.CustomUnitTest do
       refute Unit.compatible?("guestnight", "meter")
     end
 
+    test "a unit defined by another converts to it exactly" do
+      :ok = Unit.define_unit("span", %{base_unit: "inch", factor: 9, category: "length"})
+      :ok = Unit.define_unit("tick", %{base_unit: "day", factor: 0.1, category: "duration"})
+
+      # Nine inches is 0.22860000000000003 meters in floats.
+      assert Unit.compare(Unit.new!(4, "span"), Unit.new!(3, "foot")) == :eq
+      assert Unit.compare(Unit.new!(10, "tick"), Unit.new!(24, "hour")) == :eq
+      assert {:ok, %{value: 9.0}} = Unit.convert(Unit.new!(1, "span"), "inch")
+
+      assert {:ok, %{value: [2, 0, 9.0]}} =
+               Unit.convert(Unit.new!(9, "span"), "yard-and-foot-and-inch")
+    end
+
     test "a non-unit factor over a derived base scales correctly" do
       # 1 guest-fortnight = 14 days = 1209600 s.
       :ok =

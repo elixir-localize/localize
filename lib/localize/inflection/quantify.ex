@@ -20,7 +20,7 @@ defmodule Localize.Inflection.Quantify do
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
-  alias Localize.Inflection.{Concept, SpeakableString}
+  alias Localize.Inflection.{Concept, NumberConcept, SpeakableString}
   alias Localize.Inflection.Quantify.{Arabic, Base, Finnish, Hebrew, Join, Numeral, Slavic}
 
   # Language atom, or `{language, territory}` for a regional locale, to
@@ -166,6 +166,10 @@ defmodule Localize.Inflection.Quantify do
   agree; Hebrew and Italian write the smallest numbers as words. The
   result is then joined as `quantify_formatted/4` joins it.
 
+  The noun and the spoken words agree with the number as it is written,
+  not with digits that are not shown: 0.9999 is written "1", and is "1
+  kilometer".
+
   ### Arguments
 
   * `locale` is a locale atom or string; it selects the language's
@@ -180,7 +184,8 @@ defmodule Localize.Inflection.Quantify do
   ### Options
 
   * `:plural` is the CLDR plural category of the number; when absent
-    it is selected from `number` by Localize's plural rules.
+    it is selected by Localize's plural rules from `number` as it is
+    written.
 
   ### Returns
 
@@ -202,6 +207,8 @@ defmodule Localize.Inflection.Quantify do
 
   def quantify(locale, number, %Concept{} = concept, options)
       when (is_number(number) or is_struct(number, Decimal)) and is_keyword_list(options) do
+    number = NumberConcept.written(number, locale)
+
     with {:ok, formatted} <- formatted_number(locale, number, concept) do
       quantify_formatted(locale, formatted, concept, Keyword.put(options, :number, number))
     end

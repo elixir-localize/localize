@@ -64,6 +64,50 @@ defmodule Localize.Message.UnitOptionsTest do
     end
   end
 
+  describe "digit options" do
+    @operands [1234.567, Decimal.new("1234.567"), "1234.567"]
+
+    test "round and pad the number, as they do for :number" do
+      for {options, expected} <- [
+            {"maximumFractionDigits=0", "1,235 meters"},
+            {"maximumFractionDigits=1", "1,234.6 meters"},
+            {"minimumFractionDigits=4", "1,234.5670 meters"},
+            {"maximumSignificantDigits=2", "1,200 meters"},
+            {"minimumSignificantDigits=8", "1,234.5670 meters"}
+          ],
+          operand <- @operands do
+        message = "{$n :unit unit=meter #{options}}"
+        assert {message, format(message, %{"n" => operand})} == {message, expected}
+
+        unit = Localize.Unit.new!(operand_number(operand), "meter")
+        message = "{$n :unit #{options}}"
+        assert {message, format(message, %{"n" => unit})} == {message, expected}
+      end
+    end
+
+    test "decide the plural form by the digits shown" do
+      assert format("{$n :unit unit=meter maximumFractionDigits=0}", %{"n" => 1.4}) == "1 meter"
+
+      assert format("{$n :unit unit=meter minimumFractionDigits=1}", %{"n" => 1}) ==
+               "1.0 meters"
+    end
+
+    test "are an error when they are not digit sizes" do
+      for option <- ["maximumFractionDigits=foo", "minimumSignificantDigits=0"] do
+        assert {:error, %Localize.FormatError{reason: :formatter_failed}} =
+                 Localize.Message.format("{$n :unit unit=meter #{option}}", %{"n" => 1})
+      end
+    end
+
+    defp operand_number(operand) when is_binary(operand) do
+      Decimal.new(operand)
+    end
+
+    defp operand_number(operand) do
+      operand
+    end
+  end
+
   describe "various units" do
     test "temperature" do
       result = format("{$temp :unit unit=fahrenheit}", %{"temp" => 72})
@@ -130,9 +174,21 @@ defmodule Localize.Message.UnitOptionsTest do
       assert format("{$dist :unit}", %{"dist" => unit}) == "1 kilometer"
     end
 
-    test "explicit unit option overrides struct unit" do
+    test "a unit option converts the struct, as TR35 requires, rather than relabelling it" do
       unit = Localize.Unit.new!(3, "kilometer")
-      assert format("{$dist :unit unit=meter}", %{"dist" => unit}) == "3 meters"
+      assert format("{$dist :unit unit=meter}", %{"dist" => unit}) == "3,000 meters"
+
+      height = Localize.Unit.new!(70, "inch")
+
+      assert format("{$h :unit unit=foot-and-inch}", %{"h" => height}) ==
+               "5 feet and 10 inches"
+    end
+
+    test "a unit option the struct cannot be converted to is an error" do
+      unit = Localize.Unit.new!(3, "kilometer")
+
+      assert {:error, _exception} =
+               Localize.Message.format("{$dist :unit unit=liter}", %{"dist" => unit})
     end
 
     test "unitDisplay option applied to struct" do

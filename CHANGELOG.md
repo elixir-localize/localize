@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.15.0] — Unreleased
+## [1.15.0] — December 24th, 2026
 
 ### Added
 
@@ -20,19 +20,91 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `currency_digits: :iso` rounds to the ISO digits' last place, not to a multiple of the digit count: $19.99 was "$20.00" and KWD 1.250 "KWD 1.251" ([#74](https://github.com/elixir-localize/localize/issues/74)). A currency with no ISO digits uses CLDR's digits rather than raising `ArithmeticError`.
 
-* `:currency_digits` is documented in `Localize.Number.to_string/2`, and a value it does not take returns `Localize.InvalidValueError` rather than being ignored.
+* `:currency_digits` is documented in `Localize.Number.to_string/2`, and a value it does not take, `false` included, returns `Localize.InvalidValueError` rather than being ignored.
 
-* A float is rounded to a currency's cash increment exactly, as a `Decimal` is, rather than in floating point.
+* A custom currency whose digits or rounding increment are invalid returns `Localize.InvalidValueError` from `Localize.Number.to_string/2`, as from `Localize.Currency.round/3`, rather than being formatted with a default.
 
-* `:round_nearest` rounds a float exactly: 1.15 to the nearest 0.05 with `rounding_mode: :down` was "1.1". It is documented, and a value that is not a finite number returns `Localize.InvalidValueError` rather than raising.
+* A float is rounded to a currency's cash increment, or a pattern's increment, exactly, as a `Decimal` is: 2.675 with the pattern `"#,##0.05"` was "2.65", now "2.70".
 
-* `:min_significant_digits` and `:max_significant_digits` write all the fraction digits they need: 1.23E-11 at three digits was "0.0", 0.05 "0.050" rather than "0.0500", and 99.91 rounded up "100.0" rather than "100".
+* `:round_nearest` rounds a float exactly: 1.15 to the nearest 0.05 with `rounding_mode: :down` was "1.1". It is documented, and a value that is negative, malformed or not finite returns `Localize.InvalidValueError`.
+
+* `:min_significant_digits` and `:max_significant_digits` write all the fraction digits they need: 1.23E-11 at three digits was "0.0", 0.05 "0.050" rather than "0.0500", and 99.91 at three digits with `rounding_mode: :up` was "100.0" rather than "100".
 
 * Scientific notation carries a mantissa that rounds up to ten into the exponent (95 at no fraction digits was "0E1", now "1E2") and applies significant digits and `:rounding_priority` to the mantissa, as ECMA-402 does.
 
 * A percent or per-mille format multiplies a float exactly: 9.995 was "999%", now "1,000%".
 
 * A negative digit count, and a `:min_fractional_digits` above the maximum, return `Localize.InvalidValueError`. `fractional_digits: -2` rounded a float or a `Decimal` to hundreds and left an integer as it was.
+
+* `:currency_long` and `:currency_long_with_symbol` round to a currency's cash increment, as the other currency formats do: CHF 1.23 was "1.23 Swiss francs", now "1.25". The currency's name takes the plural of the digits displayed, "1 US dollar" at one significant digit, not "1 US dollars".
+
+* Compact formats round the number to `:round_nearest`, or a cash increment, before abbreviating it: 1234 to the nearest 25 was "0K", now "1.2K". Their arithmetic is exact, so 1,400,000 rounded `:up` in Spanish is "2 millones", not "3 millones".
+
+* A negative number that rounds to zero in a compact format keeps its minus sign, as in every other format.
+
+* Fraction digits asked for with a pattern such as `"0.00E0"` or `"@@#"` round the number once, where it was first rounded to the pattern's digits: 1.2451 at one digit, `:half_up`, was "1.3E0", now "1.2E0".
+
+* `:rounding_priority` compares a float below the smallest normal float by its own digits, as it does a `Decimal`. `Localize.Utils.Math.round_significant/3` returns a `Decimal` when a float cannot hold its result.
+
+* `:rounding_priority` in scientific notation compares the digits at the exponent that is written, as ECMA-402 does: 999 rounded `:up` under `:less_precision` can be "1.0E3".
+
+* The fraction digit options take 0 to 6176, the places a `Decimal` rounds to, and a larger count returns `Localize.InvalidValueError`. So does a `Decimal` whose significant digits need more places, which was written as thousands of zeros, and a malformed `Decimal`.
+
+* `:minimum_integer_digits` and `:maximum_integer_digits` apply to the mantissa of scientific notation without losing digits: 12345 in `"0.00E0"` with a minimum of three was "3.00E2", now "001.23E4".
+
+* A zero in a pattern with several integer digits keeps the exponent zero: `"00.0E0"` wrote "00.0E-1", now "00.0E0". An engineering pattern with `:min_fractional_digits` rounds to them, 12345.678 at four digits giving "12.3457E3", not "12.3460E3".
+
+* `Localize.Number.to_range_string/3` and `to_range_parts/3` write a range whose ends read the same as the approximate form, as ECMA-402 does: 2.999 to 3.001 USD was "$3.00–$3.00", now "~$3.00". Unit ranges do too.
+
+* The plural category of a float is chosen from its shortest digits: Latvian 0.0095, written "0,01", was `:other`, now `:one`. An ordinal category reads a `Decimal` exactly.
+
+* Spelling out a `Decimal` with a fraction keeps every digit: 9007199254740993.5 ended "ninety-four point zero", now "ninety-three point five".
+
+* `Localize.Number.to_ratio_string/2` keeps the minus sign of every negative number nearest to zero: -0.01 was "0", now "-0".
+
+* Quantifying a noun agrees with the number as it is written: `Decimal` 1.0 gave "1 kilometers", now "1 kilometer". Italian and Hebrew no longer treat 1.5 as one.
+
+* Turkish suffixes on digits read the number exactly, trilyon and katrilyon included: "9007199254740993" took ’nin, now ’ün. "0,00001" raised, and takes ’in.
+
+* `Localize.Duration.new_from_seconds/1` rounds to microseconds before it splits, so 59.9999999 is one minute, not 59 seconds and 1,000,000 microseconds. The microsecond precision of a duration is always 6; 5 µs had 1, and `Time.shift/2` dropped it.
+
+* `Localize.DateTime.Relative.to_string/2` with no unit rounds a fraction of a second to the nearest second: 1.9 was "in 1 second", now "in 2 seconds".
+
+* A MessageFormat 2 function applied to a declared variable reads its value, not its printed text: 1234.567 declared twice was "1,24" in German, now "1.234,57". A declared `:percent` is not multiplied by 100 again.
+
+* MessageFormat 2 options set from a declared variable take its value too, where they took the printed text or were an error, and `:offset` gives one result for integers, floats and `Decimal`s.
+
+* MessageFormat 2 number keys are compared exactly for every numeric type: `{$n :percent}` missed the key `7` for 0.07, and every key for a `Decimal`.
+
+* MessageFormat 2 `.match` ranks variants one selector at a time, an exact number above a plural category, as TR35 does: `one` written ahead of `1` won for the value 1.
+
+* MessageFormat 2 `:unit` follows the minimum and maximum fraction and significant digit options, which it ignored: 1.4 with `maximumFractionDigits=0` was "1.4 meters", now "1 meter".
+
+* MessageFormat 2 `:unit` with a `unit` option converts a unit value, as TR35 requires: 3 kilometers with `unit=meter` was "3 meters", now "3,000 meters", and `unit=liter` was "3 liters" and is now an error.
+
+* MessageFormat 2 `:integer` keeps the digits of a large float or numeric string: 1.0e23 was "99,999,999,999,999,991,611,392".
+
+* `Localize.Unit.to_string/2` with `:usage` rounds a mixed unit once and carries it, and omits its zero units: 5.99999 feet was "5 feet and 12 inches", now "6 feet", and 60 inches "5 feet and 0 inches", now "5 feet".
+
+* `Localize.Unit.to_string/2` with `:usage` writes a zero quantity, "0 feet", where it returned an empty string. `Localize.Unit.localize/2` and `decompose/3` return a zero unit, not `[]`.
+
+* `Localize.Unit.to_string/2` writes the minus sign of a mixed unit on its first unit only, as TR35 specifies: "-5 feet and 6 inches", not "-5 feet and -6 inches".
+
+* `Localize.Unit` conversion uses CLDR's exact ratios and rounds once: 60 inches in `"foot-and-inch"` was `[5, 1.07e-14]`, now `[5, 0.0]`. The last value of a mixed conversion of a `Decimal` is a `Decimal`.
+
+* `Localize.Unit.compare/2` compares exact quantities, mixed units included: 5 feet and 60 inches were `:lt`, now `:eq`. A NaN is an error.
+
+* `Localize.Unit.to_string/2` writes the value `convert/2` gives a mixed unit, "5 feet and 10 inches", where it returned an error. `negate/1`, `mult/2`, `div/2` and the rounding functions of `Localize.Unit.Math` return an error for a mixed unit, as `add/2` does, where they raised.
+
+* `Localize.Unit` functions return a value or an error for NaN, infinities and values past the range of a float, where conversion, `compare/2`, `humanize/2` and `:usage` could raise.
+
+* A unit range takes the plural of the numbers displayed: French 1.4 to 1.9 days with no fraction digits was "1–2 jour", now "1–2 jours".
+
+* `Localize.Unit` conversion to a `Decimal` with no finite expansion rounds to 34 significant digits with integer arithmetic, so the caller's `Decimal.Context` no longer changes it: precision 5 gave 1 foot as "0.33333" yards.
+
+* Unit preference thresholds (`:usage`) are compared exactly rather than as floats with a tolerance, so 0.4999999999999 miles for `:road` in the US is now feet, not miles.
+
+* `Localize.Unit.Math.round/3` rounds an integer value to tens, hundreds and so on at negative places, as it does a float or a `Decimal`: 1234 meters at -2 was 1234, now 1200.
 
 ## [1.14.4] — December 22nd, 2026
 

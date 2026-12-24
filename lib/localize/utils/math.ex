@@ -37,6 +37,9 @@ defmodule Localize.Utils.Math do
   # The largest float, as a Decimal, exactly.
   @max_float_decimal Decimal.from_float(1.797_693_134_862_315_7e308)
 
+  # The smallest normal float.
+  @min_float_decimal Decimal.from_float(2.225_073_858_507_201_4e-308)
+
   @ln10 Decimal.from_float(2.30258509299)
 
   # A coefficient below this, scaled by a power of ten no larger than
@@ -105,7 +108,7 @@ defmodule Localize.Utils.Math do
   end
 
   def add(%Decimal{} = number_1, number_2) when is_float(number_2) do
-    Decimal.add(number_1, Decimal.from_float(number_2))
+    Decimal.add(number_1, Localize.Utils.Float.to_decimal(number_2))
   end
 
   def add(number_1, %Decimal{} = number_2) when is_integer(number_1) do
@@ -113,7 +116,7 @@ defmodule Localize.Utils.Math do
   end
 
   def add(number_1, %Decimal{} = number_2) when is_float(number_1) do
-    Decimal.add(Decimal.from_float(number_1), number_2)
+    Decimal.add(Localize.Utils.Float.to_decimal(number_1), number_2)
   end
 
   def add(number_1, number_2) when is_number(number_1) and is_number(number_2) do
@@ -157,7 +160,7 @@ defmodule Localize.Utils.Math do
   end
 
   def sub(%Decimal{} = number_1, number_2) when is_float(number_2) do
-    Decimal.sub(number_1, Decimal.from_float(number_2))
+    Decimal.sub(number_1, Localize.Utils.Float.to_decimal(number_2))
   end
 
   def sub(number_1, %Decimal{} = number_2) when is_integer(number_1) do
@@ -165,7 +168,7 @@ defmodule Localize.Utils.Math do
   end
 
   def sub(number_1, %Decimal{} = number_2) when is_float(number_1) do
-    Decimal.sub(Decimal.from_float(number_1), number_2)
+    Decimal.sub(Localize.Utils.Float.to_decimal(number_1), number_2)
   end
 
   def sub(number_1, number_2) when is_number(number_1) and is_number(number_2) do
@@ -209,7 +212,7 @@ defmodule Localize.Utils.Math do
   end
 
   def mult(%Decimal{} = number_1, number_2) when is_float(number_2) do
-    Decimal.mult(number_1, Decimal.from_float(number_2))
+    Decimal.mult(number_1, Localize.Utils.Float.to_decimal(number_2))
   end
 
   def mult(number_1, %Decimal{} = number_2) when is_integer(number_1) do
@@ -217,7 +220,7 @@ defmodule Localize.Utils.Math do
   end
 
   def mult(number_1, %Decimal{} = number_2) when is_float(number_1) do
-    Decimal.mult(Decimal.from_float(number_1), number_2)
+    Decimal.mult(Localize.Utils.Float.to_decimal(number_1), number_2)
   end
 
   def mult(number_1, number_2) when is_number(number_1) and is_number(number_2) do
@@ -257,7 +260,7 @@ defmodule Localize.Utils.Math do
   end
 
   def div(%Decimal{} = number_1, number_2) when is_float(number_2) do
-    Decimal.div(number_1, Decimal.from_float(number_2))
+    Decimal.div(number_1, Localize.Utils.Float.to_decimal(number_2))
   end
 
   def div(number_1, %Decimal{} = number_2) when is_integer(number_1) do
@@ -265,11 +268,11 @@ defmodule Localize.Utils.Math do
   end
 
   def div(number_1, %Decimal{} = number_2) when is_float(number_1) do
-    Decimal.div(Decimal.from_float(number_1), number_2)
+    Decimal.div(Localize.Utils.Float.to_decimal(number_1), number_2)
   end
 
   def div(number_1, number_2) when is_number(number_1) and is_number(number_2) do
-    Decimal.from_float(number_1 / number_2)
+    Localize.Utils.Float.to_decimal(number_1 / number_2)
   end
 
   @doc """
@@ -494,6 +497,20 @@ defmodule Localize.Utils.Math do
     number - modulo
   end
 
+  # Exact at any size, at the smaller of the two exponents, for the same
+  # reason as the clause below.
+  def mod(%Decimal{sign: sign, coef: coef, exp: exp}, %Decimal{
+        sign: modulus_sign,
+        coef: modulus_coef,
+        exp: modulus_exp
+      })
+      when is_integer(coef) and is_integer(modulus_coef) and modulus_coef != 0 do
+    scale = min(exp, modulus_exp)
+    divisor = modulus_sign * modulus_coef * Integer.pow(10, modulus_exp - scale)
+    remainder = Integer.mod(sign * coef * Integer.pow(10, exp - scale), divisor)
+    Decimal.new(decimal_sign(remainder), abs(remainder), scale)
+  end
+
   def mod(%Decimal{} = number, %Decimal{} = modulus) do
     modulo =
       number
@@ -519,7 +536,7 @@ defmodule Localize.Utils.Math do
   end
 
   def mod(%Decimal{} = number, modulus) when is_float(modulus) do
-    mod(number, Decimal.from_float(modulus))
+    mod(number, Localize.Utils.Float.to_decimal(modulus))
   end
 
   @doc """
@@ -766,41 +783,16 @@ defmodule Localize.Utils.Math do
     round_significant(number, n, :half_up)
   end
 
-  def round_significant(number, n) when is_number(number) and n > 0 do
-    d = Float.ceil(:math.log10(abs(number)))
-    power = n - d
-
-    if power > 300 or d > 308 do
-      # 10^power would overflow a float, or the rounded value would pass
-      # the largest float, so the float is rounded as a Decimal and stays
-      # one.
-      number
-      |> Decimal.from_float()
-      |> round_significant(n)
-    else
-      round_by_power(number, power)
-    end
-  end
-
-  # Rounded on the coefficient, exactly, half away from zero as
-  # `Float.round/1` rounds the native numbers above.
-  def round_significant(%Decimal{} = number, n) when n > 0 do
+  # A float is rounded as the shortest decimal that reads back as it,
+  # exactly, half away from zero: in float arithmetic 0.00035 times 10^4 is
+  # 3.4999999999999996, which rounds to 3 and not 4.
+  def round_significant(number, n) when is_float(number) and n > 0 do
     round_significant(number, n, :half_up)
   end
 
-  defp round_by_power(number, power) when number < 0 do
-    -round_by_power(-number, power)
-  end
-
-  defp round_by_power(number, power) do
-    magnitude = :math.pow(10, power)
-    rounded = Float.round(number * magnitude) / magnitude
-
-    if is_integer(number) do
-      trunc(rounded)
-    else
-      rounded
-    end
+  # Rounded on the coefficient, exactly, half away from zero.
+  def round_significant(%Decimal{} = number, n) when n > 0 do
+    round_significant(number, n, :half_up)
   end
 
   @doc """
@@ -820,7 +812,8 @@ defmodule Localize.Utils.Math do
   ### Returns
 
   * The number rounded to `n` significant digits, of the same type as
-    `number`.
+    `number`. A float that rounds past the largest float, or below the
+    smallest normal one, is returned as a `Decimal`.
 
   ### Examples
 
@@ -871,16 +864,20 @@ defmodule Localize.Utils.Math do
   def round_significant(number, n, rounding_mode) when is_float(number) do
     rounded =
       number
-      |> Decimal.from_float()
+      |> Localize.Utils.Float.to_decimal()
       |> round_significant(n, rounding_mode)
 
     float_if_in_range(rounded)
   end
 
-  # A float rounded up past the largest float has no float to be, so the
-  # rounded Decimal is returned rather than a float with other digits.
+  # A float rounded up past the largest float has no float to be, and one
+  # below the smallest normal float loses its digits as one, so the rounded
+  # Decimal is returned rather than a float with other digits.
   defp float_if_in_range(%Decimal{} = rounded) do
-    if Decimal.compare(%{rounded | sign: 1}, @max_float_decimal) == :gt do
+    magnitude = %{rounded | sign: 1}
+
+    if Decimal.compare(magnitude, @max_float_decimal) == :gt or
+         Decimal.compare(magnitude, @min_float_decimal) == :lt do
       rounded
     else
       Localize.Utils.Decimal.to_float(rounded)
@@ -1127,7 +1124,7 @@ defmodule Localize.Utils.Math do
     number
     |> Localize.Utils.Decimal.to_float()
     |> :math.pow(n)
-    |> Decimal.from_float()
+    |> Localize.Utils.Float.to_decimal()
   end
 
   # integer/float number and integer/float n
@@ -1322,7 +1319,7 @@ defmodule Localize.Utils.Math do
       number
       |> to_float
       |> :math.sqrt()
-      |> Decimal.from_float()
+      |> Localize.Utils.Float.to_decimal()
 
     threshold = sqrt_threshold(precision)
 
@@ -1344,7 +1341,7 @@ defmodule Localize.Utils.Math do
   end
 
   defp sqrt_threshold(precision) when is_float(precision) do
-    Decimal.from_float(precision)
+    Localize.Utils.Float.to_decimal(precision)
   end
 
   defp sqrt_threshold(%Decimal{} = precision) do
@@ -1415,7 +1412,7 @@ defmodule Localize.Utils.Math do
       number
       |> to_float()
       |> :math.pow(1 / nth)
-      |> Decimal.from_float()
+      |> Localize.Utils.Float.to_decimal()
 
     do_root(number, Decimal.new(nth), guess)
   end
@@ -1703,25 +1700,37 @@ defmodule Localize.Utils.Math do
   @doc """
   Converts a float to a rational number `{numerator, denominator}`.
 
+  The float is read as the decimal `Localize.Utils.Float.to_decimal/1` gives for it,
+  and that value is expanded as a continued fraction in exact integer
+  arithmetic. When `:max_iterations` stops the expansion, the result is
+  the nearer of the last convergent p⁄q and the ratio (p + p0)⁄(q + q0)
+  it makes with the convergent before it; when `:max_denominator` stops
+  it, the nearest of the ratios between the last two convergents whose
+  denominator the limit allows. Either way the result is never farther
+  from the value than the last convergent the limits reach.
+
   ### Arguments
 
-  * `x` is any float.
+  * `x` is any float or integer.
 
   * `options` is a keyword list of options.
 
   ### Options
 
-  * `:max_iterations` - Maximum number of continued fraction terms
-    (default: 20).
+  * `:max_iterations` is the maximum number of continued fraction terms.
+    The default is 20.
 
-  * `:epsilon` - Tolerance for float comparisons (default: 1.0e-10).
+  * `:epsilon` is the tolerance: the expansion stops once the fraction
+    left over is smaller than it, and a number nearer zero than it is
+    `{0, 1}`. The default is `1.0e-10`.
 
-  * `:max_denominator` - Maximum allowed denominator (default: nil,
-    meaning no limit).
+  * `:max_denominator` is the largest denominator allowed. The default is
+    `nil`, meaning no limit.
 
   ### Returns
 
-  * A tuple `{numerator, denominator}`.
+  * A tuple `{numerator, denominator}` with no common factor and a
+    positive denominator.
 
   ### Examples
 
@@ -1729,7 +1738,7 @@ defmodule Localize.Utils.Math do
       {3, 4}
 
       iex> Localize.Utils.Math.float_to_ratio(3.14159, max_iterations: 5)
-      {9208, 2931}
+      {9563, 3044}
 
       iex> Localize.Utils.Math.float_to_ratio(3.14159, max_denominator: 10)
       {22, 7}
@@ -1740,104 +1749,184 @@ defmodule Localize.Utils.Math do
     epsilon = Keyword.get(options, :epsilon, 1.0e-10)
     max_denominator = Keyword.get(options, :max_denominator)
 
-    continued_fraction = continued_fraction(x, max_iterations, epsilon)
+    {numerator, denominator} = exact_fraction(x)
+    {epsilon_numerator, epsilon_denominator} = exact_fraction(epsilon)
 
-    if max_denominator do
-      convergents_with_limit(continued_fraction, max_denominator)
+    rational_ratio(
+      {numerator, denominator},
+      max_iterations,
+      {epsilon_numerator, epsilon_denominator},
+      max_denominator
+    )
+  end
+
+  # A float as the fraction its shortest decimal is, and an integer as
+  # itself over one.
+  defp exact_fraction(number) when is_integer(number) do
+    {number, 1}
+  end
+
+  defp exact_fraction(number) when is_float(number) do
+    %Decimal{sign: sign, coef: coef, exp: exp} = Localize.Utils.Float.to_decimal(number)
+
+    if exp >= 0 do
+      {sign * coef * Integer.pow(10, exp), 1}
     else
-      convergents(continued_fraction)
+      {sign * coef, Integer.pow(10, -exp)}
     end
-    |> Enum.min_by(&approximation_error(x, &1))
   end
 
-  # Generates convergents, stopping when denominator exceeds the limit.
-  # Also includes semi-convergents (intermediate fractions) for better approximations.
-  defp convergents_with_limit([], _max_denom) do
-    []
-  end
-
-  defp convergents_with_limit([a0], _max_denom) do
-    [{a0, 1}]
-  end
-
-  defp convergents_with_limit([a0 | rest], max_denom) do
-    do_convergents_with_limit(rest, {a0, 1}, {1, 0}, max_denom, [{a0, 1}])
-  end
-
-  defp do_convergents_with_limit([], _curr, _prev, _max_denom, acc) do
-    acc
-  end
-
-  defp do_convergents_with_limit(
-         [a | rest],
-         {p_curr, q_curr},
-         {p_prev, q_prev},
-         max_denom,
-         acc
-       ) do
-    p_next = a * p_curr + p_prev
-    q_next = a * q_curr + q_prev
-
-    if q_next > max_denom do
-      # If next convergent exceeds limit, try semi-convergents
-      semi_convergents =
-        generate_semi_convergents(
-          {p_prev, q_prev},
-          {p_curr, q_curr},
-          a,
-          max_denom
+  @doc false
+  # The ratio `float_to_ratio/2` chooses for the fraction
+  # numerator ⁄ denominator, with a positive denominator, the most terms
+  # of its continued fraction, the tolerance as a fraction and the largest
+  # denominator or `nil`. A number within the tolerance of zero, or one
+  # allowed no term, is 0⁄1.
+  @spec rational_ratio(
+          {integer(), pos_integer()},
+          integer(),
+          {integer(), pos_integer()},
+          pos_integer() | nil
+        ) :: {integer(), pos_integer()}
+  def rational_ratio(
+        {numerator, denominator},
+        iterations,
+        {epsilon_numerator, epsilon_denominator},
+        limit
+      ) do
+    if iterations < 1 or abs(numerator) * epsilon_denominator < epsilon_numerator * denominator do
+      {0, 1}
+    else
+      expansion =
+        expansion(
+          {numerator, denominator},
+          iterations,
+          {epsilon_numerator, epsilon_denominator},
+          limit
         )
 
-      Enum.reverse(semi_convergents) ++ acc
-    else
-      # Next convergent is within limit, continue
-      new_acc = [{p_next, q_next} | acc]
-
-      do_convergents_with_limit(
-        rest,
-        {p_next, q_next},
-        {p_curr, q_curr},
-        max_denom,
-        new_acc
-      )
+      chosen_ratio(expansion, {numerator, denominator}, limit)
     end
   end
 
-  # Generates semi-convergents between two consecutive convergents.
-  defp generate_semi_convergents({p_prev, q_prev}, {p_curr, q_curr}, a, max_denom) do
-    # Maximum k such that k * q_curr + q_prev <= max_denom
-    max_k = Kernel.div(max_denom - q_prev, q_curr)
-
-    # Generate all semi-convergents from k=1 to min(max_k, a-1)
-    1..min(max_k, a - 1)//1
-    |> Enum.map(fn k ->
-      {k * p_curr + p_prev, k * q_curr + q_prev}
-    end)
-    |> Enum.filter(fn {_n, d} -> d <= max_denom end)
+  @doc false
+  # The continued fraction of numerator ⁄ denominator, followed term by
+  # term in integers until the fraction left over is below the tolerance,
+  # no term is left, or the next convergent's denominator would exceed the
+  # limit. Returns the last convergent `{p, q}`, the one before it
+  # `{p0, q0}`, the fraction left `{rest, whole}` and the terms not used:
+  # `{:done, p, q, p0, q0, rest, whole, left}`, or
+  # `{:limited, p, q, p0, q0, next_term, rest, whole}` when the limit
+  # stopped it.
+  @spec expansion(
+          {integer(), pos_integer()},
+          pos_integer(),
+          {integer(), pos_integer()},
+          pos_integer() | nil
+        ) ::
+          tuple()
+  def expansion({numerator, denominator}, iterations, epsilon, limit) do
+    {term, rest} = floor_parts(numerator, denominator)
+    expand(rest, denominator, {term, 1, 1, 0}, iterations - 1, epsilon, limit)
   end
 
-  # Generates the continued fraction representation of a number.
-  defp continued_fraction(x, max_iterations, epsilon) do
-    do_continued_fraction(x, max_iterations, epsilon, [])
-  end
-
-  defp do_continued_fraction(_x, 0, _epsilon, acc) do
-    Enum.reverse(acc)
-  end
-
-  defp do_continued_fraction(x, _n, epsilon, acc) when abs(x) < epsilon do
-    Enum.reverse(acc)
-  end
-
-  defp do_continued_fraction(x, n, epsilon, acc) do
-    a = floor(x)
-    frac = x - a
-
-    if abs(frac) < epsilon do
-      Enum.reverse([a | acc])
+  defp expand(
+         rest,
+         whole,
+         {p, q, p0, q0},
+         left,
+         {epsilon_numerator, epsilon_denominator} = epsilon,
+         limit
+       ) do
+    if rest == 0 or left < 1 or rest * epsilon_denominator < epsilon_numerator * whole do
+      {:done, p, q, p0, q0, rest, whole, left}
     else
-      do_continued_fraction(1.0 / frac, n - 1, epsilon, [a | acc])
+      term = Kernel.div(whole, rest)
+      next_q = term * q + q0
+
+      if not is_nil(limit) and next_q > limit do
+        {:limited, p, q, p0, q0, term, rest, whole}
+      else
+        expand(rem(whole, rest), rest, {term * p + p0, next_q, p, q}, left - 1, epsilon, limit)
+      end
     end
+  end
+
+  # The floor of numerator ⁄ denominator and what is left, from zero up to
+  # the denominator.
+  defp floor_parts(numerator, denominator) do
+    quotient = Kernel.div(numerator, denominator)
+    remainder = rem(numerator, denominator)
+
+    if remainder < 0 do
+      {quotient - 1, remainder + denominator}
+    else
+      {quotient, remainder}
+    end
+  end
+
+  @doc false
+  # The ratio chosen from where the expansion stopped. When the terms ran
+  # out with a fraction left, the number lies between the last convergent
+  # p ⁄ q and (p + p0) ⁄ (q + q0), and the nearer of the two is chosen, the
+  # convergent when they are as near and the other when its denominator is
+  # over the limit. When the limit stopped it, the nearest of the last
+  # convergent and the semi-convergents k·p + p0 over k·q + q0, for k from
+  # 1 to the most the limit allows below the next term, is chosen; of
+  # equally near ratios the one with the larger k. Otherwise the last
+  # convergent is chosen.
+  @spec chosen_ratio(tuple(), {integer(), pos_integer()}, pos_integer() | nil) ::
+          {integer(), pos_integer()}
+  def chosen_ratio({:done, p, q, p0, q0, rest, _whole, left}, fraction, limit)
+      when rest > 0 and left < 1 do
+    if within_limit?(q + q0, limit) and nearer?({p + p0, q + q0}, {p, q}, fraction) do
+      {p + p0, q + q0}
+    else
+      {p, q}
+    end
+  end
+
+  def chosen_ratio({:done, p, q, _p0, _q0, _rest, _whole, _left}, _fraction, _limit) do
+    {p, q}
+  end
+
+  def chosen_ratio({:limited, p, q, p0, q0, term, _rest, _whole}, fraction, limit) do
+    most = min(Kernel.div(limit - q0, q), term - 1)
+    nearest_semi_convergent(1, most, {p, q, p0, q0}, fraction, {p, q})
+  end
+
+  defp nearest_semi_convergent(k, most, {p, q, p0, q0} = convergents, fraction, best)
+       when k <= most do
+    candidate = {k * p + p0, k * q + q0}
+
+    if no_farther?(candidate, best, fraction) do
+      nearest_semi_convergent(k + 1, most, convergents, fraction, candidate)
+    else
+      nearest_semi_convergent(k + 1, most, convergents, fraction, best)
+    end
+  end
+
+  defp nearest_semi_convergent(_k, _most, _convergents, _fraction, best) do
+    best
+  end
+
+  defp within_limit?(_denominator, nil) do
+    true
+  end
+
+  defp within_limit?(denominator, limit) do
+    denominator <= limit
+  end
+
+  defp nearer?(ratio, best, fraction) do
+    not no_farther?(best, ratio, fraction)
+  end
+
+  # Whether p ⁄ q is no farther from numerator ⁄ denominator than
+  # best_p ⁄ best_q, compared exactly.
+  defp no_farther?({p, q}, {best_p, best_q}, {numerator, denominator}) do
+    abs(numerator * q - p * denominator) * best_q <=
+      abs(numerator * best_q - best_p * denominator) * q
   end
 
   @doc """

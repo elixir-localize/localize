@@ -41,6 +41,7 @@ defmodule Localize.Unit.Data do
   @unit_preferences @data.unit_preferences
   @unit_constants @data.unit_constants
   @conversion_factors @data.conversion_factors
+  @exact_conversion_factors @data.exact_conversion_factors
   @valid_unit_identifiers @data.valid_unit_identifiers
   @deprecated_unit_identifiers @data.deprecated_unit_identifiers
   @categories @data.categories
@@ -457,6 +458,19 @@ defmodule Localize.Unit.Data do
           %{factor: number() | :special, offset: number()} | nil
   def conversion_factor_raw(unit_name) do
     Map.get(@conversion_factors, unit_name)
+  end
+
+  # The factor and offset of `conversion_factors/0` as exact ratios,
+  # `{numerator, denominator}`, evaluated from CLDR's expressions.
+  @doc false
+  @spec exact_conversion_factor_raw(String.t()) ::
+          %{
+            factor: {pos_integer(), pos_integer()} | :special,
+            offset: {integer(), pos_integer()}
+          }
+          | nil
+  def exact_conversion_factor_raw(unit_name) do
+    Map.get(@exact_conversion_factors, unit_name)
   end
 
   @doc false

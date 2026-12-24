@@ -25,6 +25,28 @@ defmodule Localize.Unit.Data.ExpressionTest do
     end
   end
 
+  describe "exact evaluation" do
+    test "a number is a ratio in lowest terms" do
+      assert Expression.parse_exact("0.3048") == {381, 1_250}
+      assert Expression.parse_exact("6.02214076E+23") == {602_214_076_000_000_000_000_000, 1}
+      assert Expression.parse_exact("-2.5") == {-5, 2}
+    end
+
+    test "constants resolve in any order and expressions do not round" do
+      constants =
+        Expression.resolve_exact(%{
+          "ft_to_m" => "0.3048",
+          "in_to_m" => "ft_to_m/12",
+          "in3_to_m3" => "in_to_m*in_to_m*in_to_m"
+        })
+
+      assert constants["in_to_m"] == {127, 5_000}
+      assert constants["in3_to_m3"] == {2_048_383, 125_000_000_000}
+      assert Expression.evaluate_exact("1/360*60*60", %{}) == {1, 1_296_000}
+      assert Expression.evaluate_exact("2.5 * in_to_m", constants) == {127, 2_000}
+    end
+  end
+
   describe "evaluate_expression/2" do
     test "evaluates a product of literals" do
       assert Expression.evaluate_expression("2*3*4", %{}) == 24.0

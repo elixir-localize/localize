@@ -86,4 +86,91 @@ defmodule Localize.Unit.Data.Expression do
       resolve_all(all_raw, Map.merge(resolved, newly_resolved))
     end
   end
+
+  # The same evaluation as `parse_number/1`, `evaluate_expression/2` and
+  # `resolve_all/2` in exact arithmetic. CLDR writes its factors as products
+  # and quotients of decimal numbers, which a float rounds at every step: the
+  # inch, `ft_to_m/12`, is 0.0254 meters and evaluates to
+  # 0.025400000000000002. A value here is `{numerator, denominator}`, in
+  # lowest terms with a positive denominator.
+
+  @doc false
+  def parse_exact(string) do
+    {%Decimal{sign: sign, coef: coef, exp: exp}, ""} = Decimal.parse(string)
+
+    if exp < 0 do
+      reduce_exact(sign * coef, Integer.pow(10, -exp))
+    else
+      {sign * coef * Integer.pow(10, exp), 1}
+    end
+  end
+
+  @doc false
+  def evaluate_exact(expression, constants) do
+    cleaned = String.replace(expression, " ", "")
+
+    case String.split(cleaned, "/", parts: 2) do
+      [numerator] ->
+        exact_product(numerator, constants)
+
+      [numerator, denominator] ->
+        {numerator_1, denominator_1} = exact_product(numerator, constants)
+        {numerator_2, denominator_2} = exact_product(denominator, constants)
+        reduce_exact(numerator_1 * denominator_2, denominator_1 * numerator_2)
+    end
+  end
+
+  @doc false
+  def resolve_exact(all_raw) do
+    resolve_exact(Map.to_list(all_raw), %{})
+  end
+
+  # Each pass evaluates the constants whose references are all known.
+  defp resolve_exact([], resolved) do
+    resolved
+  end
+
+  defp resolve_exact(unresolved, resolved) do
+    {ready, waiting} =
+      Enum.split_with(unresolved, fn {_constant, expression} ->
+        expression
+        |> references()
+        |> Enum.all?(&Map.has_key?(resolved, &1))
+      end)
+
+    evaluated =
+      Map.new(ready, fn {constant, expression} ->
+        {constant, evaluate_exact(expression, resolved)}
+      end)
+
+    resolve_exact(waiting, Map.merge(resolved, evaluated))
+  end
+
+  # The names in an expression; the exponent of `6.02E+23` is not one.
+  defp references(expression) do
+    ~r/(?<![0-9.])[a-zA-Z_][a-zA-Z_0-9]*/
+    |> Regex.scan(expression)
+    |> List.flatten()
+  end
+
+  defp exact_product(string, constants) do
+    {numerator, denominator} =
+      string
+      |> String.split("*")
+      |> Enum.map(&exact_token(&1, constants))
+      |> Enum.reduce({1, 1}, fn {numerator, denominator}, {numerators, denominators} ->
+        {numerators * numerator, denominators * denominator}
+      end)
+
+    reduce_exact(numerator, denominator)
+  end
+
+  defp exact_token(token, constants) do
+    Map.get_lazy(constants, token, fn -> parse_exact(token) end)
+  end
+
+  defp reduce_exact(numerator, denominator) do
+    divisor = Integer.gcd(numerator, denominator)
+    {div(numerator, divisor), div(denominator, divisor)}
+  end
 end

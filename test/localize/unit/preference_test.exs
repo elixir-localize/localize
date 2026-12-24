@@ -2,6 +2,7 @@ defmodule Localize.Unit.PreferenceTest do
   use ExUnit.Case, async: true
 
   alias Localize.Test.PreferenceData
+  alias Localize.Unit.Preference
 
   doctest Localize.Unit.Preference
 
@@ -23,6 +24,75 @@ defmodule Localize.Unit.PreferenceTest do
       assert_raise ArgumentError, fn ->
         String.to_existing_atom(unique)
       end
+    end
+  end
+
+  describe "values of any size and kind" do
+    test "NaN and the infinities take the largest unit, as TR35 says" do
+      for value <- ["NaN", "Infinity", "-Infinity"] do
+        unit = Localize.Unit.new!(Decimal.new(value), "meter")
+
+        assert {:ok, [:mile], []} =
+                 Preference.preferred_units(unit, usage: :road, territory: :US)
+      end
+    end
+
+    test "a value past the float range takes the largest unit" do
+      for value <- [Integer.pow(10, 400), -Integer.pow(10, 400), Decimal.new("1E+400")],
+          {name, territory, expected} <- [
+            {"meter", :US, [:mile]},
+            {"quettameter", :DE, [:kilometer]},
+            {"quectometer", :DE, [:kilometer]}
+          ] do
+        unit = Localize.Unit.new!(value, name)
+
+        assert {:ok, ^expected, []} =
+                 Preference.preferred_units(unit, usage: :road, territory: territory)
+      end
+    end
+
+    test "a mixed unit is judged by its whole quantity" do
+      {:ok, adult} = Localize.Unit.convert(Localize.Unit.new!(66, "inch"), "foot-and-inch")
+      {:ok, infant} = Localize.Unit.convert(Localize.Unit.new!(35, "inch"), "foot-and-inch")
+      options = [usage: :person_height, territory: :US]
+
+      assert Preference.preferred_units(adult, options) == {:ok, [:foot, :inch], []}
+      assert Preference.preferred_units(infant, options) == {:ok, [:inch], []}
+    end
+  end
+
+  describe "thresholds are compared exactly" do
+    test "a value just below a threshold does not meet it" do
+      options = [usage: :road, territory: :US]
+
+      for value <- [0.4999999999999, Decimal.new("0.4999999999999")] do
+        unit = Localize.Unit.new!(value, "mile")
+        assert {:ok, [:foot], _skeleton} = Preference.preferred_units(unit, options)
+      end
+
+      for unit <- [Localize.Unit.new!(0.5, "mile"), Localize.Unit.new!(2640, "foot")] do
+        assert {:ok, [:mile], _skeleton} = Preference.preferred_units(unit, options)
+      end
+    end
+
+    test "a threshold in another unit is met exactly at its conversion" do
+      options = [usage: :person_height, territory: :US]
+
+      for unit <- [Localize.Unit.new!(36, "inch"), Localize.Unit.new!(0.9144, "meter")] do
+        assert Preference.preferred_units(unit, options) == {:ok, [:foot, :inch], []}
+      end
+
+      below = Localize.Unit.new!(Decimal.new("0.914399999999"), "meter")
+      assert Preference.preferred_units(below, options) == {:ok, [:inch], []}
+    end
+
+    test "a value just below one of a unit does not take that unit" do
+      options = [usage: :default, territory: :"001"]
+      below = Localize.Unit.new!(Decimal.new("0.99999999999"), "square-kilometer")
+      exactly = Localize.Unit.new!(1_000_000, "square-meter")
+
+      assert Preference.preferred_units(below, options) == {:ok, [:hectare], []}
+      assert Preference.preferred_units(exactly, options) == {:ok, [:square_kilometer], []}
     end
   end
 

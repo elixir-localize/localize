@@ -40,11 +40,6 @@ theorem bounds_ordered (f g h : Option Int) (dl dh : Int) (H : Ordered f g h) (h
   obtain ⟨h1, h2, h3, h4⟩ := H
   cases f <;> cases g <;> cases h <;> simp [bounds] at * <;> omega
 
-theorem rounding_fraction (lo hi : Int) (g : Term) (h0 : 0 ≤ lo) (h1 : lo ≤ hi) :
-    «rounding_digits?/1» (.tuple #[.atom "fraction", .tuple #[.integer lo, .integer hi], g]) = .ok (.atom "true") := by
-  simp [«rounding_digits?/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«=</2», isLE_decide, h0, h1,
-    Lynx.Except.andAlso, Term.true]
-
 theorem given_places (o : Option Int) (h : ∀ x, o = some x → 0 ≤ x) :
     «places_given?/1» (opt o) = .ok (.atom "true") := by
   cases o with
@@ -52,10 +47,8 @@ theorem given_places (o : Option Int) (h : ∀ x, o = some x → 0 ≤ x) :
   | some x => simp [«places_given?/1», opt, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«==/2»,
       Term.compare, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», isGE_decide, h x rfl, Term.true, Term.false]
 
-theorem rounding_significant (lo hi : Int) (f g h : Option Int) (h0 : 1 ≤ lo) (h1 : lo ≤ hi) (h2 : hi ≤ 21)
-    (H : Ordered f g h) :
-    «rounding_digits?/1» (.tuple #[.atom "significant", .tuple #[.integer lo, .integer hi],
-      .tuple #[opt f, opt g, opt h]]) = .ok (.atom "true") := by
+theorem given_ordered (f g h : Option Int) (H : Ordered f g h) :
+    «given_digits?/3» (opt f) (opt g) (opt h) = .ok (.atom "true") := by
   have order : «ordered?/2» (opt (f.or h)) (opt (g.or h)) = .ok (.atom "true") := by
     have o := H.ordered
     generalize f.or h = x at o ⊢
@@ -64,40 +57,50 @@ theorem rounding_significant (lo hi : Int) (f g h : Option Int) (h0 : 1 ≤ lo) 
       simp [«ordered?/2», opt, Lynx.Except.orElse, Erlang.erlang.«==/2», Term.compare, Erlang.erlang.«=</2»,
         isLE_decide, Term.true, Term.false]
     simpa using o
-  have digits : «given_digits?/3» (opt f) (opt g) (opt h) = .ok (.atom "true") := by
-    simp [«given_digits?/3», given_places f H.low, given_places g H.high, given_places h H.both, given_eval, order,
-      Lynx.Except.andAlso]
+  simp [«given_digits?/3», given_places f H.low, given_places g H.high, given_places h H.both, given_eval, order,
+    Lynx.Except.andAlso]
+
+theorem rounding_fraction (lo hi : Int) (f g h : Option Int) (h0 : 0 ≤ lo) (h1 : lo ≤ hi) (H : Ordered f g h) :
+    «rounding_digits?/1» (.tuple #[.atom "fraction", .tuple #[.integer lo, .integer hi],
+      .tuple #[opt f, opt g, opt h]]) = .ok (.atom "true") := by
+  simp [«rounding_digits?/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«=</2», isLE_decide, h0, h1,
+    given_ordered f g h H, Lynx.Except.andAlso, Term.true]
+
+theorem rounding_significant (lo hi : Int) (f g h : Option Int) (h0 : 1 ≤ lo) (h1 : lo ≤ hi)
+    (H : Ordered f g h) :
+    «rounding_digits?/1» (.tuple #[.atom "significant", .tuple #[.integer lo, .integer hi],
+      .tuple #[opt f, opt g, opt h]]) = .ok (.atom "true") := by
+  have digits := given_ordered f g h H
   simp [«rounding_digits?/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«=</2», isLE_decide, h0, h1, digits,
-    show hi ≤ 6178 by omega, Lynx.Except.andAlso, Term.true]
+    Lynx.Except.andAlso, Term.true]
 
 /-- The place of the last significant digit is found for the number. -/
-def Placed (n : Term) : Prop := ∀ (k : Int) (m : String), 1 ≤ k → k ≤ 21 → Seven m →
+def Placed (n : Term) : Prop := ∀ (k : Int) (m : String), 1 ≤ k → Seven m →
   ∃ X, Rounding.«significant_rounding_magnitude/3» n (.integer k) (.atom m) = .ok (.integer X)
 
 theorem placed_decimal (s : Int) (c : Nat) (e : Int) (hs : s = 1 ∨ s = -1) : Placed (dec s c e) := by
-  intro k m h1 h2 hm
-  obtain ⟨_, _, X, _, _, h, _⟩ := magnitudes s c e k m h1 (by omega) hm hs
+  intro k m h1 hm
+  obtain ⟨_, _, X, _, _, h, _⟩ := magnitudes s c e k m h1 hm hs
   exact ⟨X, h⟩
 
 theorem placed_integer (z : Int) : Placed (.integer z) := by
-  intro k m h1 h2 hm
+  intro k m h1 hm
   obtain ⟨w, _, hw⟩ := width_eval z.natAbs (by omega)
   obtain ⟨r, hr, _⟩ := integer_signed z k w m hm h1 hw
   obtain ⟨v, _, hv⟩ := width_eval (signOf z * (r : Int)).natAbs (by omega)
   refine ⟨v - 1 - (k - 1), ?_⟩
-  simp [Rounding.«significant_rounding_magnitude/3», hr, Rounding.«magnitude/1», Term.getMapKeys, Lynx.Except.guard,
+  simp [Rounding.«significant_rounding_magnitude/3», Rounding.«exact/1», hr, Rounding.«magnitude/1», Term.getMapKeys, Lynx.Except.guard,
     Erlang.erlang.«is_integer/1», Erlang.erlang.«abs/1», Term.true]
   simp [hv, Erlang.erlang.«-/2»]
 
 /-- What a rounding priority chooses: the significant digits given or the fraction digits. -/
 theorem priority_value (P m : String) (hP : P = "more_precision" ∨ P = "less_precision") (hm : Seven m)
-    (a b f g h : Option Int) (dl dh : Int) (n : Term) (hn : Placed n) (hb : ∀ x, b = some x → 1 ≤ x ∧ x ≤ 21) :
+    (a b f g h : Option Int) (dl dh : Int) (n : Term) (hn : Placed n) (hb : ∀ x, b = some x → 1 ≤ x) :
     ∃ r, Rounding.«priority_digits/6» (.atom P) (.tuple #[opt a, opt b]) (givenT f g h)
         (.tuple #[.integer dl, .integer dh]) n (.atom m) = .ok r ∧
       (r = .tuple #[.atom "significant", .integer (a.getD 1), .integer (b.getD 21)] ∨
        r = .tuple #[.atom "fraction", .integer (bounds f g h dl dh).1, .integer (bounds f g h dl dh).2]) := by
-  obtain ⟨X, hX⟩ := hn (b.getD 21) m (by cases b <;> simp; exact (hb _ rfl).1)
-    (by cases b <;> simp; exact (hb _ rfl).2) hm
+  obtain ⟨X, hX⟩ := hn (b.getD 21) m (by cases b <;> simp; exact hb _ rfl) hm
   have pair := fraction_pair_eval f g h dl dh
   generalize bounds f g h dl dh = B at pair ⊢
   rcases hP with rfl | rfl
@@ -145,8 +148,54 @@ theorem increment_join (nu np N : Term) (hN : «nearest/2» nu np = .ok N)
     · unfold Rounding.«increment/3»; split <;> simp_all [pure, Except.pure]
     · simp [«increment_given/3», pure, Except.pure]
 
+/-- The options always choose digits the digits laws cover. -/
+theorem digits_join {e : List (Term × Term)} {a b f g h : Option Int} {N mode : Term} {m : String} {priority : Term}
+    (H : Holds e a b f g h N mode priority) (n : Term) (placed : Placed n)
+    (hz : Rounding.«mode/1» mode = .ok (.atom m)) (hm : Seven m)
+    (hP : (priority = .atom "nil" ∨ priority = .atom "auto") ∨
+      (priority = .atom "more_precision" ∨ priority = .atom "less_precision")) (p q dl dh : Int)
+    (hpq : (p = 0 ∧ q = 0) ∨ (1 ≤ p ∧ p ≤ q)) (h0 : 0 ≤ dl) (h1 : dl ≤ dh)
+    (ha : ∀ x, a = some x → 1 ≤ x ∧ x ≤ 21) (hb : ∀ x, b = some x → 1 ≤ x ∧ x ≤ 21)
+    (hab : ∀ x y, a = some x → b = some y → x ≤ y)
+    (order : ((priority = .atom "nil" ∨ priority = .atom "auto") ∧ (a ≠ none ∨ b ≠ none)) ∨ Ordered f g h) :
+    ∃ D, Rounding.«digits/4» (.map e) (.tuple #[.integer p, .integer q])
+      (.tuple #[.integer dl, .integer dh]) n = .ok D ∧ «rounding_digits?/1» D = .ok (.atom "true") := by
+  rcases hP with hP | hP
+  · by_cases sig : a ≠ none ∨ b ≠ none
+    · refine ⟨_, digits_caller H hP sig p q _ n, rounding_significant (a.getD 1) (b.getD 21) none none none ?_ ?_
+        ⟨by simp, by simp, by simp, by simp⟩⟩
+      · cases a <;> simp; exact (ha _ rfl).1
+      · cases a <;> cases b <;> simp
+        · exact (hb _ rfl).1
+        · exact (ha _ rfl).2
+        · exact hab _ _ rfl rfl
+    · obtain ⟨rfl, rfl⟩ : a = none ∧ b = none := by simpa using sig
+      have or := order.resolve_left (by simp)
+      rcases hpq with ⟨rfl, rfl⟩ | ⟨p1, pq⟩
+      · have B := bounds_ordered _ _ _ dl dh or h0 h1
+        exact ⟨_, digits_fraction H hP dl dh n, rounding_fraction _ _ _ _ _ B.1 B.2 or⟩
+      · exact ⟨_, digits_pattern H hP p q (by omega) _ n, rounding_significant p q _ _ _ p1 pq or⟩
+  · have or := order.resolve_left (by rcases hP with rfl | rfl <;> simp)
+    have B := bounds_ordered _ _ _ dl dh or h0 h1
+    have hG : (∀ x, (givenSignificant a b p q).2 = some x → 1 ≤ x) ∧
+        1 ≤ (givenSignificant a b p q).1.getD 1 ∧
+        (givenSignificant a b p q).1.getD 1 ≤ (givenSignificant a b p q).2.getD 21 := by
+      cases a <;> cases b <;> by_cases z : p = 0 ∧ q = 0 <;> simp [givenSignificant, z] at * <;> omega
+    generalize hGG : givenSignificant a b p q = G at hG
+    obtain ⟨P', rfl, hP'⟩ : ∃ P', priority = .atom P' ∧ (P' = "more_precision" ∨ P' = "less_precision") := by
+      rcases hP with rfl | rfl <;> exact ⟨_, rfl, by simp⟩
+    obtain ⟨r, hr1, hr2⟩ := priority_value P' m hP' hm G.1 G.2 f g h dl dh n placed hG.1
+    obtain ⟨x, hx, _, x1, x2⟩ := digits_priority H hP' hz p q _ n r (by rw [hGG]; exact hr1)
+    rcases hr2 with hr2 | hr2
+    · rw [x1 _ _ hr2] at hx
+      exact ⟨_, hx, rounding_significant _ _ none none none hG.2.1 hG.2.2
+        ⟨by simp, by simp, by simp, by simp⟩⟩
+    · rw [x2 _ _ hr2] at hx
+      exact ⟨_, hx, rounding_fraction _ _ (some _) (some _) none B.1 B.2
+        ⟨by simpa using B.1, by simp; omega, by simp, by simpa using B.2⟩⟩
+
 /-- The law, from what the options hold. -/
-theorem resolved_rounding_holds (S C X n : Term) (hn : «number/3» S C X = .ok n) (placed : Placed n)
+theorem resolved_rounding_parts (n : Term) (placed : Placed n)
     (a b f g h : Option Int) (nu np N : Term) (hN : «nearest/2» nu np = .ok N)
     (given : nu = .atom "nil" ∨ «step?/2» nu np = .ok (.atom "true")) (mode : Term) (m : String)
     (hz : Rounding.«mode/1» mode = .ok (.atom m)) (hm : Seven m) (priority : Term)
@@ -154,15 +203,19 @@ theorem resolved_rounding_holds (S C X n : Term) (hn : «number/3» S C X = .ok 
       (priority = .atom "more_precision" ∨ priority = .atom "less_precision"))
     (du uu : Term) (t : Option (Int × Int)) (hu : «terms/2» du uu = .ok (termsT t))
     (ht : ∀ d u, t = some (d, u) → 0 ≤ d ∧ 1 ≤ u) (k : Bool) (p q dl dh : Int)
-    (hpq : (p = 0 ∧ q = 0) ∨ (1 ≤ p ∧ p ≤ q ∧ q ≤ 21)) (h0 : 0 ≤ dl) (h1 : dl ≤ dh)
+    (hpq : (p = 0 ∧ q = 0) ∨ (1 ≤ p ∧ p ≤ q)) (h0 : 0 ≤ dl) (h1 : dl ≤ dh)
     (ha : ∀ x, a = some x → 1 ≤ x ∧ x ≤ 21) (hb : ∀ x, b = some x → 1 ≤ x ∧ x ≤ 21)
     (hab : ∀ x y, a = some x → b = some y → x ≤ y) (hf : ∀ x, f = some x → 0 ≤ x) (hg : ∀ x, g = some x → 0 ≤ x)
     (hh : ∀ x, h = some x → 0 ≤ x)
     (order : ((priority = .atom "nil" ∨ priority = .atom "auto") ∧ (a ≠ none ∨ b ≠ none)) ∨
       ∀ x y, f.or h = some x → g.or h = some y → x ≤ y)
     (pu pp I : Term) (hp : «step?/2» pu pp = .ok (.atom "true")) (hI : «step/2» pu pp = .ok I) :
-    «resolved_rounding:ensures/21» S C X (opt a) (opt b) (opt f) (opt g) (opt h) nu np mode priority du uu (flagT k)
-      (.integer p) (.integer q) (.integer dl) (.integer dh) pu pp = .ok (.atom "true") := by
+    ∃ o pattern D y U P, «rounding_options/4» (.tuple #[opt a, opt b]) N mode priority = .ok o ∧
+      pattern = Term.tuple #[.tuple #[.integer p, .integer q], .tuple #[.integer dl, .integer dh], I] ∧
+      «resolve/5» o (givenT f g h) pattern (.tuple #[termsT t, flagT k]) n = .ok (.tuple #[D, y, .atom m]) ∧
+      «rounding_digits?/1» D = .ok (.atom "true") ∧
+      «increment_given/3» (.tuple #[nu, np]) (termsT t) (.tuple #[pu, pp]) = .ok (.tuple #[U, P]) ∧
+      «step?/2» U P = .ok (.atom "true") ∧ «step/2» U P = .ok y := by
   obtain ⟨o, e, ho, -, -, -, -, -, H, hr⟩ := resolve_eval a b f g h t k N mode priority
     (.tuple #[.tuple #[.integer p, .integer q], .tuple #[.integer dl, .integer dh], I]) n
   obtain ⟨y, U, P, i1, i2, i3, i4⟩ := increment_join nu np N hN given t ht pu pp I hp hI
@@ -174,45 +227,31 @@ theorem resolved_rounding_holds (S C X n : Term) (hn : «number/3» S C X = .ok 
       rcases t with _ | ⟨d, u⟩ <;> cases k <;> simp [defaultDigits] at hx
       subst hx; exact (ht d u rfl).1)
   generalize filled f g h (defaultDigits t k) = F at H filled_in
-  have digits : ∃ D, Rounding.«digits/4» (.map e) (.tuple #[.integer p, .integer q])
-      (.tuple #[.integer dl, .integer dh]) n = .ok D ∧ «rounding_digits?/1» D = .ok (.atom "true") := by
-    rcases hP with hP | hP
-    · by_cases sig : a ≠ none ∨ b ≠ none
-      · refine ⟨_, digits_caller H hP sig p q _ n, rounding_significant (a.getD 1) (b.getD 21) none none none ?_ ?_ ?_
-          ⟨by simp, by simp, by simp, by simp⟩⟩
-        · cases a <;> simp; exact (ha _ rfl).1
-        · cases a <;> cases b <;> simp
-          · exact (hb _ rfl).1
-          · exact (ha _ rfl).2
-          · exact hab _ _ rfl rfl
-        · cases b <;> simp; exact (hb _ rfl).2
-      · obtain ⟨rfl, rfl⟩ : a = none ∧ b = none := by simpa using sig
-        have or := order.resolve_left (by simp)
-        rcases hpq with ⟨rfl, rfl⟩ | ⟨p1, pq, q1⟩
-        · have B := bounds_ordered _ _ _ dl dh (filled_in or) h0 h1
-          exact ⟨_, digits_fraction H hP dl dh n, rounding_fraction _ _ _ B.1 B.2⟩
-        · exact ⟨_, digits_pattern H hP p q (by omega) _ n, rounding_significant p q _ _ _ p1 pq q1 (filled_in or)⟩
-    · have or := order.resolve_left (by rcases hP with rfl | rfl <;> simp)
-      have B := bounds_ordered _ _ _ dl dh (filled_in or) h0 h1
-      have hG : (∀ x, (givenSignificant a b p q).2 = some x → 1 ≤ x ∧ x ≤ 21) ∧
-          1 ≤ (givenSignificant a b p q).1.getD 1 ∧
-          (givenSignificant a b p q).1.getD 1 ≤ (givenSignificant a b p q).2.getD 21 ∧
-          (givenSignificant a b p q).2.getD 21 ≤ 21 := by
-        cases a <;> cases b <;> by_cases z : p = 0 ∧ q = 0 <;> simp [givenSignificant, z] at * <;> omega
-      generalize hGG : givenSignificant a b p q = G at hG
-      obtain ⟨P', rfl, hP'⟩ : ∃ P', priority = .atom P' ∧ (P' = "more_precision" ∨ P' = "less_precision") := by
-        rcases hP with rfl | rfl <;> exact ⟨_, rfl, by simp⟩
-      obtain ⟨r, hr1, hr2⟩ := priority_value P' m hP' hm G.1 G.2 F.1 F.2.1 F.2.2 dl dh n placed hG.1
-      obtain ⟨x, hx, _, x1, x2⟩ := digits_priority H hP' hz p q _ n r (by rw [hGG]; exact hr1)
-      rcases hr2 with hr2 | hr2
-      · rw [x1 _ _ hr2] at hx
-        exact ⟨_, hx, rounding_significant _ _ none none none hG.2.1 hG.2.2.1 hG.2.2.2
-          ⟨by simp, by simp, by simp, by simp⟩⟩
-      · rw [x2 _ _ hr2] at hx
-        exact ⟨_, hx, rounding_fraction _ _ _ B.1 B.2⟩
+  have digits := digits_join H n placed hz hm hP p q dl dh hpq h0 h1 ha hb hab (order.imp id filled_in)
   obtain ⟨D, d1, d2⟩ := digits
   rw [parameters_eval H, i1, hz, d1] at hr
   simp only [bind, Except.bind, pure, Except.pure] at hr
+  exact ⟨_, _, D, y, U, P, ho, rfl, hr, d2, i2, i3, i4⟩
+
+theorem resolved_rounding_holds (S C X n : Term) (hn : «number/3» S C X = .ok n) (placed : Placed n)
+    (a b f g h : Option Int) (nu np N : Term) (hN : «nearest/2» nu np = .ok N)
+    (given : nu = .atom "nil" ∨ «step?/2» nu np = .ok (.atom "true")) (mode : Term) (m : String)
+    (hz : Rounding.«mode/1» mode = .ok (.atom m)) (hm : Seven m) (priority : Term)
+    (hP : (priority = .atom "nil" ∨ priority = .atom "auto") ∨
+      (priority = .atom "more_precision" ∨ priority = .atom "less_precision"))
+    (du uu : Term) (t : Option (Int × Int)) (hu : «terms/2» du uu = .ok (termsT t))
+    (ht : ∀ d u, t = some (d, u) → 0 ≤ d ∧ 1 ≤ u) (k : Bool) (p q dl dh : Int)
+    (hpq : (p = 0 ∧ q = 0) ∨ (1 ≤ p ∧ p ≤ q)) (h0 : 0 ≤ dl) (h1 : dl ≤ dh)
+    (ha : ∀ x, a = some x → 1 ≤ x ∧ x ≤ 21) (hb : ∀ x, b = some x → 1 ≤ x ∧ x ≤ 21)
+    (hab : ∀ x y, a = some x → b = some y → x ≤ y) (hf : ∀ x, f = some x → 0 ≤ x) (hg : ∀ x, g = some x → 0 ≤ x)
+    (hh : ∀ x, h = some x → 0 ≤ x)
+    (order : ((priority = .atom "nil" ∨ priority = .atom "auto") ∧ (a ≠ none ∨ b ≠ none)) ∨
+      ∀ x y, f.or h = some x → g.or h = some y → x ≤ y)
+    (pu pp I : Term) (hp : «step?/2» pu pp = .ok (.atom "true")) (hI : «step/2» pu pp = .ok I) :
+    «resolved_rounding:ensures/21» S C X (opt a) (opt b) (opt f) (opt g) (opt h) nu np mode priority du uu (flagT k)
+      (.integer p) (.integer q) (.integer dl) (.integer dh) pu pp = .ok (.atom "true") := by
+  obtain ⟨o, pattern, D, y, U, P, ho, rfl, hr, d2, i2, i3, i4⟩ := resolved_rounding_parts n placed a b f g h nu np
+    N hN given mode m hz hm priority hP du uu t hu ht k p q dl dh hpq h0 h1 ha hb hab hf hg hh order pu pp I hp hI
   have moded : «mode?/1» (.atom m) = .ok (.atom "true") := by
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   have same : Erlang.erlang.«=:=/2» y y = .ok (.atom "true") := by simp [Erlang.erlang.«=:=/2», Term.true]
@@ -223,16 +262,16 @@ theorem resolved_rounding_holds (S C X n : Term) (hn : «number/3» S C X = .ok 
 
 /-- What the law's preconditions say of the digits. -/
 theorem pattern_digits_of (a b : Term) (h : «pattern_digits?/2» a b = .ok Term.true) :
-    ∃ p q : Int, a = .integer p ∧ b = .integer q ∧ ((p = 0 ∧ q = 0) ∨ (1 ≤ p ∧ p ≤ q ∧ q ≤ 21)) := by
+    ∃ p q : Int, a = .integer p ∧ b = .integer q ∧ ((p = 0 ∧ q = 0) ∨ (1 ≤ p ∧ p ≤ q)) := by
   unfold «pattern_digits?/2» at h
   split at h
   · exact ⟨0, 0, rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
   · simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨⟨i1, i2⟩, h1⟩, h2⟩, h3⟩ := h
+    obtain ⟨⟨⟨i1, i2⟩, h1⟩, h2⟩ := h
     obtain ⟨p, rfl⟩ := integer_of _ i1
     obtain ⟨q, rfl⟩ := integer_of _ i2
-    simp [Erlang.erlang.«=</2», isLE_decide] at h1 h2 h3
-    exact ⟨p, q, rfl, rfl, Or.inr ⟨h1, h2, h3⟩⟩
+    simp [Erlang.erlang.«=</2», isLE_decide] at h1 h2
+    exact ⟨p, q, rfl, rfl, Or.inr ⟨h1, h2⟩⟩
 
 theorem ordered_of (a b : Option Int) (h : «ordered?/2» (opt a) (opt b) = .ok Term.true) :
     ∀ x y, a = some x → b = some y → x ≤ y := by

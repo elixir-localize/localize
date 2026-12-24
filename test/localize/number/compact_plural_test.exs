@@ -35,6 +35,18 @@ defmodule Localize.Number.CompactPluralTest do
     end
   end
 
+  describe "the plural of a mantissa rounded by a directed mode" do
+    test "is that of the digits displayed" do
+      options = [locale: :es, format: :decimal_long, fractional_digits: 0]
+
+      assert Localize.Number.to_string(1_400_000, options ++ [rounding_mode: :up]) ==
+               {:ok, "2 millones"}
+
+      assert Localize.Number.to_string(1_600_000, options ++ [rounding_mode: :down]) ==
+               {:ok, "1 millón"}
+    end
+  end
+
   describe "the exact-match count-1 compact pattern" do
     test "is selected when the rounded mantissa is exactly one" do
       # French has a count-"1" pattern ("mille") at 1000; 1001 rounds

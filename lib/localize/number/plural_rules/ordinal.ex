@@ -164,17 +164,10 @@ defmodule Localize.Number.PluralRule.Ordinal do
     pluralize(number, locale, substitutions)
   end
 
-  # NaN and ±Infinity select `other`, as `plural_rule/3` does, and are no
-  # exact value; `Decimal.to_float/1` below would raise on them.
-  def pluralize(%Decimal{coef: coef}, %LanguageTag{}, %{} = substitutions)
-      when coef in [:NaN, :inf] do
-    substitutions[:other] || substitutions[@default_substitution]
-  end
-
+  # A Decimal that is no whole number selects on its own digits: through a
+  # float, 0.99999999999999999999 is 1.
   def pluralize(%Decimal{} = number, %LanguageTag{} = locale, %{} = substitutions) do
-    number
-    |> Localize.Utils.Decimal.to_float()
-    |> do_pluralize(locale, substitutions)
+    do_pluralize(number, locale, substitutions)
   end
 
   def pluralize(_number, %LanguageTag{}, substitutions) when not is_map(substitutions) do
@@ -192,16 +185,9 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   defp do_pluralize(number, %LanguageTag{} = locale, %{} = substitutions) do
     plural = plural_rule(number, locale)
-    truncated = trunc(number)
 
-    number =
-      if truncated == number do
-        truncated
-      else
-        number
-      end
-
-    substitutions[number] || substitutions[plural] || substitutions[@default_substitution]
+    substitutions[Operands.exact_key(number)] || substitutions[plural] ||
+      substitutions[@default_substitution]
   end
 
   @doc """
@@ -322,7 +308,7 @@ defmodule Localize.Number.PluralRule.Ordinal do
 
   def plural_rule({number, e}, %LanguageTag{} = locale, rounding)
       when is_float(number) and is_integer(e) and e >= 0 do
-    plural_rule_with_exponent(Decimal.from_float(number), e, locale, rounding)
+    plural_rule_with_exponent(Operands.shortest_decimal(number), e, locale, rounding)
   end
 
   # NaN and ±Infinity have no TR35 plural operands, and TR35 does not

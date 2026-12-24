@@ -66,6 +66,10 @@ defmodule Localize.Inflection.Synthesizer.Tr do
   @back_unrounded_vowels ~w(a ı ă á ã)
   @back_rounded_vowels ~w(o u ó ô ú ů ū)
 
+  # The largest written exponent ("1e5") read as a number, that of the
+  # largest float: spelling out a greater one would only count zeros.
+  @max_exponent 308
+
   @impl true
   def feature_value(feature, display_value, constraints)
 
@@ -530,21 +534,21 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     end
   end
 
-  # The rightmost positive number segment (segments split on
+  # The rightmost number segment that is not zero (segments split on
   # '/', ':' or whitespace); when every segment parses to zero the
   # last parse wins, and a failed parse falls back to the final
-  # digit alone.
+  # digit alone. A sign is no part of the last word spoken.
   defp last_number(word) do
     word
     |> String.split(~r{[/:\s]+})
     |> Enum.reverse()
     |> Enum.reduce_while(nil, fn segment, last_parsed ->
       case parse_turkish_number(segment) do
-        number when is_number(number) and number > 0 ->
-          {:halt, number}
+        %Decimal{coef: 0} = zero ->
+          {:cont, zero}
 
-        number when is_number(number) ->
-          {:cont, number}
+        %Decimal{} = number ->
+          {:halt, number}
 
         nil ->
           {:halt, last_digit(segment, last_parsed)}
@@ -568,12 +572,22 @@ defmodule Localize.Inflection.Synthesizer.Tr do
     end
   end
 
+  # The number as a `Decimal`, which keeps every digit written. "inf" and
+  # "nan" are no number here.
   defp parse_turkish_number(segment) do
-    normalized = segment |> String.replace(".", "") |> String.replace(",", ".")
+    normalized =
+      segment
+      |> String.replace(".", "")
+      |> String.replace(",", ".")
 
-    case Float.parse(normalized) do
-      {number, _rest} -> number
-      :error -> nil
+    case Decimal.parse(normalized) do
+      {%Decimal{coef: coef, exp: exp} = number, _rest}
+      when is_integer(coef) and exp <= @max_exponent and
+             (-exp <= @max_exponent or -exp <= byte_size(segment)) ->
+        number
+
+      _no_number ->
+        nil
     end
   end
 

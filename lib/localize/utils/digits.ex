@@ -436,10 +436,11 @@ defmodule Localize.Utils.Digits do
     {[0], 1, 1}
   end
 
-  # OTP's shortest representation is the fewest digits that read back as
-  # the float, and of two such the one nearer its value, the even one on a
-  # tie: 1000000000000000.2, whose value is ...0.25, is ".2" as ICU and
-  # ECMA-402 have it.
+  # A float's digits are those of its shortest decimal, the fewest digits
+  # that read back as the float, and of two such the one nearer its value,
+  # the even one on a tie: 1000000000000000.2, whose value is ...0.25, is
+  # ".2" as ICU and ECMA-402 have it. `Localize.Utils.Float.to_decimal/1`
+  # checks it in integer arithmetic.
   def to_digits(float) when is_float(float) do
     sign =
       if float < 0 do
@@ -448,9 +449,12 @@ defmodule Localize.Utils.Digits do
         1
       end
 
-    short = :erlang.float_to_binary(abs(float), [:short])
-    {reversed, point, exponent} = short_digits(short, [], 0, 0)
-    {digits, place} = drop_leading_zeros(drop_trailing_zeros(reversed), point + exponent)
+    {digits, place, _sign} =
+      float
+      |> abs()
+      |> Localize.Utils.Float.to_decimal()
+      |> to_digits()
+
     {digits, place, sign}
   end
 
@@ -739,42 +743,6 @@ defmodule Localize.Utils.Digits do
   # Set initial values {r, s, m+, m-}
   # based on table 1 from FP-Printing paper
   # Assumes frac is scaled to integer (and exponent scaled appropriately)
-
-  # OTP's short form is digits with one point and an optional exponent,
-  # "1.0e20" or "0.001". One pass reads the digits, most recent first, the
-  # count of digits before the point and the exponent.
-  defp short_digits(<<?., rest::binary>>, reversed, count, _point) do
-    short_digits(rest, reversed, count, count)
-  end
-
-  defp short_digits(<<?e, exponent::binary>>, reversed, _count, point) do
-    {reversed, point, String.to_integer(exponent)}
-  end
-
-  defp short_digits(<<digit, rest::binary>>, reversed, count, point) do
-    short_digits(rest, [digit - ?0 | reversed], count + 1, point)
-  end
-
-  defp short_digits(<<>>, reversed, _count, point) do
-    {reversed, point, 0}
-  end
-
-  # Takes the digits most recent first and returns them in order.
-  defp drop_trailing_zeros([0 | [_ | _] = reversed]) do
-    drop_trailing_zeros(reversed)
-  end
-
-  defp drop_trailing_zeros(reversed) do
-    Enum.reverse(reversed)
-  end
-
-  defp drop_leading_zeros([0 | [_ | _] = digits], place) do
-    drop_leading_zeros(digits, place - 1)
-  end
-
-  defp drop_leading_zeros(digits, place) do
-    {digits, place}
-  end
 
   # The frexp() function is as per the clib function with the same name. It breaks
   # the floating-point number value into a normalized fraction and an integral

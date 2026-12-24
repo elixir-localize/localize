@@ -120,11 +120,14 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
+  # The range's category comes from the categories of its two numbers, and
+  # those, as for a single unit, from the numbers as they are displayed:
+  # with no fraction digits 1.4–1.9 is "1–2".
   defp range_tokens(unit_formats, unit_1, unit_2, language_tag, options) do
     with {:ok, range_category} <-
            Localize.Number.PluralRule.Range.plural_rule_for(
-             unit_1.value,
-             unit_2.value,
+             written_number(unit_1.value, options),
+             written_number(unit_2.value, options),
              Localize.Locale.data_locale_id(language_tag)
            ) do
       grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
@@ -853,12 +856,20 @@ defmodule Localize.Unit.Formatter do
   # `hr`, 0.0045 displays as "0,004" (`:few`), not 0.005 (`:other`).
   defp plural_form(value, locale, options) when is_number(value) or is_struct(value, Decimal) do
     value
-    |> Localize.Number.source_number(Keyword.take(options, @number_format_options))
+    |> written_number(options)
     |> Localize.Number.PluralRule.Cardinal.plural_rule(locale)
   end
 
   defp plural_form(_value, _locale, _options) do
     :other
+  end
+
+  # The number a unit's value is displayed as with the options, without its
+  # sign.
+  @doc false
+  @spec written_number(number() | Decimal.t(), Keyword.t()) :: number() | Decimal.t()
+  def written_number(value, options) do
+    Localize.Number.source_number(value, Keyword.take(options, @number_format_options))
   end
 
   # ── Unit name resolution ───────────────────────────────────

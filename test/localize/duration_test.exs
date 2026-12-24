@@ -869,9 +869,11 @@ defmodule Localize.DurationTest do
 
   # ── microsecond precision ─────────────────────────────────────
 
-  describe "new_from_seconds/1 microsecond precision" do
-    test "precision tracks the magnitude of the fractional part" do
-      fractions = [1.000001, 1.00005, 1.0005, 1.005, 1.05, 1.5]
+  describe "new_from_seconds/1 microseconds" do
+    # Microseconds always have six digits: `{5, 1}` is 0.0 of a second to
+    # `Time.shift/2`, and `{5, 6}` 0.000005.
+    test "the precision is six, whatever the magnitude" do
+      fractions = [1.000001, 1.00005, 1.0005, 1.005, 1.05, 1.5, -1.05]
 
       microseconds =
         for fraction <- fractions do
@@ -879,13 +881,81 @@ defmodule Localize.DurationTest do
         end
 
       assert microseconds == [
-               {1, 1},
-               {50, 2},
-               {500, 3},
-               {5000, 4},
-               {50_000, 5},
-               {500_000, 6}
+               {1, 6},
+               {50, 6},
+               {500, 6},
+               {5000, 6},
+               {50_000, 6},
+               {500_000, 6},
+               {-50_000, 6}
              ]
+    end
+
+    test "a fraction that rounds to a whole second carries" do
+      for {seconds, expected} <- [
+            {0.9999999, {0, 0, 1, 0}},
+            {59.9999999, {0, 1, 0, 0}},
+            {3599.9999999, {1, 0, 0, 0}},
+            {-59.9999999, {0, -1, 0, 0}},
+            {59.9999994, {0, 0, 59, 999_999}},
+            {0.0000004, {0, 0, 0, 0}},
+            # A tie rounds away from zero by the digits written, though
+            # 0.0000005 and 1.0000005 lie on either side of it in binary.
+            {0.0000005, {0, 0, 0, 1}},
+            {1.0000005, {0, 0, 1, 1}},
+            {-1.0000005, {0, 0, -1, -1}},
+            {-0.0, {0, 0, 0, 0}}
+          ] do
+        assert {seconds, fields(Localize.Duration.new_from_seconds(seconds))} ==
+                 {seconds, expected}
+      end
+
+      assert Localize.Duration.new_from_seconds(59.9999999) ==
+               Localize.Duration.new_from_seconds(60)
+    end
+
+    # The float k/10⁷ has k as its shortest digits, so its microseconds are
+    # k/10 rounded half away from zero, worked out in integers.
+    test "the parts are the whole microseconds, divided" do
+      for k <- 1..70_000_000_000//69_999_997, sign <- [1, -1] do
+        microseconds = div(k + 5, 10)
+        seconds = div(microseconds, 1_000_000)
+
+        expected =
+          {sign * div(seconds, 3600), sign * rem(div(seconds, 60), 60), sign * rem(seconds, 60),
+           sign * rem(microseconds, 1_000_000)}
+
+        assert {k, fields(Localize.Duration.new_from_seconds(sign * k / 10_000_000))} ==
+                 {k, expected}
+      end
+    end
+
+    test "a number of seconds of any size is divided" do
+      hours = div(Integer.pow(10, 300), 3600)
+
+      assert %{hour: ^hours, microsecond: {0, 6}} = Localize.Duration.new_from_seconds(1.0e300)
+
+      assert %{hour: ^hours, microsecond: {0, 6}} =
+               Localize.Duration.new_from_seconds(Integer.pow(10, 300))
+    end
+
+    test "the microseconds shift a time by themselves" do
+      five = Localize.Duration.new_from_seconds(0.000005)
+      assert Time.shift(~T[00:00:00], microsecond: five.microsecond) == ~T[00:00:00.000005]
+
+      {:ok, between} = Localize.Duration.new(~T[00:00:00.000000], ~T[00:00:00.000005])
+      assert between.microsecond == {5, 6}
+      assert Time.shift(~T[00:00:00], microsecond: between.microsecond) == ~T[00:00:00.000005]
+    end
+
+    test "are never a million in a string" do
+      duration = Localize.Duration.new_from_seconds(59.9999999)
+      assert Localize.Duration.to_string(duration, locale: :en, except: []) == {:ok, "1 minute"}
+    end
+
+    defp fields(duration) do
+      {microseconds, 6} = duration.microsecond
+      {duration.hour, duration.minute, duration.second, microseconds}
     end
   end
 

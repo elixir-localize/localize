@@ -30,6 +30,25 @@ defmodule Localize.Number.PluralRule.OrdinalTest do
     assert Ordinal.pluralize(4, "en", substitutions) == "th"
   end
 
+  test "an exact value matches only a number equal to it" do
+    substitutions = %{1 => "first", one: "st", two: "nd", few: "rd", other: "th"}
+
+    for number <- [1, 1.0, Decimal.new("1"), Decimal.new("1.00")] do
+      assert {number, Ordinal.pluralize(number, "en", substitutions)} == {number, "first"}
+    end
+
+    # Each of these is 1.0 as a float.
+    for digits <- ["0.99999999999999999999", "1.00000000000000000001"] do
+      assert {digits, Ordinal.pluralize(Decimal.new(digits), "en", substitutions)} ==
+               {digits, "th"}
+    end
+  end
+
+  test "a compact float mantissa shows no trailing zero" do
+    assert Ordinal.plural_rule({1.0, 0}, "en") == :one
+    assert Ordinal.plural_rule({Decimal.new("1.5"), 1}, "en") == :other
+  end
+
   test "NaN and both infinities select :other" do
     for number <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")],
         locale <- ["en", "cy", "it", "kk"] do

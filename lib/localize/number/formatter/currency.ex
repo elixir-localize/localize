@@ -14,6 +14,7 @@ defmodule Localize.Number.Formatter.Currency do
 
   alias Localize.Number.{Format, System}
   alias Localize.Number.Format.Options
+  alias Localize.Number.Formatter
 
   # # to_string/3
   # Formats a number using currency long format.
@@ -115,40 +116,22 @@ defmodule Localize.Number.Formatter.Currency do
   end
 
   defp parts_currency_long(number, formats, options) do
-    number_options =
-      options
-      |> Map.put(:format, :standard)
-      |> Map.put(:currency, nil)
-      |> maybe_set_fractional_digits(options.currency, options.fractional_digits)
-
-    with {:ok, standard_formats} <- Format.formats_for(options.locale, options.number_system) do
-      standard_format = Map.get(standard_formats, :standard) || "#,##0.###"
-
-      case Localize.Number.Formatter.Decimal.to_parts(number, standard_format, number_options) do
-        {:ok, number_parts} ->
-          category = plural_category(number, number_options)
-          name = currency_display_name(category, options)
-          plural_format = select_plural(category, formats)
-          {:ok, substitute_as_parts([number_parts, currency_part(name)], plural_format)}
-
-        error ->
-          error
-      end
+    with {:ok, format} <- standard_format(options) do
+      long_parts(number, format, formats, options)
     end
   end
 
   defp parts_long_with_symbol(number, formats, currency_long_formats, options) do
-    currency_format = Map.get(formats, :currency) || "¤#,##0.00"
+    long_parts(number, currency_format(formats), currency_long_formats, options)
+  end
 
-    case Localize.Number.Formatter.Decimal.to_parts(number, currency_format, options) do
-      {:ok, currency_parts} ->
-        category = plural_category(number, options)
-        name = currency_display_name(category, options)
-        plural_format = select_plural(category, currency_long_formats)
-        {:ok, substitute_as_parts([currency_parts, currency_part(name)], plural_format)}
-
-      error ->
-        error
+  defp long_parts(number, format, currency_long_formats, options) do
+    with {:ok, number_parts} <- Formatter.Decimal.to_parts(number, format, options),
+         {:ok, displayed} <- Formatter.Decimal.displayed_number(number, format, options) do
+      category = Formatter.Decimal.plural_category(displayed, options)
+      name = currency_display_name(category, options)
+      plural_format = select_plural(category, currency_long_formats)
+      {:ok, substitute_as_parts([number_parts, currency_part(name)], plural_format)}
     end
   end
 
@@ -168,48 +151,41 @@ defmodule Localize.Number.Formatter.Currency do
     [%{type: :literal, value: format}]
   end
 
-  defp format_long_with_symbol(number, formats, currency_long_formats, options) do
-    currency_format = Map.get(formats, :currency) || "¤#,##0.00"
-
-    case Localize.Number.Formatter.Decimal.to_string(number, currency_format, options) do
-      {:ok, currency_string} ->
-        category = plural_category(number, options)
-        name_string = currency_display_name(category, options)
-        plural_format = select_plural(category, currency_long_formats)
-        result = substitute([currency_string, name_string], plural_format)
-        {:ok, :erlang.iolist_to_binary(result)}
-
-      error ->
-        error
-    end
-  end
-
   # ── Private helpers ──────────────────────────────────────────
 
   defp format_currency_long(number, formats, options) do
-    # Determine the standard format for the number
-    number_options =
-      options
-      |> Map.put(:format, :standard)
-      |> Map.put(:currency, nil)
-      |> maybe_set_fractional_digits(options.currency, options.fractional_digits)
-
-    # Resolve the standard format string
-    with {:ok, standard_formats} <- Format.formats_for(options.locale, options.number_system) do
-      standard_format = Map.get(standard_formats, :standard) || "#,##0.###"
-
-      case Localize.Number.Formatter.Decimal.to_string(number, standard_format, number_options) do
-        {:ok, number_string} ->
-          category = plural_category(number, number_options)
-          currency_string = currency_display_name(category, options)
-          plural_format = select_plural(category, formats)
-          result = substitute([number_string, currency_string], plural_format)
-          {:ok, :erlang.iolist_to_binary(result)}
-
-        error ->
-          error
-      end
+    with {:ok, format} <- standard_format(options) do
+      long_string(number, format, formats, options)
     end
+  end
+
+  defp format_long_with_symbol(number, formats, currency_long_formats, options) do
+    long_string(number, currency_format(formats), currency_long_formats, options)
+  end
+
+  # The number is written by the decimal formatter with the currency's own
+  # rounding terms, and its plural category is taken from the digits written,
+  # as TR35's operands are: "1.00" (v=2) selects `other` ("1.00 US dollars")
+  # and "1" selects `one` ("1 US dollar").
+  defp long_string(number, format, currency_long_formats, options) do
+    with {:ok, number_string} <- Formatter.Decimal.to_string(number, format, options),
+         {:ok, displayed} <- Formatter.Decimal.displayed_number(number, format, options) do
+      category = Formatter.Decimal.plural_category(displayed, options)
+      name = currency_display_name(category, options)
+      plural_format = select_plural(category, currency_long_formats)
+      result = substitute([number_string, name], plural_format)
+      {:ok, :erlang.iolist_to_binary(result)}
+    end
+  end
+
+  defp standard_format(options) do
+    with {:ok, formats} <- Format.formats_for(options.locale, options.number_system) do
+      {:ok, Map.get(formats, :standard) || "#,##0.###"}
+    end
+  end
+
+  defp currency_format(formats) do
+    Map.get(formats, :currency) || "¤#,##0.00"
   end
 
   # The `:count` field is `map() | nil` (see `t:Localize.Currency.t/0`).
@@ -241,53 +217,6 @@ defmodule Localize.Number.Formatter.Currency do
 
   defp select_plural(category, substitutions) do
     Map.get(substitutions, category) || Map.get(substitutions, :other)
-  end
-
-  # The category comes from the plural rules of the loaded locale data, whose
-  # currency names and patterns it selects. It is taken directly rather than
-  # via `Cardinal.pluralize/3`, which normalizes away trailing zeros and would
-  # collapse "1.00" (operand v=2, category :other in en) back to the integer 1
-  # (category :one).
-  defp plural_category(number, options) do
-    number
-    |> display_value_for_plural(options)
-    |> Localize.Number.PluralRule.Cardinal.plural_rule(
-      Localize.Locale.data_locale_id(options.locale)
-    )
-  end
-
-  # Plural selection follows the value as displayed, per TR35's
-  # plural operands ("visible fraction digits"): "1.00" carries the
-  # operand v=2 and selects :other ("1.00 US dollars"), while a
-  # bare "1" selects :one ("1 US dollar"). Rescaling the number to
-  # the displayed fraction digits makes the plural rule see the
-  # same operands the reader sees.
-  defp display_value_for_plural(number, %{fractional_digits: digits}) when is_integer(digits) do
-    number |> to_decimal() |> Localize.Utils.Decimal.round(digits)
-  end
-
-  defp display_value_for_plural(number, _options) do
-    number
-  end
-
-  defp to_decimal(%Decimal{} = decimal) do
-    decimal
-  end
-
-  defp to_decimal(number) when is_integer(number) do
-    Decimal.new(number)
-  end
-
-  defp to_decimal(number) when is_float(number) do
-    Decimal.from_float(number)
-  end
-
-  defp maybe_set_fractional_digits(options, %Localize.Currency{}, nil) do
-    Map.put(options, :fractional_digits, 0)
-  end
-
-  defp maybe_set_fractional_digits(options, _currency, _digits) do
-    options
   end
 
   # Substitution of [number_string, currency_string] into a format

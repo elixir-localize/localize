@@ -28,6 +28,26 @@ defmodule Localize.Unit.Data.Overlay do
   end
 
   @doc """
+  Returns the conversion factor and offset for a unit as exact ratios,
+  checking the custom registry first and falling back to the
+  compile-time data.
+
+  """
+  @spec exact_conversion_factor(String.t()) ::
+          %{
+            factor: {pos_integer(), pos_integer()} | :special,
+            offset: {integer(), pos_integer()}
+          }
+          | nil
+  def exact_conversion_factor(unit_name) do
+    case CustomRegistry.get(unit_name) do
+      nil -> Data.exact_conversion_factor_raw(unit_name)
+      %{factor: :special} -> %{factor: :special, offset: {0, 1}}
+      %{exact: exact} -> exact
+    end
+  end
+
+  @doc """
   Returns the base unit for a unit, checking the custom registry
   first and falling back to the compile-time data.
 

@@ -77,7 +77,8 @@ theorem amount_terms (currency choice mode : Term) (hc : «currency?/1» currenc
       simp [Elixir.Localize.Currency.«currency_struct/1», Term.getMapKeys_map, List.mapM_cons, List.mapM_nil, fs,
         pure, Except.pure]
     rcases given with ⟨rfl, rfl⟩ | ⟨h1, h2, rfl⟩ <;>
-      simp_all [amountOptions, Elixir.Localize.Currency.«rounding_terms/2», Elixir.Keyword.«get/2», Elixir.Keyword.«get/3»,
+      simp_all [amountOptions, Elixir.Localize.Currency.«rounding_terms/2»,
+        Elixir.Localize.Currency.«currency_digits_choice/1», Elixir.Keyword.«get/2», Elixir.Keyword.«get/3»,
         Erlang.lists.«keyfind/3», Term.list, struct_eval, terms,
         Term.isMember, Lynx.Except.guard, Lynx.Except.andAlso, Lynx.Except.orElse,
         Erlang.erlang.«==/2», Erlang.erlang.«=:=/2», Erlang.erlang.«is_list/1», Erlang.erlang.«is_atom/1»,
@@ -134,39 +135,84 @@ theorem chosen_nonneg (m : String) (s : Int) (c : Nat) (a sc b : Int) (hsc : 1 �
   have := Int.ediv_nonneg hV (Int.le_of_lt hD)
   dsimp only; split <;> omega
 
+/-- The exponent `round_to_increment/3` leaves: the increment's for a number below a tenth of its place,
+otherwise the smaller of the two. -/
+def incExp (w a b : Int) : Int := if w + a < b then b else min a b
+
+theorem incExp_le (w a b : Int) : incExp w a b ≤ b := by
+  unfold incExp; split <;> omega
+
+theorem incExp_ge (w a b : Int) : min a b ≤ incExp w a b := by
+  unfold incExp; split <;> omega
+
 /-- `round_to_increment/3`, with the coefficient it leaves. -/
-theorem increment_value (whole : Bool) (s : Int) (c : Nat) (a sc b : Int) (m : String) (hm : Seven m)
-    (hs : s = 1 ∨ s = -1) (hsc : 1 ≤ sc) :
+theorem increment_value (whole : Bool) (s : Int) (c : Nat) (a sc b w : Int) (m : String) (hm : Seven m)
+    (hs : s = 1 ∨ s = -1) (hsc : 1 ≤ sc) (hw : «coefficient_digits/1» (.integer c) = .ok (.integer w))
+    (hcw : (c : Int) < 10 ^ w.toNat) (hw1 : 1 ≤ w) :
     «round_to_increment/3» (shaped whole s c a) (dec 1 sc b) (.atom m) =
-      .ok (shaped whole s (chosenMultiple m s c a sc b * (sc * 10 ^ (b - min a b).toNat)) (min a b)) := by
-  unfold chosenMultiple
-  generalize hu : (a - min a b).toNat = u
-  generalize hv : (b - min a b).toNat = v
-  have hau : a - min a b = u := by omega
-  have hbv : b - min a b = v := by omega
-  have hpu := pow_ten u
-  have hpv := pow_ten v
-  have hD : 0 < sc * 10 ^ v := Int.mul_pos (by omega) (Int.pow_pos (by decide))
-  have hV : 0 ≤ (c : Int) * 10 ^ u := Int.mul_nonneg (by omega) (Int.pow_nonneg (by decide))
-  have hdiv : Int.tdiv ((c : Int) * 10 ^ u) (sc * 10 ^ v) = (c : Int) * 10 ^ u / (sc * 10 ^ v) :=
-    Int.tdiv_eq_ediv_of_nonneg hV
-  have hmod : Int.tmod ((c : Int) * 10 ^ u) (sc * 10 ^ v) = (c : Int) * 10 ^ u % (sc * 10 ^ v) :=
-    Int.tmod_eq_emod_of_nonneg hV
-  have hq : 0 ≤ (c : Int) * 10 ^ u / (sc * 10 ^ v) := Int.ediv_nonneg hV (by omega)
-  have q1 := rounded_quotient_eval m hm s hs ((c : Int) * 10 ^ u / (sc * 10 ^ v))
-    ((c : Int) * 10 ^ u % (sc * 10 ^ v)) (sc * 10 ^ v) hq (Int.emod_nonneg _ (by omega))
-    (Int.emod_lt_of_pos _ hD)
-  have m1 := magnitude_eval m hm s hs
-  dsimp only
-  generalize ((c : Int) * 10 ^ u / (sc * 10 ^ v) + if awayB m (decide (s = 1))
-    ((c : Int) * 10 ^ u / (sc * 10 ^ v)) ((c : Int) * 10 ^ u % (sc * 10 ^ v)) (sc * 10 ^ v) then 1 else 0) = M at q1 ⊢
-  have hD0 : sc * 10 ^ v ≠ 0 := by omega
-  have hgt : compare sc 0 = .gt := Int.compare_eq_gt.mpr (by omega)
-  cases whole <;>
-    simp [shaped, dec, dec0, «round_to_increment/3», Term.getMapKeys, Term.mapPut, min_eval, Erlang.erlang.«is_integer/1»,
-      Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2», Erlang.erlang.«div/2», Erlang.erlang.«rem/2»,
-      Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Lynx.Except.andAlso, hau, hbv, hpu, hpv, hdiv, hmod, m1,
-      q1, hgt, hD0]
+      .ok (shaped whole s (chosenMultiple m s c a sc b * (sc * 10 ^ (b - incExp w a b).toNat)) (incExp w a b)) := by
+  by_cases deep : w + a < b
+  · have hX : incExp w a b = b := by simp [incExp, deep]
+    rw [hX]
+    unfold chosenMultiple
+    have hab : min a b = a := Int.min_eq_left (by omega)
+    rw [hab]
+    generalize hv : (b - a).toNat = v
+    have hwv : w.toNat + 1 ≤ v := by omega
+    have hpow : (10 : Int) ^ (w.toNat + 1) ≤ 10 ^ v := by
+      exact_mod_cast Nat.pow_le_pow_right (by decide) hwv
+    have hsucc : (10 : Int) ^ (w.toNat + 1) = 10 ^ w.toNat * 10 := Int.pow_succ _ _
+    have hp0 : (0 : Int) ≤ 10 ^ v := Int.pow_nonneg (by decide)
+    have hscale : (10 : Int) ^ v ≤ sc * 10 ^ v := by
+      have := Int.mul_le_mul_of_nonneg_right hsc hp0
+      rwa [Int.one_mul] at this
+    have hD : 2 * (c : Int) < sc * 10 ^ v := by omega
+    have hq : (c : Int) / (sc * 10 ^ v) = 0 := Int.ediv_eq_zero_of_lt (by omega) (by omega)
+    have hr : (c : Int) % (sc * 10 ^ v) = c := Int.emod_eq_of_lt (by omega) (by omega)
+    have haw := away_below m (decide (s = 1)) c (sc * 10 ^ v) hD
+    have q1 := rounded_quotient_eval m hm s hs 0 c (2 * c + 1) (by omega) (by omega) (by omega)
+    have m1 := magnitude_eval m hm s hs
+    have hlt : compare (w + a) b = .lt := Int.compare_eq_lt.mpr deep
+    have hgt : compare sc 0 = .gt := Int.compare_eq_gt.mpr (by omega)
+    simp only [Int.sub_self, Int.toNat_zero, Int.pow_zero, Int.mul_one, Int.sub_self, hq, hr, haw]
+    generalize ((0 : Int) + if awayB m (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) = M at q1 ⊢
+    cases whole <;>
+      simp [shaped, dec, dec0, «round_to_increment/3», «below_step/4», Term.getMapKeys, Term.mapPut,
+        Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt,
+        Erlang.erlang.«>/2», Erlang.erlang.«*/2», Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+        Lynx.Except.andAlso, m1, q1, hgt]
+  · have hX : incExp w a b = min a b := by simp [incExp, deep]
+    rw [hX]
+    unfold chosenMultiple
+    generalize hu : (a - min a b).toNat = u
+    generalize hv : (b - min a b).toNat = v
+    have hau : a - min a b = u := by omega
+    have hbv : b - min a b = v := by omega
+    have hpu := pow_ten u
+    have hpv := pow_ten v
+    have hD : 0 < sc * 10 ^ v := Int.mul_pos (by omega) (Int.pow_pos (by decide))
+    have hV : 0 ≤ (c : Int) * 10 ^ u := Int.mul_nonneg (by omega) (Int.pow_nonneg (by decide))
+    have hdiv : Int.tdiv ((c : Int) * 10 ^ u) (sc * 10 ^ v) = (c : Int) * 10 ^ u / (sc * 10 ^ v) :=
+      Int.tdiv_eq_ediv_of_nonneg hV
+    have hmod : Int.tmod ((c : Int) * 10 ^ u) (sc * 10 ^ v) = (c : Int) * 10 ^ u % (sc * 10 ^ v) :=
+      Int.tmod_eq_emod_of_nonneg hV
+    have hq : 0 ≤ (c : Int) * 10 ^ u / (sc * 10 ^ v) := Int.ediv_nonneg hV (by omega)
+    have q1 := rounded_quotient_eval m hm s hs ((c : Int) * 10 ^ u / (sc * 10 ^ v))
+      ((c : Int) * 10 ^ u % (sc * 10 ^ v)) (sc * 10 ^ v) hq (Int.emod_nonneg _ (by omega))
+      (Int.emod_lt_of_pos _ hD)
+    have m1 := magnitude_eval m hm s hs
+    dsimp only
+    generalize ((c : Int) * 10 ^ u / (sc * 10 ^ v) + if awayB m (decide (s = 1))
+      ((c : Int) * 10 ^ u / (sc * 10 ^ v)) ((c : Int) * 10 ^ u % (sc * 10 ^ v)) (sc * 10 ^ v) then 1 else 0) = M at q1 ⊢
+    have hD0 : sc * 10 ^ v ≠ 0 := by omega
+    have hgt : compare sc 0 = .gt := Int.compare_eq_gt.mpr (by omega)
+    have hlt : ¬ compare (w + a) b = .lt := by rw [lt_decide]; exact deep
+    cases whole <;>
+      simp [shaped, dec, dec0, «round_to_increment/3», «at_common_exponent/4», Term.getMapKeys, Term.mapPut,
+        min_eval, Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt,
+        Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2», Erlang.erlang.«div/2», Erlang.erlang.«rem/2»,
+        Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Lynx.Except.andAlso, hau, hbv, hpu, hpv, hdiv, hmod, m1,
+        q1, hgt, hD0]
 
 /-- The coefficient of an amount rounded to `d` places, in steps of `u` of the last. -/
 def roundedAmount (m : String) (s : Int) (c : Nat) (e d u : Int) : Int := chosenMultiple m s c e u (-d) * u
@@ -236,12 +282,13 @@ theorem currency_round_eval (A currency choice mode : Term) (whole : Bool) (s : 
         Erlang.erlang.«=</2», Erlang.erlang.«+/2», isLE_decide, isGE_decide, low, high, wide, Term.true, Term.false,
         pure, Except.pure]
   have hstep := new3_eval 1 u (-d) (Or.inl rfl) (by omega)
-  have rounds := increment_value whole s c e u (-d) m hm hs hu
+  obtain ⟨w, hw, hw1, hcw⟩ := coefficient_bound c
+  have rounds := increment_value whole s c e u (-d) w m hm hs hu hw hcw hw1
   have divided : Elixir.Localize.Currency.«round_decimal/4» (shaped whole s c e) (.integer d) (.integer u) (.atom m) =
       .ok (shaped whole s (roundedAmount m s c e d u) (-d)) := by
     have open_step : Elixir.Localize.Currency.«round_decimal/4» (shaped whole s c e) (.integer d) (.integer u)
         (.atom m) = Elixir.Localize.Currency.«at_exponent/2» (shaped whole s (chosenMultiple m s c e u (-d) *
-          (u * 10 ^ (-d - min e (-d)).toNat)) (min e (-d))) (.integer (-d)) := by
+          (u * 10 ^ (-d - incExp w e (-d)).toNat)) (incExp w e (-d))) (.integer (-d)) := by
       cases whole <;> simp only [shaped, Bool.false_eq_true, ↓reduceIte] at rounds ⊢ <;>
         simp only [dec, dec0] at rounds hstep ⊢ <;>
         simp [Elixir.Localize.Currency.«round_decimal/4», Term.getMapKeys, Term.isMember, Lynx.Except.guard,
@@ -250,8 +297,9 @@ theorem currency_round_eval (A currency choice mode : Term) (whole : Bool) (s : 
     unfold roundedAmount
     have hM := chosen_nonneg m s c e u (-d) hu
     generalize chosenMultiple m s c e u (-d) = M at hM
-    by_cases below : e < -d
-    · have h1 : min e (-d) = e := by omega
+    by_cases below : incExp w e (-d) < -d
+    · have h1 : incExp w e (-d) = e := by unfold incExp at below ⊢; split at below <;> simp_all <;> omega
+      replace below : e < -d := by omega
       have hp := pow_ten (-d - e).toNat
       rw [show (((-d - e).toNat : Nat) : Int) = -d - e by omega] at hp
       have hT : (0 : Int) < 10 ^ (-d - e).toNat := Int.pow_pos (by decide)
@@ -263,7 +311,7 @@ theorem currency_round_eval (A currency choice mode : Term) (whole : Bool) (s : 
         simp [shaped, dec, dec0, Elixir.Localize.Currency.«at_exponent/2», Term.getMapKeys, Term.mapPut,
           Lynx.Except.guard, Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«div/2», Erlang.erlang.«is_map/1»,
           Erlang.maps.«update/3», lt_decide, below, hp, hq, show (10 : Int) ^ (-d - e).toNat ≠ 0 by omega, Term.true]
-    · have h1 : min e (-d) = -d := by omega
+    · have h1 : incExp w e (-d) = -d := by have := incExp_le w e (-d); omega
       rw [h1]
       cases whole <;>
         simp [shaped, dec, dec0, Elixir.Localize.Currency.«at_exponent/2», Term.getMapKeys,

@@ -141,7 +141,7 @@ Converting to an `-and-` identifier also works — the value becomes a list — 
 ```elixir
 {:ok, mixed} = Localize.Unit.new!(180, "centimeter") |> Localize.Unit.convert("foot-and-inch")
 mixed.value
-#=> [5, 10.866141732283467]
+#=> [5, 10.866141732283465]
 ```
 
 ## Arithmetic

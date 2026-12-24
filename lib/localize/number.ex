@@ -84,33 +84,42 @@ defmodule Localize.Number do
     `:ceiling`, `:floor`, `:half_down`, `:up`. The default is
     `:half_even`.
 
-  * `:fractional_digits` is a non-negative integer that sets both the minimum
+  * `:fractional_digits` is an integer from `0` to `6176` that sets both the minimum
     and maximum fractional digits to the same value. Equivalent to
     setting `:min_fractional_digits` and `:max_fractional_digits`
     to the same integer. Overridden by either of those options when
     they are also provided.
 
-  * `:min_fractional_digits` is a non-negative integer, no more than
+  * `:min_fractional_digits` is an integer from `0` to `6176`, no more than
     the maximum when both are given, specifying the minimum
     number of fractional digits. Trailing zeros are added to reach
     this count. When not set, falls back to `:fractional_digits`
     or the format pattern default.
 
-  * `:max_fractional_digits` is a non-negative integer specifying the maximum
+  * `:max_fractional_digits` is an integer from `0` to `6176` specifying the maximum
     number of fractional digits. Values are rounded to fit. When
     not set, falls back to `:fractional_digits` or the format
     pattern default.
 
-  * `:round_nearest` is a number or a `t:Decimal.t/0`, the increment
-    to round to a multiple of: `1234` with `round_nearest: 25`
-    renders "1,225", and `1.23` with `round_nearest: 0.05` renders
-    "1.25". It replaces a currency's own increment. The default is
-    the currency's increment, or else the format pattern's, or none.
+  * `:round_nearest` is a positive number or `t:Decimal.t/0`, the
+    increment to round to a multiple of: `1234` with
+    `round_nearest: 25` renders "1,225", and `1.23` with
+    `round_nearest: 0.05` renders "1.25". It replaces a currency's own
+    increment, and `0` rounds to none. A compact format rounds the
+    number to the increment before it is abbreviated, so `1234` with
+    `round_nearest: 25` and `format: :short` renders "1.2K", and
+    "1.225K" with `max_fractional_digits: 3`. The default is the
+    currency's increment, or else the format pattern's, or none.
 
   * `:maximum_integer_digits` is a non-negative integer specifying the maximum
-    number of integer digits to display.
+    number of integer digits to display, the leading ones being dropped:
+    `12345` with `maximum_integer_digits: 3` renders "345", and `0` is no
+    maximum. In scientific notation no digit is dropped. It is the most
+    integer digits of the mantissa, and the exponent is a multiple of it when
+    the pattern has fewer: `12345` with `format: "0.00E0"` and
+    `maximum_integer_digits: 3` renders "12.30E3".
 
-  * `:minimum_integer_digits` is an integer in `1..21` specifying the minimum number of integer digits to display, mirroring ECMA-402's `minimumIntegerDigits`. The integer part is zero-padded to the requested width and the padding digits group normally, so `123` with `minimum_integer_digits: 5` renders "00,123". The default is the width implied by the format pattern's leading `0` placeholders.
+  * `:minimum_integer_digits` is an integer in `1..21` specifying the minimum number of integer digits to display, mirroring ECMA-402's `minimumIntegerDigits`. The integer part is zero-padded to the requested width and the padding digits group normally, so `123` with `minimum_integer_digits: 5` renders "00,123". In scientific notation the mantissa is padded: `12345` with `format: "0.00E0"` and `minimum_integer_digits: 3` renders "001.23E4". The default is the width implied by the format pattern's leading `0` placeholders.
 
   * `:trailing_zero_display` is `:auto` (the default) or `:strip_if_integer`, mirroring ECMA-402's `trailingZeroDisplay`. With `:strip_if_integer` the fraction is dropped entirely when the rounded value is an integer, even when a fraction minimum would otherwise pad it: `1000` with `fractional_digits: 2` renders "1,000" while `1000.5` renders "1,000.50".
 
@@ -156,7 +165,9 @@ defmodule Localize.Number do
 
   * `{:ok, formatted_string}` on success.
 
-  * `{:error, exception}` if options are invalid or formatting fails.
+  * `{:error, exception}` if options are invalid or formatting fails,
+    or if a `Decimal` is so small that its significant digits, when
+    they are what is asked for, need more than 6,176 fraction digits.
 
   ### Examples
 
@@ -215,8 +226,15 @@ defmodule Localize.Number do
     end
   end
 
+  # A `Decimal` built by hand with a negative or non-integer coefficient, a
+  # sign other than 1 or -1, or a non-integer exponent is not a number.
+  defp number?(%Decimal{sign: sign, coef: coef, exp: exp}) do
+    sign in [1, -1] and is_integer(exp) and
+      ((is_integer(coef) and coef >= 0) or coef in [:NaN, :inf])
+  end
+
   defp number?(value) do
-    is_number(value) or is_struct(value, Decimal)
+    is_number(value)
   end
 
   defp invalid_options(options) do
@@ -516,8 +534,9 @@ defmodule Localize.Number do
 
   Uses the locale's range pattern (e.g., `"3–5"` in English,
   `"3～5"` in Japanese) to combine two formatted numbers. When the
-  start and end are equal, the locale's approximately pattern is
-  used instead (e.g., `"~5"`).
+  start and end are written the same, the locale's approximately
+  pattern is used instead (e.g., `"~5"`): 2.9999 to 3.0001 is
+  `"~3"`, as both ends round to `"3"`.
 
   ### Arguments
 
@@ -535,10 +554,11 @@ defmodule Localize.Number do
   to both numbers. Additional options:
 
   * `:approximate` is a boolean. When `true` and the start and end
-    differ, the formatted range is wrapped in the locale's
-    approximately pattern (e.g. `"~3–5"`). When the start and end
-    are equal, the approximately pattern is applied to the single
-    number (which also happens by default). The default is `false`.
+    are written differently, the formatted range is wrapped in the
+    locale's approximately pattern (e.g. `"~3–5"`). When they are
+    written the same, the approximately pattern is applied to the
+    single number (which also happens by default). The default is
+    `false`.
 
   ### Returns
 
@@ -554,6 +574,9 @@ defmodule Localize.Number do
       iex> Localize.Number.to_range_string(5, 5, locale: :en)
       {:ok, "~5"}
 
+      iex> Localize.Number.to_range_string(2.999, 3.001, locale: :en, currency: :USD)
+      {:ok, "~$3.00"}
+
       iex> Localize.Number.to_range_string(3, 5, locale: :en, approximate: true)
       {:ok, "~3–5"}
 
@@ -567,47 +590,47 @@ defmodule Localize.Number do
          format_options = Keyword.put_new(format_options, :locale, locale),
          {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, number_system} <- System.number_system_from_locale(language_tag),
-         {:ok, patterns} <- Format.misc_patterns_for(language_tag, number_system) do
-      cond do
-        number_start == number_end ->
-          format_approximate_range(number_start, format_options, patterns)
-
-        approximate ->
-          format_approximate_full_range(number_start, number_end, format_options, patterns)
-
-        true ->
-          format_full_range(number_start, number_end, format_options, patterns)
-      end
+         {:ok, patterns} <- Format.misc_patterns_for(language_tag, number_system),
+         {:ok, formatted_start} <- to_string(number_start, format_options),
+         {:ok, formatted_end} <-
+           format_range_end(number_start, number_end, formatted_start, format_options) do
+      {:ok, range_string(formatted_start, formatted_end, approximate, patterns)}
     end
   end
 
-  # A genuine range formatted approximately: format the full range
-  # first, then wrap it in the locale's approximately pattern
-  # (e.g. "~3–5"). Previously the range end was silently dropped,
-  # producing "~3".
-  defp format_approximate_full_range(number_start, number_end, format_options, patterns) do
-    with {:ok, range_string} <-
-           format_full_range(number_start, number_end, format_options, patterns) do
-      result = Localize.Substitution.substitute([range_string], patterns.approximately)
-      {:ok, IO.iodata_to_binary(result)}
+  # The same number is written the same, so it is formatted once. Not so a
+  # float: before OTP 27, 0.0 matches -0.0, which is written "-0".
+  defp format_range_end(number, number, formatted, _format_options)
+       when not is_float(number) do
+    {:ok, formatted}
+  end
+
+  defp format_range_end(_number_start, number_end, _formatted_start, format_options) do
+    to_string(number_end, format_options)
+  end
+
+  # TR35 formats both ends before it compares them, so whether a range is
+  # one approximate number depends on how its ends are written, never on
+  # their values: 2.9999 and 3.0001 are both "3". `:approximate` puts the
+  # whole range in the approximately pattern ("~3–5").
+  defp range_string(formatted, formatted, _approximate, patterns) do
+    substitute_pattern([formatted], patterns.approximately)
+  end
+
+  defp range_string(formatted_start, formatted_end, approximate, patterns) do
+    range = substitute_pattern([formatted_start, formatted_end], patterns.range)
+
+    if approximate do
+      substitute_pattern([range], patterns.approximately)
+    else
+      range
     end
   end
 
-  defp format_approximate_range(number_start, format_options, patterns) do
-    with {:ok, formatted} <- to_string(number_start, format_options) do
-      result = Localize.Substitution.substitute([formatted], patterns.approximately)
-      {:ok, IO.iodata_to_binary(result)}
-    end
-  end
-
-  defp format_full_range(number_start, number_end, format_options, patterns) do
-    with {:ok, formatted_start} <- to_string(number_start, format_options),
-         {:ok, formatted_end} <- to_string(number_end, format_options) do
-      result =
-        Localize.Substitution.substitute([formatted_start, formatted_end], patterns.range)
-
-      {:ok, IO.iodata_to_binary(result)}
-    end
+  defp substitute_pattern(values, pattern) do
+    values
+    |> Localize.Substitution.substitute(pattern)
+    |> IO.iodata_to_binary()
   end
 
   @doc """
@@ -690,7 +713,7 @@ defmodule Localize.Number do
 
   ### Options
 
-  All options accepted by `to_parts/2` are supported and applied to both numbers, plus the `:approximate` option of `to_range_string/3`. When the start and end are equal the locale's approximately pattern applies and the approximately sign is tagged `:approximately_sign`, matching ECMA-402.
+  All options accepted by `to_parts/2` are supported and applied to both numbers, plus the `:approximate` option of `to_range_string/3`. When the start and end are written the same the locale's approximately pattern applies and the approximately sign is tagged `:approximately_sign`, matching ECMA-402.
 
   ### Returns
 
@@ -725,17 +748,11 @@ defmodule Localize.Number do
          format_options = Keyword.put_new(format_options, :locale, locale),
          {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, number_system} <- System.number_system_from_locale(language_tag),
-         {:ok, patterns} <- Format.misc_patterns_for(language_tag, number_system) do
-      cond do
-        number_start == number_end ->
-          approximate_single_parts(number_start, format_options, patterns)
-
-        approximate ->
-          approximate_full_range_parts(number_start, number_end, format_options, patterns)
-
-        true ->
-          full_range_parts(number_start, number_end, format_options, patterns)
-      end
+         {:ok, patterns} <- Format.misc_patterns_for(language_tag, number_system),
+         {:ok, start_parts} <- to_parts(number_start, format_options),
+         {:ok, end_parts} <-
+           range_end_parts(number_start, number_end, start_parts, format_options) do
+      {:ok, range_parts(start_parts, end_parts, approximate, patterns)}
     end
   end
 
@@ -773,38 +790,35 @@ defmodule Localize.Number do
     end
   end
 
-  defp full_range_parts(number_start, number_end, format_options, patterns) do
-    with {:ok, start_parts} <- to_parts(number_start, format_options),
-         {:ok, end_parts} <- to_parts(number_end, format_options) do
-      parts =
-        [put_source(start_parts, :start_range), put_source(end_parts, :end_range)]
-        |> Localize.Substitution.substitute_parts(patterns.range)
-        |> put_default_source(:shared)
-
-      {:ok, parts}
-    end
+  defp range_end_parts(number, number, parts, _format_options) when not is_float(number) do
+    {:ok, parts}
   end
 
-  defp approximate_full_range_parts(number_start, number_end, format_options, patterns) do
-    with {:ok, range_parts} <-
-           full_range_parts(number_start, number_end, format_options, patterns) do
-      parts =
-        [range_parts]
-        |> Localize.Substitution.substitute_parts(patterns.approximately, :approximately_sign)
-        |> put_default_source(:shared)
-
-      {:ok, parts}
-    end
+  defp range_end_parts(_number_start, number_end, _start_parts, format_options) do
+    to_parts(number_end, format_options)
   end
 
-  defp approximate_single_parts(number_start, format_options, patterns) do
-    with {:ok, number_parts} <- to_parts(number_start, format_options) do
-      parts =
-        [number_parts]
-        |> Localize.Substitution.substitute_parts(patterns.approximately, :approximately_sign)
-        |> put_source(:shared)
+  # The parts of `range_string/4`: the two ends are the same number when
+  # their parts are the same, as those concatenate to the formatted number.
+  defp range_parts(parts, parts, _approximate, patterns) do
+    [parts]
+    |> Localize.Substitution.substitute_parts(patterns.approximately, :approximately_sign)
+    |> put_source(:shared)
+  end
 
-      {:ok, parts}
+  defp range_parts(start_parts, end_parts, approximate, patterns) do
+    parts =
+      Localize.Substitution.substitute_parts(
+        [put_source(start_parts, :start_range), put_source(end_parts, :end_range)],
+        patterns.range
+      )
+
+    if approximate do
+      [parts]
+      |> Localize.Substitution.substitute_parts(patterns.approximately, :approximately_sign)
+      |> put_default_source(:shared)
+    else
+      put_default_source(parts, :shared)
     end
   end
 

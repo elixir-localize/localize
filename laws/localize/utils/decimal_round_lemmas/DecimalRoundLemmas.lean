@@ -602,11 +602,56 @@ theorem reduce_int (s c e : Int) (hc : 0 < c) : ∃ r : Int, ∃ j : Nat,
   obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hc)
   exact reduce_eval s k e (by omega)
 
+/-- Past the most places `round/3` pads to, a number is left as it is. -/
+theorem round_past (s c e p : Int) (mode : Term) (h : 6178 < e + p) :
+    «round/3» (dec s c e) (.integer p) mode = .ok (dec s c e) := by
+  rw [«round/3».eq_def]
+  simp [dec, Term.getMapKeys, Term.isMember, Term.mapLookup, Erlang.erlang.«map_get/2»,
+    Erlang.erlang.«>/2», gt_decide, h, pure, Except.pure]
+
+set_option linter.unusedSimpArgs false in
+/-- Past the most places `round/3` pads to, the value is kept and only reduced. -/
+theorem significant_past (s : Int) (c : Nat) (e n : Int) (mode : String) (hc : 0 < c) (hn : 1 ≤ n)
+    (hs : s = 1 ∨ s = -1)
+    (m : Nat) (hdc : «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m))) (hl : (10 : Int) ^ m ≤ c)
+    (hb : (c : Int) < 10 ^ (m + 1)) (far : 6178 < n - (1 + m)) :
+    «significant_chooses_neighbour:ensures/5» (.integer s) (.integer c) (.integer e) (.integer n) (.atom mode) =
+      .ok (.atom "true") := by
+  have hnew := new3_eval s c e hs (by omega)
+  have hsg := sign_eq s hs
+  have hstep := significant_step s c e n mode hc hn m hdc
+  rw [round_past s c e _ _ (by omega)] at hstep
+  generalize hk : (n - 1 - m).toNat = k
+  obtain ⟨r, j, hred, hrj, hz, hrp⟩ := reduce_int s c e (by omega)
+  have hmod : Int.tmod r 10 = r % 10 := Int.tmod_eq_emod_of_nonneg (by omega)
+  have hge : (compare (n - (1 + m)) 0).isGE = true := by rw [isGE_decide]; simp; omega
+  have hten_m := ten_to_power m
+  have hten_w : «ten_to/1» (.integer (1 + (m : Int))) = .ok (.integer ((10 : Int) ^ (m + 1))) := by
+    rw [show (1 + (m : Int)) = ((m + 1 : Nat) : Int) by push_cast; omega]; exact ten_to_power _
+  have hten_j := ten_to_power (j + k)
+  push_cast at hten_j
+  have hten_k := ten_to_power k
+  have hne : c ≠ 0 := by omega
+  have hr0 : r ≠ 0 := by omega
+  have product : r * (10 : Int) ^ (j + k) = c * 10 ^ k := by rw [Int.pow_add, ← Int.mul_assoc, hrj]
+  simp only [hred, bind, Except.bind] at hstep
+  simp only [dec] at hnew hstep
+  rw [«significant_chooses_neighbour:ensures/5»]
+  simp [hnew, hstep, Term.getMapKeys, «significant?/6», «width?/2», «chosen?/5», hdc, Term.compare, Erlang.erlang.«==/2»,
+    Erlang.erlang.«-/2», Erlang.erlang.«+/2», Erlang.erlang.«*/2», Erlang.erlang.«>=/2», Erlang.erlang.«=</2»,
+    Erlang.erlang.«</2», Erlang.erlang.«/=/2», Erlang.erlang.«rem/2», Erlang.erlang.«is_integer/1»,
+    Lynx.Except.andAlso, Lynx.Except.orElse, hsg, hge, hmod, hz, hne, hr0, isLE_decide, lt_decide, hl, hb,
+    hten_m, hten_w, hten_j, hten_k, product, show 1 + (m : Int) - 1 = m by omega,
+    show e + (j : Int) + (n - (1 + m) - e) = j + k by omega, show n - (1 + (m : Int)) = k by omega,
+    show e + (j : Int) + ((k : Int) - e) = j + k by omega, isGE_decide,
+    show (0 : Int) ≤ (j : Int) + k by omega]
+  done
+
 set_option linter.unusedSimpArgs false in
 /-- When `significant` covers every digit, the value is kept and only reduced. -/
 theorem significant_whole (s : Int) (c : Nat) (e n : Int) (mode : String) (hc : 0 < c) (hn : 1 ≤ n)
-    (hn' : n ≤ 6178) (hs : s = 1 ∨ s = -1)
-    (m : Nat) (hdc : «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m))) (hl : (10 : Int) ^ m ≤ c)
+    (hs : s = 1 ∨ s = -1) (m : Nat) (hn' : n - (1 + (m : Int)) ≤ 6178)
+    (hdc : «coefficient_digits/1» (.integer c) = .ok (.integer (1 + m))) (hl : (10 : Int) ^ m ≤ c)
     (hb : (c : Int) < 10 ^ (m + 1)) (hw : (m : Int) + 1 ≤ n) :
     «significant_chooses_neighbour:ensures/5» (.integer s) (.integer c) (.integer e) (.integer n) (.atom mode) =
       .ok (.atom "true") := by
@@ -699,7 +744,7 @@ theorem significant_frac (s : Int) (c : Nat) (e n : Int) (mode : String) (hc : 0
   done
 
 /-- The `Decimal` law of `round_significant/3`. -/
-theorem significant_holds (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n) (hn' : n ≤ 6178)
+theorem significant_holds (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n)
     (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
       mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
     «significant_chooses_neighbour:ensures/5» (.integer s) (.integer c) (.integer e) (.integer n) (.atom mode) =
@@ -708,7 +753,9 @@ theorem significant_holds (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 
   · exact significant_zero s e n mode hn hs
   · obtain ⟨m, hdc, hl, hb⟩ := coefficient_digits_eval c hc
     by_cases hw : (m : Int) + 1 ≤ n
-    · exact significant_whole s c e n mode hc hn hn' hs m hdc hl hb hw
+    · by_cases far : 6178 < n - (1 + m)
+      · exact significant_past s c e n mode hc hn hs m hdc hl hb far
+      · exact significant_whole s c e n mode hc hn hs m (by omega) hdc hl hb hw
     · exact significant_frac s c e n mode hc hn hm hs m hdc hl hb (by omega)
 
 /-- Zero has one digit. -/
@@ -833,10 +880,12 @@ theorem multiple_true (r c D : Int) (positive : Bool) (mode : String)
       Lynx.Except.andAlso, Lynx.Except.orElse]
 
 set_option linter.unusedSimpArgs false in
-/-- The law of `round_to_increment/3`. -/
-theorem increment_holds (s : Int) (c : Nat) (a sc b : Int) (mode : String) (hsc : 1 ≤ sc)
+/-- The law of `round_to_increment/3` for a number not below a tenth of the increment's place, which is
+rounded at the smaller of the two exponents. -/
+theorem increment_common (s : Int) (c : Nat) (a sc b w : Int) (mode : String) (hsc : 1 ≤ sc)
     (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
-      mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
+      mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1)
+    (hw : «coefficient_digits/1» (.integer c) = .ok (.integer w)) (shallow : ¬ w + a < b) :
     «increment_chooses_multiple:ensures/6» (.integer s) (.integer c) (.integer a) (.integer sc) (.integer b)
       (.atom mode) = .ok (.atom "true") := by
   have hnew := new3_eval s c a hs (by omega)
@@ -878,13 +927,148 @@ theorem increment_holds (s : Int) (c : Nat) (a sc b : Int) (mode : String) (hsc 
   simp only [boolAtom, decide_eq_true_eq] at hch
   have hsg := sign_eq s hs
   have hgt : compare sc 0 = .gt := Int.compare_eq_gt.mpr (by omega)
+  have hlt : ¬ compare (w + a) b = .lt := by rw [lt_decide]; exact shallow
   simp only [dec] at hnew hstep
   rw [«increment_chooses_multiple:ensures/6»]
   simp [hnew, hstep, «round_to_increment/3», «increment_rounded?/7», Term.getMapKeys, Term.mapPut, min_eval,
     Erlang.erlang.«is_integer/1», Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2»,
     Erlang.erlang.«div/2», Erlang.erlang.«rem/2», Erlang.erlang.«==/2», Erlang.erlang.«is_map/1»,
-    Erlang.maps.«update/3», Lynx.Except.andAlso, Term.compare, hau, hbv, hpu, hpv, htu, htv, hdiv, hmod, hmm,
+    Erlang.maps.«update/3», Lynx.Except.andAlso, Term.compare, «at_common_exponent/4», «increment_unit/6»,
+    Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt, hau, hbv, hpu, hpv, htu, htv, hdiv, hmod, hmm,
     hrq, hdivM, hmodM, hsg, hch, hgt, hD0]
+
+
+/-- A coefficient lies below ten to the power its digit count. -/
+theorem coefficient_bound (c : Nat) : ∃ w : Int, «coefficient_digits/1» (.integer c) = .ok (.integer w) ∧
+    1 ≤ w ∧ (c : Int) < 10 ^ w.toNat := by
+  by_cases hc : c = 0
+  · subst hc
+    exact ⟨1, by simpa using coefficient_digits_zero, by omega, by simp⟩
+  · obtain ⟨m, hm, -, hb⟩ := coefficient_digits_eval c (by omega)
+    have ht : (1 + (m : Int)).toNat = m + 1 := by omega
+    exact ⟨1 + m, hm, by omega, by rw [ht]; exact hb⟩
+
+/-- Below half the step a mode rounds `c` as it rounds it against `2c + 1`. -/
+theorem away_below (mode : String) (positive : Bool) (c D : Int) (hD : 2 * c < D) :
+    awayB mode positive 0 c D = awayB mode positive 0 c (2 * c + 1) := by
+  have h1 : ¬ D ≤ 2 * c := by omega
+  have h2 : ¬ D < 2 * c := by omega
+  have h3 : ¬ 2 * c = D := by omega
+  have h4 : ¬ 2 * c + 1 ≤ 2 * c := by omega
+  have h5 : ¬ 2 * c + 1 < 2 * c := by omega
+  have h6 : ¬ 2 * c = 2 * c + 1 := by omega
+  simp only [awayB, h1, h2, h3, h4, h5, h6, decide_false, Bool.false_or, Bool.false_and]
+
+/-- No mode rounds a zero away. -/
+theorem away_zero (mode : String) (positive : Bool) (D : Int) (hD : 0 < D) :
+    awayB mode positive 0 0 D = false := by
+  have h1 : ¬ D ≤ 2 * 0 := by omega
+  have h2 : ¬ D < 2 * 0 := by omega
+  have h3 : ¬ 2 * 0 = D := by omega
+  simp only [awayB, h1, h2, h3, Int.lt_irrefl, decide_false, Bool.and_false, Bool.false_or, Bool.false_and]
+  repeat' split
+  all_goals rfl
+
+set_option linter.unusedSimpArgs false in
+/-- The law of `round_to_increment/3` for a number below a tenth of the increment's place, which is zero
+or one increment at the increment's exponent. -/
+theorem increment_below (s : Int) (c : Nat) (a sc b w : Int) (mode : String) (hsc : 1 ≤ sc)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1)
+    (hw : «coefficient_digits/1» (.integer c) = .ok (.integer w)) (hcw : (c : Int) < 10 ^ w.toNat)
+    (hw1 : 1 ≤ w) (deep : w + a < b) :
+    «increment_chooses_multiple:ensures/6» (.integer s) (.integer c) (.integer a) (.integer sc) (.integer b)
+      (.atom mode) = .ok (.atom "true") := by
+  have hnew := new3_eval s c a hs (by omega)
+  have hstep := new3_eval 1 sc b (Or.inl rfl) (by omega)
+  have hab : min a b = a := Int.min_eq_left (by omega)
+  generalize hv : (b - a).toNat = v
+  have hbv : b - a = v := by omega
+  have hpv := pow_ten v
+  have htv := ten_to_power v
+  have ht0 : «ten_to/1» (.integer 0) = .ok (.integer 1) := by simpa using ten_to_power 0
+  have hwv : w.toNat + 1 ≤ v := by omega
+  have hpow : (10 : Int) ^ (w.toNat + 1) ≤ 10 ^ v := by
+    exact_mod_cast Nat.pow_le_pow_right (by decide) hwv
+  have hsucc : (10 : Int) ^ (w.toNat + 1) = 10 ^ w.toNat * 10 := Int.pow_succ _ _
+  have hp0 : (0 : Int) ≤ 10 ^ v := Int.pow_nonneg (by decide)
+  have hscale : (10 : Int) ^ v ≤ sc * 10 ^ v := by
+    have := Int.mul_le_mul_of_nonneg_right hsc hp0
+    rwa [Int.one_mul] at this
+  have hD : 2 * (c : Int) < sc * 10 ^ v := by omega
+  have hrq := rounded_quotient_eval mode hm s hs 0 c (2 * c + 1) (by omega) (by omega) (by omega)
+  have hmm := magnitude_eval mode hm s hs
+  have haw := away_below mode (decide (s = 1)) c (sc * 10 ^ v) hD
+  generalize hD' : sc * 10 ^ v = D at hD haw
+  have cond : (((if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) : Int) * D ≤ c ∧
+      c < (if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) * D + D ∧
+      awayB mode (decide (s = 1)) (if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0)
+        (c - (if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) * D) D = false) ∨
+      (1 ≤ ((if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) : Int) ∧
+        ((if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) - 1) * D < c ∧
+        c < (if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) * D ∧
+        awayB mode (decide (s = 1)) ((if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) - 1)
+          (c - ((if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) - 1) * D) D = true) := by
+    by_cases t : awayB mode (decide (s = 1)) 0 c (2 * c + 1) = true
+    · have hc0 : 0 < (c : Int) := by
+        by_cases z : c = 0
+        · subst z
+          have := away_zero mode (decide (s = 1)) 1 (by decide)
+          simp at t this
+          rw [this] at t
+          exact absurd t (by decide)
+        · omega
+      right
+      simp only [t, ite_true]
+      refine ⟨by omega, by omega, by omega, ?_⟩
+      simp only [Int.sub_self, Int.zero_mul, Int.sub_zero]
+      rw [haw]
+      exact t
+    · left
+      simp only [t, ite_false, Bool.false_eq_true]
+      refine ⟨by omega, by omega, ?_⟩
+      simp only [Int.zero_mul, Int.sub_zero]
+      rw [haw]
+      simpa using t
+  generalize hM : ((if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) : Int) = M at cond
+  have hM' : (0 + if awayB mode (decide (s = 1)) 0 c (2 * c + 1) then 1 else 0) = M := by
+    rw [Int.zero_add]; exact hM
+  rw [hM'] at hrq
+  have hM0 : 0 ≤ M := by rw [← hM]; split <;> omega
+  have hmul : 0 ≤ M * sc := Int.mul_nonneg hM0 (by omega)
+  have hsc0 : sc ≠ 0 := by omega
+  have hdivM : Int.tdiv (M * sc) sc = M := by
+    rw [Int.tdiv_eq_ediv_of_nonneg hmul]; exact Int.mul_ediv_cancel _ hsc0
+  have hmodM : Int.tmod (M * sc) sc = 0 := by
+    rw [Int.tmod_eq_emod_of_nonneg hmul]; exact Int.mul_emod_left _ _
+  have hch := multiple_true M c D (decide (s = 1)) mode hm cond
+  simp only [boolAtom, decide_eq_true_eq] at hch
+  have hsg := sign_eq s hs
+  have hgt : compare sc 0 = .gt := Int.compare_eq_gt.mpr (by omega)
+  have hlt : compare (w + a) b = .lt := Int.compare_eq_lt.mpr deep
+  have haa : a - a = ((0 : Nat) : Int) := by simp
+  have hD'' : sc * 10 ^ v = D := hD'
+  simp only [dec] at hnew hstep
+  rw [«increment_chooses_multiple:ensures/6»]
+  simp [hnew, hstep, «round_to_increment/3», «below_step/4», «increment_rounded?/7», «increment_unit/6»,
+    Term.getMapKeys, Term.mapPut, min_eval, hab,
+    Erlang.erlang.«is_integer/1», Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2»,
+    Erlang.erlang.«+/2», Erlang.erlang.«</2»,
+    Erlang.erlang.«div/2», Erlang.erlang.«rem/2», Erlang.erlang.«==/2», Erlang.erlang.«is_map/1»,
+    Erlang.maps.«update/3», Lynx.Except.andAlso, Term.compare, hbv, hpv, htv, ht0, hmm, hw, hlt, haa,
+    hrq, hdivM, hmodM, hsg, hch, hgt, hsc0, hD'']
+
+set_option linter.unusedSimpArgs false in
+/-- The law of `round_to_increment/3`. -/
+theorem increment_holds (s : Int) (c : Nat) (a sc b : Int) (mode : String) (hsc : 1 ≤ sc)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
+    «increment_chooses_multiple:ensures/6» (.integer s) (.integer c) (.integer a) (.integer sc) (.integer b)
+      (.atom mode) = .ok (.atom "true") := by
+  obtain ⟨w, hw, hw1, hcw⟩ := coefficient_bound c
+  by_cases deep : w + a < b
+  · exact increment_below s c a sc b w mode hsc hm hs hw hcw hw1 deep
+  · exact increment_common s c a sc b w mode hsc hm hs hw deep
 
 /-- `reduce/1` gives a zero coefficient the exponent 0. -/
 theorem reduce_zero (s e : Int) : «reduce/1» (dec s 0 e) = .ok (dec s 0 0) := by

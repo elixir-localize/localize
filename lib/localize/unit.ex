@@ -31,6 +31,9 @@ defmodule Localize.Unit do
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
+  alias Localize.Unit.Conversion
+  alias Localize.Unit.Conversion.{Exact, Mixed}
+
   defstruct name: nil,
             parsed: nil,
             value: nil,
@@ -73,6 +76,19 @@ defmodule Localize.Unit do
   @si_humanize_bases ~w(bit byte hertz watt)
 
   @iec_humanize_bases ~w(bit byte)
+
+  # The number options that say how many digits to write or round to. They
+  # apply to the last unit of a mixed unit, the only one with a fraction.
+  @digit_options [
+    :fractional_digits,
+    :min_fractional_digits,
+    :max_fractional_digits,
+    :min_significant_digits,
+    :minimum_significant_digits,
+    :max_significant_digits,
+    :maximum_significant_digits,
+    :round_nearest
+  ]
 
   # Prefix ladders for humanize/2, largest factor first so the first
   # match is the prefix that scales the value into [1, 1000) or [1, 1024).
@@ -903,12 +919,26 @@ defmodule Localize.Unit do
   ### Value type
 
   The converted value is a `Decimal` when the source value is a `Decimal`
-  (results stay exact) and a float otherwise. Integer and float values
+  (results stay exact) and a float otherwise. The conversion itself is
+  exact, so a float result is the one nearest the converted quantity, and
+  one outside the float range is a `Decimal`. Integer and float values
   both yield a float, because unit conversion is real-valued — an integer
   input cannot represent a converted quantity such as `1` mile in
   kilometers, so promoting to float is preferred over integer arithmetic,
   which would silently lose precision. Pass a `Decimal` value when you
   need an exact result.
+
+  ### Mixed units
+
+  The value of a mixed unit such as `"foot-and-inch"` is a list of one
+  number for each of its units, all integers but the last, which is of the
+  type above. Every number carries the sign of a negative value. A single
+  number given to a mixed unit is a number of its first unit. NaN and the
+  infinities have no whole part and stay with the first unit.
+
+  Only the first unit of a mixed unit can have an offset, as a temperature
+  does: what is left for the units after it is a difference. A unit with
+  no conversion factor, such as Beaufort, cannot be part of a mixed unit.
 
   ### Examples
 
@@ -923,6 +953,11 @@ defmodule Localize.Unit do
       iex> {:ok, result} = Localize.Unit.convert(tonnes, "kilogram")
       iex> match?(%Decimal{}, result.value)
       true
+
+      iex> {:ok, height} = Localize.Unit.new(5.5, "foot")
+      iex> {:ok, result} = Localize.Unit.convert(height, "foot-and-inch")
+      iex> result.value
+      [5, 6.0]
 
   """
   @spec convert(t(), String.t()) :: {:ok, t()} | {:error, Exception.t()}
@@ -945,137 +980,83 @@ defmodule Localize.Unit do
     {:error, invalid_unit(unit)}
   end
 
-  defp convert_parsed(source, target, {:mixed_unit, _units} = target_parsed) do
-    convert_to_mixed(source, target, target_parsed)
+  defp convert_parsed(source, _target, {:mixed_unit, _units} = target_parsed) do
+    convert_to_mixed(source, target_parsed)
   end
 
-  defp convert_parsed(%__MODULE__{value: value, name: from_name} = source, target, _target_parsed) do
-    {source_value, effective_from} = effective_source(value, from_name, source.parsed)
-
-    with {:ok, converted} <-
-           Localize.Unit.Conversion.convert(source_value, effective_from, target) do
+  defp convert_parsed(source, target, target_parsed) do
+    with :ok <- check_convertible(source, target, target_parsed),
+         {:ok, converted} <-
+           Conversion.convert_parsed(source.value, source.parsed, target_parsed) do
       new(converted, target)
     end
   end
 
-  # For mixed units, sum all component values into the primary (first) unit.
-  # For regular units, pass through unchanged.
-  defp effective_source(values, _name, {:mixed_unit, units}) when is_list(values) do
-    {:single_unit, first_opts} = hd(units)
-    first_name = format_single_unit_name(first_opts)
-    {mixed_to_scalar(values, first_name, {:mixed_unit, units}), first_name}
-  end
-
-  defp effective_source(value, name, _parsed) do
-    {value, name}
-  end
-
-  # The unit name conversions should be performed in: the first (primary)
-  # component for a mixed unit, otherwise the unit's own name. The scalar
-  # produced by `mixed_to_scalar/3` for a mixed unit is denominated in
-  # this first component, so conversions must use it rather than the
-  # mixed name (which `Conversion.convert/3` rejects with :mixed_units).
-  defp effective_source_name(_name, {:mixed_unit, units}) do
-    {:single_unit, first_opts} = hd(units)
-    format_single_unit_name(first_opts)
-  end
-
-  defp effective_source_name(name, _parsed) do
-    name
-  end
-
-  # Convert a scalar value from a source unit to a mixed target unit.
-  # For example, 180 centimeter → foot-and-inch = [5, 11.024...]
-  # Each component gets the integer part except the last which gets the remainder.
-  defp convert_to_mixed(source, _target_name, {:mixed_unit, target_units}) do
-    source_value = mixed_to_scalar(source.value, source.name, source.parsed)
-    effective_from = effective_source_name(source.name, source.parsed)
-
-    # Get the first target component name to check convertibility
-    {:single_unit, first_opts} = hd(target_units)
-    first_name = format_single_unit_name(first_opts)
-
-    with {:ok, full_in_first} <-
-           Localize.Unit.Conversion.convert(source_value, effective_from, first_name) do
-      values = distribute_mixed_values(full_in_first, target_units)
-
-      {canonical_name, canonical_ast} =
-        Localize.Unit.Canonical.canonicalize({:mixed_unit, target_units})
-
-      {:ok,
-       struct!(__MODULE__,
-         name: canonical_name,
-         parsed: canonical_ast,
-         value: values
-       )}
+  defp check_convertible(source, target, target_parsed) do
+    if Conversion.convertible?(source.parsed, target_parsed) do
+      :ok
+    else
+      {:error, Conversion.not_convertible(source.name, target)}
     end
   end
 
-  # Distribute a value across mixed unit components.
-  # Each component except the last gets the integer (floor) part,
-  # and the remainder is converted to the next component.
-  defp distribute_mixed_values(value, [_last_unit]) do
-    [value]
-  end
+  # Convert to a mixed unit, whose value is a list of one number for each of
+  # its units. For example, 180 centimeter → foot-and-inch = [5, 10.866…].
+  defp convert_to_mixed(source, target_parsed) do
+    {name, {:mixed_unit, units} = parsed} =
+      Localize.Unit.Canonical.canonicalize(target_parsed)
 
-  defp distribute_mixed_values(value, [current_unit | rest]) do
-    integer_part = trunc(value)
-    remainder = value - integer_part
+    asts = Enum.map(units, &Conversion.single_unit_ast/1)
 
-    # Convert the remainder from the current unit to the next unit
-    {:single_unit, current_opts} = current_unit
-    {:single_unit, next_opts} = hd(rest)
-    current_name = format_single_unit_name(current_opts)
-    next_name = format_single_unit_name(next_opts)
-
-    case Localize.Unit.Conversion.convert(remainder, current_name, next_name) do
-      {:ok, remainder_in_next} ->
-        [integer_part | distribute_mixed_values(remainder_in_next, rest)]
-
-      {:error, _} ->
-        # If conversion fails, put the remainder in the current unit
-        [value]
+    with :ok <- check_all_convertible(source, Enum.map(asts, &{Conversion.unit_name(&1), &1})),
+         {:ok, {whole_numbers, last, _written}} <- split_value(source, asts, & &1) do
+      {:ok, struct!(__MODULE__, name: name, parsed: parsed, value: whole_numbers ++ [last])}
     end
   end
 
-  # Convert a mixed unit value (list of values) to a single scalar
-  # in the unit's primary (first) component, for use as input to conversions.
-  defp mixed_to_scalar(values, _name, {:mixed_unit, units}) when is_list(values) do
-    {:single_unit, first_opts} = hd(units)
-    first_name = format_single_unit_name(first_opts)
-
-    values
-    |> Enum.zip(units)
-    |> Enum.reduce(0.0, fn {val, {:single_unit, unit_options}}, acc ->
-      component_name = format_single_unit_name(unit_options)
-
-      case Localize.Unit.Conversion.convert(val * 1.0, component_name, first_name) do
-        {:ok, converted} -> acc + converted
-        {:error, _} -> acc
+  defp check_all_convertible(source, targets) do
+    Enum.reduce_while(targets, :ok, fn {name, parsed}, :ok ->
+      case check_convertible(source, name, parsed) do
+        :ok -> {:cont, :ok}
+        {:error, _exception} = error -> {:halt, error}
       end
     end)
   end
 
-  defp mixed_to_scalar(value, _name, _parsed) when is_number(value) do
-    value * 1.0
+  # Splits a unit's value over several units. `as_written` gives the number
+  # the last value is displayed as, which decides whether it carries into
+  # the unit above; for values that are not for display it is the identity.
+  defp split_value(%__MODULE__{value: value, parsed: parsed}, asts, as_written) do
+    with {:ok, units} <- linear_units(asts),
+         {:ok, quantity} <- Conversion.quantity(value, parsed),
+         {:ok, split} <-
+           Mixed.split(quantity, units, Conversion.result_type(value), as_written) do
+      {:ok, signed_zero(split, value)}
+    end
   end
 
-  defp mixed_to_scalar(%Decimal{} = value, _name, _parsed) do
-    Localize.Utils.Decimal.to_float(value)
+  defp linear_units(asts) do
+    linear =
+      Enum.reduce_while(asts, [], fn ast, units ->
+        case Exact.linear(ast) do
+          {:ok, linear} -> {:cont, [linear | units]}
+          {:error, _exception} = error -> {:halt, error}
+        end
+      end)
+
+    case linear do
+      {:error, _exception} = error -> error
+      units -> {:ok, Enum.reverse(units)}
+    end
   end
 
-  defp format_single_unit_name(unit_options) do
-    prefix = Keyword.get(unit_options, :prefix)
-    base = Keyword.get(unit_options, :base)
-
-    prefix_str =
-      if prefix do
-        Atom.to_string(prefix)
-      else
-        ""
-      end
-
-    "#{prefix_str}#{base}"
+  # An exact zero has no sign, so a negative zero gives its own back.
+  defp signed_zero({whole_numbers, last, written}, value) do
+    if Conversion.negative_zero?(value) and Enum.all?([last | whole_numbers], &(&1 == 0)) do
+      {whole_numbers, value, value}
+    else
+      {whole_numbers, last, written}
+    end
   end
 
   @doc """
@@ -1458,6 +1439,11 @@ defmodule Localize.Unit do
     end
   end
 
+  # NaN has no magnitude, so it stays in the base unit.
+  defp value_gte?(%Decimal{coef: :NaN}, _factor) do
+    false
+  end
+
   defp value_gte?(%Decimal{} = value, factor) do
     Decimal.compare(Decimal.abs(value), Decimal.new(factor)) != :lt
   end
@@ -1692,10 +1678,21 @@ defmodule Localize.Unit do
   formatting each element and joining via `Localize.List.to_string/2`,
   which is what produces mixed-unit output like `"6 feet, 0.047 inches"`.
 
+  A list that is one quantity in a mixed unit — units of one kind from
+  largest to smallest, whole numbers above the last, each smaller than the
+  unit above it, all of one sign — is written as TR35 writes a mixed unit.
+  The last unit is rounded with the options given and carries into the
+  units above it, so 5 feet 11.9999 inches is `"6 feet"`. A unit written
+  as zero is left out, unless all are, when the highest is written. The
+  options for digits and rounding apply to the last unit only, and only
+  the first unit written shows a minus sign. Any other list is written
+  unit by unit. A single mixed unit whose value is a list, as `convert/2`
+  returns it, is written as the list of its units is.
+
   When `:usage` is supplied for a *single* unit — or the unit's struct
   carries a non-`nil` `:usage` field set at `new/3` time — this function
-  first calls `localize/2` to convert the value into the locale-preferred
-  unit set, then formats the resulting list. This is the one-call
+  converts the value into the locale-preferred unit set, as `localize/2`
+  does, and formats the resulting list. This is the one-call
   shortcut for the
   preference-resolution → conversion → decomposition → format pipeline.
 
@@ -1780,6 +1777,10 @@ defmodule Localize.Unit do
       iex> Localize.Unit.to_string(unit, usage: :person_height, locale: "en-US")
       {:ok, "6 feet and 0.047 inches"}
 
+      iex> unit = Localize.Unit.new!(-5.99999, "foot")
+      iex> Localize.Unit.to_string(unit, usage: :person_height, locale: "en-US")
+      {:ok, "-6 feet"}
+
       iex> unit = Localize.Unit.new!(2_000, "meter")
       iex> Localize.Unit.to_string(unit, usage: :road, locale: "de-DE")
       {:ok, "2 Kilometer"}
@@ -1820,12 +1821,141 @@ defmodule Localize.Unit do
       preference_options = Keyword.take(options, [:usage, :locale])
       list_options = Keyword.drop(options, [:usage])
 
-      with {:ok, parts} <- localize(unit, preference_options) do
-        format_unit_list(parts, list_options)
+      with {:ok, targets, format_options} <- preferred_targets(unit, preference_options),
+           {:ok, list_options, element_options} <- list_options(list_options),
+           {:ok, parts} <- written_targets(unit, targets, format_options, element_options) do
+        join_parts(parts, list_options)
       end
     else
-      Localize.Unit.Formatter.to_string(unit, merge_struct_format_options(unit, options))
+      format_unit_value(unit, merge_struct_format_options(unit, options))
     end
+  end
+
+  # A mixed unit's value, as `convert/2` returns it, is one number for each of
+  # its units, written as the list of those units is.
+  defp format_unit_value(
+         %__MODULE__{parsed: {:mixed_unit, units}, value: [_ | _] = values},
+         options
+       ) do
+    if length(units) == length(values) do
+      with {:ok, components} <- mixed_components(units, values, []) do
+        format_unit_list(components, options)
+      end
+    else
+      {:error,
+       Localize.Utils.Helpers.invalid_value(values, "one number for each unit of the mixed unit")}
+    end
+  end
+
+  defp format_unit_value(unit, options) do
+    Localize.Unit.Formatter.to_string(unit, options)
+  end
+
+  defp mixed_components([], [], components) do
+    {:ok, Enum.reverse(components)}
+  end
+
+  defp mixed_components([unit | units], [value | values], components) do
+    name =
+      unit
+      |> Conversion.single_unit_ast()
+      |> Conversion.unit_name()
+
+    with {:ok, component} <- new(value, name) do
+      mixed_components(units, values, [component | components])
+    end
+  end
+
+  # The units of a quantity split over a locale's preferred units, each with
+  # the options that write it.
+  defp written_targets(unit, [_single] = targets, format_options, options) do
+    with {:ok, [converted]} <- decompose(unit, targets, format_options) do
+      {:ok, [{converted, merge_struct_format_options(converted, options)}]}
+    end
+  end
+
+  defp written_targets(unit, targets, format_options, options) do
+    last_options = Keyword.merge(format_options, options)
+
+    with {:ok, units} <- target_units(unit, targets),
+         {:ok, split} <-
+           split_value(unit, Enum.map(units, & &1.parsed), written_with(last_options)) do
+      {:ok, written_parts(units, split, last_options)}
+    end
+  end
+
+  defp written_with(options) do
+    fn value -> Localize.Unit.Formatter.written_number(value, options) end
+  end
+
+  # TR35 on writing a mixed unit: only the last unit has a fraction, so only
+  # it takes the options about digits; a unit written as zero is left out,
+  # and if every unit would be, the highest is written with zero; and "only
+  # the highest unit shows the minus sign: eg, “-3 hours 27 minutes”".
+  defp written_parts(units, {whole_numbers, last, written}, last_options) do
+    {higher_units, [last_unit]} = Enum.split(units, -1)
+
+    higher_parts =
+      for {unit, whole_number} <- Enum.zip(higher_units, whole_numbers), whole_number != 0 do
+        whole_part(unit, whole_number, last_options)
+      end
+
+    last_parts =
+      if zero_value?(written) do
+        []
+      else
+        [{%{last_unit | value: last}, last_options}]
+      end
+
+    case higher_parts ++ last_parts do
+      [] -> [whole_part(hd(units), highest_zero(last), last_options)]
+      [first | rest] -> [first | Enum.map(rest, &unsigned_part(&1, written))]
+    end
+  end
+
+  defp whole_part(unit, whole_number, options) do
+    whole_options =
+      unit
+      |> merge_struct_format_options(options)
+      |> Keyword.drop(@digit_options)
+
+    {%{unit | value: whole_number}, whole_options}
+  end
+
+  # A quantity that is negative and rounds to nothing keeps its sign, as a
+  # single unit does.
+  defp highest_zero(last) do
+    if Conversion.negative_zero?(last) or negative_value?(last) do
+      -0.0
+    else
+      0
+    end
+  end
+
+  # The last value was rounded with its sign, which a mode such as `:floor`
+  # needs, so its digits are taken from that and not rounded again without.
+  defp unsigned_part({%{value: value} = unit, options}, written) do
+    cond do
+      not negative_value?(value) -> {unit, options}
+      is_integer(value) -> {%{unit | value: abs(value)}, options}
+      true -> {%{unit | value: written}, options}
+    end
+  end
+
+  defp negative_value?(%Decimal{sign: sign, coef: coef}) do
+    sign == -1 and coef != 0
+  end
+
+  defp negative_value?(value) do
+    value < 0
+  end
+
+  defp zero_value?(%Decimal{coef: coef}) do
+    coef == 0
+  end
+
+  defp zero_value?(value) do
+    value == 0
   end
 
   # `humanize: true` renders the unit the way people expect for its
@@ -1864,41 +1994,118 @@ defmodule Localize.Unit do
   end
 
   defp format_unit_list(units, options) do
-    format_unit_list(units, Keyword.get(options, :list_options, []), options)
-  end
-
-  defp format_unit_list(units, list_options, options) when is_keyword_list(list_options) do
-    element_options = Keyword.delete(options, :list_options)
-
-    list_options =
-      list_options
-      |> Keyword.put_new(:locale, Keyword.get(element_options, :locale, Localize.get_locale()))
-
-    Enum.reduce_while(units, {:ok, []}, fn unit, {:ok, acc} ->
-      case Localize.Unit.Formatter.to_string(
-             unit,
-             merge_struct_format_options(unit, element_options)
-           ) do
-        {:ok, formatted} -> {:cont, {:ok, [formatted | acc]}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, formatted_reversed} ->
-        Localize.List.to_string(Enum.reverse(formatted_reversed), list_options)
-
-      {:error, _} = error ->
-        error
+    with {:ok, list_options, element_options} <- list_options(options) do
+      units
+      |> list_parts(element_options)
+      |> join_parts(list_options)
     end
   end
 
-  defp format_unit_list(_units, list_options, _options) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: list_options,
-       expected: "a keyword list",
-       context: "the :list_options option"
-     )}
+  # The options for joining the units and those for writing each of them.
+  defp list_options(options) do
+    {list_options, element_options} = Keyword.pop(options, :list_options, [])
+    locale = Keyword.get(element_options, :locale, Localize.get_locale())
+
+    if is_keyword_list(list_options) do
+      {:ok, Keyword.put_new(list_options, :locale, locale), element_options}
+    else
+      {:error,
+       Localize.InvalidValueError.exception(
+         value: list_options,
+         expected: "a keyword list",
+         context: "the :list_options option"
+       )}
+    end
+  end
+
+  # A list that is one quantity in a mixed unit, as `localize/2` returns, is
+  # written as one. Any other list is written unit by unit, as it is given.
+  defp list_parts([_first, _second | _rest] = units, options) do
+    case mixed_quantity(units) do
+      {:ok, whole_numbers, last, linear_units} ->
+        last_options = merge_struct_format_options(List.last(units), options)
+        split = Mixed.carry(whole_numbers, last, linear_units, written_with(last_options))
+        written_parts(units, split, last_options)
+
+      _not_one_quantity ->
+        separate_parts(units, options)
+    end
+  end
+
+  defp list_parts(units, options) do
+    separate_parts(units, options)
+  end
+
+  defp separate_parts(units, options) do
+    Enum.map(units, fn
+      %__MODULE__{} = unit -> {unit, merge_struct_format_options(unit, options)}
+      other -> {other, options}
+    end)
+  end
+
+  defp mixed_quantity(units) do
+    with {:ok, ratios} <- exact_values(units),
+         {:ok, linear_units} <- linear_units(Enum.map(units, & &1.parsed)),
+         :ok <- one_quantity(units, ratios, linear_units) do
+      whole_numbers =
+        ratios
+        |> Enum.drop(-1)
+        |> Enum.map(fn {numerator, denominator} -> Kernel.div(numerator, denominator) end)
+
+      {:ok, whole_numbers, List.last(units).value, linear_units}
+    end
+  end
+
+  defp one_quantity(units, ratios, linear_units) do
+    if Mixed.mixed?(ratios, linear_units) and one_kind?(units) do
+      :ok
+    else
+      :error
+    end
+  end
+
+  defp exact_values(units) do
+    ratios =
+      Enum.flat_map(units, fn unit ->
+        case exact_value(unit) do
+          {:ok, {_numerator, _denominator} = ratio} -> [ratio]
+          _no_ratio -> []
+        end
+      end)
+
+    if length(ratios) == length(units) do
+      {:ok, ratios}
+    else
+      :error
+    end
+  end
+
+  defp exact_value(%__MODULE__{value: value}) do
+    Exact.from_number(value)
+  end
+
+  defp exact_value(_not_a_unit) do
+    :error
+  end
+
+  defp one_kind?([first | rest]) do
+    Enum.all?(rest, &Conversion.convertible?(first.parsed, &1.parsed))
+  end
+
+  defp join_parts(parts, list_options) do
+    formatted =
+      Enum.reduce_while(parts, {:ok, []}, fn {unit, options}, {:ok, formatted} ->
+        case Localize.Unit.Formatter.to_string(unit, options) do
+          {:ok, string} -> {:cont, {:ok, [string | formatted]}}
+          {:error, _exception} = error -> {:halt, error}
+        end
+      end)
+
+    with {:ok, reversed} <- formatted do
+      reversed
+      |> Enum.reverse()
+      |> Localize.List.to_string(list_options)
+    end
   end
 
   @doc """
@@ -2441,8 +2648,16 @@ defmodule Localize.Unit do
   @doc """
   Compares two convertible units.
 
-  The value of `unit_2` is converted to the unit type of `unit_1`
-  before comparison.
+  The quantities are compared exactly, in any mixture of integers, floats
+  and `Decimal`s, and in mixed units. A float stands for the shortest
+  decimal that names it, so 0.1 meter equals 10 centimeters.
+
+  A float or `Decimal` also equals the quantity it is the rounded
+  conversion of, so a unit equals itself converted to any other: one foot
+  equals the 0.3333333333333333 yard that `convert/2` gives for it.
+
+  Beaufort has no conversion factor. `unit_2` is converted to the scale of
+  `unit_1` when that is in Beaufort, and to a speed when only `unit_2` is.
 
   ### Arguments
 
@@ -2454,7 +2669,8 @@ defmodule Localize.Unit do
 
   * `:lt`, `:eq`, or `:gt`.
 
-  * `{:error, exception}` if the units are not convertible.
+  * `{:error, exception}` if the units are not convertible, if either has
+    no value, or if either value is NaN, which has no order.
 
   ### Examples
 
@@ -2462,6 +2678,11 @@ defmodule Localize.Unit do
       iex> {:ok, b} = Localize.Unit.new(500, "meter")
       iex> Localize.Unit.compare(a, b)
       :gt
+
+      iex> {:ok, a} = Localize.Unit.new(5, "foot")
+      iex> {:ok, b} = Localize.Unit.new(60, "inch")
+      iex> Localize.Unit.compare(a, b)
+      :eq
 
   """
   @spec compare(t(), t()) :: :lt | :eq | :gt | {:error, Exception.t()}
@@ -2471,19 +2692,8 @@ defmodule Localize.Unit do
   end
 
   def compare(%__MODULE__{} = unit_1, %__MODULE__{} = unit_2) do
-    case Localize.Unit.Conversion.convert(unit_2.value, unit_2.name, unit_1.name) do
-      {:ok, converted} ->
-        v1 = to_float(unit_1.value)
-        v2 = to_float(converted)
-
-        cond do
-          v1 < v2 -> :lt
-          v1 > v2 -> :gt
-          true -> :eq
-        end
-
-      {:error, _} = error ->
-        error
+    with :ok <- check_convertible(unit_2, unit_1.name, unit_1.parsed) do
+      Conversion.compare(unit_1.value, unit_1.parsed, unit_2.value, unit_2.parsed)
     end
   end
 
@@ -2531,8 +2741,10 @@ defmodule Localize.Unit do
 
   ### Returns
 
-  * `{:ok, units}` where `units` is a list of `t:Localize.Unit.t/0`
-    structs, in preference order (largest unit first).
+  * `{:ok, units}` where `units` is a non-empty list of
+    `t:Localize.Unit.t/0` structs, in preference order (largest unit
+    first). Units with no value are left out, and a zero quantity is zero
+    of the largest.
 
   * `{:error, exception}` if preferences cannot be resolved or the
     decomposition fails.
@@ -2558,19 +2770,22 @@ defmodule Localize.Unit do
   end
 
   def localize(%__MODULE__{} = unit, options) when is_keyword_list(options) do
-    with {:ok, target_atoms, format_options} <-
-           Localize.Unit.Preference.preferred_units(unit, options) do
+    with {:ok, targets, format_options} <- preferred_targets(unit, options),
+         {:ok, parts} <- decompose(unit, targets, format_options) do
       resolved_usage = resolved_usage_string(options, unit)
-      target_strings = Enum.map(target_atoms, &unit_name_string/1)
-
-      with {:ok, parts} <- decompose(unit, target_strings, format_options) do
-        {:ok, Enum.map(parts, &%{&1 | usage: resolved_usage})}
-      end
+      {:ok, Enum.map(parts, &%{&1 | usage: resolved_usage})}
     end
   end
 
   def localize(unit, options) do
     invalid_unit_arguments(unit, options)
+  end
+
+  defp preferred_targets(unit, options) do
+    with {:ok, units, format_options} <-
+           Localize.Unit.Preference.preferred_units(unit, options) do
+      {:ok, Enum.map(units, &unit_name_string/1), format_options}
+    end
   end
 
   # `Localize.Unit.Preference.preferred_units/2` reports units as atoms with
@@ -2617,14 +2832,14 @@ defmodule Localize.Unit do
   Each target unit receives the integer part of the remaining value,
   except the last unit which receives the remainder.
 
-  When the input value is a `Decimal`, the truncate/remainder math runs
-  in `Decimal` arithmetic (not float), so precision is preserved
-  through the decomposition.
+  The quantity is split exactly, and the last value is then a `Decimal`
+  when the input value is one and a float otherwise. For a negative value
+  every part is negative. NaN and the infinities have no integer part and
+  stay with the first unit.
 
-  Intermediate units whose integer part rounds to zero are skipped (so
-  decomposing 1.5 m into `["meter", "kilometer", "centimeter"]` skips
-  the kilometer entry). The trailing unit is also skipped if its value
-  is zero.
+  Units whose value is zero are skipped (so decomposing 1.5 m into
+  `["meter", "kilometer", "centimeter"]` skips the kilometer entry).
+  When every value is zero, the first unit is returned with zero.
 
   When `format_options` is given, those options are attached to the
   final (trailing) unit's `:format_options` field — typically a
@@ -2652,9 +2867,11 @@ defmodule Localize.Unit do
 
   ### Returns
 
-  * `{:ok, units}` where `units` is a list of `%Localize.Unit{}` structs.
+  * `{:ok, units}` where `units` is a list of `%Localize.Unit{}` structs,
+    empty only if `target_units` is.
 
-  * `{:error, exception}` if conversion fails.
+  * `{:error, exception}` if a target unit is not known or not
+    convertible, or has no conversion factor, as Beaufort does not.
 
   ### Examples
 
@@ -2666,7 +2883,7 @@ defmodule Localize.Unit do
       iex> {:ok, m} = Localize.Unit.new(Decimal.new("1.75"), "meter")
       iex> {:ok, parts} = Localize.Unit.decompose(m, ["meter", "centimeter"])
       iex> Enum.map(parts, fn u -> {u.name, u.value} end)
-      [{"meter", 1}, {"centimeter", Decimal.new("75.0")}]
+      [{"meter", 1}, {"centimeter", Decimal.new("75")}]
 
       iex> {:ok, m} = Localize.Unit.new(2.0, "meter")
       iex> {:ok, parts} = Localize.Unit.decompose(m, ["meter", "centimeter"])
@@ -2677,6 +2894,11 @@ defmodule Localize.Unit do
       iex> {:ok, parts} = Localize.Unit.decompose(m, ["meter", "centimeter"])
       iex> Enum.map(parts, fn u -> u.name end)
       ["centimeter"]
+
+      iex> {:ok, m} = Localize.Unit.new(0, "meter")
+      iex> {:ok, parts} = Localize.Unit.decompose(m, ["meter", "centimeter"])
+      iex> Enum.map(parts, fn u -> {u.name, u.value} end)
+      [{"meter", 0}]
 
       iex> {:ok, m} = Localize.Unit.new(1.83, "meter")
       iex> {:ok, parts} = Localize.Unit.decompose(m, ["foot", "inch"], round_nearest: 1)
@@ -2694,24 +2916,16 @@ defmodule Localize.Unit do
 
   def decompose(%__MODULE__{} = unit, [single], format_options)
       when is_keyword_list(format_options) do
-    case convert(unit, single) do
-      {:ok, converted} ->
-        if zero?(converted) do
-          {:ok, []}
-        else
-          {:ok, [%{converted | format_options: format_options}]}
-        end
-
-      error ->
-        error
+    with {:ok, converted} <- convert(unit, single) do
+      {:ok, [%{converted | format_options: format_options}]}
     end
   end
 
-  def decompose(%__MODULE__{} = unit, [target | rest], format_options)
+  def decompose(%__MODULE__{} = unit, [_target | _rest] = targets, format_options)
       when is_keyword_list(format_options) do
-    case convert(unit, target) do
-      {:ok, converted} -> split_for_decompose(converted, target, rest, format_options)
-      error -> error
+    with {:ok, units} <- target_units(unit, targets),
+         {:ok, split} <- split_value(unit, Enum.map(units, & &1.parsed), & &1) do
+      {:ok, decomposed_parts(units, split, format_options)}
     end
   end
 
@@ -2731,53 +2945,47 @@ defmodule Localize.Unit do
     {:error, invalid_unit(unit)}
   end
 
-  # NaN and ±Infinity have no integer part to carry into the larger unit, so
-  # the whole value stays with it.
-  defp split_for_decompose(
-         %__MODULE__{value: %Decimal{coef: coef}} = converted,
-         target,
-         rest,
-         format_options
-       )
-       when coef in [:NaN, :inf] do
-    cons_part(converted, converted.value, Decimal.new(0), target, rest, format_options)
+  # The target units, each holding zero until it is given its part.
+  defp target_units(unit, targets) do
+    units =
+      Enum.reduce_while(targets, [], fn target, units ->
+        case target_unit(unit, target) do
+          {:ok, target_unit} -> {:cont, [target_unit | units]}
+          {:error, _exception} = error -> {:halt, error}
+        end
+      end)
+
+    case units do
+      {:error, _exception} = error -> error
+      units -> {:ok, Enum.reverse(units)}
+    end
   end
 
-  defp split_for_decompose(
-         %__MODULE__{value: %Decimal{} = d} = converted,
-         target,
-         rest,
-         format_options
-       ) do
-    # Truncate toward zero; Decimal.round/3 with :down is the equivalent
-    # of `trunc/1` for floats. The remainder stays in Decimal so any
-    # subsequent recursion preserves precision instead of round-tripping
-    # through float.
-    trunc_decimal = Localize.Utils.Decimal.round(d, 0, :down)
-    integer_part = Decimal.to_integer(trunc_decimal)
-    remainder = Decimal.sub(d, trunc_decimal)
-
-    cons_part(converted, integer_part, remainder, target, rest, format_options)
+  defp target_unit(unit, target) do
+    with {:ok, target_unit} <- new(0, target),
+         :ok <- check_convertible(unit, target, target_unit.parsed) do
+      {:ok, target_unit}
+    end
   end
 
-  defp split_for_decompose(%__MODULE__{value: value} = converted, target, rest, format_options) do
-    float_value = to_float(value)
-    integer_part = trunc(float_value)
-    remainder = float_value - integer_part
+  defp decomposed_parts([highest | _rest] = units, {whole_numbers, last, _written}, options) do
+    {higher_units, [last_unit]} = Enum.split(units, -1)
 
-    cons_part(converted, integer_part, remainder, target, rest, format_options)
-  end
-
-  # Build the [head | rest] result while skipping intermediate units whose
-  # integer part rounded to zero. Mirrors cldr_units' decompose behaviour.
-  defp cons_part(converted, integer_part, remainder, target, rest, format_options) do
-    with {:ok, remainder_unit} <- new(remainder, target),
-         {:ok, rest_parts} <- decompose(remainder_unit, rest, format_options) do
-      if integer_part == 0 do
-        {:ok, rest_parts}
-      else
-        {:ok, [%{converted | value: integer_part} | rest_parts]}
+    higher_parts =
+      for {unit, whole_number} <- Enum.zip(higher_units, whole_numbers), whole_number != 0 do
+        %{unit | value: whole_number}
       end
+
+    last_parts =
+      if zero_value?(last) do
+        []
+      else
+        [%{last_unit | value: last, format_options: options}]
+      end
+
+    case higher_parts ++ last_parts do
+      [] -> [%{highest | value: highest_zero(last)}]
+      parts -> parts
     end
   end
 
@@ -3413,20 +3621,6 @@ defmodule Localize.Unit do
 
   defp category_map(key) do
     Map.fetch!(Localize.SupplementalData.measurement_data(), key)
-  end
-
-  # ── Private helpers ───────────────────────────────────────────
-
-  defp to_float(%Decimal{} = d) do
-    Localize.Utils.Decimal.to_float(d)
-  end
-
-  defp to_float(n) when is_number(n) do
-    n * 1.0
-  end
-
-  defp to_float(n) do
-    n
   end
 
   @doc false

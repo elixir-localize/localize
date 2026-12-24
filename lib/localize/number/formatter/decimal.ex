@@ -9,7 +9,7 @@ defmodule Localize.Number.Formatter.Decimal do
 
   alias Localize.Number.Format.Compiler
   alias Localize.Number.Format.{Options, Rounding}
-  alias Localize.Utils.{Digits, Math}
+  alias Localize.Utils.Digits
 
   @empty_string ""
 
@@ -18,13 +18,6 @@ defmodule Localize.Number.Formatter.Decimal do
   @group_separator Compiler.placeholder(:group)
   @decimal_separator Compiler.placeholder(:decimal)
   @exponent_separator Compiler.placeholder(:exponent)
-
-  # The largest adjusted exponent of Decimal's default decimal128 context.
-  # Every Decimal operation overflows a larger value to ±Infinity.
-  @decimal_emax 6_144
-
-  # ECMA-402's default `{minimum, maximum}` fraction digits.
-  @scientific_fraction {0, 3}
 
   @exponent_sign Compiler.placeholder(:exponent_sign)
   @minus_placeholder Compiler.placeholder(:minus)
@@ -56,20 +49,8 @@ defmodule Localize.Number.Formatter.Decimal do
   @spec to_string(number() | Decimal.t() | String.t(), String.t(), Options.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def to_string(number, format, %Options{} = options) when is_binary(format) do
-    case metadata(format) do
-      {:ok, meta} ->
-        number = within_decimal_range(number)
-        rounding = rounding(meta, number, options)
-        meta = update_meta(meta, number, options)
-        {:ok, do_to_string(number, meta, rounding, options)}
-
-      {:error, reason} ->
-        {:error,
-         Localize.InvalidValueError.exception(
-           value: format,
-           expected: "a valid number format",
-           context: Exception.message(reason)
-         )}
+    with {:ok, {number, meta, digits}} <- prepare(number, format, options) do
+      {:ok, do_to_string(number, meta, digits, options)}
     end
   end
 
@@ -82,12 +63,70 @@ defmodule Localize.Number.Formatter.Decimal do
   @spec to_parts(number() | Decimal.t(), String.t(), Options.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
   def to_parts(number, format, %Options{} = options) when is_binary(format) do
+    with {:ok, {number, meta, digits}} <- prepare(number, format, options) do
+      {:ok, do_to_parts(number, meta, digits, options)}
+    end
+  end
+
+  # # displayed_number/3
+  # The magnitude of a number as `to_string/3` displays it with the same
+  # arguments, its trailing zeros kept, whose plural operands choose a long or
+  # compact format's plural form. `nil` for NaN and infinity, which display no
+  # digits.
+  @spec displayed_number(number() | Decimal.t(), String.t(), Options.t()) ::
+          {:ok, Decimal.t() | nil} | {:error, Exception.t()}
+  def displayed_number(number, format, %Options{} = options) when is_binary(format) do
+    with {:ok, {_number, _meta, digits}} <- prepare(number, format, options) do
+      {:ok, displayed(digits)}
+    end
+  end
+
+  # # plural_category/2
+  # The plural category of a displayed number, by the plural rules of the
+  # loaded locale data, whose currency names and patterns it selects. A number
+  # that displays no digits selects `other`. An error is no category, so a
+  # caller that looks a name up by it falls to the name for `other`.
+  @spec plural_category(Decimal.t() | nil, Options.t()) :: atom() | {:error, Exception.t()}
+  def plural_category(nil, _options) do
+    :other
+  end
+
+  def plural_category(displayed, %{locale: locale}) do
+    Localize.Number.PluralRule.Cardinal.plural_rule(
+      displayed,
+      Localize.Locale.data_locale_id(locale)
+    )
+  end
+
+  defp displayed(nil) do
+    nil
+  end
+
+  defp displayed(digits) do
+    displayed_decimal(digits)
+  end
+
+  # The number, the pattern's metadata and the digits written for the
+  # number, which `Rounding.digit_tuple/3` resolves and rounds from the
+  # options and the pattern: `nil` for NaN, an infinity or a string.
+  defp prepare(number, format, options) do
+    with {:ok, meta} <- pattern_metadata(format),
+         {:ok, number, digits} <- digit_tuple(number, meta, options) do
+      {:ok, {number, update_meta(meta, number, options), digits}}
+    end
+  end
+
+  defp digit_tuple(number, meta, options) do
+    case Rounding.digit_tuple(number, meta, options) do
+      {:unwritable, number} -> {:error, Rounding.unwritable(number)}
+      written -> written
+    end
+  end
+
+  defp pattern_metadata(format) do
     case metadata(format) do
       {:ok, meta} ->
-        number = within_decimal_range(number)
-        rounding = rounding(meta, number, options)
-        meta = update_meta(meta, number, options)
-        {:ok, do_to_parts(number, meta, rounding, options)}
+        {:ok, meta}
 
       {:error, reason} ->
         {:error,
@@ -129,69 +168,6 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
-  # What rounds `number`, from the currency, the options and the pattern.
-  defp rounding(meta, number, options) do
-    %{significant_digits: significant} = meta
-    pattern = {{significant.min, significant.max}, pattern_fraction(meta), meta.round_nearest}
-
-    terms = currency_terms(options.currency, options.currency_digits)
-    Rounding.parameters(options, pattern, terms, written_number(number, meta, options))
-  end
-
-  # The pattern's own fraction digits. "#E0" declares none because it sets no
-  # precision (TR35: "infinite precision"), so a rounding priority compares
-  # ECMA-402's default for it.
-  defp pattern_fraction(%{
-         exponent_digits: digits,
-         scientific_rounding: 0,
-         fractional_digits: %{min: 0, max: 0}
-       })
-       when digits > 0 do
-    @scientific_fraction
-  end
-
-  defp pattern_fraction(%{fractional_digits: %{min: minimum, max: maximum}}) do
-    {minimum, maximum}
-  end
-
-  # The value whose digits a rounding priority compares: the number after a
-  # percent pattern's multiplier and, in scientific notation, its mantissa,
-  # as ECMA-402's `FormatNumericToString` is given it.
-  defp written_number(number, %{exponent_digits: digits} = meta, %{rounding_priority: priority})
-       when digits > 0 and priority in [:more_precision, :less_precision] do
-    number
-    |> Rounding.multiply(meta.multiplier)
-    |> Rounding.to_decimal()
-    |> mantissa(meta)
-  end
-
-  defp written_number(number, meta, _options) do
-    Rounding.multiply(number, meta.multiplier)
-  end
-
-  defp mantissa(%Decimal{coef: coef} = number, _meta) when coef in [:NaN, :inf] do
-    number
-  end
-
-  defp mantissa(number, meta) do
-    {coef, exponent} = Math.coef_exponent(number)
-    shift_decimal_point_right(coef, mantissa_shift(exponent, meta))
-  end
-
-  # The terms `Localize.Currency.round/3` rounds with, so a rounded amount
-  # formats as it was rounded. A custom currency whose own terms are invalid
-  # rounds as the pattern does.
-  defp currency_terms(%Localize.Currency{} = currency, currency_digits) do
-    case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
-      {:ok, terms} -> terms
-      {:error, _exception} -> nil
-    end
-  end
-
-  defp currency_terms(_currency, _currency_digits) do
-    nil
-  end
-
   defp update_meta(meta, number, options) do
     meta
     |> adjust_for_integer_digits(options.maximum_integer_digits)
@@ -204,39 +180,22 @@ defmodule Localize.Number.Formatter.Decimal do
   # TR35, Special Values: NaN "is the only value for which the prefixes
   # and suffixes are not used", so no sign, currency symbol, percent sign
   # or padding is added to the locale's NaN symbol.
-  # A Decimal whose adjusted exponent is beyond the default context's emax
-  # overflows to ±Infinity in the first Decimal operation the pipeline
-  # applies, so it is formatted as the infinity it becomes.
-  defp within_decimal_range(%Decimal{sign: sign, coef: coef, exp: exp} = number)
-       when is_integer(coef) and coef > 0 do
-    if Localize.Utils.Digits.number_of_digits(coef) + exp - 1 > @decimal_emax do
-      Decimal.new(sign, :inf, 0)
-    else
-      number
-    end
-  end
-
-  defp within_decimal_range(number) do
-    number
-  end
-
-  defp do_to_string(%Decimal{coef: :NaN}, _meta, _rounding, options) do
+  defp do_to_string(%Decimal{coef: :NaN}, _meta, _digits, options) do
     options.symbols.nan
   end
 
-  defp do_to_string(%Decimal{coef: :inf} = number, meta, _rounding, options) do
+  defp do_to_string(%Decimal{coef: :inf} = number, meta, _digits, options) do
     options = resolve_sign_display(options, number, false)
 
     options.symbols.infinity
     |> assemble_format(meta, options)
   end
 
-  defp do_to_string(string, meta, _rounding, options) when is_binary(string) do
+  defp do_to_string(string, meta, _digits, options) when is_binary(string) do
     assemble_format(string, meta, options)
   end
 
-  defp do_to_string(number, meta, rounding, options) do
-    digit_tuple = digit_tuple(number, meta, rounding, options.trailing_zero_display)
+  defp do_to_string(number, meta, digit_tuple, options) do
     options = resolve_sign_display(options, number, Rounding.zero?(digit_tuple))
 
     digit_tuple
@@ -244,36 +203,6 @@ defmodule Localize.Number.Formatter.Decimal do
     |> reassemble_number_string(meta, options)
     |> transliterate_string(options)
     |> assemble_format(meta, options, digit_tuple)
-  end
-
-  # The digits written for a finite number, as its magnitude rounds.
-  defp digit_tuple(number, %{exponent_digits: 0} = meta, rounding, trailing_zeros) do
-    Rounding.written(
-      number,
-      meta.multiplier,
-      rounding,
-      strip?(trailing_zeros),
-      integer_pair(meta)
-    )
-  end
-
-  defp digit_tuple(number, meta, rounding, trailing_zeros) do
-    {digits, increment, mode} = rounding = Rounding.magnitude_rounding(rounding, number)
-
-    number
-    |> Rounding.scaled_magnitude(meta.multiplier)
-    |> Rounding.rounded(rounding)
-    |> set_exponent(meta, mode)
-    |> carry_exponent(digits, increment, meta, mode)
-    |> Rounding.digit_tuple(rounding, true, strip?(trailing_zeros), integer_pair(meta))
-  end
-
-  defp strip?(trailing_zeros) do
-    trailing_zeros == :strip_if_integer
-  end
-
-  defp integer_pair(%{integer_digits: %{min: minimum, max: maximum}}) do
-    {minimum, maximum}
   end
 
   # ── Parts pipeline ─────────────────────────────────────────
@@ -284,18 +213,17 @@ defmodule Localize.Number.Formatter.Decimal do
   # number string is still computed — the currency-spacing
   # predicates, padding width, and the zero-suppressed minus all
   # depend on it.
-  defp do_to_parts(%Decimal{coef: :NaN}, _meta, _rounding, options) do
+  defp do_to_parts(%Decimal{coef: :NaN}, _meta, _digits, options) do
     [%{type: :nan, value: options.symbols.nan}]
   end
 
-  defp do_to_parts(%Decimal{coef: :inf} = number, meta, _rounding, options) do
+  defp do_to_parts(%Decimal{coef: :inf} = number, meta, _digits, options) do
     options = resolve_sign_display(options, number, false)
     body = [%{type: :infinity, value: options.symbols.infinity}]
     walk_format_parts(body, options.symbols.infinity, meta, options)
   end
 
-  defp do_to_parts(number, meta, rounding, options) do
-    digit_tuple = digit_tuple(number, meta, rounding, options.trailing_zero_display)
+  defp do_to_parts(number, meta, digit_tuple, options) do
     options = resolve_sign_display(options, number, Rounding.zero?(digit_tuple))
     grouped_tuple = apply_grouping(digit_tuple, meta, options)
 
@@ -483,18 +411,11 @@ defmodule Localize.Number.Formatter.Decimal do
   # with trailing zeros"), so "1.00" (v=2) selects `other` in English. NaN
   # and infinity display no digits and select `other`. The rules are those of
   # the loaded locale data, whose currency names they select.
-  defp currency_plural_name(digits, %{currency: currency, locale: locale}) do
+  defp currency_plural_name(digits, %{currency: currency} = options) do
     category =
-      case digits do
-        nil ->
-          :other
-
-        digits ->
-          Localize.Number.PluralRule.Cardinal.plural_rule(
-            displayed_decimal(digits),
-            Localize.Locale.data_locale_id(locale)
-          )
-      end
+      digits
+      |> displayed_decimal()
+      |> plural_category(options)
 
     counts = currency.count || %{}
     Map.get(counts, category) || Map.get(counts, :other) || currency.name
@@ -502,6 +423,10 @@ defmodule Localize.Number.Formatter.Decimal do
 
   # A digit tuple as a decimal that keeps its trailing zeros, built from
   # integers so that no digit string, however long, is parsed.
+  defp displayed_decimal(nil) do
+    nil
+  end
+
   defp displayed_decimal({_sign, integer, fraction, exponent_sign, exponent}) do
     coefficient = List.to_integer([?0 | integer ++ fraction])
     scale = exponent_sign * List.to_integer(exponent) - length(fraction)
@@ -663,105 +588,6 @@ defmodule Localize.Number.Formatter.Decimal do
   end
 
   # ── Scientific notation ─────────────────────────────────────
-
-  # TR35 scientific notation. Three flavours, all routed here:
-  #
-  #   1. Pure scientific (`0.###E0`): mantissa has 1 integer digit, no
-  #      shift after `Math.coef_exponent/1`.
-  #
-  #   2. Engineering (`##0.###E0`, `engineering_grouping = 3`): exponent
-  #      forced to a multiple of `engineering_grouping`. The mantissa
-  #      shifts right by `exp - floor_div(exp, grouping) * grouping`
-  #      positions to absorb the difference.
-  #
-  #   3. Fixed-width mantissa (`00.###E0`, `min_integer_digits > 1`,
-  #      `max == min`, `engineering_grouping = 0`): the mantissa always
-  #      shows exactly `min_integer_digits` integer digits, so shift by
-  #      `min - 1` regardless of the original exponent.
-  #
-  # Rounding to the pattern's mantissa precision (`scientific_rounding`)
-  # happens BEFORE the shift, on the canonical 1-integer-digit form, so
-  # round-up carries cannot perturb the engineering grouping.
-  #
-  # All numeric inputs are promoted to `%Decimal{}` up front so the
-  # shift (a single `exp` field bump on the struct, multiplying by
-  # `10^k` exactly) preserves every digit. Float inputs that pass
-  # through `Math.coef_exponent/1` directly would surface IEEE 754
-  # representation noise once the mantissa is shifted into the visible
-  # range — e.g. 12345 → 1.2345 (float) → 12.344999999999999E3 — which
-  # a mantissa with no maximum fraction digits can no
-  # longer mask.
-  defp set_exponent(number, meta, mode) do
-    {coef, exponent} =
-      number
-      |> Rounding.to_decimal()
-      |> Math.coef_exponent()
-      |> round_mantissa(meta.scientific_rounding, mode)
-
-    shift = mantissa_shift(exponent, meta)
-    {shift_decimal_point_right(coef, shift), exponent - shift}
-  end
-
-  # A mantissa rounds like any other number, half-even by default, so
-  # "0.###E0" shows 12345 as 1.234E4. Rounding can carry into a new digit —
-  # 9.9995 to four digits is 10.00 — which is 1.000 at the next exponent.
-  defp round_mantissa({coef, exponent}, digits, rounding_mode) do
-    rounded = Math.round_significant(coef, digits, rounding_mode)
-
-    if Decimal.compare(%{rounded | sign: 1}, 10) == :lt do
-      {rounded, exponent}
-    else
-      {%{rounded | exp: rounded.exp - 1}, exponent + 1}
-    end
-  end
-
-  # Rounding the mantissa to its fraction digits can carry into a new digit
-  # too: 95 at none is 10E1, which is 1E2.
-  defp carry_exponent({value, _exponent} = scaled, digits, increment, meta, mode) do
-    case Rounding.fraction_bounds(digits, value, increment, true) do
-      {_minimum, nil} -> scaled
-      {_minimum, maximum} -> carry_exponent(scaled, maximum, meta, mode)
-    end
-  end
-
-  defp carry_exponent({value, exponent} = scaled, maximum, meta, mode) do
-    rounded = Localize.Utils.Decimal.round(value, maximum, mode)
-
-    if Rounding.magnitude(rounded) > Rounding.magnitude(value) do
-      rounded
-      |> shift_decimal_point_right(exponent)
-      |> set_exponent(meta, mode)
-    else
-      scaled
-    end
-  end
-
-  # Pure scientific: 1 integer digit, no shift.
-  defp mantissa_shift(_exponent, %{engineering_grouping: 0, integer_digits: %{min: min}})
-       when min <= 1 do
-    0
-  end
-
-  # Fixed-width mantissa (e.g. `00.###E0`): exactly `min` integer digits.
-  defp mantissa_shift(_exponent, %{engineering_grouping: 0, integer_digits: %{min: min}}) do
-    min - 1
-  end
-
-  # Engineering (e.g. `##0.###E0`): exponent ≡ 0 (mod grouping).
-  defp mantissa_shift(exponent, %{engineering_grouping: group}) when group > 0 do
-    exponent - Integer.floor_div(exponent, group) * group
-  end
-
-  defp shift_decimal_point_right(%Decimal{} = decimal, 0) do
-    decimal
-  end
-
-  defp shift_decimal_point_right(%Decimal{} = decimal, shift) do
-    # `%Decimal{sign, coef, exp}` represents `sign * coef * 10^exp`.
-    # Bumping `exp` by `shift` multiplies the value by `10^shift` exactly
-    # — no arithmetic, no rounding, no precision loss.
-    %{decimal | exp: decimal.exp + shift}
-  end
 
   defp apply_grouping(
          digit_tuple,

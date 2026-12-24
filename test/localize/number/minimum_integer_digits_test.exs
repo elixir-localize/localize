@@ -34,6 +34,12 @@ defmodule Localize.Number.MinimumIntegerDigitsTest do
       assert {:ok, "-0,042"} = Localize.Number.to_string(-42, minimum_integer_digits: 4)
     end
 
+    test "pads the mantissa of scientific notation to the digits asked for" do
+      options = [locale: :en, format: "0.00E0", minimum_integer_digits: 3]
+      assert Localize.Number.to_string(12_345, options) == {:ok, "001.23E4"}
+      assert Localize.Number.to_string(0, options) == {:ok, "000.00E0"}
+    end
+
     test "rejects values outside 1..21" do
       assert {:error, %Localize.InvalidValueError{}} =
                Localize.Number.to_string(1, minimum_integer_digits: 0)

@@ -53,14 +53,7 @@ defmodule Localize.Number.Format.Options do
 
   @exponent_styles [:e, :superscript]
 
-  @sign_displays [:auto, :always, :except_zero, :negative, :never]
-
-  @digit_count_options [
-    :fractional_digits,
-    :min_fractional_digits,
-    :max_fractional_digits,
-    :maximum_integer_digits
-  ]
+  @sign_displays Rounding.sign_displays()
 
   # Which of a currency's digit counts sets the fraction digits: CLDR's
   # (accounting), CLDR's cash digits and increment, or ISO 4217's. An
@@ -68,15 +61,7 @@ defmodule Localize.Number.Format.Options do
   @currency_digits [:accounting, :cash, :iso]
   @maximum_currency_digits 6143
 
-  @rounding_modes [
-    :down,
-    :half_up,
-    :half_even,
-    :ceiling,
-    :floor,
-    :half_down,
-    :up
-  ]
+  @rounding_modes Rounding.rounding_modes()
 
   @standard_formats [
     :standard,
@@ -124,6 +109,10 @@ defmodule Localize.Number.Format.Options do
   @type t :: %__MODULE__{}
 
   @currency_indicator "¤"
+
+  # The most fraction digits any number is written with, and the exponents a
+  # `Decimal` increment may have: those of a decimal128.
+  @maximum_fraction_digits Rounding.maximum_places()
 
   # Set default fractional digits from the currency data when the
   # caller hasn't provided fractional_digits and the format is either a
@@ -221,7 +210,7 @@ defmodule Localize.Number.Format.Options do
     format = options |> Keyword.get(:format, :standard) |> resolve_format_alias(currency)
     number_system = Keyword.get(options, :number_system, :default)
     rounding_mode = Keyword.get(options, :rounding_mode, :half_even)
-    currency_digits = Keyword.get(options, :currency_digits) || :accounting
+    currency_digits = Localize.Currency.currency_digits_choice(options)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, locale_data} <- locale_number_data(language_tag, number_system),
@@ -233,17 +222,10 @@ defmodule Localize.Number.Format.Options do
              language_tag,
              options[:currency_symbol]
            ),
-         :ok <- validate_rounding_mode(rounding_mode),
-         :ok <- validate_currency_digits(currency_digits),
-         :ok <- validate_significant_digits(options),
-         :ok <- validate_minimum_integer_digits(Keyword.get(options, :minimum_integer_digits)),
+         :ok <- validate_currency_terms(currency_struct, currency_digits),
          :ok <- validate_exponent_style(Keyword.get(options, :exponent_style)),
-         :ok <- validate_sign_display(Keyword.get(options, :sign_display)),
-         :ok <- validate_trailing_zero_display(Keyword.get(options, :trailing_zero_display)),
-         :ok <- validate_rounding_priority(Keyword.get(options, :rounding_priority)),
-         :ok <- validate_digit_counts(options, @digit_count_options),
-         :ok <- validate_fraction_digits(options),
-         :ok <- validate_round_nearest(Keyword.get(options, :round_nearest)),
+         {:ok, rounding} <-
+           validate_rounding(options, rounding_mode, format, currency_struct, currency_digits),
          :ok <- validate_wrapper(Keyword.get(options, :wrapper)),
          {:ok, grammar} <- Localize.GrammaticalFeature.from_options(options),
          {:ok, symbols} <- resolve_symbols(locale_data.symbols, currency_struct),
@@ -258,15 +240,6 @@ defmodule Localize.Number.Format.Options do
           :positive
         end
 
-      # For standard currency formats (not custom pattern strings), the
-      # currency's digits are the default for whichever fraction bound the
-      # caller did not give, as ECMA-402's currency defaults are.
-      currency_fraction =
-        default_currency_fractional_digits(format, currency_struct, currency_digits)
-
-      {min_fractional_digits, max_fractional_digits, fractional_digits} =
-        currency_fraction_bounds(options, currency_fraction)
-
       # Build struct from the options keyword list (passthrough fields)
       # then overlay the resolved values
       result =
@@ -278,16 +251,13 @@ defmodule Localize.Number.Format.Options do
           format: resolved_format,
           symbols: symbols,
           locale_minimum_grouping_digits: locale_data.minimum_grouping_digits,
-          rounding_mode: rounding_mode || :half_even,
           currency_symbol: currency_symbol,
           currency_spacing: currency_spacing,
           currency_digits: currency_digits,
-          fractional_digits: fractional_digits,
-          min_fractional_digits: min_fractional_digits,
-          max_fractional_digits: max_fractional_digits,
           pattern: pattern
         })
         |> Map.merge(grammatical_fields(grammar))
+        |> Map.merge(rounding)
 
       {:ok, result}
     end
@@ -417,24 +387,152 @@ defmodule Localize.Number.Format.Options do
 
   # ── Rounding mode validation ────────────────────────────────
 
-  defp validate_rounding_mode(nil) do
-    :ok
+  # ── Rounding options validation ─────────────────────────────
+
+  # The rounding options, validated by `Rounding.validated_options/2`, which
+  # also fills the fraction digits a currency format's currency gives for
+  # the bounds the caller did not, as ECMA-402's currency defaults are. A
+  # float increment is read as its shortest decimal, which every step after
+  # this rounds with exactly.
+  defp validate_rounding(options, rounding_mode, format, currency, currency_digits) do
+    given = %{
+      rounding_mode: rounding_mode,
+      min_significant_digits: Keyword.get(options, :min_significant_digits),
+      max_significant_digits: Keyword.get(options, :max_significant_digits),
+      minimum_integer_digits: Keyword.get(options, :minimum_integer_digits),
+      maximum_integer_digits: Keyword.get(options, :maximum_integer_digits),
+      sign_display: Keyword.get(options, :sign_display),
+      trailing_zero_display: Keyword.get(options, :trailing_zero_display),
+      rounding_priority: Keyword.get(options, :rounding_priority),
+      fractional_digits: Keyword.get(options, :fractional_digits),
+      min_fractional_digits: Keyword.get(options, :min_fractional_digits),
+      max_fractional_digits: Keyword.get(options, :max_fractional_digits),
+      round_nearest: exact_increment(Keyword.get(options, :round_nearest))
+    }
+
+    default = default_currency_fractional_digits(format, currency, currency_digits)
+
+    case Rounding.validated_options(given, default) do
+      {:ok, fields} -> {:ok, fields}
+      {:error, {option, value}} -> {:error, invalid_rounding_option(option, value)}
+    end
   end
 
-  defp validate_rounding_mode(mode) when mode in @rounding_modes do
-    :ok
+  defp exact_increment(increment) when is_float(increment) and increment >= 0 do
+    Rounding.to_decimal(increment)
   end
 
-  defp validate_rounding_mode(mode) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: mode,
-       expected: :rounding_mode,
-       allowed_values: @rounding_modes
-     )}
+  defp exact_increment(increment) do
+    increment
+  end
+
+  defp invalid_rounding_option(:rounding_mode, mode) do
+    Localize.InvalidValueError.exception(
+      value: mode,
+      expected: :rounding_mode,
+      allowed_values: @rounding_modes
+    )
+  end
+
+  defp invalid_rounding_option(option, value)
+       when option in [:min_significant_digits, :max_significant_digits] do
+    Localize.InvalidValueError.exception(
+      value: value,
+      expected: "an integer in 1..21",
+      context: Atom.to_string(option)
+    )
+  end
+
+  defp invalid_rounding_option(:significant_order, {min, max}) do
+    Localize.InvalidValueError.exception(
+      value: {min, max},
+      expected: "max_significant_digits (#{max}) to be >= min_significant_digits (#{min})"
+    )
+  end
+
+  defp invalid_rounding_option(:minimum_integer_digits, digits) do
+    Localize.InvalidValueError.exception(
+      value: digits,
+      expected: "minimum_integer_digits to be an integer in 1..21"
+    )
+  end
+
+  defp invalid_rounding_option(:sign_display, sign_display) do
+    Localize.InvalidValueError.exception(
+      value: sign_display,
+      expected: :sign_display,
+      allowed_values: @sign_displays
+    )
+  end
+
+  defp invalid_rounding_option(:trailing_zero_display, display) do
+    Localize.InvalidValueError.exception(
+      value: display,
+      expected: :trailing_zero_display,
+      allowed_values: [:auto, :strip_if_integer]
+    )
+  end
+
+  defp invalid_rounding_option(:rounding_priority, priority) do
+    Localize.InvalidValueError.exception(
+      value: priority,
+      expected: :rounding_priority,
+      allowed_values: [:auto, :more_precision, :less_precision]
+    )
+  end
+
+  defp invalid_rounding_option(:fraction_order, {minimum, maximum}) do
+    Localize.InvalidValueError.exception(
+      value: {minimum, maximum},
+      expected:
+        "the maximum fractional digits (#{maximum}) to be >= the minimum fractional digits (#{minimum})"
+    )
+  end
+
+  defp invalid_rounding_option(:round_nearest, increment) do
+    Localize.InvalidValueError.exception(
+      value: increment,
+      expected: "round_nearest to be a finite number that is not negative"
+    )
+  end
+
+  defp invalid_rounding_option(:maximum_integer_digits = key, digits) do
+    non_negative_digits(key, digits)
+  end
+
+  defp invalid_rounding_option(key, digits) when is_integer(digits) and digits >= 0 do
+    Localize.InvalidValueError.exception(
+      value: digits,
+      expected: "#{key} to be an integer from 0 to #{@maximum_fraction_digits}"
+    )
+  end
+
+  defp invalid_rounding_option(key, digits) do
+    non_negative_digits(key, digits)
+  end
+
+  defp non_negative_digits(key, digits) do
+    Localize.InvalidValueError.exception(
+      value: digits,
+      expected: "#{key} to be a non-negative integer"
+    )
   end
 
   # ── Currency digits validation ──────────────────────────────
+
+  # With a currency, its own terms are checked as `Localize.Currency.round/3`
+  # checks them, so a custom currency with invalid digits or rounding is an
+  # error here too rather than formatted with a default.
+  defp validate_currency_terms(nil, currency_digits) do
+    validate_currency_digits(currency_digits)
+  end
+
+  defp validate_currency_terms(%Localize.Currency{} = currency, currency_digits) do
+    case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
+      {:ok, _terms} -> :ok
+      {:error, _exception} = error -> error
+    end
+  end
 
   defp validate_currency_digits(digits) when digits in @currency_digits do
     :ok
@@ -517,50 +615,6 @@ defmodule Localize.Number.Format.Options do
   # `nil` means "not set"; the formatter falls back to the format
   # pattern's significant-digit metadata (which defaults to no
   # rounding when the pattern has no `@`).
-  defp validate_significant_digits(options) do
-    min = Keyword.get(options, :min_significant_digits)
-    max = Keyword.get(options, :max_significant_digits)
-
-    cond do
-      not significant_digit_value?(min) ->
-        invalid_significant_digits(:min_significant_digits, min)
-
-      not significant_digit_value?(max) ->
-        invalid_significant_digits(:max_significant_digits, max)
-
-      is_integer(min) and is_integer(max) and max < min ->
-        {:error,
-         Localize.InvalidValueError.exception(
-           value: {min, max},
-           expected: "max_significant_digits (#{max}) to be >= min_significant_digits (#{min})"
-         )}
-
-      true ->
-        :ok
-    end
-  end
-
-  defp significant_digit_value?(nil) do
-    true
-  end
-
-  defp significant_digit_value?(value) when is_integer(value) and value in 1..21 do
-    true
-  end
-
-  defp significant_digit_value?(_) do
-    false
-  end
-
-  defp invalid_significant_digits(option, value) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: value,
-       expected: "an integer in 1..21",
-       context: Atom.to_string(option)
-     )}
-  end
-
   # ── Exponent style validation ──────────────────────────────
 
   # Controls how scientific patterns render the exponent. `:e` (the
@@ -592,94 +646,22 @@ defmodule Localize.Number.Format.Options do
   # ECMA-402 `minimumIntegerDigits`: a positive integer in 1..21.
   # `nil` means "not set" — the format pattern's own minimum
   # integer width (its leading `0` placeholders) applies unchanged.
-  defp validate_minimum_integer_digits(nil) do
-    :ok
-  end
-
-  defp validate_minimum_integer_digits(digits) when is_integer(digits) and digits in 1..21 do
-    :ok
-  end
-
-  defp validate_minimum_integer_digits(digits) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: digits,
-       expected: "minimum_integer_digits to be an integer in 1..21"
-     )}
-  end
-
   # ── Digit count validation ─────────────────────────────────
 
   # `:fractional_digits`, `:min_fractional_digits`,
   # `:max_fractional_digits` and `:maximum_integer_digits` are digit
-  # counts, so none is negative. `nil` means "not set".
-  defp validate_digit_counts(_options, []) do
-    :ok
-  end
-
-  defp validate_digit_counts(options, [key | keys]) do
-    case Keyword.get(options, key) do
-      digits when is_nil(digits) or (is_integer(digits) and digits >= 0) ->
-        validate_digit_counts(options, keys)
-
-      digits ->
-        {:error,
-         Localize.InvalidValueError.exception(
-           value: digits,
-           expected: "#{key} to be a non-negative integer"
-         )}
-    end
-  end
-
+  # counts, so none is negative. `nil` means "not set". Fraction digits are
+  # no more than are ever written, the places decimal128 has.
   # A minimum above the maximum has no digits to write, as for significant
   # digits. `:fractional_digits` is the bound that is not given itself. As
   # ECMA-402 does, bounds that significant digits cause to be ignored are not
   # compared.
-  defp validate_fraction_digits(options) do
-    both = Keyword.get(options, :fractional_digits)
-    minimum = Keyword.get(options, :min_fractional_digits) || both
-    maximum = Keyword.get(options, :max_fractional_digits) || both
-
-    if is_integer(minimum) and is_integer(maximum) and minimum > maximum and
-         fraction_digits_apply?(options) do
-      {:error,
-       Localize.InvalidValueError.exception(
-         value: {minimum, maximum},
-         expected:
-           "the maximum fractional digits (#{maximum}) to be >= the minimum fractional digits (#{minimum})"
-       )}
-    else
-      :ok
-    end
-  end
-
-  defp fraction_digits_apply?(options) do
-    Keyword.get(options, :rounding_priority) in [:more_precision, :less_precision] or
-      (is_nil(Keyword.get(options, :min_significant_digits)) and
-         is_nil(Keyword.get(options, :max_significant_digits)))
-  end
-
   # ── Rounding increment validation ──────────────────────────
 
-  # `:round_nearest` is a finite number; `nil` means "not set" and zero is
-  # no increment.
-  defp validate_round_nearest(increment) when is_nil(increment) or is_number(increment) do
-    :ok
-  end
-
-  defp validate_round_nearest(%Decimal{coef: coef, exp: exp})
-       when is_integer(coef) and is_integer(exp) do
-    :ok
-  end
-
-  defp validate_round_nearest(increment) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: increment,
-       expected: "round_nearest to be a finite number"
-     )}
-  end
-
+  # `:round_nearest` is a finite number, not negative; `nil` means "not set".
+  # Zero is no increment, which is how a currency's own is turned off. A
+  # `Decimal` is well formed and its exponent is one `Localize.Currency.round/3`
+  # takes, so that no power of ten the size of a larger one is built.
   # ── Wrapper validation ─────────────────────────────────────
 
   # `:wrapper` is called with each formatted string and its tag.
@@ -706,61 +688,17 @@ defmodule Localize.Number.Format.Options do
   # (or `nil`, the default) lets significant digits win;
   # `:more_precision` / `:less_precision` pick the bound that
   # yields more/fewer digits for the value being formatted.
-  defp validate_rounding_priority(priority)
-       when priority in [nil, :auto, :more_precision, :less_precision] do
-    :ok
-  end
-
-  defp validate_rounding_priority(priority) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: priority,
-       expected: :rounding_priority,
-       allowed_values: [:auto, :more_precision, :less_precision]
-     )}
-  end
-
   # ── Trailing zero display validation ───────────────────────
 
   # ECMA-402 `trailingZeroDisplay`: `:auto` (or `nil`, the default)
   # keeps the minimum-fraction padding; `:strip_if_integer` drops
   # the fraction entirely when the rounded value is an integer.
-  defp validate_trailing_zero_display(display) when display in [nil, :auto, :strip_if_integer] do
-    :ok
-  end
-
-  defp validate_trailing_zero_display(display) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: display,
-       expected: :trailing_zero_display,
-       allowed_values: [:auto, :strip_if_integer]
-     )}
-  end
-
   # ── Sign display validation ────────────────────────────────
 
   # Mirrors ECMA-402 `signDisplay` (auto | always | exceptZero |
   # negative | never) as snake_case atoms. `nil` means "not set"
   # and behaves as `:auto` — the format pattern's own sign
   # handling applies unchanged.
-  defp validate_sign_display(nil) do
-    :ok
-  end
-
-  defp validate_sign_display(sign_display) when sign_display in @sign_displays do
-    :ok
-  end
-
-  defp validate_sign_display(sign_display) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: sign_display,
-       expected: :sign_display,
-       allowed_values: @sign_displays
-     )}
-  end
-
   # ── Symbols resolution ──────────────────────────────────────
 
   # A currency amount is separated by the locale's currency symbols where it
@@ -936,17 +874,8 @@ defmodule Localize.Number.Format.Options do
   end
 
   # The fraction bounds given, with the currency's default for the rest.
-  defp currency_fraction_bounds(options, default) do
-    Rounding.currency_fraction(
-      {options[:min_fractional_digits], options[:max_fractional_digits],
-       options[:fractional_digits]},
-      default
-    )
-  end
-
   # The digits `Localize.Currency.round/3` rounds to, so a rounded amount
-  # formats as it was rounded. A custom currency whose own digits are
-  # invalid gets no default.
+  # formats as it was rounded. The terms were validated with the options.
   defp currency_fraction_digits(currency, currency_digits) do
     case Localize.Currency.rounding_terms(currency, currency_digits: currency_digits) do
       {:ok, {digits, _increment}} -> digits

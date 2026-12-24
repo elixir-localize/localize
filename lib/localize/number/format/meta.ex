@@ -51,7 +51,7 @@ defmodule Localize.Number.Format.Meta do
           number: non_neg_integer(),
           padding_char: String.t(),
           padding_length: non_neg_integer(),
-          round_nearest: non_neg_integer(),
+          round_nearest: 0 | Decimal.t(),
           scientific_rounding: non_neg_integer(),
           significant_digits: %{max: non_neg_integer(), min: non_neg_integer()}
         }

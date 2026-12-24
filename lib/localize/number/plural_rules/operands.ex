@@ -61,18 +61,31 @@ defmodule Localize.Number.PluralRule.Operands do
 
   @doc false
   # The operands of a float, read by its shortest round-trip digits once
-  # rounded to `rounding` fraction digits, as ICU and ECMA-402 read a
-  # floating-point number: 1.0 has the operands of "1" and 1.5 those of
-  # "1.5". A float shows no trailing zeros, so v = w and f = t.
+  # those are rounded half-even to `rounding` fraction digits, as ICU and
+  # ECMA-402 read a floating-point number: 1.0 has the operands of "1" and
+  # 1.5 those of "1.5". The digits are rounded, not the binary value, which
+  # lies to one side of most ties: 0.0095 is "0.01" to two digits, as the
+  # number formatter writes it. A float shows no trailing zeros, so v = w
+  # and f = t.
   @spec from_float(float(), pos_integer()) :: t()
   def from_float(number, rounding) when is_float(number) do
-    {i, _v, w, _f, t} =
-      number
-      |> abs()
-      |> Float.round(rounding)
-      |> Decimal.from_float()
-      |> from_decimal()
+    number
+    |> Localize.Utils.Float.to_decimal()
+    |> rounded_operands(rounding)
+  end
 
+  @doc false
+  # The operands of a finite `Decimal`'s magnitude rounded half-even to
+  # `rounding` fraction digits, without the trailing zeros, as `from_float/2`
+  # reads a float's shortest digits. Fewer fraction digits need no rounding.
+  @spec rounded_operands(Decimal.t(), non_neg_integer()) :: t()
+  def rounded_operands(%Decimal{coef: coef, exp: exp}, rounding) when exp >= -rounding do
+    {i, _v, w, _f, t} = from_coefficient(coef, exp)
+    {i, w, w, t, t}
+  end
+
+  def rounded_operands(%Decimal{coef: coef, exp: exp}, rounding) do
+    {i, _v, w, _f, t} = from_coefficient(half_even(coef, power_of_10(-exp - rounding)), -rounding)
     {i, w, w, t, t}
   end
 
@@ -89,6 +102,60 @@ defmodule Localize.Number.PluralRule.Operands do
   def integer_and_fraction(coef, exp) do
     scale = power_of_10(-exp)
     {div(coef, scale), -exp, rem(coef, scale)}
+  end
+
+  @doc false
+  # A float as the Decimal of its shortest round-trip digits, with no
+  # trailing zero: `Decimal.from_float/1` reads 1.0 as "1.0", whose visible
+  # zero is not the float's.
+  @spec shortest_decimal(float()) :: Decimal.t()
+  def shortest_decimal(number) when is_float(number) do
+    number
+    |> Localize.Utils.Float.to_decimal()
+    |> Localize.Utils.Decimal.reduce()
+  end
+
+  @doc false
+  # The key of a number in a substitution map, which may carry exact values
+  # (`%{0 => ..., 1 => ...}`) beside the plural categories: a whole value is
+  # looked up as an integer, and any other as itself. NaN and ±Infinity are
+  # no integer.
+  @spec exact_key(number() | Decimal.t()) :: number() | Decimal.t()
+  def exact_key(%Decimal{coef: coef} = number) when coef in [:NaN, :inf] do
+    number
+  end
+
+  # A Decimal whose fraction digits are all zero is an integer: its integer
+  # digits with its sign.
+  def exact_key(%Decimal{sign: sign, coef: coef, exp: exp} = number) do
+    case integer_and_fraction(coef, exp) do
+      {integer, _fraction_digits, 0} -> sign * integer
+      _fraction -> number
+    end
+  end
+
+  def exact_key(number) do
+    truncated = trunc(number)
+
+    if truncated == number do
+      truncated
+    else
+      number
+    end
+  end
+
+  @doc false
+  # The nearest integer to `coef / scale`, a tie to the even one.
+  @spec half_even(non_neg_integer(), pos_integer()) :: non_neg_integer()
+  def half_even(coef, scale) do
+    quotient = div(coef, scale)
+    remainder = rem(coef, scale)
+
+    if 2 * remainder > scale or (2 * remainder == scale and rem(quotient, 2) == 1) do
+      quotient + 1
+    else
+      quotient
+    end
   end
 
   # t is f without its trailing zeros, and w is v less their count: "1.230"

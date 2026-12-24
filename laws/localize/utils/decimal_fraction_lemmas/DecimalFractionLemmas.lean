@@ -379,25 +379,23 @@ theorem round_reduce_eval (s : Int) (n : Nat) (e p : Int) (mode : String)
     obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hpos)
     exact ⟨c, m, j, hr, hred, hrj.symm, Or.inr ⟨by omega, by omega⟩⟩
 
-/-- `Math.fraction_digits/5` on a `Decimal`: the integer and fraction digits it returns, the coefficient
-`round/3` gives at `maximum` places, and the facts `padded_core` needs about them. -/
-theorem fraction_digits_facts (s : Int) (n : Nat) (e minimum maximum : Int) (mode : String) (strip : Bool)
-    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
-      mode = "half_down" ∨ mode = "half_even")
-    (hs : s = 1 ∨ s = -1) (hp : e + maximum ≤ 6178) (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum) :
-    ∃ (c : Int) (whole padded : List Term) (digits : List Int),
-      «round/3» (dec s n e) (.integer maximum) (.atom mode) = .ok (dec s c (-maximum)) ∧
-      Elixir.Localize.Utils.Math.«fraction_digits/5» (dec s n e) (.integer maximum) (.integer minimum)
-        (.atom mode) (boolAtom strip) = .ok (.tuple #[Term.list whole, Term.list padded, .integer s]) ∧
+/-- The digits of `c` at `maximum` places, `c` being `r` with `j` zeros after it: the fraction `to_tuple/1` splits off,
+padded to `minimum`. -/
+theorem padded_facts (s : Int) (r j : Nat) (c minimum maximum : Int) (strip : Bool) (hs : s = 1 ∨ s = -1)
+    (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum) (hcr : c = r * 10 ^ j)
+    (reduced : (r = 0 ∧ -maximum + j = 0) ∨ (0 < r ∧ r % 10 ≠ 0)) :
+    ∃ (whole fraction padded : List Term) (digits : List Int),
+      «to_tuple/1» (dec s r (-maximum + j)) = .ok (.tuple #[Term.list whole, Term.list fraction, .integer s]) ∧
+      Elixir.Localize.Utils.Math.«pad_fraction/3» (Term.list fraction) (.integer minimum) (boolAtom strip) =
+        .ok (Term.list padded) ∧
       whole ++ padded = digits.map .integer ∧ (∀ d ∈ digits, 0 ≤ d ∧ d ≤ 9) ∧
       spell digits 0 * 10 ^ (maximum - padded.length).toNat = c ∧
       padded.length ≤ maximum ∧ 0 ≤ c ∧
       (minimum ≤ padded.length ∨ (strip = true ∧ padded = [])) ∧
       (padded.length ≤ minimum ∨ «last_nonzero?/1» (Term.list padded) = .ok Term.true) ∧
       (strip = false ∨ c % 10 ^ maximum.toNat ≠ 0 ∨ padded = []) := by
-  obtain ⟨c, r, j, hround, hred, hcr, reduced⟩ := round_reduce_eval s n e maximum mode hm hs hp (by omega)
   obtain ⟨whole, fraction, digits, htuple, split, hlen, value, last, bounds⟩ :=
-    split_facts s hs r (-maximum + j) (by simpa using reduced)
+    split_facts s hs r (-maximum + j) reduced
   have hpad := math_pad_eval fraction minimum strip
   have hF : (fraction.length : Int) ≤ maximum := by omega
   have hc0 : 0 ≤ c := by rw [hcr]; exact Int.mul_nonneg (by omega) (Int.pow_nonneg (by decide))
@@ -406,17 +404,15 @@ theorem fraction_digits_facts (s : Int) (n : Nat) (e minimum maximum : Int) (mod
   by_cases stripped : strip = true ∧ fraction = []
   · obtain ⟨rfl, rfl⟩ := stripped
     simp at hpad
-    refine ⟨c, whole, [], digits, hround, ?_, by simpa using split, bounds,
+    refine ⟨whole, [], [], digits, htuple, hpad, by simpa using split, bounds,
       by simp at value ⊢; rw [value, hcr, Int.mul_assoc, ← Int.pow_add]; congr 2; simp at hlen; omega,
       by simp; omega, hc0, Or.inr ⟨rfl, rfl⟩, Or.inl (by simp; omega), Or.inr (Or.inr rfl)⟩
-    simp [Elixir.Localize.Utils.Math.«fraction_digits/5», round_fraction_eval, hround, hred, htuple, hpad]
   · simp only [stripped, ↓reduceIte] at hpad
     generalize hq : (minimum - fraction.length).toNat = q at hpad
     have hP : (fraction ++ List.replicate q (Term.integer 0)).length = fraction.length + q := by simp
-    refine ⟨c, whole, fraction ++ List.replicate q (.integer 0), digits ++ List.replicate q 0, hround, ?_,
+    refine ⟨whole, fraction, fraction ++ List.replicate q (.integer 0), digits ++ List.replicate q 0, htuple, hpad,
       by rw [← List.append_assoc, split]; simp, ?_, ?_, by rw [hP]; push_cast; omega, hc0,
       Or.inl (by rw [hP]; push_cast; omega), ?_, ?_⟩
-    · simp [Elixir.Localize.Utils.Math.«fraction_digits/5», round_fraction_eval, hround, hred, htuple, hpad]
     · intro d member
       rcases List.mem_append.mp member with member | member
       · exact bounds d member
@@ -444,6 +440,28 @@ theorem fraction_digits_facts (s : Int) (n : Nat) (e minimum maximum : Int) (mod
           · omega
         exact Or.inr (Or.inl (by rw [hcr]; exact not_multiple r j maximum.toNat hr hlt))
       · exact Or.inl (by simpa using hst)
+
+/-- `Math.fraction_digits/5` on a `Decimal`: the integer and fraction digits it returns, the coefficient
+`round/3` gives at `maximum` places, and the facts `padded_core` needs about them. -/
+theorem fraction_digits_facts (s : Int) (n : Nat) (e minimum maximum : Int) (mode : String) (strip : Bool)
+    (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
+      mode = "half_down" ∨ mode = "half_even")
+    (hs : s = 1 ∨ s = -1) (hp : e + maximum ≤ 6178) (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum) :
+    ∃ (c : Int) (whole padded : List Term) (digits : List Int),
+      «round/3» (dec s n e) (.integer maximum) (.atom mode) = .ok (dec s c (-maximum)) ∧
+      Elixir.Localize.Utils.Math.«fraction_digits/5» (dec s n e) (.integer maximum) (.integer minimum)
+        (.atom mode) (boolAtom strip) = .ok (.tuple #[Term.list whole, Term.list padded, .integer s]) ∧
+      whole ++ padded = digits.map .integer ∧ (∀ d ∈ digits, 0 ≤ d ∧ d ≤ 9) ∧
+      spell digits 0 * 10 ^ (maximum - padded.length).toNat = c ∧
+      padded.length ≤ maximum ∧ 0 ≤ c ∧
+      (minimum ≤ padded.length ∨ (strip = true ∧ padded = [])) ∧
+      (padded.length ≤ minimum ∨ «last_nonzero?/1» (Term.list padded) = .ok Term.true) ∧
+      (strip = false ∨ c % 10 ^ maximum.toNat ≠ 0 ∨ padded = []) := by
+  obtain ⟨c, r, j, hround, hred, hcr, reduced⟩ := round_reduce_eval s n e maximum mode hm hs hp (by omega)
+  obtain ⟨whole, fraction, padded, digits, htuple, hpad, rest⟩ :=
+    padded_facts s r j c minimum maximum strip hs h0 ordered hcr (by simpa using reduced)
+  refine ⟨c, whole, padded, digits, hround, ?_, rest⟩
+  simp [Elixir.Localize.Utils.Math.«fraction_digits/5», round_fraction_eval, hround, hred, htuple, hpad]
 
 /-- The law's `ensures`. -/
 theorem fraction_digits_holds (s : Int) (n : Nat) (e minimum maximum : Int) (mode : String) (strip : Bool)

@@ -60,7 +60,8 @@ theorem integer_magnitudes (z k : Int) (m : String) (hm : Seven m) (hk : 1 ≤ k
       rw [Rounding.«magnitude/1».eq_def]
       simp only [ha, hv, Erlang.erlang.«is_integer/1», Erlang.erlang.«-/2», Lynx.Except.guard, bind, Except.bind]
       simp [Term.true, Term.getMapKeys]
-    simp only [Rounding.«significant_rounding_magnitude/3», hr, hy, Erlang.erlang.«-/2», bind, Except.bind]
+    have hexact : Rounding.«exact/1» (.integer z) = .ok (.integer z) := by simp [Rounding.«exact/1», pure, Except.pure]
+    simp only [Rounding.«significant_rounding_magnitude/3», hexact, hr, hy, Erlang.erlang.«-/2», bind, Except.bind]
   · by_cases zero : r = 0
     · subst zero
       have one : W = 1 := by
@@ -122,12 +123,12 @@ theorem integer_priority_resolved_holds (z : Int) (a b f g h : Option Int) (t : 
     (hu : «terms/2» du uu = .ok (termsT t))
     (ht : ∀ d u, t = some (d, u) → 0 ≤ d ∧ 1 ≤ u) (hP : P = "more_precision" ∨ P = "less_precision")
     (hz : Rounding.«mode/1» mode = .ok (.atom m)) (hm : Seven m)
-    (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21) (hq : (p = 0 ∧ q = 0) ∨ (1 ≤ q ∧ q ≤ 21)) :
+    (hb : ∀ n, b = some n → 1 ≤ n ∧ n ≤ 21) (hq : (p = 0 ∧ q = 0) ∨ 1 ≤ q) :
     «integer_priority_resolved:ensures/17» (.integer z) (opt a) (opt b) (opt f) (opt g) (opt h)
       nearest mode (.atom P) du uu (flagT k) (.integer p) (.integer q) (.integer dl) (.integer dh) i =
         .ok (.atom "true") := by
   have range := given_significant_range a b p q hb hq
-  obtain ⟨r, X, W, hr, hsrm, hpm, hdc, hw⟩ := integer_magnitudes z _ m hm range.1
+  obtain ⟨r, X, W, hr, hsrm, hpm, hdc, hw⟩ := integer_magnitudes z _ m hm range
   obtain ⟨o, y, ho, z2, hy, good⟩ := priority_resolved_steps a b f g h t k nearest mode P m p q dl dh i (.integer z)
     (dec 1 r 0) ht hP hz (priority_chosen_holds _ 1 r 0 X W P hP _ _ f g h _ _ m hsrm hpm hdc hw)
   rw [integer_resolved_parts _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ho hu hy

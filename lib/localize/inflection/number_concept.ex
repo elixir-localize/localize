@@ -66,6 +66,35 @@ defmodule Localize.Inflection.NumberConcept do
     format_with_rule_sets(number, rule_sets("digits-", variant, "ordinal", :ordinal), locale)
   end
 
+  # The number the locale's decimal format writes: 0.9999 and the `Decimal`
+  # 1.0 are both written "1". `Localize.Number.source_number/2` reads the
+  # digits, which have no sign. NaN and ±Infinity are written as themselves.
+  def written(number, locale) do
+    case Localize.Number.source_number(number, locale: locale) do
+      %Decimal{coef: coef} = digits when is_integer(coef) -> %{digits | sign: sign(number)}
+      not_finite -> not_finite
+    end
+  end
+
+  defp sign(%Decimal{sign: sign}) do
+    sign
+  end
+
+  # A negative zero is written with its sign, which `< 0` does not tell.
+  defp sign(number) when is_float(number) do
+    number
+    |> Localize.Utils.Float.to_decimal()
+    |> sign()
+  end
+
+  defp sign(number) when number < 0 do
+    -1
+  end
+
+  defp sign(_number) do
+    1
+  end
+
   # The whole part of the number, truncated as upstream's `longValue`
   # truncates it. NaN and ±Infinity have none, and give `nil`.
   def whole(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
@@ -81,7 +110,8 @@ defmodule Localize.Inflection.NumberConcept do
   end
 
   def whole(%Decimal{} = number) do
-    number |> Localize.Utils.Decimal.round(0, :down) |> Decimal.to_integer()
+    %Decimal{sign: sign, coef: coef, exp: exp} = Localize.Utils.Decimal.round(number, 0, :down)
+    sign * coef * Integer.pow(10, exp)
   end
 
   defp rule_sets(prefix, nil, default, best) do

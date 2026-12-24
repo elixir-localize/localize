@@ -86,6 +86,38 @@ defmodule Localize.Number.CurrencyLongCoverageTest do
     end
   end
 
+  describe "rounding in the long formats" do
+    test "a cash currency's increment applies as in the standard format" do
+      for number <- [1.23, Decimal.new("1.23")] do
+        options = [locale: :en, currency: :CHF, currency_digits: :cash]
+
+        assert Number.to_string(number, options) == {:ok, "CHF\u00A01.25"}
+
+        assert Number.to_string(number, options ++ [format: :currency_long]) ==
+                 {:ok, "1.25 Swiss francs"}
+
+        assert Number.to_string(number, options ++ [format: :currency_long_with_symbol]) ==
+                 {:ok, "CHF\u00A01.25 Swiss francs"}
+      end
+    end
+
+    test ":round_nearest replaces the currency's increment" do
+      options = [locale: :en, currency: :CHF, currency_digits: :cash, format: :currency_long]
+
+      assert Number.to_string(1.23, options ++ [round_nearest: 0.5]) == {:ok, "1.00 Swiss francs"}
+      assert Number.to_string(1.23, options ++ [round_nearest: 0]) == {:ok, "1.23 Swiss francs"}
+    end
+
+    test "the name takes the plural of the digits displayed" do
+      options = [locale: :en, currency: :USD, format: :currency_long]
+
+      assert Number.to_string(1.2, options) == {:ok, "1.20 US dollars"}
+      assert Number.to_string(1, options) == {:ok, "1.00 US dollars"}
+      assert Number.to_string(1.4, options ++ [fractional_digits: 0]) == {:ok, "1 US dollar"}
+      assert Number.to_string(1.6, options ++ [fractional_digits: 0]) == {:ok, "2 US dollars"}
+    end
+  end
+
   describe ":currency_long error propagation" do
     test "unknown number system returns an error" do
       assert {:error, %Localize.UnknownNumberSystemError{number_system: :bogus}} =

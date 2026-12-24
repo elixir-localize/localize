@@ -114,5 +114,35 @@ defmodule Localize.Utils.MathCoverageTest do
     test "a whole number with a max_denominator limit" do
       assert Math.float_to_ratio(3.0, max_denominator: 10) == {3, 1}
     end
+
+    test "a number within the tolerance of zero, or no iterations, is 0/1" do
+      for number <- [0.0, -0.0, 1.0e-11, 1.0e-300] do
+        assert Math.float_to_ratio(number) == {0, 1}
+      end
+
+      assert Math.float_to_ratio(0.5, max_iterations: 0) == {0, 1}
+    end
+
+    test "the ratio is within the tolerance of the float's decimal value" do
+      # The float arithmetic this replaced gave {22476, 61487}, 1.48e-10 away.
+      {numerator, denominator} = Math.float_to_ratio(0.36554068324881317)
+      error = abs(numerator * 100_000_000_000_000_000 - 36_554_068_324_881_317 * denominator)
+      assert error * 10_000_000_000 < 100_000_000_000_000_000 * denominator
+    end
+
+    test "the ratio is a convergent of the float's decimal value" do
+      # The float arithmetic this replaced gave {130501049, 579478460}.
+      {numerator, denominator} = Math.float_to_ratio(0.22520431389287532)
+      error = abs(numerator * 100_000_000_000_000_000 - 22_520_431_389_287_532 * denominator)
+      assert error * denominator < 100_000_000_000_000_000
+      assert Integer.gcd(numerator, denominator) == 1
+    end
+
+    test "a limited denominator gives the nearest ratio the limit allows" do
+      assert Math.float_to_ratio(2.4722222222222223, max_denominator: 10) == {5, 2}
+
+      assert Math.float_to_ratio(0.6666666666666666, max_denominator: 7, max_iterations: 3) ==
+               {2, 3}
+    end
   end
 end

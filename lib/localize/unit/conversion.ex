@@ -11,21 +11,16 @@ defmodule Localize.Unit.Conversion do
   is the product of all component factors raised to their respective
   powers.
 
+  CLDR's factors are ratios of integers and the arithmetic is exact: the
+  result is rounded once, to the nearest float or to a `Decimal`. A float
+  is read as the shortest decimal that names it, so `0.1` is one tenth.
+
   """
 
   alias Localize.Unit.{BaseUnit, Parser}
+  alias Localize.Unit.Conversion.Exact
 
-  # The largest float, and the largest integer a float can hold. A float
-  # operation whose result would pass it raises, so each float step of a
-  # conversion is checked against it first.
-  @max_float 1.797_693_134_862_315_7e308
-  @max_float_integer trunc(@max_float)
-
-  # The smallest normal float. A unit factor kept as a float stays between
-  # it and the largest float, and as a Decimal outside them.
-  @min_normal_float 2.225_073_858_507_201_4e-308
-  @max_normal_decimal Decimal.from_float(@max_float)
-  @min_normal_decimal Decimal.from_float(@min_normal_float)
+  @type value :: number() | Decimal.t()
 
   # Built-in special conversions compiled from CLDR data. These are
   # always available without requiring CustomRegistry registration.
@@ -86,10 +81,13 @@ defmodule Localize.Unit.Conversion do
   * `{:ok, converted_value}` where the result is a float, or a
     `Decimal` when the value is a `Decimal` and neither unit is a
     special conversion such as Beaufort, or when the result lies outside
-    the float range, computed then to Decimal's 34 significant digits, or
+    the float range. A float is the one nearest the exact result. A
+    `Decimal` is the exact result when that has a finite number of
+    digits, and is otherwise rounded to 34 significant digits, or
 
   * `{:error, reason}` if the units cannot be parsed or are not
-    convertible, or if the result lies past Decimal's exponent range.
+    convertible, or if the value or the result lies past Decimal's
+    exponent range.
 
   ### Examples
 
@@ -108,7 +106,7 @@ defmodule Localize.Unit.Conversion do
     with {:ok, parsed_from} <- Parser.parse(from),
          {:ok, parsed_to} <- Parser.parse(to),
          :ok <- convertible(from, to, parsed_from, parsed_to) do
-      converted(value, parsed_from, parsed_to)
+      convert_parsed(value, parsed_from, parsed_to)
     end
   end
 
@@ -121,23 +119,14 @@ defmodule Localize.Unit.Conversion do
     if convertible?(parsed_from, parsed_to) do
       :ok
     else
-      {:error,
-       Localize.UnitConversionError.exception(from: from, to: to, reason: :not_convertible)}
+      {:error, not_convertible(from, to)}
     end
   end
 
-  defp converted(value, parsed_from, parsed_to) when is_struct(value, Decimal) do
-    do_convert_decimal(value, parsed_from, parsed_to)
-  end
-
-  # An integer past the float range converts in Decimal.
-  defp converted(value, parsed_from, parsed_to)
-       when is_integer(value) and abs(value) > @max_float_integer do
-    do_convert_decimal(Decimal.new(value), parsed_from, parsed_to)
-  end
-
-  defp converted(value, parsed_from, parsed_to) do
-    do_convert(to_float(value), parsed_from, parsed_to)
+  @doc false
+  @spec not_convertible(term(), term()) :: Exception.t()
+  def not_convertible(from, to) do
+    Localize.UnitConversionError.exception(from: from, to: to, reason: :not_convertible)
   end
 
   @doc """
@@ -179,424 +168,434 @@ defmodule Localize.Unit.Conversion do
 
   # ── Private ─────────────────────────────────────────────────────────
 
-  # Decimal-typed conversion path. Conversion factors and offsets are
-  # stored as floats (CLDR ships them as exact rationals but our pipeline
-  # collapses them to floats during ingestion); we coerce them to Decimal
-  # at the boundary via `Decimal.from_float/1`. Intermediate arithmetic
-  # then runs in Decimal so we don't accumulate float-rounding error
-  # across the multiply/divide chain. Special (nonlinear) conversions
-  # like Beaufort fall back to the float path because their forward/
-  # inverse functions aren't Decimal-aware.
-  defp do_convert_decimal(value, from_ast, to_ast) do
-    case {special_unit(from_ast), special_unit(to_ast)} do
-      {nil, nil} ->
-        with {:ok, from_params} <- conversion_params(from_ast),
-             {:ok, to_params} <- conversion_params(to_ast) do
-          base_value =
-            value
-            |> Decimal.mult(factor_decimal(from_params.factor))
-            |> add_offset(from_params.offset)
-
-          result =
-            base_value
-            |> sub_offset(to_params.offset)
-            |> Decimal.div(factor_decimal(to_params.factor))
-
-          finite_result(result, value)
-        end
-
-      _special ->
-        special_decimal(value, from_ast, to_ast)
+  # Converts between parsed units known to be convertible. The value of a
+  # mixed unit is a list, one number for each of its units, or a single
+  # number of its first unit.
+  @doc false
+  @spec convert_parsed(value() | [value()], tuple(), tuple()) ::
+          {:ok, float() | Decimal.t()} | {:error, Exception.t()}
+  def convert_parsed(%Decimal{} = value, ast, ast) do
+    # The same unit, so the same digits, unless its scale is clamped.
+    if is_nil(special_unit(ast)) do
+      {:ok, value}
+    else
+      converted(value, ast, ast)
     end
   end
 
-  # A special conversion takes a float, which has no NaN, so NaN is kept
-  # as it is rather than read as zero.
-  defp special_decimal(%Decimal{coef: :NaN} = nan, _from_ast, _to_ast) do
-    {:ok, nan}
+  def convert_parsed(value, from_ast, to_ast) do
+    converted(value, from_ast, to_ast)
   end
 
-  defp special_decimal(value, from_ast, to_ast) do
-    do_convert(Localize.Utils.Decimal.to_float(value), from_ast, to_ast)
+  defp converted(value, from_ast, to_ast) do
+    with {:ok, quantity} <- quantity(value, from_ast),
+         {:ok, converted} <- from_quantity(quantity, to_ast, result_type(value)) do
+      {:ok, signed_zero(converted, value, from_ast, to_ast)}
+    end
   end
 
-  # Decimal turns a result past its exponent range, ±6144, into infinity.
-  # A finite value is never converted to an infinity: that is an error.
-  defp finite_result(%Decimal{coef: :inf}, %Decimal{coef: coef} = value) when is_integer(coef) do
+  # The type a converted value takes: a `Decimal` for a `Decimal`, and a
+  # float otherwise.
+  @doc false
+  @spec result_type(value() | [value()]) :: :decimal | :float
+  def result_type(values) when is_list(values) do
+    if Enum.any?(values, &is_struct(&1, Decimal)) do
+      :decimal
+    else
+      :float
+    end
+  end
+
+  def result_type(%Decimal{}) do
+    :decimal
+  end
+
+  def result_type(_value) do
+    :float
+  end
+
+  # A quantity in its base unit, exactly. Every comparison, conversion and
+  # split of a unit starts here.
+  #
+  # The lower units of a mixed unit hold differences, not readings of a
+  # scale, so a unit with an offset contributes it only as the first unit.
+  @doc false
+  @spec quantity(value() | [value()], tuple()) ::
+          {:ok, Exact.ratio() | Exact.non_finite()} | {:error, Exception.t()}
+  def quantity(values, {:mixed_unit, units} = ast) when is_list(values) do
+    with :ok <- one_kind(ast) do
+      [first | rest] = Enum.zip(values, units)
+      add_parts(mixed_part(first, :offset), rest)
+    end
+  end
+
+  def quantity(value, {:mixed_unit, [first | _rest]} = ast) do
+    with :ok <- one_kind(ast) do
+      quantity(value, single_unit_ast(first))
+    end
+  end
+
+  def quantity(value, ast) do
+    case special_unit(ast) do
+      {:special, forward, _inverse} -> special_quantity(value, forward)
+      nil -> linear_quantity(value, ast, :offset)
+    end
+  end
+
+  # Nothing in the syntax of a mixed unit stops it mixing kinds, as
+  # "foot-and-pound" does, and such a value is no quantity.
+  defp one_kind({:mixed_unit, units}) do
+    [first | rest] = Enum.map(units, &single_unit_ast/1)
+
+    case Enum.find(rest, &(not convertible?(first, &1))) do
+      nil -> :ok
+      other -> {:error, not_convertible(unit_name(first), unit_name(other))}
+    end
+  end
+
+  # The name of one unit of a mixed unit, as `single_unit_ast/1` gives it.
+  @doc false
+  @spec unit_name({:unit, keyword()}) :: String.t()
+  def unit_name({:unit, units}) do
+    units
+    |> Keyword.fetch!(:numerator)
+    |> Localize.Unit.Canonical.format_name([])
+  end
+
+  # The AST of one unit of a mixed unit, as a unit of its own.
+  @doc false
+  @spec single_unit_ast(tuple()) :: tuple()
+  def single_unit_ast(single_unit) do
+    {:unit, type: nil, numerator: [single_unit], denominator: []}
+  end
+
+  defp mixed_part({value, unit}, offset) do
+    linear_quantity(value, single_unit_ast(unit), offset)
+  end
+
+  defp add_parts({:ok, _quantity} = total, [part | parts]) do
+    total
+    |> added(mixed_part(part, :no_offset))
+    |> add_parts(parts)
+  end
+
+  defp add_parts(total_or_error, _parts) do
+    total_or_error
+  end
+
+  defp added({:ok, quantity_1}, {:ok, quantity_2}) do
+    {:ok, sum(quantity_1, quantity_2)}
+  end
+
+  defp added({:ok, _quantity}, error) do
+    error
+  end
+
+  defp sum({_numerator_1, _denominator_1} = ratio_1, {_numerator_2, _denominator_2} = ratio_2) do
+    Exact.add(ratio_1, ratio_2)
+  end
+
+  defp sum({_numerator, _denominator}, non_finite) do
+    non_finite
+  end
+
+  defp sum(non_finite, {_numerator, _denominator}) do
+    non_finite
+  end
+
+  defp sum(infinity, infinity) do
+    infinity
+  end
+
+  # NaN with anything, and infinities of opposite sign.
+  defp sum(_non_finite_1, _non_finite_2) do
+    :nan
+  end
+
+  defp linear_quantity(value, ast, offset) do
+    with {:ok, linear} <- Exact.linear(ast),
+         {:ok, exact} <- Exact.from_number(value) do
+      {:ok, to_base(exact, linear, offset)}
+    end
+  end
+
+  # A number of a unit as a quantity of the base unit: multiplied by the
+  # unit's factor, with its offset added unless it is a lower unit of a mixed
+  # unit. Factors are positive, so NaN and the infinities stay as they are.
+  @doc false
+  @spec to_base(Exact.ratio() | Exact.non_finite(), Exact.linear(), :offset | :no_offset) ::
+          Exact.ratio() | Exact.non_finite()
+  def to_base(non_finite, _linear, _offset) when is_atom(non_finite) do
+    non_finite
+  end
+
+  def to_base(exact, %{factor: factor, offset: offset}, :offset) do
+    exact
+    |> Exact.multiply(factor)
+    |> Exact.add(offset)
+  end
+
+  def to_base(exact, %{factor: factor}, :no_offset) do
+    Exact.multiply(exact, factor)
+  end
+
+  # A special conversion is a function from a float to a float, which has no
+  # NaN. An infinity reaches it as the largest float, which Beaufort clamps
+  # as it clamps any value beyond its scale.
+  defp special_quantity(value, {module, function}) do
+    case Exact.from_number(value) do
+      {:ok, :nan} -> {:ok, :nan}
+      {:ok, exact} -> Exact.from_number(apply(module, function, [Exact.to_float(exact)]))
+      {:error, _exception} = error -> error
+    end
+  end
+
+  # A base quantity as a number of the unit.
+  @doc false
+  @spec from_quantity(Exact.ratio() | Exact.non_finite(), tuple(), :decimal | :float) ::
+          {:ok, float() | Decimal.t()} | {:error, Exception.t()}
+  def from_quantity(quantity, ast, type) do
+    case special_unit(ast) do
+      {:special, _forward, inverse} -> from_special(quantity, inverse)
+      nil -> from_linear(quantity, ast, type)
+    end
+  end
+
+  defp from_special(:nan, _inverse) do
+    {:ok, Decimal.new("NaN")}
+  end
+
+  defp from_special(quantity, {module, function}) do
+    {:ok, apply(module, function, [Exact.to_float(quantity)])}
+  end
+
+  defp from_linear(quantity, ast, type) do
+    with {:ok, %{factor: factor, offset: offset}} <- Exact.linear(ast) do
+      quantity
+      |> scaled(factor, offset)
+      |> to_number(type)
+    end
+  end
+
+  # A base quantity as a number of a unit with the factor and offset: the
+  # inverse of `to_base/3`.
+  @doc false
+  @spec scaled(Exact.ratio() | Exact.non_finite(), Exact.ratio(), Exact.ratio()) ::
+          Exact.ratio() | Exact.non_finite()
+  def scaled(non_finite, _factor, _offset) when is_atom(non_finite) do
+    non_finite
+  end
+
+  def scaled(quantity, factor, offset) do
+    quantity
+    |> Exact.subtract(offset)
+    |> Exact.divide(factor)
+  end
+
+  # A ratio, or NaN or an infinity, as a number of the type. A float result
+  # outside the float range is a `Decimal`.
+  @doc false
+  @spec to_number(Exact.ratio() | Exact.non_finite(), :decimal | :float) ::
+          {:ok, float() | Decimal.t()} | {:error, Exception.t()}
+  def to_number(:nan, _type) do
+    {:ok, Decimal.new("NaN")}
+  end
+
+  def to_number(:infinity, _type) do
+    {:ok, Decimal.new("Infinity")}
+  end
+
+  def to_number(:negative_infinity, _type) do
+    {:ok, Decimal.new("-Infinity")}
+  end
+
+  def to_number(ratio, :decimal) do
+    Exact.to_decimal(ratio)
+  end
+
+  def to_number(ratio, :float) do
+    case Exact.nearest_float(ratio) do
+      {:ok, float} -> {:ok, float}
+      :outside -> Exact.to_decimal(ratio)
+    end
+  end
+
+  # Orders two values of convertible units by their exact quantities.
+  #
+  # A special conversion such as Beaufort's gives each number of its scale
+  # one speed out of a band of them, so a value is compared with one of its
+  # own scale, and any other is converted to that scale first.
+  @doc false
+  @spec compare(value() | [value()], tuple(), value() | [value()], tuple()) ::
+          :lt | :eq | :gt | {:error, Exception.t()}
+  def compare(value_1, ast_1, value_2, ast_2) do
+    if is_nil(special_unit(ast_1)) do
+      compare_quantities(value_1, ast_1, value_2, ast_2)
+    else
+      compare_on_scale(value_1, value_2, ast_2, ast_1)
+    end
+  end
+
+  defp compare_quantities(value_1, ast_1, value_2, ast_2) do
+    with {:ok, quantity_1} <- quantity(value_1, ast_1),
+         {:ok, quantity_2} <- quantity(value_2, ast_2) do
+      if rounded_from?(value_1, ast_1, quantity_2) or rounded_from?(value_2, ast_2, quantity_1) do
+        :eq
+      else
+        order(quantity_1, quantity_2)
+      end
+    end
+  end
+
+  defp compare_on_scale(value_1, value_2, ast_2, scale_ast) do
+    with {:ok, number_1} <- Exact.from_number(value_1),
+         {:ok, number_2} <- on_scale(value_2, ast_2, scale_ast) do
+      order(number_1, number_2)
+    end
+  end
+
+  defp on_scale(value, scale_ast, scale_ast) do
+    Exact.from_number(value)
+  end
+
+  defp on_scale(value, ast, scale_ast) do
+    with {:ok, converted} <- convert_parsed(value, ast, scale_ast) do
+      Exact.from_number(converted)
+    end
+  end
+
+  # Whether a value is what the quantity converts to in the value's unit. One
+  # foot in yards is a third, which neither a float nor a `Decimal` holds, and
+  # a unit has to equal its own conversion.
+  defp rounded_from?(_value, _ast, non_finite) when is_atom(non_finite) do
+    false
+  end
+
+  defp rounded_from?(values, {:mixed_unit, units}, quantity) when is_list(values) do
+    {whole_numbers, [last]} = Enum.split(values, -1)
+
+    case quantity(whole_numbers ++ [0], {:mixed_unit, units}) do
+      {:ok, {_numerator, _denominator} = whole} ->
+        quantity
+        |> Exact.subtract(whole)
+        |> rounded_remainder?(last, Exact.linear(single_unit_ast(List.last(units))))
+
+      _not_a_finite_quantity ->
+        false
+    end
+  end
+
+  defp rounded_from?(value, {:mixed_unit, [first | _rest]}, quantity) do
+    rounded_from?(value, single_unit_ast(first), quantity)
+  end
+
+  defp rounded_from?(value, ast, quantity) do
+    case Exact.linear(ast) do
+      {:ok, %{factor: factor, offset: offset}} ->
+        quantity
+        |> scaled(factor, offset)
+        |> same_number?(value)
+
+      {:error, _special} ->
+        false
+    end
+  end
+
+  defp rounded_remainder?(remainder, last, {:ok, %{factor: factor}}) do
+    remainder
+    |> Exact.divide(factor)
+    |> same_number?(last)
+  end
+
+  defp rounded_remainder?(_remainder, _last, _error) do
+    false
+  end
+
+  # An integer is never rounded.
+  defp same_number?(_ratio, value) when is_integer(value) do
+    false
+  end
+
+  defp same_number?(ratio, value) do
+    case to_number(ratio, result_type(value)) do
+      {:ok, number} -> equal_numbers?(number, value)
+      {:error, _out_of_range} -> false
+    end
+  end
+
+  defp equal_numbers?(%Decimal{} = number, %Decimal{} = value) do
+    Decimal.equal?(number, value)
+  end
+
+  defp equal_numbers?(number, value) do
+    number == value
+  end
+
+  # NaN has no order.
+  defp order(quantity_1, quantity_2) when quantity_1 == :nan or quantity_2 == :nan do
     {:error,
-     Localize.Utils.Helpers.invalid_value(
-       value,
-       "a value whose conversion lies within the Decimal exponent range"
-     )}
+     Localize.Utils.Helpers.invalid_value(Decimal.new("NaN"), "a value that has an order")}
   end
 
-  defp finite_result(result, _value) do
-    {:ok, result}
+  defp order(quantity, quantity) do
+    :eq
   end
 
-  defp add_offset(value, +0.0) do
-    value
+  defp order(quantity_1, quantity_2)
+       when quantity_1 == :infinity or quantity_2 == :negative_infinity do
+    :gt
   end
 
-  defp add_offset(value, offset) do
-    Decimal.add(value, Decimal.from_float(offset))
+  defp order(quantity_1, quantity_2)
+       when quantity_1 == :negative_infinity or quantity_2 == :infinity do
+    :lt
   end
 
-  defp sub_offset(value, +0.0) do
-    value
+  defp order(quantity_1, quantity_2) do
+    Exact.compare(quantity_1, quantity_2)
   end
 
-  defp sub_offset(value, offset) do
-    Decimal.sub(value, Decimal.from_float(offset))
-  end
-
-  defp do_convert(value, from_ast, to_ast) do
-    case {special_unit(from_ast), special_unit(to_ast)} do
-      {{:special, fwd, _inv}, nil} ->
-        base_value = apply(elem(fwd, 0), elem(fwd, 1), [value])
-        convert_from_base(base_value, to_ast)
-
-      {nil, {:special, _fwd, inv}} ->
-        with {:ok, from_params} <- conversion_params(from_ast) do
-          {:ok, apply(elem(inv, 0), elem(inv, 1), [clamped_base(value, from_params)])}
-        end
-
-      {{:special, fwd, _}, {:special, _, inv}} ->
-        base_value = apply(elem(fwd, 0), elem(fwd, 1), [value])
-        {:ok, apply(elem(inv, 0), elem(inv, 1), [base_value])}
-
-      {nil, nil} ->
-        with {:ok, from_params} <- conversion_params(from_ast),
-             {:ok, to_params} <- conversion_params(to_ast) do
-          linear(value, from_params, to_params, from_ast, to_ast)
-        end
-    end
-  end
-
-  # A result past the float range is computed in Decimal, to its 34
-  # significant digits, and returned as a Decimal.
-  defp linear(value, from_params, to_params, from_ast, to_ast) do
-    case float_steps(value, from_params, to_params) do
-      {:ok, result} -> {:ok, result}
-      :overflow -> float_in_range(do_convert_decimal(decimal_of(value), from_ast, to_ast))
-    end
-  end
-
-  # A number converted in Decimal, because a step or a factor lay outside
-  # the float range, is a float again when its result lies inside it.
-  defp float_in_range({:ok, %Decimal{coef: coef} = result}) when is_integer(coef) do
-    magnitude = %{result | sign: 1}
-
-    if coef == 0 or
-         (Decimal.compare(magnitude, @max_normal_decimal) != :gt and
-            Decimal.compare(magnitude, @min_normal_decimal) != :lt) do
-      {:ok, Decimal.to_float(result)}
+  # A ratio has no negative zero, so a zero that stayed zero takes the sign
+  # it came with.
+  defp signed_zero(converted, value, from_ast, to_ast) when converted == 0.0 do
+    if negative_zero?(value) and not offset?(from_ast) and not offset?(to_ast) do
+      -0.0
     else
-      {:ok, result}
+      converted
     end
   end
 
-  defp float_in_range(result) do
-    result
-  end
-
-  defp float_steps(value, from_params, to_params) do
-    with {:ok, base_value} <- to_base(value, from_params) do
-      from_base(base_value, to_params)
-    end
-  end
-
-  defp convert_from_base(base_value, to_ast) do
-    with {:ok, to_params} <- conversion_params(to_ast) do
-      case from_base(base_value, to_params) do
-        {:ok, result} ->
-          {:ok, result}
-
-        :overflow ->
-          base_value
-          |> decimal_of()
-          |> decimal_from_base(to_params)
-          |> finite_result(decimal_of(base_value))
-          |> float_in_range()
-      end
-    end
-  end
-
-  # A special conversion takes a float, so a base past the float range
-  # reaches it as the largest float, which the conversion clamps as it
-  # clamps any value beyond its scale.
-  defp clamped_base(value, from_params) do
-    case to_base(value, from_params) do
-      {:ok, base_value} ->
-        base_value
-
-      :overflow ->
-        value
-        |> decimal_of()
-        |> Decimal.mult(factor_decimal(from_params.factor))
-        |> add_offset(from_params.offset)
-        |> Localize.Utils.Decimal.to_float()
-    end
-  end
-
-  defp decimal_from_base(base_value, to_params) do
-    base_value
-    |> sub_offset(to_params.offset)
-    |> Decimal.div(factor_decimal(to_params.factor))
-  end
-
-  defp factor_decimal(%Decimal{} = factor) do
-    factor
-  end
-
-  defp factor_decimal(factor) do
-    Decimal.from_float(factor)
-  end
-
-  # A factor outside the float range is a Decimal, and the conversion is
-  # done in Decimal.
-  defp to_base(_value, %{factor: %Decimal{}}) do
-    :overflow
-  end
-
-  defp to_base(value, %{factor: factor, offset: offset}) do
-    with {:ok, scaled} <- float_mult(value, factor) do
-      float_add(scaled, offset)
-    end
-  end
-
-  defp from_base(_base_value, %{factor: %Decimal{}}) do
-    :overflow
-  end
-
-  defp from_base(base_value, %{factor: factor, offset: offset}) do
-    with {:ok, shifted} <- float_add(base_value, -offset) do
-      float_div(shifted, factor)
-    end
-  end
-
-  # Factors are positive, so each test is a comparison that cannot itself
-  # overflow. `float_add/2` is cautious with opposite signs, which only
-  # sends a value near the limit to Decimal.
-  defp float_mult(value, factor) do
-    if factor > 1.0 and abs(value) > @max_float / factor do
-      :overflow
+  defp signed_zero(%Decimal{coef: 0} = converted, value, from_ast, to_ast) do
+    if negative_zero?(value) and not offset?(from_ast) and not offset?(to_ast) do
+      %{converted | sign: -1}
     else
-      {:ok, value * factor}
+      converted
     end
   end
 
-  defp float_add(value, offset) do
-    if abs(value) > @max_float - abs(offset) do
-      :overflow
-    else
-      {:ok, value + offset}
-    end
+  defp signed_zero(converted, _value, _from_ast, _to_ast) do
+    converted
   end
 
-  defp float_div(value, factor) do
-    if factor < 1.0 and abs(value) > @max_float * factor do
-      :overflow
-    else
-      {:ok, value / factor}
-    end
+  @doc false
+  @spec negative_zero?(term()) :: boolean()
+  def negative_zero?(value) when is_float(value) do
+    value === -0.0
   end
 
-  defp decimal_of(value) when is_integer(value) do
-    Decimal.new(value)
+  def negative_zero?(%Decimal{sign: -1, coef: 0}) do
+    true
   end
 
-  defp decimal_of(value) when is_float(value) do
-    Decimal.from_float(value)
+  def negative_zero?(_value) do
+    false
   end
 
-  # Compute the total factor and offset for a parsed unit AST.
-  # For compound units, offset is always 0 (offsets only apply to
-  # simple temperature-like units).
-  defp conversion_params({:unit, keyword}) do
-    numerator = Keyword.get(keyword, :numerator, [])
-    denominator = Keyword.get(keyword, :denominator, [])
-
-    with {:ok, num_factor} <- product_factor(numerator),
-         {:ok, den_factor} <- product_factor(denominator) do
-      total_factor = factor_div(num_factor, den_factor)
-
-      # Offset only applies to single simple units (temperature conversions)
-      offset = single_unit_offset(numerator, denominator)
-
-      {:ok, %{factor: total_factor, offset: offset}}
-    end
-  end
-
-  defp conversion_params({:mixed_unit, _units}) do
-    {:error, Localize.UnitConversionError.exception(reason: :mixed_units)}
-  end
-
-  defp product_factor([]) do
-    {:ok, 1.0}
-  end
-
-  defp product_factor(units) do
-    Enum.reduce_while(units, {:ok, 1.0}, fn unit, {:ok, acc} ->
-      case single_factor(unit) do
-        {:ok, factor} -> {:cont, {:ok, factor_mult(acc, factor)}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp single_factor({:single_unit, keyword}) do
-    case Keyword.fetch!(keyword, :base) do
-      "curr-" <> _code ->
-        {:ok, 1.0}
-
-      base ->
-        prefix = Keyword.get(keyword, :prefix)
-        power = Keyword.get(keyword, :power)
-        factor_for_base(base, Localize.Unit.Data.Overlay.conversion_factor(base), prefix, power)
-    end
-  end
-
-  # A constant such as "1e9" or "100" is read in Decimal, so one past the
-  # float range is a Decimal factor rather than a raise or a zero.
-  defp single_factor({:constant, value_string}) do
-    case Decimal.parse(value_string, max_digits: :infinity) do
-      {%Decimal{coef: coef} = constant, ""} when is_integer(coef) and coef > 0 ->
-        {:ok, normal_factor(constant)}
-
-      _other ->
-        {:error, Localize.Utils.Helpers.invalid_value(value_string, "a positive constant")}
-    end
-  end
-
-  defp factor_for_base(base, nil, _prefix, _power) do
-    {:error, Localize.UnknownUnitError.exception(unit: base)}
-  end
-
-  defp factor_for_base(base, %{factor: :special}, _prefix, _power) do
-    {:error,
-     Localize.UnitConversionError.exception(
-       from: base,
-       reason: :special_conversion
-     )}
-  end
-
-  defp factor_for_base(_base, %{factor: base_factor}, prefix, power) do
-    total = factor_mult(base_factor, prefix_multiplier(prefix))
-    {:ok, apply_power_to_factor(total, power)}
-  end
-
-  defp prefix_multiplier(nil) do
-    1.0
-  end
-
-  defp prefix_multiplier(prefix) do
-    Map.get(Localize.Unit.Data.si_prefix_multipliers(), Atom.to_string(prefix), 1.0)
-  end
-
-  # Offset only applies when there is exactly one simple unit in the
-  # numerator and nothing in the denominator — i.e., a non-compound unit
-  # like "fahrenheit" or "celsius".
-  defp single_unit_offset([{:single_unit, keyword}], []) do
-    base = Keyword.fetch!(keyword, :base)
-    prefix = Keyword.get(keyword, :prefix)
-
-    if prefix == nil do
-      case Localize.Unit.Data.Overlay.conversion_factor(base) do
-        %{offset: offset} when offset != 0.0 -> offset
-        _ -> 0.0
-      end
-    else
-      0.0
-    end
-  end
-
-  defp single_unit_offset(_numerator, _denominator) do
-    0.0
-  end
-
-  defp apply_power_to_factor(factor, nil) do
-    factor
-  end
-
-  defp apply_power_to_factor(factor, :square) do
-    factor_pow(factor, 2)
-  end
-
-  defp apply_power_to_factor(factor, :cubic) do
-    factor_pow(factor, 3)
-  end
-
-  defp apply_power_to_factor(factor, {:pow, n}) do
-    factor_pow(factor, n)
-  end
-
-  # Unit factors are positive. Each is a float while it stays in the normal
-  # float range, where a float operation neither overflows, which raises,
-  # nor underflows to a zero or a subnormal, which loses the value, and a
-  # Decimal outside it. A Decimal factor back in the range is a float again.
-  defp factor_mult(factor_1, factor_2) when is_float(factor_1) and is_float(factor_2) do
-    if factor_2 > 1.0 and factor_1 > @max_float / factor_2 do
-      decimal_factor_mult(factor_1, factor_2)
-    else
-      float_or_decimal(factor_1 * factor_2, fn -> decimal_factor_mult(factor_1, factor_2) end)
-    end
-  end
-
-  defp factor_mult(factor_1, factor_2) do
-    decimal_factor_mult(factor_1, factor_2)
-  end
-
-  defp factor_div(factor_1, factor_2) when is_float(factor_1) and is_float(factor_2) do
-    if factor_2 < 1.0 and factor_1 > @max_float * factor_2 do
-      decimal_factor_div(factor_1, factor_2)
-    else
-      float_or_decimal(factor_1 / factor_2, fn -> decimal_factor_div(factor_1, factor_2) end)
-    end
-  end
-
-  defp factor_div(factor_1, factor_2) do
-    decimal_factor_div(factor_1, factor_2)
-  end
-
-  defp factor_pow(factor, power) do
-    if is_float(factor) and abs(power * :math.log10(factor)) < 307 do
-      :math.pow(factor, power)
-    else
-      decimal_pow(factor, power)
-    end
-  end
-
-  defp decimal_pow(factor, power) when power < 0 do
-    factor_div(1.0, decimal_pow(factor, -power))
-  end
-
-  defp decimal_pow(factor, power) do
-    Enum.reduce(1..power//1, 1.0, fn _step, product -> factor_mult(product, factor) end)
-  end
-
-  defp float_or_decimal(result, decimal) do
-    if result >= @min_normal_float do
-      result
-    else
-      decimal.()
-    end
-  end
-
-  defp decimal_factor_mult(factor_1, factor_2) do
-    normal_factor(Decimal.mult(factor_decimal(factor_1), factor_decimal(factor_2)))
-  end
-
-  defp decimal_factor_div(factor_1, factor_2) do
-    normal_factor(Decimal.div(factor_decimal(factor_1), factor_decimal(factor_2)))
-  end
-
-  defp normal_factor(%Decimal{} = factor) do
-    if Decimal.compare(factor, @max_normal_decimal) != :gt and
-         Decimal.compare(factor, @min_normal_decimal) != :lt do
-      Decimal.to_float(factor)
-    else
-      factor
+  # A special conversion decides its own zero.
+  defp offset?(ast) do
+    case Exact.linear(ast) do
+      {:ok, %{offset: {0, _denominator}}} -> false
+      _offset_or_special -> true
     end
   end
 
@@ -642,15 +641,5 @@ defmodule Localize.Unit.Conversion do
           nil -> nil
         end
     end
-  end
-
-  # ── Helpers ─────────────────────────────────────────────────────────
-
-  defp to_float(value) when is_integer(value) do
-    value * 1.0
-  end
-
-  defp to_float(value) when is_float(value) do
-    value
   end
 end

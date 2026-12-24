@@ -96,11 +96,14 @@ theorem amount_step (V : Term) (s : Int) (c : Nat) (e d u : Int) (m : String) (h
       · exact Or.inl rfl
       · exact Or.inr ⟨rfl, rfl, rfl, rfl⟩
     · rw [whole_amount, roundedCoef_magnitude m hm s hs]
-  · have value := increment_value false 1 c e u (-d) (swap m s) (swap_seven m hm s hs) (Or.inl rfl) hu
+  · obtain ⟨w, hw, hw1, hcw⟩ := coefficient_bound c
+    have value := increment_value false 1 c e u (-d) w (swap m s) (swap_seven m hm s hs) (Or.inl rfl) hu hw hcw hw1
     rw [swapped_multiple m hm s hs] at value
     have hM := chosen_nonneg m s c e u (-d) hu
+    have hXle := incExp_le w e (-d)
+    have hXge := incExp_ge w e (-d)
     obtain ⟨r, hr⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ chosenMultiple m s c e u (-d) *
-      (u * 10 ^ (-d - min e (-d)).toNat) from
+      (u * 10 ^ (-d - incExp w e (-d)).toNat) from
       Int.mul_nonneg hM (Int.mul_nonneg (by omega) (Int.pow_nonneg (by decide))))
     rw [hr] at value
     have dV : Rounding.«to_decimal/1» V = .ok (dec 1 c e) := by
@@ -110,7 +113,7 @@ theorem amount_step (V : Term) (s : Int) (c : Nat) (e d u : Int) (m : String) (h
         have := new3_eval 1 c 0 (Or.inl rfl) (by omega)
         simp [Rounding.«to_decimal/1», Term.getMapKeys, Lynx.Except.guard, Erlang.erlang.«is_integer/1»,
           Erlang.erlang.«</2», Lynx.Except.andAlso, hlt, this]
-    refine ⟨dec 1 r (min e (-d)), r, min e (-d), ?_, Or.inl rfl, by omega, ?_⟩
+    refine ⟨dec 1 r (incExp w e (-d)), r, incExp w e (-d), ?_, Or.inl rfl, by omega, ?_⟩
     · have hne : u ≠ 0 := by omega
       simp only [shaped, Bool.false_eq_true, ↓reduceIte] at value
       simp only [dec] at dV value ⊢
@@ -134,13 +137,13 @@ theorem written_amount (A V : Term) (s : Int) (c : Nat) (e d u imin imax : Int) 
   refine ⟨V', r, a, ?_, h2, h3, h4⟩
   have hinc := amount_increment_eval d u
   have hswap := swapped_eval m hm s hs
-  have b : Rounding.«fraction_bounds/4» (fractionT d d g) V' (stepT (if u = 1 then 0 else u) (-d)) (.atom "false") =
+  have b : Rounding.«fraction_bounds/3» (fractionT d d g) V' (stepT (if u = 1 then 0 else u) (-d)) =
       .ok (.tuple #[.integer d, .integer d]) := by
-    simp [Rounding.«fraction_bounds/4», Rounding.«places_written/3», fractionT, pure, Except.pure]
+    simp [Rounding.«fraction_bounds/3», fractionT, pure, Except.pure]
   have significant : Rounding.«round_to_significant/3» V (fractionT d d g) (.atom (swap m s)) = .ok V := by
     simp [Rounding.«round_to_significant/3», fractionT, pure, Except.pure]
   simp only [«currency_written/3», Rounding.«written/5», Rounding.«magnitude_rounding/2», Rounding.«rounded/2»,
-    exact, scaled, negative, hinc, hswap, significant, h1, Rounding.«digit_tuple/5», b, bind, Except.bind, pure,
+    exact, scaled, negative, hinc, hswap, significant, h1, Rounding.«digit_tuple/4», Rounding.«output/5», b, bind, Except.bind, pure,
     Except.pure, shownAs]
 
 /-- The rounded amount is the multiple the mode chooses, with the currency's places. -/
@@ -148,24 +151,39 @@ theorem amount_rounded_holds (whole : Bool) (s : Int) (c : Nat) (e d u : Int) (D
     (hm : Seven m) (hs : s = 1 ∨ s = -1) (hu : 1 ≤ u) :
     «amount_rounded?/4» (shaped whole s (roundedAmount m s c e d u) (-d)) (.tuple #[.integer s, .integer c, .integer e])
       (.tuple #[.integer d, .integer u]) (.tuple #[D, I, .atom m]) = .ok (.atom "true") := by
+  obtain ⟨w, hw, hw1, hcw⟩ := coefficient_bound c
   have law := increment_holds s c e u (-d) m hu hm hs
-  have value := increment_value false s c e u (-d) m hm hs hu
+  have value := increment_value false s c e u (-d) w m hm hs hu hw hcw hw1
   simp only [shaped, Bool.false_eq_true, ↓reduceIte] at value
   simp only [«increment_chooses_multiple:ensures/6», new3_eval s c e hs (by omega),
     new3_eval 1 u (-d) (Or.inl rfl) (by omega), value, bind, Except.bind] at law
   have hM := chosen_nonneg m s c e u (-d) hu
-  have hp := ten_to_power (-d - min e (-d)).toNat
-  rw [show (((-d - min e (-d)).toNat : Nat) : Int) = -d - min e (-d) by omega] at hp
-  have shape : roundedAmount m s c e d u * 10 ^ (-d - min e (-d)).toNat =
-      chosenMultiple m s c e u (-d) * (u * 10 ^ (-d - min e (-d)).toNat) := by
+  have hXle := incExp_le w e (-d)
+  have hunit : ∀ D C : Int, «increment_unit/6» (.integer c) (.integer e) (.integer u) (.integer (-d))
+      (.integer D) (.integer C) =
+        .ok (.tuple #[.integer (if w + e < -d then u else D), .integer (if w + e < -d then -d else C)]) := by
+    intro D C
+    by_cases deep : w + e < -d
+    · have hlt : compare (w + e) (-d) = .lt := Int.compare_eq_lt.mpr deep
+      simp [«increment_unit/6», hw, Erlang.erlang.«</2», Erlang.erlang.«+/2», hlt, deep]
+    · have hlt : ¬ compare (w + e) (-d) = .lt := by rw [lt_decide]; exact deep
+      simp [«increment_unit/6», hw, Erlang.erlang.«</2», Erlang.erlang.«+/2», hlt, deep]
+  have hX : (if w + e < -d then -d else min e (-d)) = incExp w e (-d) := rfl
+  have hq := ten_to_power (-d - min e (-d)).toNat
+  rw [show (((-d - min e (-d)).toNat : Nat) : Int) = -d - min e (-d) by omega] at hq
+  have hp := ten_to_power (-d - incExp w e (-d)).toNat
+  rw [show (((-d - incExp w e (-d)).toNat : Nat) : Int) = -d - incExp w e (-d) by omega] at hp
+  have shape : roundedAmount m s c e d u * 10 ^ (-d - incExp w e (-d)).toNat =
+      chosenMultiple m s c e u (-d) * (u * 10 ^ (-d - incExp w e (-d)).toNat) := by
     unfold roundedAmount; rw [Int.mul_assoc]
-  have hnew := new3_eval s (roundedAmount m s c e d u * 10 ^ (-d - min e (-d)).toNat) (min e (-d)) hs
+  have hnew := new3_eval s (roundedAmount m s c e d u * 10 ^ (-d - incExp w e (-d)).toNat) (incExp w e (-d)) hs
     (Int.mul_nonneg (amount_nonneg m s c e d u hu) (Int.pow_nonneg (by decide)))
   rw [← shape] at law
   generalize roundedAmount m s c e d u = C at hnew law ⊢
   cases whole <;>
     simp [shaped, dec, dec0, «amount_rounded?/4», Term.getMapKeys, Erlang.erlang.«-/1», Erlang.erlang.«-/2»,
-      min_eval, hp, Erlang.erlang.«*/2», hnew, Lynx.Except.andAlso, Erlang.erlang.«==/2», Term.compare, Term.true] <;>
+      min_eval, hq, hp, hunit, hX, Erlang.erlang.«*/2», hnew, Lynx.Except.andAlso, Erlang.erlang.«==/2», Term.compare,
+      Term.true] <;>
     simpa [dec, Term.true] using law
 
 /-- A tuple with the digits of the rounded coefficient is what the specification asks of the formatter. -/
@@ -205,7 +223,7 @@ theorem shown_digits (V' : Term) (s : Int) (c r : Nat) (e a d u imin imax : Int)
         fun k => «zero_coefficient?/1» k) = .ok z := by
   rw [← same]
   rcases hV with rfl | ⟨rfl, rfl⟩
-  · exact decimal_tuple r a d d imin imax _ strip (swap_seven m hm s hs) room d0 (Int.le_refl d) hmin hmax hle
+  · exact decimal_tuple r a d d imin imax _ strip (swap_seven m hm s hs) d0 (Int.le_refl d) hmin hmax hle
   · exact integer_tuple r d d imin imax _ strip d0 (Int.le_refl d) hmin hmax hle
 
 theorem decimal_parts (s c e : Int) :

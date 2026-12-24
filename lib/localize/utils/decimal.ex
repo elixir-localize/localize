@@ -221,7 +221,9 @@ defmodule Localize.Utils.Decimal do
   ### Returns
 
   * A `Decimal.t()` that is a multiple of `increment`, with the exponent
-    of whichever of `number` and `increment` has the smaller one.
+    of whichever of `number` and `increment` has the smaller one, or the
+    increment's when `number` is below a tenth of the increment's place
+    and so rounds to zero or to one increment.
 
   ### Examples
 
@@ -239,6 +241,33 @@ defmodule Localize.Utils.Decimal do
         mode
       )
       when is_integer(coef) and is_integer(step_coef) and step_coef > 0 do
+    if coefficient_digits(coef) + exp < step_exp do
+      below_step(number, step_coef, step_exp, magnitude_mode(mode, sign))
+    else
+      at_common_exponent(number, step_coef, step_exp, mode)
+    end
+  end
+
+  def round_to_increment(number, _increment, _mode) do
+    number
+  end
+
+  # A magnitude below a tenth of the step's place is below half the step, so
+  # its quotient is zero and only a mode that rounds away from zero makes it
+  # one step. The multiple is written at the step's exponent: at the
+  # number's, one step would be a coefficient as long as the gap between
+  # them.
+  defp below_step(%Decimal{coef: coef} = number, step_coef, step_exp, mode) do
+    multiple = rounded_quotient(0, coef, 2 * coef + 1, mode)
+    %{number | coef: multiple * step_coef, exp: step_exp}
+  end
+
+  defp at_common_exponent(
+         %Decimal{sign: sign, coef: coef, exp: exp} = number,
+         step_coef,
+         step_exp,
+         mode
+       ) do
     common = min(exp, step_exp)
     value = coef * Integer.pow(10, exp - common)
     step = step_coef * Integer.pow(10, step_exp - common)
@@ -247,10 +276,6 @@ defmodule Localize.Utils.Decimal do
     multiple = rounded_quotient(quotient, remainder, step, magnitude_mode(mode, sign))
 
     %{number | coef: multiple * step, exp: common}
-  end
-
-  def round_to_increment(number, _increment, _mode) do
-    number
   end
 
   # The quotient of a magnitude, rounded by a mode that applies to

@@ -12,10 +12,13 @@ defmodule Localize.Inflection.Quantify.Numeral do
   # as words from the rule set that agrees with the noun where the
   # language's numbers agree (in gender, and in case in German, Finnish
   # and the Slavic languages), and written as a word for the smallest
-  # numbers in Hebrew and Italian.
+  # numbers in Hebrew and Italian. Upstream tests for those numbers by the
+  # whole part alone, which writes 1.5 kilometres as one ("un"), so here
+  # the number itself must be one, or two.
 
   alias Localize.Inflection.{Concept, NumberConcept, Quantify, SpeakableString}
   alias Localize.Inflection.Quantify.Finnish
+  alias Localize.Number.PluralRule.Operands
 
   # The words of a number come from the `spellout-cardinal` rule set that
   # `Localize.Number.Rbnf` chooses for the noun's grammatical features
@@ -102,7 +105,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
   end
 
   defp language_specific(:he, locale, number, concept) do
-    whole = NumberConcept.whole(number)
+    whole = Operands.exact_key(number)
     definite? = Map.get(concept.constraints, "definiteness") == "definite"
 
     formatted =
@@ -126,7 +129,7 @@ defmodule Localize.Inflection.Quantify.Numeral do
 
   defp language_specific(:it, locale, number, concept) do
     # One is the noun's indefinite article, as it is spoken.
-    indefinite_article(NumberConcept.whole(number), locale, number, concept)
+    indefinite_article(Operands.exact_key(number), locale, number, concept)
   end
 
   defp language_specific(_language, locale, number, _concept) do

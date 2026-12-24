@@ -4,6 +4,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **MessageFormat 2 `:unit` ignores required options** (found 2026-12-24) — `signDisplay`, `useGrouping`, `minimumIntegerDigits`, `roundingPriority`, `roundingIncrement`, `roundingMode` and the recommended `usage` are not passed to `Localize.Unit.to_string/2`, where `:number` maps them all. `Localize.Unit.to_parts/2` also ignores `:usage` and takes no list, so it cannot write a mixed unit.
+
 * [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
 
 * [ ] **Lenient date and time reads a person would not make** (found 2026-12-07 in the 1.12.0 review, all as in 1.11.0) — the default read drops a weekday that contradicts its date ("Tuesday, December 7, 2026" is the 7th, a Monday) where a format refuses it; a bare number is an hour, so "12/7 - 9" and "7 Dec 10" are 09:00 and 10:00 on the 7th; "11:30 noon" is 12:30, "2:30 at night" is 14:30, and a trailing "at" is Atlantic Time.
@@ -31,6 +33,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **Two German words, and the indefinite article in the plural** — `Localize.Inflection.inflect/3` reads an adjective and a noun alone as the upstream project does, the number singular unless asked for, so "kleine Häuser" in the dative is "kleinem Häusern", and an adjective form it does not read stays as it is, "alter Mann" in the genitive and "guter Wein" in the dative; and "ein kleines Haus" in the plural keeps "ein", which German drops. Three or more words agree throughout. Found by the 1.7.0 release review, 2026-11-09.
 
 * [ ] **Message resource support** — read and write the Message Resource format of the Unicode message-resource working group, a file of named MessageFormat 2 messages with their comments and metadata, so a set of messages can be kept and loaded as a unit beside Gettext PO files. Scope to be settled before work starts: which draft of the format, and how a resource reaches `Localize.Message` and the `~t` sigil.
+
+* [ ] **The rounding paths with tests and no law** — the formatter's calls, validation, a float's shortest decimal, and the other callers that round, units first. [plans/formal-verification.md](plans/formal-verification.md).
 
 ## In progress
 
@@ -87,6 +91,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **The number rounding paths** — fixed, currency, scientific and compact rounding have laws, the formatter's calls are tested against them, and the other callers that round were audited and fixed; the plan's table says which paths have tests and no law. [plans/formal-verification.md](plans/formal-verification.md). 2026-12-24, v1.15.0.
 
 * [x] **POSIX names with a codeset, `C` and `POSIX` validate** — the parser leaves out the codeset, reads `@euro` as `-u-cu-eur`, a script modifier as its script and another as a variant, and `C`/`POSIX` as `en-US-u-va-posix`; `LANG` is validated as it is. 2026-12-02, v1.12.0.
 

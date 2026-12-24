@@ -189,35 +189,8 @@ defmodule Localize.Number.PluralRule.Cardinal do
   defp do_pluralize(number, %LanguageTag{} = locale, %{} = substitutions) do
     plural = plural_rule(number, locale)
 
-    substitutions[exact_key(number)] || substitutions[plural] ||
+    substitutions[Operands.exact_key(number)] || substitutions[plural] ||
       substitutions[@default_substitution]
-  end
-
-  # Substitution maps may carry exact-value keys (`%{0 => ..., 1 => ...}`)
-  # alongside the plural categories, so an integral value is looked up as an
-  # integer first.
-  # NaN and ±Infinity round to themselves but are no integer.
-  defp exact_key(%Decimal{coef: coef} = number) when coef in [:NaN, :inf] do
-    number
-  end
-
-  # A Decimal whose fraction digits are all zero is an integer: its integer
-  # digits with its sign.
-  defp exact_key(%Decimal{sign: sign, coef: coef, exp: exp} = number) do
-    case Operands.integer_and_fraction(coef, exp) do
-      {integer, _fraction_digits, 0} -> sign * integer
-      _fraction -> number
-    end
-  end
-
-  defp exact_key(number) do
-    truncated = trunc(number)
-
-    if truncated == number do
-      truncated
-    else
-      number
-    end
   end
 
   @doc """
@@ -335,7 +308,7 @@ defmodule Localize.Number.PluralRule.Cardinal do
 
   def plural_rule({number, e}, %LanguageTag{} = locale, rounding)
       when is_float(number) and is_integer(e) and e >= 0 do
-    plural_rule_with_exponent(Decimal.from_float(number), e, locale, rounding)
+    plural_rule_with_exponent(Operands.shortest_decimal(number), e, locale, rounding)
   end
 
   # NaN and ±Infinity have no TR35 plural operands, and TR35 does not

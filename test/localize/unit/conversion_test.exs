@@ -182,6 +182,51 @@ defmodule Localize.Unit.ConversionTest do
     end
   end
 
+  describe "convert/3 rounds once" do
+    test "a whole number of units converts to a whole number" do
+      for {many, from, to} <- [
+            {12, "inch", "foot"},
+            {3, "foot", "yard"},
+            {60, "arc-minute", "degree"},
+            {3_600, "arc-second", "degree"},
+            {14, "pound", "stone"},
+            {16, "ounce", "pound"},
+            {5_280, "foot", "mile"}
+          ],
+          count <- 1..200 do
+        assert Conversion.convert(count * many, from, to) == {:ok, count * 1.0}
+        assert Conversion.convert(count, to, from) == {:ok, count * many * 1.0}
+
+        assert Conversion.convert(Decimal.new(count * many), from, to) ==
+                 {:ok, Decimal.new(count)}
+      end
+    end
+
+    test "an angle in radians is exact in terms of CLDR's ratio for pi" do
+      # A full turn is 2 * 411557987/131002976 radians.
+      assert Conversion.convert(1, "revolution", "radian") ==
+               {:ok, 2 * 411_557_987 / 131_002_976}
+
+      assert Conversion.convert(411_557_987, "radian", "degree") ==
+               {:ok, 180.0 * 131_002_976}
+    end
+
+    test "a Decimal converted to its own unit keeps its digits" do
+      assert Conversion.convert(Decimal.new("1.50"), "foot", "foot") ==
+               {:ok, Decimal.new("1.50")}
+    end
+
+    test "zero keeps its sign, except across an offset" do
+      assert {:ok, zero} = Conversion.convert(-0.0, "foot", "meter")
+      assert zero === -0.0
+
+      assert {:ok, %Decimal{sign: -1, coef: 0}} =
+               Conversion.convert(Decimal.new("-0"), "foot", "meter")
+
+      assert {:ok, 273.15} = Conversion.convert(-0.0, "celsius", "kelvin")
+    end
+  end
+
   describe "convert/3 past the float range" do
     test "a linear conversion whose float result would overflow is the exact Decimal" do
       expected = Decimal.div(Decimal.from_float(1.0e308), Decimal.from_float(0.3048))

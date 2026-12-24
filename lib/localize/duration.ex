@@ -297,6 +297,9 @@ defmodule Localize.Duration do
       11
 
   """
+  # The precision of a duration measured between two values is always 6, and
+  # the specification says `t()`, which any duration is.
+  @dialyzer {:nowarn_function, new!: 2}
   @spec new!(from :: date_or_time_or_datetime(), to :: date_or_time_or_datetime()) ::
           t() | no_return()
   def new!(from, to) do
@@ -310,7 +313,10 @@ defmodule Localize.Duration do
   Creates a duration from a number of seconds.
 
   The duration will contain only hours, minutes, seconds,
-  and microseconds (year/month/day will be zero).
+  and microseconds (year/month/day will be zero). A float is
+  rounded to the nearest microsecond, a tie away from zero,
+  before it is divided into them: 59.9999999 seconds is one
+  minute.
 
   ### Arguments
 
@@ -329,25 +335,13 @@ defmodule Localize.Duration do
       {37, 48, 12}
 
       iex> d = Localize.Duration.new_from_seconds(90.5)
-      iex> {d.minute, d.second}
-      {1, 30}
+      iex> {d.minute, d.second, d.microsecond}
+      {1, 30, {500000, 6}}
 
   """
   @spec new_from_seconds(seconds :: number()) :: t() | {:error, Exception.t()}
   def new_from_seconds(seconds) when is_number(seconds) do
-    microseconds = microseconds_from_fraction(seconds)
-    seconds = trunc(seconds)
-    hours = div(seconds, 3600)
-    remainder = rem(seconds, 3600)
-    minutes = div(remainder, 60)
-    seconds = rem(remainder, 60)
-
-    struct!(__MODULE__,
-      hour: hours,
-      minute: minutes,
-      second: seconds,
-      microsecond: microseconds
-    )
+    merge(struct!(__MODULE__), whole_microseconds(seconds))
   end
 
   def new_from_seconds(seconds) do
@@ -1142,19 +1136,30 @@ defmodule Localize.Duration do
   end
 
   # The time that passes is at least a day where the clocks repeat an hour,
-  # so the hours are not bounded by a day's.
+  # so the hours are not bounded by a day's. The microseconds are counted
+  # whole, so their precision is always the six digits of a microsecond:
+  # five of them are `{5, 6}`, 0.000005 seconds, where `{5, 1}` would be
+  # shown as 0.0.
   defp merge(duration, microseconds) do
-    {seconds, microseconds} = div_mod(microseconds, @microseconds_in_second)
-    {minutes, seconds} = div_mod(seconds, 60)
-    {hours, minutes} = div_mod(minutes, 60)
+    {hours, minutes, seconds, microseconds} = split_microseconds(microseconds)
 
     %{
       duration
       | hour: hours,
         minute: minutes,
         second: seconds,
-        microsecond: microsecond_precision(microseconds)
+        microsecond: {microseconds, 6}
     }
+  end
+
+  # The hours, minutes, seconds and microseconds of a number of microseconds,
+  # each with its sign, which add up to it.
+  @doc false
+  def split_microseconds(microseconds) when is_integer(microseconds) do
+    {seconds, microseconds} = div_mod(microseconds, @microseconds_in_second)
+    {minutes, seconds} = div_mod(seconds, 60)
+    {hours, minutes} = div_mod(minutes, 60)
+    {hours, minutes, seconds, microseconds}
   end
 
   # ── Private: type casting ───────────────────────────────────────
@@ -1289,47 +1294,27 @@ defmodule Localize.Duration do
     value
   end
 
-  defp microseconds_from_fraction(number) when is_integer(number) do
-    {0, 6}
+  defp whole_microseconds(seconds) when is_integer(seconds) do
+    seconds * @microseconds_in_second
   end
 
-  defp microseconds_from_fraction(number) when is_float(number) do
-    fraction = number - trunc(number)
-
-    if fraction == 0.0 do
-      {0, 6}
-    else
-      microseconds = round(fraction * @microseconds_in_second)
-      microsecond_precision(microseconds)
-    end
+  # The digits the float is written with are rounded, exactly at any size.
+  defp whole_microseconds(seconds) do
+    seconds
+    |> Localize.Utils.Float.to_decimal()
+    |> decimal_microseconds()
   end
 
-  defp microsecond_precision(0) do
-    {0, 6}
+  # The nearest whole number of microseconds to a finite `Decimal` number of
+  # seconds, a tie away from zero.
+  @doc false
+  def decimal_microseconds(%Decimal{sign: sign, coef: coef, exp: exp}) when exp >= -6 do
+    sign * coef * Integer.pow(10, exp + 6)
   end
 
-  defp microsecond_precision(us) when us < 10 do
-    {us, 1}
-  end
-
-  defp microsecond_precision(us) when us < 100 do
-    {us, 2}
-  end
-
-  defp microsecond_precision(us) when us < 1_000 do
-    {us, 3}
-  end
-
-  defp microsecond_precision(us) when us < 10_000 do
-    {us, 4}
-  end
-
-  defp microsecond_precision(us) when us < 100_000 do
-    {us, 5}
-  end
-
-  defp microsecond_precision(us) do
-    {us, 6}
+  def decimal_microseconds(%Decimal{sign: sign, coef: coef, exp: exp}) do
+    scale = Integer.pow(10, -6 - exp)
+    sign * div(2 * coef + scale, 2 * scale)
   end
 
   defp div_mod(a, b) do

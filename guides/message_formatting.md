@@ -154,6 +154,8 @@ Locale-aware number formatting.
 | `numberingSystem` | `latn`, `arab`, `deva`, etc. | Selects a numbering system. |
 | `select` | `plural`, `ordinal`, `exact` | Controls `.match` key resolution (see Pattern Matching). |
 
+The specification's `roundingMode` and `roundingIncrement` options are not supported and are ignored: a number is rounded half to even.
+
 ```elixir
 iex> Localize.Message.format("{$n :number minimumFractionDigits=2}", %{"n" => 42})
 {:ok, "42.00"}
@@ -213,6 +215,10 @@ Formats a number with a measurement unit.
 |--------|--------|-------------|
 | `unit` | CLDR unit identifier | The unit to format with (required unless binding is a `Localize.Unit`). |
 | `unitDisplay` | `long`, `short`, `narrow` | How to display the unit name (default: `long`). |
+| `minimumFractionDigits`, `maximumFractionDigits` | integer | Decimal places, as for `:number`. |
+| `minimumSignificantDigits`, `maximumSignificantDigits` | integer | Significant digits, as for `:number`. |
+
+The other options the specification lists for `:unit` (`usage`, `signDisplay`, `useGrouping`, `minimumIntegerDigits`, `trailingZeroDisplay`, `roundingPriority`, `roundingMode` and `roundingIncrement`) are not supported and are ignored.
 
 When the bound value is a `Localize.Unit` struct, the unit and value are derived automatically:
 
@@ -380,11 +386,11 @@ Each variant has one key per selector. Keys can be:
 
 1. All keys in a variant must match their corresponding selector values.
 
-2. Literal keys are matched by string or numeric equality.
+2. Literal keys are matched by string or numeric equality. A number is compared exactly, whether it is an integer, a float, a `Decimal` or a numeric string, and `{$n :percent}` is compared as the percentage, so 0.07 matches the key `7`.
 
-3. Variants are sorted by specificity: fewer `*` keys means more specific.
+3. When more than one variant matches, they are compared one selector at a time, from the first. At the first selector whose keys differ, a number is better than a plural category, and any key is better than `*`.
 
-4. The most specific matching variant is selected.
+4. The best matching variant is selected.
 
 ### Plural category matching
 

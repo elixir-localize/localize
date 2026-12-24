@@ -47,6 +47,10 @@ defmodule Localize.Unit.Math do
   """
   @spec negate(Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
 
+  def negate(%Unit{parsed: {:mixed_unit, _units}} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
+
   def negate(%Unit{value: value} = unit) when not is_nil(value) do
     {:ok, %{unit | value: negate_value(value)}}
   end
@@ -277,6 +281,10 @@ defmodule Localize.Unit.Math do
           {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t() | String.t()}
   def mult(unit, multiplier)
 
+  def mult(%Unit{parsed: {:mixed_unit, _units}} = unit, _multiplier) do
+    {:error, mixed_unit_error(unit)}
+  end
+
   def mult(%Unit{value: value} = unit, number)
       when not is_nil(value) and (is_number(number) or is_struct(number, Decimal)) do
     with {:ok, product} <- Arithmetic.mult(value, number) do
@@ -393,6 +401,10 @@ defmodule Localize.Unit.Math do
           {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t() | String.t()}
   def div(unit, divisor)
 
+  def div(%Unit{parsed: {:mixed_unit, _units}} = unit, _divisor) do
+    {:error, mixed_unit_error(unit)}
+  end
+
   def div(%Unit{value: value} = unit, number)
       when not is_nil(value) and (is_number(number) or is_struct(number, Decimal)) do
     with {:ok, quotient} <- Arithmetic.divide(value, number) do
@@ -488,6 +500,10 @@ defmodule Localize.Unit.Math do
   """
   @spec abs(Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
 
+  def abs(%Unit{parsed: {:mixed_unit, _units}} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
+
   def abs(%Unit{value: value} = unit) when not is_nil(value) do
     {:ok, %{unit | value: abs_value(value)}}
   end
@@ -514,6 +530,8 @@ defmodule Localize.Unit.Math do
   * `unit` is a `%Localize.Unit{}` struct with a value.
 
   * `places` is the number of decimal places to round to. Defaults to 0.
+    A negative number rounds to tens, hundreds and so on, whatever the
+    value's type.
 
   * `mode` is the rounding mode. One of `:half_up` (default),
     `:half_even`, `:half_down`, `:up`, `:down`, `:ceiling`, or `:floor`.
@@ -535,9 +553,13 @@ defmodule Localize.Unit.Math do
       2.0
 
   """
-  @spec round(Unit.t(), non_neg_integer(), atom()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+  @spec round(Unit.t(), integer(), atom()) :: {:ok, Unit.t()} | {:error, Exception.t()}
 
   def round(unit, places \\ 0, mode \\ :half_up)
+
+  def round(%Unit{parsed: {:mixed_unit, _units}} = unit, _places, _mode) do
+    {:error, mixed_unit_error(unit)}
+  end
 
   def round(%Unit{value: value} = unit, places, mode)
       when not is_nil(value) and is_integer(places) and mode in @rounding_modes do
@@ -586,6 +608,10 @@ defmodule Localize.Unit.Math do
   """
   @spec ceil(Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
 
+  def ceil(%Unit{parsed: {:mixed_unit, _units}} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
+
   def ceil(%Unit{value: value} = unit) when not is_nil(value) do
     {:ok, %{unit | value: ceil_value(value)}}
   end
@@ -618,6 +644,10 @@ defmodule Localize.Unit.Math do
 
   """
   @spec floor(Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+
+  def floor(%Unit{parsed: {:mixed_unit, _units}} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
 
   def floor(%Unit{value: value} = unit) when not is_nil(value) do
     {:ok, %{unit | value: floor_value(value)}}
@@ -656,6 +686,10 @@ defmodule Localize.Unit.Math do
 
   """
   @spec trunc(Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+
+  def trunc(%Unit{parsed: {:mixed_unit, _units}} = unit) do
+    {:error, mixed_unit_error(unit)}
+  end
 
   def trunc(%Unit{value: value} = unit) when not is_nil(value) do
     {:ok, %{unit | value: trunc_value(value)}}
@@ -1375,13 +1409,13 @@ defmodule Localize.Unit.Math do
     Localize.Utils.Decimal.round(value, places, mode)
   end
 
-  defp round_value(value, _places, _mode) when is_integer(value) do
-    value
+  defp round_value(value, places, mode) when is_integer(value) do
+    Localize.Utils.Math.round(value, places, mode)
   end
 
   defp round_value(value, places, mode) when is_float(value) do
     value
-    |> Decimal.from_float()
+    |> Localize.Utils.Float.to_decimal()
     |> Localize.Utils.Decimal.round(places, mode)
     |> Localize.Utils.Decimal.to_float()
   end
@@ -1392,7 +1426,7 @@ defmodule Localize.Unit.Math do
   end
 
   defp ceil_value(%Decimal{} = value) do
-    Localize.Utils.Decimal.round(value, 0, :ceiling) |> Decimal.to_integer()
+    integer_part(value, :ceiling)
   end
 
   defp ceil_value(value) when is_float(value) do
@@ -1409,7 +1443,7 @@ defmodule Localize.Unit.Math do
   end
 
   defp floor_value(%Decimal{} = value) do
-    Localize.Utils.Decimal.round(value, 0, :floor) |> Decimal.to_integer()
+    integer_part(value, :floor)
   end
 
   defp floor_value(value) when is_float(value) do
@@ -1426,7 +1460,7 @@ defmodule Localize.Unit.Math do
   end
 
   defp trunc_value(%Decimal{} = value) do
-    Localize.Utils.Decimal.round(value, 0, :down) |> Decimal.to_integer()
+    integer_part(value, :down)
   end
 
   defp trunc_value(value) when is_float(value) do
@@ -1435,6 +1469,14 @@ defmodule Localize.Unit.Math do
 
   defp trunc_value(value) when is_integer(value) do
     value
+  end
+
+  # The integer a finite `Decimal` rounds to with `mode`. The rounded
+  # `Decimal` has exponent 0, or is the number itself when it has no
+  # fraction, past the places `Localize.Utils.Decimal.round/3` pads to.
+  defp integer_part(value, mode) do
+    %Decimal{sign: sign, coef: coef, exp: exp} = Localize.Utils.Decimal.round(value, 0, mode)
+    sign * coef * Integer.pow(10, exp)
   end
 
   defp to_float(%Decimal{} = d) do

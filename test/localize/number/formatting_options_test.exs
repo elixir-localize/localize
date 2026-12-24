@@ -137,6 +137,95 @@ defmodule Localize.Number.FormattingOptionsTest do
     end
   end
 
+  describe "round_nearest that is not a finite number of zero or more" do
+    test "is refused" do
+      for increment <- [
+            -5,
+            -0.05,
+            Decimal.new("-0.05"),
+            Decimal.new("NaN"),
+            Decimal.new("Infinity"),
+            Decimal.new(1, 1, 7000),
+            Map.put(Decimal.new(5), :coef, -5),
+            Map.put(Decimal.new(5), :coef, 0.5),
+            Map.put(Decimal.new(5), :sign, 7),
+            Map.put(Decimal.new(5), :exp, nil),
+            "5",
+            :five
+          ] do
+        assert {:error, %Localize.InvalidValueError{value: ^increment}} =
+                 Number.to_string(1234.5, round_nearest: increment)
+      end
+    end
+  end
+
+  describe "fraction digits past the last place a Decimal rounds to" do
+    test "are refused by every option that sets them" do
+      for option <- [:fractional_digits, :min_fractional_digits, :max_fractional_digits] do
+        assert {:ok, _digits} = Number.to_string(1.5, [{option, 6176}])
+
+        assert {:error, %Localize.InvalidValueError{value: 6177}} =
+                 Number.to_string(1.5, [{option, 6177}])
+      end
+    end
+  end
+
+  describe "a pattern with an exponent" do
+    test "rounds once, at the digits asked for in place of the pattern's" do
+      options = [locale: :en, format: "0.00E0", rounding_mode: :half_up]
+
+      assert Number.to_string(1.2451, options) == {:ok, "1.25E0"}
+      assert Number.to_string(1.2451, options ++ [max_fractional_digits: 1]) == {:ok, "1.2E0"}
+      assert Number.to_string(1.2451, options ++ [fractional_digits: 3]) == {:ok, "1.245E0"}
+      assert Number.to_string(1.2451, options ++ [min_significant_digits: 5]) == {:ok, "1.2451E0"}
+    end
+
+    test "writes a zero with the pattern's digits" do
+      assert Number.to_string(0, locale: :en, format: "@@#E0") == {:ok, "0.0E0"}
+    end
+
+    test "keeps the digits of an engineering mantissa" do
+      options = [locale: :en, format: "##0.##E0"]
+
+      assert Number.to_string(12_345.6789, options ++ [min_significant_digits: 5]) ==
+               {:ok, "12.3456789E3"}
+
+      assert Number.to_string(99_995, options ++ [max_fractional_digits: 1]) == {:ok, "100E3"}
+    end
+
+    test "has the pattern's integer digits in its mantissa, a zero included" do
+      for {number, format, expected} <- [
+            {0, "00.0E0", "00.0E0"},
+            {5, "00.0E0", "50.0E-1"},
+            {0.00123, "00.###E0", "12.3E-4"},
+            {99.95, "00.0E0", "10.0E1"},
+            {12_345, "##0.##E0", "12.3E3"},
+            {5, "##00.0E0", "5.0E0"}
+          ] do
+        assert {number, format, Number.to_string(number, locale: :en, format: format)} ==
+                 {number, format, {:ok, expected}}
+      end
+    end
+
+    test "groups its exponent by the maximum integer digits given" do
+      for {maximum, format, expected} <- [
+            {1, "##0.##E0", "1.23E4"},
+            {3, "0.00E0", "12.30E3"},
+            {3, "##0.##E0", "12.3E3"}
+          ] do
+        options = [locale: :en, format: format, maximum_integer_digits: maximum]
+
+        assert {maximum, format, Number.to_string(12_345, options)} ==
+                 {maximum, format, {:ok, expected}}
+      end
+    end
+
+    test "keeps the fraction digits asked for in an engineering mantissa" do
+      options = [locale: :en, format: "##0.##E0", min_fractional_digits: 4]
+      assert Number.to_string(12_345.678, options) == {:ok, "12.3457E3"}
+    end
+  end
+
   describe "minimum_grouping_digits option" do
     test "suppresses grouping when the leading group is too small" do
       assert Number.to_string(1234, minimum_grouping_digits: 2) == {:ok, "1234"}
@@ -250,6 +339,15 @@ defmodule Localize.Number.FormattingOptionsTest do
 
     test "non-string non-atom format returns an InvalidValueError" do
       assert {:error, %Localize.InvalidValueError{}} = Number.to_string(123, format: 42)
+    end
+
+    test "a malformed Decimal returns an InvalidValueError" do
+      for {field, value} <- [coef: -1, coef: 0.5, coef: nil, sign: 7, exp: nil, exp: 1.5] do
+        number = Map.put(Decimal.new(1), field, value)
+
+        assert {:error, %Localize.InvalidValueError{}} = Number.to_string(number)
+        assert {:error, %Localize.InvalidValueError{}} = Number.to_parts(number)
+      end
     end
 
     test "string number input returns an InvalidValueError" do

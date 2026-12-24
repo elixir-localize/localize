@@ -40,6 +40,34 @@ defmodule Localize.Unit.MathTest do
     end
   end
 
+  # ── a mixed unit ────────────────────────────────────────────────────
+
+  describe "arithmetic on a mixed unit's value" do
+    test "returns an error, as add/2 and sub/2 do, rather than raising" do
+      {:ok, height} = Unit.convert(unit!(70, "inch"), "foot-and-inch")
+
+      results = [
+        Math.negate(height),
+        Math.abs(height),
+        Math.mult(height, 2),
+        Math.div(height, 2),
+        Math.round(height),
+        Math.round(height, 1, :half_even),
+        Math.ceil(height),
+        Math.floor(height),
+        Math.trunc(height),
+        Unit.negate(height),
+        Unit.mult(height, 2),
+        Unit.div(height, 2)
+      ]
+
+      for result <- results do
+        assert {:error, %Localize.InvalidValueError{value: %Unit{name: "foot-and-inch"}}} =
+                 result
+      end
+    end
+  end
+
   # ── add/2 ───────────────────────────────────────────────────────────
 
   describe "add/2" do

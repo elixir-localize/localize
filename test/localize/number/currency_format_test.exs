@@ -221,9 +221,20 @@ defmodule Localize.Number.CurrencyFormatTest do
     end
 
     test "an unknown value is an error" do
-      for value <- [:bogus, "iso", :"", -1, 6144, 1.0] do
+      for value <- [:bogus, "iso", :"", -1, 6144, 1.0, false] do
         assert {:error, %Localize.InvalidValueError{expected: :currency_digits, value: ^value}} =
                  Number.to_string(1, currency: :USD, currency_digits: value)
+      end
+    end
+
+    test "a custom currency with invalid digits or rounding is an error, as in Localize.Currency.round/3" do
+      {:ok, usd} = Localize.Currency.currency_for_code(:USD)
+
+      for currency <- [%{usd | digits: nil}, %{usd | digits: -1}, %{usd | rounding: -5}] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Number.to_string(1.234, currency: currency)
+
+        assert {:error, %Localize.InvalidValueError{}} = Localize.Currency.round(1.234, currency)
       end
     end
   end

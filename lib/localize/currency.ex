@@ -713,7 +713,7 @@ defmodule Localize.Currency do
   def rounding_terms(currency, options \\ [])
 
   def rounding_terms(currency, options) when is_keyword_list(options) do
-    choice = Keyword.get(options, :currency_digits) || :accounting
+    choice = currency_digits_choice(options)
 
     with {:ok, currency} <- currency_struct(currency) do
       currency_terms(currency, choice)
@@ -813,7 +813,7 @@ defmodule Localize.Currency do
   end
 
   defp decimal_amount(amount) when is_float(amount) do
-    {:ok, Decimal.from_float(amount)}
+    {:ok, Localize.Utils.Float.to_decimal(amount)}
   end
 
   defp decimal_amount(amount) do
@@ -881,6 +881,21 @@ defmodule Localize.Currency do
 
   defp at_exponent(amount, _target) do
     amount
+  end
+
+  # The `:currency_digits` option, where only a missing or nil value is the
+  # `:accounting` default; any other value, `false` included, is checked as
+  # given. Shared with `Localize.Number.Format.Options`.
+  @doc false
+  @spec currency_digits_choice(Keyword.t()) :: term()
+  def currency_digits_choice(options) do
+    choice = Keyword.get(options, :currency_digits)
+
+    if is_nil(choice) do
+      :accounting
+    else
+      choice
+    end
   end
 
   # The digit data is the same in every locale, so the root locale's copy

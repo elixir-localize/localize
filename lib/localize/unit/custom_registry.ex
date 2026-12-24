@@ -47,6 +47,8 @@ defmodule Localize.Unit.CustomRegistry do
 
   use GenServer
 
+  alias Localize.Unit.Conversion.Exact
+
   @table :localize_custom_units
 
   @name_pattern ~r/^[a-z][a-z0-9_-]*$/
@@ -473,29 +475,24 @@ defmodule Localize.Unit.CustomRegistry do
   # offset so the stored base becomes the fundamental base with an
   # equivalent factor: `guestnight` given as `base_unit: "day",
   # factor: 1` is stored as `base_unit: "second", factor: 86400.0`.
-  # A definition already expressed against a fundamental base is stored
-  # unchanged, and `:special` (function-based) definitions — which do
-  # not convert via a linear factor — are left untouched.
+  # A definition already expressed against a fundamental base keeps its
+  # factor and offset, and `:special` (function-based) definitions — which
+  # do not convert via a linear factor — are left untouched.
+  #
+  # The factor and offset are also kept as exact ratios, under `:exact`,
+  # because the product of two floats is rounded: three inches is
+  # 0.07620000000000002 meters in floats and 0.0762 exactly.
   defp normalize_base(%{factor: factor} = definition) when is_number(factor) do
     base = definition.base_unit
 
-    case Localize.Unit.BaseUnit.base_unit(base) do
-      {:ok, ^base} ->
-        {:ok, definition}
+    with {:ok, exact} <- exact_conversion(definition, base) do
+      definition = Map.put(definition, :exact, exact)
 
-      {:ok, true_base} ->
-        with {:ok, base_factor, base_offset} <- base_conversion(base, true_base) do
-          offset = Map.get(definition, :offset, 0.0)
-
-          {:ok,
-           definition
-           |> Map.put(:base_unit, true_base)
-           |> Map.put(:factor, factor * base_factor)
-           |> Map.put(:offset, offset * base_factor + base_offset)}
-        end
-
-      {:error, _reason} ->
-        {:error, "unknown base unit: #{inspect(base)}"}
+      case Localize.Unit.BaseUnit.base_unit(base) do
+        {:ok, ^base} -> {:ok, definition}
+        {:ok, true_base} -> {:ok, over_true_base(definition, true_base)}
+        {:error, _reason} -> {:error, "unknown base unit: #{inspect(base)}"}
+      end
     end
   end
 
@@ -503,22 +500,41 @@ defmodule Localize.Unit.CustomRegistry do
     {:ok, definition}
   end
 
-  # The linear parameters `{factor, offset}` that convert one unit of
-  # `base` into `true_base`, such that
-  # `value_in_true_base = value_in_base * factor + offset`. For a simple
-  # derived unit CLDR stores these directly; for a compound derived unit
-  # they are recovered from two reference conversions (the offset is the
-  # image of zero, the factor the difference across one unit).
-  defp base_conversion(base, true_base) do
-    case Localize.Unit.Data.conversion_factor_raw(base) do
-      %{factor: factor, offset: offset} when is_number(factor) ->
-        {:ok, factor, offset}
+  defp over_true_base(%{exact: exact} = definition, true_base) do
+    Map.merge(definition, %{
+      base_unit: true_base,
+      factor: Exact.to_float(exact.factor),
+      offset: Exact.to_float(exact.offset)
+    })
+  end
 
-      _other ->
-        with {:ok, at_zero} <- Localize.Unit.Conversion.convert(0, base, true_base),
-             {:ok, at_one} <- Localize.Unit.Conversion.convert(1, base, true_base) do
-          {:ok, at_one - at_zero, at_zero}
-        end
+  # The parameters that convert the custom unit to its fundamental base,
+  # `value * factor + offset`: the definition's own, which reach the unit
+  # it is defined by, then that unit's.
+  defp exact_conversion(definition, base) do
+    with {:ok, factor} <- exact_parameter(definition.factor, :factor),
+         {:ok, offset} <- exact_parameter(Map.get(definition, :offset, 0.0), :offset),
+         {:ok, parsed} <- Localize.Unit.Parser.parse(base),
+         {:ok, base_factor, base_offset} <- base_conversion(parsed, base) do
+      {:ok,
+       %{
+         factor: Exact.multiply(factor, base_factor),
+         offset: Exact.add(Exact.multiply(offset, base_factor), base_offset)
+       }}
+    end
+  end
+
+  defp exact_parameter(value, key) do
+    case Exact.from_number(value) do
+      {:ok, {_numerator, _denominator} = exact} -> {:ok, exact}
+      _not_a_finite_number -> {:error, "#{key} has invalid type: #{inspect(value)}"}
+    end
+  end
+
+  defp base_conversion(parsed, base) do
+    case Exact.linear(parsed) do
+      {:ok, %{factor: factor, offset: offset}} -> {:ok, factor, offset}
+      {:error, _reason} -> {:error, "base unit has no linear conversion: #{inspect(base)}"}
     end
   end
 

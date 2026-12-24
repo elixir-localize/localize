@@ -318,9 +318,43 @@ defmodule Localize.Number.SignificantDigitsTest do
              ) == "1.235E4"
     end
 
-    test "a value below decimal128's range is written with bounded zeros" do
-      digits = format(Decimal.new(1, 1, -1_000_000), max_significant_digits: 3)
-      assert byte_size(digits) < 7000
+    test "a value whose digits need more than 6176 places is an error" do
+      tiny = Decimal.new(1, 1, -1_000_000)
+
+      assert {:error, %Localize.InvalidValueError{} = error} =
+               Localize.Number.to_string(tiny, max_significant_digits: 3)
+
+      assert Exception.message(error) =~ "at most 6176 fraction digits"
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Number.to_parts(tiny, format: "@@#")
+    end
+
+    test "a value whose digits reach the last place is written in full" do
+      digits = format(Decimal.new(1, 15, -6176), max_significant_digits: 2)
+
+      assert byte_size(digits) == 6178
+      assert String.ends_with?(digits, "0015")
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Number.to_string(Decimal.new(1, 15, -6177), max_significant_digits: 2)
+    end
+
+    test "a tiny value with no significant digits rounds to zero or its increment" do
+      tiny = Decimal.new(1, 1, -1_000_000)
+
+      assert format(tiny, []) == "0"
+      assert format(tiny, round_nearest: 5) == "0"
+      assert format(tiny, round_nearest: 5, rounding_mode: :up) == "5"
+      assert format(tiny, format: :scientific) == "1E-1000000"
+    end
+
+    test "a pattern's significant digits and the caller's fraction digits round once" do
+      options = [format: "@@#", max_fractional_digits: 1, rounding_mode: :half_up]
+
+      assert format(1.2451, options) == "1.2"
+      assert format(12.451, options) == "12.5"
+      assert format(1245.1, options) == "1250"
     end
   end
 end

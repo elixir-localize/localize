@@ -378,6 +378,61 @@ defmodule Localize.InflectionTest do
 
   # The Hebrew dictionary knows "ילד" only as the verb "gave birth", so a
   # plural from its tables was "ילדו", "they gave birth".
+  # A Turkish suffix takes the vowel of the last word the digits are spoken
+  # as, so the digits have to be read exactly: bir’in, iki’nin, üç’ün,
+  # beş’in, altı’nın, dokuz’un, sıfır’ın, on’un, bin’in, milyon’un,
+  # milyar’ın, trilyon’un and katrilyon’un.
+  describe "a Turkish number written in digits" do
+    test "takes the genitive of its last word" do
+      for {digits, suffix} <- [
+            {"0", "ın"},
+            {"1", "in"},
+            {"2", "nin"},
+            {"3", "ün"},
+            {"6", "nın"},
+            {"9", "un"},
+            {"10", "un"},
+            {"1000", "in"},
+            {"1000000", "un"},
+            {"1000000000", "ın"},
+            {"1000000000000", "un"},
+            {"1000000000000000", "un"},
+            {"9007199254740992", "nin"},
+            {"9007199254740993", "ün"},
+            {"9.007.199.254.740.993", "ün"},
+            {"99999999999999999999993", "ün"},
+            {"1,5", "in"},
+            {"1,50", "in"},
+            {"0,3", "ün"},
+            {"0,05", "in"},
+            {"0,00001", "in"},
+            {"0,00003", "ün"},
+            {"0,1234567890123456789013", "ün"},
+            {"-3", "ün"},
+            {"-9", "un"},
+            {"2/3", "ün"},
+            {"3/0", "ün"},
+            {"0:00", "ın"},
+            {"2e5", "in"},
+            {"1e999999999", "un"},
+            {"inf3", "ün"}
+          ] do
+        assert {digits, Localize.Inflection.inflect(digits, :tr, case: :genitive)} ==
+                 {digits, {:ok, digits <> "’" <> suffix}}
+      end
+    end
+
+    test "of any length takes the genitive of its last word" do
+      digits = String.duplicate("9", 400) <> "3"
+
+      assert Localize.Inflection.inflect(digits, :tr, case: :genitive) ==
+               {:ok, digits <> "’ün"}
+
+      assert Localize.Inflection.inflect("0," <> digits, :tr, case: :genitive) ==
+               {:ok, "0," <> digits <> "’ün"}
+    end
+  end
+
   describe "a Hebrew word the dictionary knows only as a verb" do
     test "takes the heuristic plural when nothing but the number is asked for" do
       assert Localize.Inflection.inflect("ילד", :he, number: :plural) == {:ok, "ילדים"}

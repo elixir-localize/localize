@@ -244,6 +244,33 @@ defmodule Localize.Unit.FormatterTest do
     end
   end
 
+  describe "to_string/2 with a mixed unit's value" do
+    test "writes the value convert/2 gives a mixed unit as TR35 writes a mixed unit" do
+      {:ok, height} = Unit.convert(Unit.new!(70, "inch"), "foot-and-inch")
+      assert height.value == [5, 10.0]
+      assert {:ok, "5 feet and 10 inches"} = Unit.to_string(height)
+      assert {:ok, "5 Fuß und 10 Zoll"} = Unit.to_string(height, locale: :de)
+    end
+
+    test "writes the minus sign once, carries the last unit and keeps a Decimal's digits" do
+      {:ok, negative} = Unit.convert(Unit.new!(-70, "inch"), "foot-and-inch")
+      assert {:ok, "-5 feet and 10 inches"} = Unit.to_string(negative)
+
+      {:ok, carried} = Unit.convert(Unit.new!(71.99999, "inch"), "foot-and-inch")
+      assert {:ok, "6 feet"} = Unit.to_string(carried)
+
+      {:ok, exact} = Unit.convert(Unit.new!(Decimal.new("70.5"), "inch"), "foot-and-inch")
+      assert {:ok, "5 feet and 10.5 inches"} = Unit.to_string(exact)
+    end
+
+    test "is an error when the value does not have one number for each unit" do
+      {:ok, time} = Unit.convert(Unit.new!(1.5, "hour"), "hour-and-minute")
+
+      assert {:error, %Localize.InvalidValueError{value: [1]}} =
+               Unit.to_string(%{time | value: [1]})
+    end
+  end
+
   describe "to_string!/2" do
     test "returns string directly" do
       {:ok, unit} = Unit.new(42, "meter")

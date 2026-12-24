@@ -12,6 +12,8 @@ defmodule Localize.Utils.MathLawsTest do
   # reach them.
   laws "integer modulo" do
     postlude ["math_lemmas"]
+    # `Localize.Utils.Float.to_decimal/1` is proven in its own group.
+    cutoff &Localize.Utils.Float.to_decimal/1
 
     cutoff Decimal
     cutoff Localize.Utils.Decimal
@@ -194,6 +196,8 @@ defmodule Localize.Utils.MathLawsTest do
   # each product to the `Decimal` context Lynx cannot read, or a float.
   laws "power of ten" do
     postlude ["power_lemmas"]
+    # `Localize.Utils.Float.to_decimal/1` is proven in its own group.
+    cutoff &Localize.Utils.Float.to_decimal/1
 
     cutoff Decimal
     cutoff Localize.Utils.Decimal
@@ -313,6 +317,8 @@ defmodule Localize.Utils.MathLawsTest do
   # digits through `String`, so neither is covered.
   laws "normal form" do
     postlude ["coef_exponent_lemmas", "maybe_integer_lemmas"]
+    # `Localize.Utils.Float.to_decimal/1` is proven in its own group.
+    cutoff &Localize.Utils.Float.to_decimal/1
 
     cutoff Enum
     cutoff String
@@ -384,6 +390,88 @@ defmodule Localize.Utils.MathLawsTest do
         exact ⟨c.toNat, by omega⟩
       exact maybe_integer_holds s unit' m e
       """
+  end
+
+  # `float_to_ratio/2` expands the float's exact value numerator ⁄
+  # denominator as a continued fraction in integers. The expansion stops at
+  # a convergent p ⁄ q whose error, rest ⁄ (q · (q · whole + q0 · rest)),
+  # is known exactly, and the ratio chosen from it is reduced, within the
+  # limit, and no farther from the value than that convergent.
+  laws "continued fraction" do
+    postlude ["continued_fraction_lemmas"]
+
+    termination_suffix &Math.expand/6, ~LEAN"partial_fixpoint"
+    termination_suffix &Math.nearest_semi_convergent/5, ~LEAN"partial_fixpoint"
+    termination_suffix &__MODULE__.coprime?/2, ~LEAN"partial_fixpoint"
+
+    law expansion_bounded(
+          numerator,
+          denominator,
+          iterations,
+          epsilon_numerator,
+          epsilon_denominator,
+          limit
+        ),
+        requires:
+          is_integer(numerator) and is_integer(denominator) and denominator > 0 and
+            is_integer(iterations) and iterations > 0 and is_integer(epsilon_numerator) and
+            is_integer(epsilon_denominator) and epsilon_denominator > 0 and
+            (is_nil(limit) or (is_integer(limit) and limit > 0)),
+        ensures:
+          expansion_bounded?(
+            Math.expansion(
+              {numerator, denominator},
+              iterations,
+              {epsilon_numerator, epsilon_denominator},
+              limit
+            ),
+            numerator,
+            denominator,
+            epsilon_numerator,
+            epsilon_denominator,
+            limit
+          ),
+        proof: ~LEAN"""
+        exact expansion_law _ _ _ _ _ _ requires
+        """
+
+    law ratio_chosen(
+          numerator,
+          denominator,
+          iterations,
+          epsilon_numerator,
+          epsilon_denominator,
+          limit
+        ),
+        requires:
+          is_integer(numerator) and is_integer(denominator) and denominator > 0 and
+            is_integer(iterations) and is_integer(epsilon_numerator) and
+            is_integer(epsilon_denominator) and epsilon_denominator > 0 and
+            (is_nil(limit) or (is_integer(limit) and limit > 0)),
+        ensures:
+          ratio_chosen?(
+            Math.rational_ratio(
+              {numerator, denominator},
+              iterations,
+              {epsilon_numerator, epsilon_denominator},
+              limit
+            ),
+            Math.expansion(
+              {numerator, denominator},
+              iterations,
+              {epsilon_numerator, epsilon_denominator},
+              limit
+            ),
+            numerator,
+            denominator,
+            iterations,
+            epsilon_numerator,
+            epsilon_denominator,
+            limit
+          ),
+        proof: ~LEAN"""
+        exact ratio_law _ _ _ _ _ _ requires
+        """
   end
 
   def integral_value(sign, coef, exp) when exp >= 0 do
@@ -624,5 +712,113 @@ defmodule Localize.Utils.MathLawsTest do
 
   def in_range?(remainder, modulus) do
     is_integer(remainder) and remainder >= 0 and remainder < modulus
+  end
+
+  # Where the expansion of numerator ⁄ denominator stopped: the last
+  # convergent p ⁄ q, the one before it p0 ⁄ q0 and the fraction left
+  # rest ⁄ whole, with |numerator ⁄ denominator - p ⁄ q| equal to
+  # rest ⁄ (q · (q · whole + q0 · rest)), and why it stopped.
+  def expansion_bounded?(
+        {:done, p, q, p0, q0, rest, whole, left},
+        numerator,
+        denominator,
+        epsilon_numerator,
+        epsilon_denominator,
+        limit
+      ) do
+    convergent_state?({p, q, p0, q0, rest, whole}, numerator, denominator) and
+      within?(q, limit) and
+      (rest == 0 or left < 1 or rest * epsilon_denominator < epsilon_numerator * whole)
+  end
+
+  def expansion_bounded?(
+        {:limited, p, q, p0, q0, term, rest, whole},
+        numerator,
+        denominator,
+        _epsilon_numerator,
+        _epsilon_denominator,
+        limit
+      ) do
+    convergent_state?({p, q, p0, q0, rest, whole}, numerator, denominator) and rest > 0 and
+      term == div(whole, rest) and is_integer(limit) and q <= limit and term * q + q0 > limit
+  end
+
+  def expansion_bounded?(
+        _expansion,
+        _numerator,
+        _denominator,
+        _epsilon_numerator,
+        _epsilon_denominator,
+        _limit
+      ) do
+    false
+  end
+
+  def convergent_state?({p, q, p0, q0, rest, whole}, numerator, denominator) do
+    q >= 1 and q0 >= 0 and rest >= 0 and rest < whole and abs(p * q0 - p0 * q) == 1 and
+      abs(numerator * q - p * denominator) * (q * whole + q0 * rest) == denominator * rest
+  end
+
+  # The ratio chosen is reduced, its denominator within the limit, and it
+  # is no farther from the fraction than the expansion's last convergent,
+  # or it is 0 ⁄ 1 for no iterations or a fraction within the tolerance of
+  # zero.
+  def ratio_chosen?(
+        {p, q},
+        expansion,
+        numerator,
+        denominator,
+        iterations,
+        epsilon_numerator,
+        epsilon_denominator,
+        limit
+      ) do
+    q >= 1 and coprime?(p, q) and within?(q, limit) and
+      ((p == 0 and q == 1 and
+          (iterations < 1 or
+             abs(numerator) * epsilon_denominator < epsilon_numerator * denominator)) or
+         no_farther_than_convergent?({p, q}, expansion, numerator, denominator))
+  end
+
+  def no_farther_than_convergent?(
+        {p, q},
+        {:done, convergent_p, convergent_q, _p0, _q0, _rest, _whole, _left},
+        numerator,
+        denominator
+      ) do
+    abs(numerator * q - p * denominator) * convergent_q <=
+      abs(numerator * convergent_q - convergent_p * denominator) * q
+  end
+
+  def no_farther_than_convergent?(
+        {p, q},
+        {:limited, convergent_p, convergent_q, _p0, _q0, _term, _rest, _whole},
+        numerator,
+        denominator
+      ) do
+    abs(numerator * q - p * denominator) * convergent_q <=
+      abs(numerator * convergent_q - convergent_p * denominator) * q
+  end
+
+  def no_farther_than_convergent?(_ratio, _expansion, _numerator, _denominator) do
+    false
+  end
+
+  def within?(_denominator, nil) do
+    true
+  end
+
+  def within?(denominator, limit) do
+    denominator <= limit
+  end
+
+  # Euclid's algorithm ends in a unit exactly when the two integers share
+  # no factor.
+  def coprime?(left, 0) do
+    abs(left) == 1
+  end
+
+  def coprime?(left, right) do
+    coprime?(right, rem(left, right))
   end
 end

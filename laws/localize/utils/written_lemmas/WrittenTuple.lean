@@ -49,7 +49,7 @@ theorem all_zeros : ∀ L : List Int, (∀ d ∈ L, 0 ≤ d ∧ d ≤ 9) →
       split <;> simp_all <;> omega
 
 /-- The tuple `W` and `P` digits are written as, its integer digits padded and truncated. -/
-theorem written_core (W P : List Int) (c minimum maximum imin imax : Int) (strip : Bool)
+theorem written_core (W P : List Int) (X c minimum maximum imin imax : Int) (strip : Bool)
     (hW : ∀ d ∈ W, 0 ≤ d ∧ d ≤ 9) (hP : ∀ d ∈ P, 0 ≤ d ∧ d ≤ 9)
     (value : spell (W ++ P) 0 * 10 ^ (maximum - P.length).toNat = c)
     (long : P.length ≤ maximum) (hc0 : 0 ≤ c) (h0 : 0 ≤ minimum)
@@ -59,15 +59,15 @@ theorem written_core (W P : List Int) (c minimum maximum imin imax : Int) (strip
     (hmin : 0 ≤ imin) (hmax : 0 ≤ imax) (hle : imax = 0 ∨ imin ≤ imax) :
     ∃ T z : Term,
       (Elixir.Localize.Utils.Digits.«output_tuple/1»
-          (.tuple #[.tuple #[Term.list (W.map .integer), Term.list (P.map .integer), .integer 1], .integer 0]) >>=
+          (.tuple #[.tuple #[Term.list (W.map .integer), Term.list (P.map .integer), .integer 1], .integer X]) >>=
         fun t => Elixir.Localize.Utils.Digits.«pad_integer/2» t (.integer imin) >>=
         fun t => Elixir.Localize.Utils.Digits.«truncate_integer/2» t (.integer imax)) = .ok T ∧
       «digit_tuple?/8» T (.integer 1) (dec 1 c (-maximum)) (.integer minimum) (.integer maximum) (boolAtom strip)
-        (.integer 0) (.tuple #[.integer imin, .integer imax]) = .ok Term.true ∧
+        (.integer X) (.tuple #[.integer imin, .integer imax]) = .ok Term.true ∧
       Rounding.«zero?/1» T = .ok z ∧
       («kept/3» (dec 1 c (-maximum)) (.integer maximum) (.integer imax) >>= fun k => «zero_coefficient?/1» k) =
         .ok z := by
-  obtain ⟨E, es, ho, hes⟩ := output_eval W P 1 0
+  obtain ⟨E, es, ho, hes⟩ := output_eval W P 1 X
   generalize hz : (imin - W.length).toNat = z
   have hL : ∀ d ∈ List.replicate z 0 ++ W, 0 ≤ d ∧ d ≤ 9 := by
     intro d member
@@ -113,7 +113,7 @@ theorem written_core (W P : List Int) (c minimum maximum imin imax : Int) (strip
   · subst zero
     have hv : spell ((List.replicate z 0 ++ W) ++ P) 0 * 10 ^ (maximum - P.length).toNat = c := by
       rw [List.append_assoc, spell_leading]; exact value
-    have hspec := spec_holds (List.replicate z 0 ++ W) P E 1 c es 0 minimum maximum imin 0 strip hL hP
+    have hspec := spec_holds (List.replicate z 0 ++ W) P E 1 c es X minimum maximum imin 0 strip hL hP
       (by simp; omega) (Or.inl rfl) (by omega) (by simp only [↓reduceIte]; exact hv)
       long hc0 h0 short last integral hes
     obtain ⟨t, t1, t2⟩ := finish (List.replicate z 0 ++ W) hL (by simp only [↓reduceIte]; exact hv)
@@ -137,7 +137,7 @@ theorem written_core (W P : List Int) (c minimum maximum imin imax : Int) (strip
         rw [← Int.pow_add, ← Int.pow_add]; congr 1; omega
       rw [← value, hsplit, mod_scale _ _ _ (Int.mul_pos hT hN) hR, spell_concat, spell_concat, hspell,
         mod_shift _ _ _ _ hT hPb.1 hPb.2]
-    have hspec := spec_holds K P E 1 c es 0 minimum maximum imin imax strip hKb hP
+    have hspec := spec_holds K P E 1 c es X minimum maximum imin imax strip hKb hP
       (by rw [hKlen]; omega) (Or.inr (by rw [hKlen]; omega)) hmax (by simp only [zero, ↓reduceIte]; exact hval)
       long hc0 h0 short last integral hes
     obtain ⟨t, t1, t2⟩ := finish K hKb (by simp only [zero, ↓reduceIte]; exact hval)
@@ -150,9 +150,35 @@ theorem written_core (W P : List Int) (c minimum maximum imin imax : Int) (strip
     simp only [List.length_map, hz, List.length_append, List.length_replicate]
     rw [hmapped]
 
+/-- A number rounded and then reduced, at any place: past the most `round/3` pads to, `reduce/1` strips the
+number's own zeros and leaves what it leaves of a padded one. -/
+theorem round_reduce_any (s : Int) (n : Nat) (e p : Int) (m : String) (hm : Seven m) (hs : s = 1 ∨ s = -1)
+    (hp0 : 0 ≤ p) : ∃ (r j : Nat),
+      Elixir.Localize.Utils.Math.«round_fraction/3» (dec s n e) (.integer p) (.atom m) = .ok (dec s r (-p + j)) ∧
+      roundedCoef m s n e p = r * 10 ^ j ∧ ((r = 0 ∧ -p + j = 0) ∨ (0 < r ∧ r % 10 ≠ 0)) := by
+  rw [round_fraction_eval]
+  by_cases hp : e + p ≤ 6178
+  · obtain ⟨c, r, j, h1, h2, h3, h4⟩ := round_reduce_eval s n e p m hm hs hp hp0
+    rw [round_eval s n e p m hm hs hp] at h1 ⊢
+    have : roundedCoef m s n e p = c := by simpa [dec] using h1
+    subst this
+    exact ⟨r, j, h2, h3, by simpa using h4⟩
+  · rw [round_past s n e p _ (by omega)]
+    simp only [bind, Except.bind]
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · refine ⟨0, p.toNat, ?_, by simp [roundedCoef_zero m hm], Or.inl ⟨rfl, by omega⟩⟩
+      rw [show -p + (p.toNat : Int) = 0 by omega]
+      exact reduce_zero s e
+    · obtain ⟨r, j, h1, h2, h3, h4⟩ := reduce_int s n e (by omega)
+      obtain ⟨r, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt h4)
+      refine ⟨r, j + (e + p).toNat, ?_, ?_, Or.inr ⟨by omega, by omega⟩⟩
+      · rw [h1]; congr 2; push_cast; omega
+      · unfold roundedCoef
+        rw [ite_eq_left (by omega : 0 ≤ e + p), ← h2, Int.pow_add, Int.mul_assoc]
+
 /-- The digits of a `Decimal`, rounded to its fraction digits. -/
 theorem decimal_tuple (r : Nat) (e minimum maximum imin imax : Int) (m : String) (strip : Bool) (hm : Seven m)
-    (hp : e + maximum ≤ 6178) (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum)
+    (h0 : 0 ≤ minimum) (ordered : minimum ≤ maximum)
     (hmin : 0 ≤ imin) (hmax : 0 ≤ imax) (hle : imax = 0 ∨ imin ≤ imax) :
     ∃ T z : Term,
       (Elixir.Localize.Utils.Math.«fraction_digits/5» (dec 1 r e) (.integer maximum) (.integer minimum)
@@ -165,12 +191,12 @@ theorem decimal_tuple (r : Nat) (e minimum maximum imin imax : Int) (m : String)
       Rounding.«zero?/1» T = .ok z ∧
       («kept/3» (dec 1 (roundedCoef m 1 r e maximum) (-maximum)) (.integer maximum) (.integer imax) >>=
         fun k => «zero_coefficient?/1» k) = .ok z := by
-  obtain ⟨c, whole, padded, digits, hround, hfd, split, bounds, value, long, hc0, short, last, integral⟩ :=
-    fraction_digits_facts 1 r e minimum maximum m strip hm (Or.inl rfl) hp h0 ordered
-  have hc : c = roundedCoef m 1 r e maximum := by
-    rw [round_eval 1 r e maximum m hm (Or.inl rfl) hp] at hround
-    simp [dec] at hround; exact hround.symm
-  subst hc
+  obtain ⟨r', j, hround, hcr, reduced⟩ := round_reduce_any 1 r e maximum m hm (Or.inl rfl) (by omega)
+  obtain ⟨whole, fraction, padded, digits, htuple, hpad, split, bounds, value, long, hc0, short, last, integral⟩ :=
+    padded_facts 1 r' j _ minimum maximum strip (Or.inl rfl) h0 ordered hcr reduced
+  have hfd : Elixir.Localize.Utils.Math.«fraction_digits/5» (dec 1 r e) (.integer maximum) (.integer minimum)
+      (.atom m) (boolAtom strip) = .ok (.tuple #[Term.list whole, Term.list padded, .integer 1]) := by
+    simp [Elixir.Localize.Utils.Math.«fraction_digits/5», hround, htuple, hpad]
   obtain ⟨W, P, rfl, rfl, rfl⟩ : ∃ W P : List Int, whole = W.map .integer ∧ padded = P.map .integer ∧
       digits = W ++ P := by
     refine ⟨digits.take whole.length, digits.drop whole.length, ?_, ?_, (List.take_append_drop _ _).symm⟩
@@ -178,7 +204,7 @@ theorem decimal_tuple (r : Nat) (e minimum maximum imin imax : Int) (m : String)
     · rw [List.map_drop, ← split]; simp
   simp only [List.length_map, List.map_eq_nil_iff] at value long short integral last
   rw [hfd]
-  exact written_core W P _ minimum maximum imin imax strip (fun d m => bounds d (List.mem_append_left _ m))
+  exact written_core W P 0 _ minimum maximum imin imax strip (fun d m => bounds d (List.mem_append_left _ m))
     (fun d m => bounds d (List.mem_append_right _ m)) value long hc0 h0 short last integral hmin hmax hle
 
 /-- The digits of an integer: its own, with a fraction of zeros to the minimum. -/
@@ -218,11 +244,11 @@ theorem integer_tuple (r : Nat) (minimum maximum imin imax : Int) (m : String) (
   have hc0 := roundedCoef_nonneg m 1 r 0 maximum
   rcases Bool.eq_false_or_eq_true strip with rfl | rfl
   · rw [hfd [] (by simp)]
-    exact written_core W [] _ minimum maximum imin imax true hb (by simp)
+    exact written_core W [] 0 _ minimum maximum imin imax true hb (by simp)
       (by rw [hc]; simp [hval]) (by simp; omega) hc0 h0 (Or.inr ⟨rfl, rfl⟩) (Or.inl (by simp; omega))
       (Or.inr (Or.inr rfl)) hmin hmax hle
   · rw [hfd (List.replicate minimum.toNat 0) (by simp)]
-    exact written_core W (List.replicate minimum.toNat 0) _ minimum maximum imin imax false hb
+    exact written_core W (List.replicate minimum.toNat 0) 0 _ minimum maximum imin imax false hb
       (by intro d member; simp [List.mem_replicate] at member; omega)
       (by
         rw [hc, spell_append, spell_zeros, hval, Int.mul_assoc, ← Int.pow_add]

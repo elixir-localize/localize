@@ -254,14 +254,37 @@ defmodule Localize.Number.Formatter.Ratio do
   end
 
   # A fraction whose nearest ratio is 0⁄n or n⁄n is no fraction: the number
-  # is its integer, or the next integer away from zero.
+  # is its integer, or the next integer away from zero. A negative number
+  # nearest zero is a negative zero, which keeps its sign as it does in
+  # `Localize.Number.to_string/2`.
   defp whole_ratio(integer, fraction, ratio_options) do
-    case Localize.Utils.Math.float_to_ratio(abs(fraction), ratio_options) do
-      {0, _denominator} -> {:whole, integer}
-      {denominator, denominator} when fraction < 0 -> {:whole, integer - 1}
-      {denominator, denominator} -> {:whole, integer + 1}
-      _ratio -> :fraction
-    end
+    ratio = Localize.Utils.Math.float_to_ratio(abs(fraction), ratio_options)
+    ratio_whole(integer, fraction < 0, ratio)
+  end
+
+  @doc false
+  # The number an integer and the nearest ratio to its fraction's magnitude
+  # make when that ratio is 0⁄n or n⁄n, or `:fraction` when it is neither.
+  @spec ratio_whole(integer(), boolean(), {non_neg_integer(), pos_integer()}) ::
+          {:whole, integer() | Decimal.t()} | :fraction
+  def ratio_whole(0, true, {0, _denominator}) do
+    {:whole, Decimal.new(-1, 0, 0)}
+  end
+
+  def ratio_whole(integer, _negative, {0, _denominator}) do
+    {:whole, integer}
+  end
+
+  def ratio_whole(integer, true, {denominator, denominator}) do
+    {:whole, integer - 1}
+  end
+
+  def ratio_whole(integer, false, {denominator, denominator}) do
+    {:whole, integer + 1}
+  end
+
+  def ratio_whole(_integer, _negative, _ratio) do
+    :fraction
   end
 
   defp fraction_string(0, fraction, formats, prefer, ratio_options, number_options) do
@@ -291,10 +314,18 @@ defmodule Localize.Number.Formatter.Ratio do
     end
   end
 
-  defp split_decimal(%Decimal{sign: sign, coef: coef, exp: exp}) do
+  defp split_decimal(decimal) do
+    {integer, fraction} = decimal_parts(decimal)
+    {integer, Localize.Utils.Decimal.to_float(fraction)}
+  end
+
+  @doc false
+  # The integer of a `Decimal` with a negative exponent, toward zero, and
+  # the fraction that remains, exactly and with the number's sign.
+  @spec decimal_parts(Decimal.t()) :: {integer(), Decimal.t()}
+  def decimal_parts(%Decimal{sign: sign, coef: coef, exp: exp}) do
     scale = Integer.pow(10, -exp)
-    fraction = Localize.Utils.Decimal.to_float(Decimal.new(sign, rem(coef, scale), exp))
-    {sign * div(coef, scale), fraction}
+    {sign * div(coef, scale), Decimal.new(sign, rem(coef, scale), exp)}
   end
 
   # A fraction with no integer before it carries the sign itself.

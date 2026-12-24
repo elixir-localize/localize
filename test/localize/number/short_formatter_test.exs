@@ -127,6 +127,43 @@ defmodule Localize.Number.ShortFormatterTest do
   # default of two significant digits replaced a caller's own. As in
   # ECMA-402, significant digits replace the compact default and take
   # precedence over fraction digits; expected values are Intl.NumberFormat's.
+  describe "rounding in a compact format" do
+    test ":round_nearest rounds the number before it is abbreviated" do
+      assert Localize.Number.to_string(1234, format: :short, round_nearest: 25) == {:ok, "1.2K"}
+
+      assert Localize.Number.to_string(1234, format: :short, round_nearest: 500) ==
+               {:ok, "1K"}
+
+      assert Localize.Number.to_string(980, format: :short, round_nearest: 500) == {:ok, "1K"}
+    end
+
+    test "a cash increment is of the amount, not of the abbreviated number" do
+      options = [
+        locale: :en,
+        format: :currency_short,
+        currency: :CHF,
+        currency_digits: :cash,
+        max_fractional_digits: 2
+      ]
+
+      assert Localize.Number.to_string(1230, options) == {:ok, "CHF\u00A01.23K"}
+      assert Localize.Number.to_string(1.23, options) == {:ok, "CHF\u00A01.25"}
+    end
+
+    test "a float is divided exactly" do
+      options = [locale: :en, format: :short, max_fractional_digits: 16]
+
+      assert Localize.Number.to_string(1234.565, options) == {:ok, "1.234565K"}
+    end
+
+    test "a negative number that rounds to zero keeps its sign" do
+      options = [locale: :en, format: :short, fractional_digits: 0]
+
+      assert Localize.Number.to_string(-0.4, options) == {:ok, "-0"}
+      assert Localize.Number.to_string(-0.4, options ++ [sign_display: :negative]) == {:ok, "0"}
+    end
+  end
+
   describe "significant digits in a compact format" do
     test "a maximum replaces the compact default" do
       assert {:ok, "36.44M"} =
@@ -218,6 +255,46 @@ defmodule Localize.Number.ShortFormatterTest do
     test "with no digit options the compact default still applies" do
       assert {:ok, "36M"} = Localize.Number.to_string(36_437_123, format: :short)
       assert {:ok, "1.2K"} = Localize.Number.to_string(1234, format: :short)
+    end
+  end
+
+  describe "a number below the places written in a compact format" do
+    test "two significant digits that need more than 6176 fraction digits are an error" do
+      at_limit = Decimal.new(1, 123, -6177)
+      beyond = Decimal.new(1, 123, -6178)
+      deep = Decimal.new(-1, 123, -7002)
+
+      assert {:ok, written} = Localize.Number.to_string(at_limit, format: :short)
+      assert String.ends_with?(written, "12")
+      assert byte_size(written) == 6178
+
+      assert {:error, %Localize.InvalidValueError{value: ^beyond}} =
+               Localize.Number.to_string(beyond, format: :short)
+
+      assert {:error, %Localize.InvalidValueError{value: ^deep}} =
+               Localize.Number.to_string(deep, format: :short)
+
+      assert {:error, %Localize.InvalidValueError{value: ^deep}} =
+               Localize.Number.to_string(deep, format: :currency_short, currency: :USD)
+
+      assert {:error, %Localize.InvalidValueError{value: ^deep}} =
+               Localize.Number.to_string(deep, format: :short, max_significant_digits: 3)
+    end
+
+    test "fraction digits or an increment round it as any other so small" do
+      deep = Decimal.new(1, 123, -7002)
+
+      assert {:ok, "0"} =
+               Localize.Number.to_string(deep, format: :short, max_fractional_digits: 2)
+
+      assert {:ok, "0.01"} =
+               Localize.Number.to_string(deep,
+                 format: :short,
+                 max_fractional_digits: 2,
+                 rounding_mode: :up
+               )
+
+      assert {:ok, "0"} = Localize.Number.to_string(deep, format: :short, round_nearest: 5)
     end
   end
 end

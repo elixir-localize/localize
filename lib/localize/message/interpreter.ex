@@ -111,6 +111,41 @@ defmodule Localize.Message.Interpreter do
 
   @date_time_functions ["date", "time", "datetime"]
 
+  # The numeric functions that select, and all of those whose resolved
+  # value is a number with options, which another of them inherits.
+  @numeric_selectors ["number", "integer", "offset", "percent"]
+  @numeric_functions ["number", "integer", "offset", "percent", "currency", "unit"]
+  @test_functions ["test:select", "test:function", "test:format"]
+  @list_functions ["localize:list", "list"]
+
+  # The functions whose resolved value `resolved_value/4` knows. Any other,
+  # such as a custom function, returns nothing but the text it prints.
+  @resolved_functions @numeric_functions ++
+                        @date_time_functions ++
+                        @test_functions ++
+                        @list_functions ++
+                        ["localize:relativeTime", "i:numeral", "string", "i:inflect", "i:pronoun"]
+
+  # The operand options TR35 has a numeric function discard rather than
+  # inherit. The options of `:offset` are never part of its resolved value.
+  @offset_options ["add", "subtract"]
+  @discarded_options %{
+    "integer" => ["minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits"],
+    "percent" => ["minimumIntegerDigits", "roundingIncrement", "select"]
+  }
+
+  @plural_categories ["zero", "one", "two", "few", "many", "other"]
+
+  # Below this magnitude `trunc/1` of a float is the whole part of the
+  # digits the float is written with. Above it the float's binary value has
+  # digits that are never shown: 1.0e23 is 99999999999999991611392.
+  @exact_float_integer 9_007_199_254_740_992
+
+  # The largest exponent of a decimal128 number. A number written in a
+  # message or passed as a string is untrusted, and `1e999999999` is short
+  # to write and enormous to expand.
+  @largest_exponent 6_144
+
   # TR35's Default Bidi Strategy isolates a placeholder by the
   # directionality of its resolved value. As in ICU 79, the values of
   # these functions have the locale's directionality; any other value,
@@ -307,75 +342,65 @@ defmodule Localize.Message.Interpreter do
 
   defp resolve_declaration(
          {:input, {:expression, {:variable, name}, func, _attrs}},
-         {bindings_acc, bound_acc, sel_meta} = accumulator,
+         {bindings_acc, _bound_acc, _declared_acc} = accumulator,
          options
        ) do
     case resolve_variable(name, bindings_acc) do
       {:ok, value} ->
-        func = normalize_function(func)
-        bind_declaration(name, value, func, func, accumulator, options)
+        bind_declaration(name, value, normalize_function(func), accumulator, options)
 
       :error ->
-        {:cont, {bindings_acc, bound_acc, sel_meta}}
+        {:cont, accumulator}
     end
+  end
+
+  # `.local $b = {$a}` gives `$b` the whole resolved value of `$a`: what it
+  # prints and speaks, its value, its function and its options.
+  defp resolve_declaration(
+         {:local, {:variable, name}, {:expression, {:variable, operand}, nil, _attrs}},
+         {bindings, bound, declared},
+         _options
+       )
+       when is_map_key(declared, operand) do
+    bindings = copy_output(bindings, operand, name)
+    {:cont, {bindings, [name | bound], Map.put(declared, name, declared[operand])}}
   end
 
   defp resolve_declaration(
          {:local, {:variable, name}, {:expression, operand, func, _attrs}},
-         {bindings_acc, bound_acc, sel_meta} = accumulator,
+         {bindings_acc, _bound_acc, declared} = accumulator,
          options
        ) do
+    options = Keyword.merge(options, bindings: bindings_acc, declaration_meta: declared)
+
     case resolve_operand(operand, bindings_acc) do
       {:ok, value, _} ->
         func = normalize_function(func)
 
-        case operand_select_conflict(operand, func, sel_meta) do
+        case operand_select_conflict(operand, func, declared) do
           :ok ->
-            selector_func = merge_test_function(func, operand, sel_meta)
-
-            name
-            |> bind_declaration(value, func, selector_func, accumulator, options)
-            |> carry_spoken(name, operand, func)
+            {_operand_value, func} = reannotate_from_declaration(operand, value, func, options)
+            value = declaration_operand(operand, value, options)
+            bind_declaration(name, value, func, accumulator, options)
 
           {:error, reason} ->
             {:halt, {:format_error, {:formatter_failed, reason}}}
         end
 
       {:unbound, _} ->
-        {:cont, {bindings_acc, bound_acc, sel_meta}}
+        {:cont, accumulator}
     end
-  end
-
-  # The WG `:test:*` functions read unset options from the resolved
-  # value of a variable operand (a re-annotation such as
-  # `.local $y = {$x :test:select}` inherits $x's decimalPlaces).
-  # Options set directly on the expression take precedence.
-  defp merge_test_function({:function, name, options} = func, {:variable, operand_name}, sel_meta)
-       when name in ["test:select", "test:function", "test:format"] do
-    case Map.get(sel_meta, operand_name) do
-      {_value, {:function, operand_name_string, operand_options}, _plural_operand}
-      when operand_name_string in ["test:select", "test:function", "test:format"] ->
-        merged = Enum.uniq_by(options ++ operand_options, fn {:option, key, _value} -> key end)
-        {:function, name, merged}
-
-      _other ->
-        func
-    end
-  end
-
-  defp merge_test_function(func, _operand, _sel_meta) do
-    func
   end
 
   # TR35: "if the `select` option is set by an implementation-defined
   # type used as an operand, a Bad Option error is emitted and the
   # resolved value MUST NOT support selection" — re-annotating a
   # variable whose declaration carried a `select` option cannot carry
-  # that option through the resolved operand.
-  defp operand_select_conflict({:variable, operand_name}, {:function, name, _options}, sel_meta)
-       when name in ["number", "integer", "offset", "percent"] do
-    case Map.get(sel_meta, operand_name) do
-      {_value, {:function, _declared_name, declared_options}, _plural_operand} ->
+  # that option through the resolved operand. `:percent` discards it.
+  defp operand_select_conflict({:variable, operand_name}, {:function, name, _options}, declared)
+       when name in ["number", "integer", "offset"] do
+    case Map.get(declared, operand_name) do
+      %{func: {:function, _declared_name, declared_options}} ->
         if Enum.any?(declared_options, &match?({:option, "select", _}, &1)) do
           {:error,
            "the select option of :#{name} cannot be set through the resolved value " <>
@@ -389,25 +414,17 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp operand_select_conflict(_operand, _func, _sel_meta) do
+  defp operand_select_conflict(_operand, _func, _declared) do
     :ok
   end
 
-  defp bind_declaration(
-         name,
-         value,
-         func,
-         selector_func,
-         {bindings_acc, bound_acc, sel_meta},
-         options
-       ) do
-    case apply_function(value, func, Keyword.put(options, :bindings, bindings_acc)) do
-      {:ok, formatted} ->
-        sel_value = declaration_selector_value(value, func, bindings_acc, options)
-        plural_operand = plural_operand(value, func, bindings_acc, options, sel_value)
-        sel_meta = Map.put(sel_meta, name, {sel_value, selector_func, plural_operand})
-        bindings_acc = bind_output(bindings_acc, name, formatted)
-        {:cont, {bindings_acc, [name | bound_acc], sel_meta}}
+  defp bind_declaration(name, value, func, {bindings, bound, declared}, options) do
+    options = Keyword.merge(options, bindings: bindings, declaration_meta: declared)
+
+    case format_and_resolve(value, func, options) do
+      {:ok, formatted, resolved} ->
+        bindings = bind_output(bindings, name, formatted)
+        {:cont, {bindings, [name | bound], Map.put(declared, name, resolved)}}
 
       {:unbound, var_name} ->
         {:halt, {:unbound_declaration, var_name}}
@@ -418,6 +435,90 @@ defmodule Localize.Message.Interpreter do
       {:error, reason} ->
         {:halt, {:format_error, {:formatter_failed, reason}}}
     end
+  end
+
+  defp format_and_resolve(value, func, options) do
+    with {:ok, formatted} <- apply_function(value, func, options),
+         {:ok, resolved} <- resolved_value(value, func, formatted, options) do
+      {:ok, formatted, resolved}
+    end
+  end
+
+  # TR35's resolved value of a declaration: the value a later expression or
+  # option that names the variable reads, never the text it prints, with the
+  # function and the options that go with it. `:selector` is what `.match`
+  # compares with a key. An `:integer` or `:offset` resolves to the adjusted
+  # number, so its adjustment is not among the options, and a `:percent` to
+  # its operand, which is not multiplied by 100.
+  defp resolved_value(value, {:function, name, func_options} = func, _formatted, options)
+       when name in ["integer", "offset"] do
+    with {:ok, func_opts} <- resolve_func_options(func_options, options),
+         {:ok, number} <- ensure_number(value),
+         {:ok, number} <- adjust_number(name, number, func_opts) do
+      {:ok, declared(number, without_options(func, @offset_options), number)}
+    end
+  end
+
+  defp resolved_value(_value, {:function, "string", _func_options} = func, formatted, _options) do
+    {:ok, declared(formatted, func, formatted)}
+  end
+
+  # The `i:` selectors match the function's projection rather than its
+  # operand (see `inflect_projection/4`), as upstream's selectors do.
+  defp resolved_value(value, {:function, name, func_options} = func, formatted, options)
+       when name in ["i:inflect", "i:pronoun"] do
+    selector = projected_selector(name, value, func_options, options)
+    {:ok, declared(printed(formatted), func, selector)}
+  end
+
+  defp resolved_value(value, func, _formatted, _options) do
+    {:ok, declared(value, func, value)}
+  end
+
+  defp declared(value, func, selector) do
+    %{value: value, func: func, selector: selector}
+  end
+
+  defp printed({print, _speak}) do
+    print
+  end
+
+  defp printed(print) do
+    print
+  end
+
+  defp without_options({:function, name, options}, discarded) do
+    {:function, name, Enum.reject(options, fn {:option, key, _value} -> key in discarded end)}
+  end
+
+  # The value a declaration's operand or an option has when it names a
+  # variable: its resolved value, or the text printed by a function that
+  # gives nothing else.
+  defp declaration_operand({:variable, name}, value, options) do
+    case declared_variable(name, options) do
+      %{func: {:function, function, _func_options}, value: declared_value} ->
+        if function in @resolved_functions do
+          declared_value
+        else
+          value
+        end
+
+      %{value: declared_value} ->
+        declared_value
+
+      nil ->
+        value
+    end
+  end
+
+  defp declaration_operand(_operand, value, _options) do
+    value
+  end
+
+  defp declared_variable(name, options) do
+    options
+    |> Keyword.get(:declaration_meta, %{})
+    |> Map.get(name)
   end
 
   # A declaration binds the printed form, as in plain output, so the
@@ -434,19 +535,14 @@ defmodule Localize.Message.Interpreter do
     Map.put(bindings, name, formatted)
   end
 
-  # `.local $b = {$a}` speaks as `$a` does.
-  defp carry_spoken({:cont, {bindings, bound, sel_meta}}, name, {:variable, operand}, nil) do
+  # `.local $b = {$a}` prints and speaks as `$a` does.
+  defp copy_output(bindings, operand, name) do
+    copied = Map.put(bindings, name, Map.get(bindings, operand))
+
     case Map.fetch(bindings, {:spoken, operand}) do
-      {:ok, speakable} ->
-        {:cont, {Map.put(bindings, {:spoken, name}, speakable), bound, sel_meta}}
-
-      :error ->
-        {:cont, {bindings, bound, sel_meta}}
+      {:ok, speakable} -> Map.put(copied, {:spoken, name}, speakable)
+      :error -> copied
     end
-  end
-
-  defp carry_spoken(result, _name, _operand, _func) do
-    result
   end
 
   # ── Pattern formatting ──────────────────────────────────────────
@@ -575,7 +671,9 @@ defmodule Localize.Message.Interpreter do
   # fallbacks plus each variant-formatting outcome.
   # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp structured_match(selectors, variants, bindings, options, bound, selector_meta) do
-    {selector_info, unbound_selectors} = resolve_selector_info(selectors, bindings, selector_meta)
+    {selector_info, unbound_selectors} =
+      resolve_selector_info(selectors, variants, bindings, selector_meta, options)
+
     selector_names = for info <- selector_info, not info.unbound, do: info.name
 
     with :ok <- selectable_selectors(selector_info) do
@@ -592,7 +690,7 @@ defmodule Localize.Message.Interpreter do
   defp structured_matched_variant(selector_info, variants, bindings, options, names) do
     {bound, selector_names, unbound_selectors} = names
 
-    case find_best_variant(selector_info, variants, options) do
+    case find_best_variant(selector_info, variants) do
       {:ok, {:variant, _keys, {:quoted_pattern, parts}}} ->
         case structured_pattern(parts, bindings, options, bound ++ selector_names) do
           {:ok, nodes, more_bound, unbound} ->
@@ -657,33 +755,50 @@ defmodule Localize.Message.Interpreter do
   # bindings. Selectors that cannot be resolved are reported in the
   # second element so the caller can surface an unresolved-variable
   # error alongside the fallback variant, as MF2 requires.
-  defp resolve_selector_info(selectors, bindings, selector_meta) do
+  defp resolve_selector_info(selectors, variants, bindings, declared, options) do
+    options = Keyword.merge(options, bindings: bindings, declaration_meta: declared)
+    category? = category_keys?(variants)
+
     selector_info =
       Enum.map(selectors, fn {:variable, name} ->
-        {formatted, unbound?} =
-          case resolve_variable(name, bindings) do
-            {:ok, value} -> {value, false}
-            :error -> {nil, true}
-          end
-
-        {original_value, func, plural_operand} =
-          case Map.get(selector_meta, name) do
-            {orig, func, operand} -> {orig, func, operand}
-            nil -> {formatted, nil, formatted}
-          end
-
-        %{
-          name: name,
-          formatted: formatted,
-          original: original_value,
-          plural_operand: plural_operand,
-          func: func,
-          unbound: unbound?
-        }
+        case Map.fetch(declared, name) do
+          {:ok, resolved} -> declared_selector(name, resolved, category?, options)
+          :error -> external_selector(name, bindings)
+        end
       end)
 
     unbound = for info <- selector_info, info.unbound, do: info.name
     {selector_info, unbound}
+  end
+
+  defp declared_selector(name, %{func: func, selector: selector}, category?, options) do
+    category =
+      if category? do
+        selector_category(selector, func, options)
+      end
+
+    %{
+      name: name,
+      value: selector_value(selector, func),
+      category: category,
+      func: func,
+      unbound: false
+    }
+  end
+
+  defp external_selector(name, bindings) do
+    case resolve_variable(name, bindings) do
+      {:ok, value} -> %{name: name, value: value, category: nil, func: nil, unbound: false}
+      :error -> %{name: name, value: nil, category: nil, func: nil, unbound: true}
+    end
+  end
+
+  # A plural category takes formatting the number to find, so one is found
+  # only for variants that have a key to compare with it.
+  defp category_keys?(variants) do
+    Enum.any?(variants, fn {:variant, keys, _pattern} ->
+      Enum.any?(keys, &(key_literal(&1) in @plural_categories))
+    end)
   end
 
   defp match_result(output, bound, []) do
@@ -990,16 +1105,15 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  # A pattern expression that re-annotates a declared variable
-  # operates on the declaration's original (unformatted) value —
-  # not the formatted string the declaration bound — and a numeric
-  # function inherits unset options from a numeric declaration, so
-  # `.local $x = {41 :integer signDisplay=always}` rendered with
+  # An expression that re-annotates a declared variable operates on the
+  # variable's resolved value — not the formatted string the declaration
+  # bound — and inherits unset options from it as TR35 has each function
+  # do, so `.local $x = {41 :integer signDisplay=always}` rendered with
   # `{$x :offset add=1}` produces "+42".
   defp reannotate_from_declaration({:variable, name}, value, {:function, _, _} = func, options) do
-    case options |> Keyword.get(:declaration_meta, %{}) |> Map.get(name) do
-      {original, declared_func, _plural_operand} ->
-        {original, merge_declared_options(normalize_function(func), declared_func)}
+    case declared_variable(name, options) do
+      %{value: declared_value, func: declared_func} ->
+        {declared_value, merge_declared_options(normalize_function(func), declared_func)}
 
       nil ->
         {value, func}
@@ -1012,12 +1126,22 @@ defmodule Localize.Message.Interpreter do
 
   defp merge_declared_options(
          {:function, name, options},
-         {:function, declared_name, declared_options}
+         {:function, declared_name, _} = declared
        )
-       when name in ["number", "integer", "offset", "percent", "currency"] and
-              declared_name in ["number", "integer", "offset", "percent", "currency"] do
-    merged = Enum.uniq_by(options ++ declared_options, fn {:option, key, _value} -> key end)
-    {:function, name, merged}
+       when name in @numeric_functions and declared_name in @numeric_functions do
+    discarded = @offset_options ++ Map.get(@discarded_options, name, [])
+    {:function, _declared_name, inherited} = without_options(declared, discarded)
+    {:function, name, inherit_options(options, inherited)}
+  end
+
+  # Each WG `:test:*` function takes the options of another it operates on,
+  # and so does each of Localize's own functions of an operand it formatted
+  # itself, without which a count of days would be read as seconds.
+  defp merge_declared_options({:function, name, options}, {:function, declared_name, inherited})
+       when (name in @test_functions and declared_name in @test_functions) or
+              (name in @list_functions and declared_name in @list_functions) or
+              (name == "localize:relativeTime" and declared_name == name) do
+    {:function, name, inherit_options(options, inherited)}
   end
 
   # A date/time expression on a date/time operand inherits the operand's
@@ -1033,12 +1157,30 @@ defmodule Localize.Message.Interpreter do
         key in @date_time_override_options
       end)
 
-    merged = Enum.uniq_by(options ++ inherited, fn {:option, key, _value} -> key end)
-    {:function, name, merged}
+    {:function, name, inherit_options(options, inherited)}
   end
 
   defp merge_declared_options(func, _declared_func) do
     func
+  end
+
+  # The expression's own options come first, so they win over the operand's.
+  # A `u:` option is about the expression it is written on.
+  defp inherit_options(options, inherited) do
+    inherited = Enum.reject(inherited, &u_option?/1)
+    Enum.uniq_by(options ++ inherited, fn {:option, key, _value} -> key end)
+  end
+
+  defp u_option?({:option, {:namespace, "u", _name}, _value}) do
+    true
+  end
+
+  defp u_option?({:option, "u:" <> _name, _value}) do
+    true
+  end
+
+  defp u_option?(_option) do
+    false
   end
 
   defp resolve_operand(nil, _bindings) do
@@ -1077,12 +1219,11 @@ defmodule Localize.Message.Interpreter do
   end
 
   defp apply_function(value, {:function, raw_name, func_options}, options) do
-    bindings = Keyword.get(options, :bindings, %{})
     name = function_name(raw_name)
 
     case validate_literal_options(name, func_options) do
       :ok ->
-        case resolve_func_options(func_options, bindings) do
+        case resolve_func_options(func_options, options) do
           {:ok, func_opts} -> format_with_function(name, value, func_opts, options)
           {:unbound, var_name} -> {:unbound, var_name}
         end
@@ -1194,18 +1335,18 @@ defmodule Localize.Message.Interpreter do
 
   # ── Unit formatting ────────────────────────────────────────────
 
+  # A `unit` option on a unit value converts it: TR35 forbids substituting a
+  # unit without the conversion, and a unit it cannot convert to is an error.
   defp format_with_function("unit", %Localize.Unit{} = unit_struct, func_opts, options) do
     unit_result =
       if func_opts[:unit] do
-        Localize.Unit.new(Map.get(unit_struct, :value), func_opts[:unit])
+        Localize.Unit.convert(unit_struct, func_opts[:unit])
       else
         {:ok, unit_struct}
       end
 
     with {:ok, unit} <- unit_result do
-      localize_opts = resolve_locale_options(options)
-      localize_opts = map_unit_options(localize_opts, func_opts)
-      Localize.Unit.to_string(unit, localize_opts)
+      format_unit(unit, func_opts, options)
     end
   end
 
@@ -1341,7 +1482,7 @@ defmodule Localize.Message.Interpreter do
       if name != "test:select" and fails in ["format", "always"] do
         {:error, "the :#{name} function failed to format (fails=#{fails})"}
       else
-        {:ok, test_format_number(number, decimal_places)}
+        test_format_number(number, decimal_places)
       end
     end
   end
@@ -1384,9 +1525,15 @@ defmodule Localize.Message.Interpreter do
 
   defp format_number_as_unit(number, unit_name, func_opts, options) do
     with {:ok, unit} <- Localize.Unit.new(number, unit_name) do
-      localize_opts = resolve_locale_options(options)
-      localize_opts = map_unit_options(localize_opts, func_opts)
-      Localize.Unit.to_string(unit, localize_opts)
+      format_unit(unit, func_opts, options)
+    end
+  end
+
+  defp format_unit(unit, func_opts, options) do
+    localize_options = resolve_locale_options(options)
+
+    with {:ok, unit_options} <- map_unit_options(localize_options, func_opts) do
+      Localize.Unit.to_string(unit, unit_options)
     end
   end
 
@@ -1418,35 +1565,38 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
+  # The suite's README: a minus sign for a number below zero, then its
+  # magnitude truncated to the decimal places asked for.
   defp test_format_number(number, decimal_places) do
-    float = to_float(number)
+    %Decimal{coef: coef} = decimal = to_decimal(number)
+    truncated = Localize.Utils.Decimal.round(decimal, decimal_places, :down)
 
-    sign =
-      if float < 0 do
-        "-"
-      else
-        ""
-      end
+    if is_integer(coef) and truncated.exp == -decimal_places do
+      sign =
+        if decimal.sign == -1 and coef != 0 do
+          "-"
+        else
+          ""
+        end
 
-    magnitude = abs(float)
-    integer_part = trunc(magnitude)
-
-    case decimal_places do
-      0 ->
-        sign <> Integer.to_string(integer_part)
-
-      1 ->
-        tenths = trunc(magnitude * 10) - integer_part * 10
-        sign <> Integer.to_string(integer_part) <> "." <> Integer.to_string(tenths)
+      {:ok, sign <> Decimal.to_string(Decimal.abs(truncated), :normal)}
+    else
+      {:error, "the :test functions cannot format #{inspect(number)}"}
     end
   end
 
-  defp to_float(%Decimal{} = number) do
-    Localize.Utils.Decimal.to_float(number)
+  # A float as the decimal it is written as, so 0.29 is twenty-nine
+  # hundredths and arithmetic on it is exact.
+  defp to_decimal(%Decimal{} = number) do
+    number
   end
 
-  defp to_float(number) when is_number(number) do
-    number * 1.0
+  defp to_decimal(number) when is_integer(number) do
+    Decimal.new(number)
+  end
+
+  defp to_decimal(number) when is_float(number) do
+    Localize.Utils.Float.to_decimal(number)
   end
 
   # Formats a resolved numeric value honouring the MF2 `signDisplay`
@@ -1465,12 +1615,24 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp adjust_number("integer", %Decimal{} = number, _func_opts) do
-    {:ok, Localize.Utils.Decimal.round(number, 0, :down)}
+  # The whole part, and an offset number, are found in decimal arithmetic,
+  # so an integer, a float and a `Decimal` of one value give one result.
+  defp adjust_number("integer", number, _func_opts) when is_integer(number) do
+    {:ok, number}
+  end
+
+  defp adjust_number("integer", number, _func_opts)
+       when is_float(number) and abs(number) < @exact_float_integer do
+    {:ok, trunc(number)}
   end
 
   defp adjust_number("integer", number, _func_opts) do
-    {:ok, trunc(number)}
+    whole =
+      number
+      |> to_decimal()
+      |> whole_part()
+
+    {:ok, whole}
   end
 
   defp adjust_number("offset", number, func_opts) do
@@ -1634,7 +1796,9 @@ defmodule Localize.Message.Interpreter do
   # fallbacks plus each variant-formatting outcome.
   # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp evaluate_match(selectors, variants, bindings, options, bound, selector_meta) do
-    {selector_info, unbound_selectors} = resolve_selector_info(selectors, bindings, selector_meta)
+    {selector_info, unbound_selectors} =
+      resolve_selector_info(selectors, variants, bindings, selector_meta, options)
+
     selector_names = for info <- selector_info, not info.unbound, do: info.name
 
     with :ok <- selectable_selectors(selector_info) do
@@ -1651,7 +1815,7 @@ defmodule Localize.Message.Interpreter do
   defp evaluate_matched_variant(selector_info, variants, bindings, options, names) do
     {bound, selector_names, unbound_selectors} = names
 
-    case find_best_variant(selector_info, variants, options) do
+    case find_best_variant(selector_info, variants) do
       {:ok, {:variant, _keys, {:quoted_pattern, parts}}} ->
         case format_pattern(parts, bindings, options) do
           {:ok, iolist, more_bound, unbound} ->
@@ -1675,36 +1839,52 @@ defmodule Localize.Message.Interpreter do
     end
   end
 
-  defp find_best_variant(selector_info, variants, options) do
-    sorted =
-      variants
-      |> Enum.filter(fn {:variant, keys, _} ->
-        match_keys?(selector_info, keys, options)
-      end)
-      |> Enum.sort_by(fn {:variant, keys, _} ->
-        {Enum.count(keys, &(&1 == :catchall)), test_select_penalty(selector_info, keys)}
+  # TR35's SelectorsCompare: of two variants that match, the first selector
+  # whose keys differ in rank decides, and source order decides a tie.
+  # Comparing lists of ranks does the same.
+  defp find_best_variant(selector_info, variants) do
+    matching =
+      Enum.filter(variants, fn {:variant, keys, _pattern} ->
+        match_keys?(selector_info, keys)
       end)
 
-    case sorted do
-      [best | _] -> {:ok, best}
+    case matching do
       [] -> :error
+      [_ | _] -> {:ok, Enum.min_by(matching, &variant_rank(selector_info, &1))}
     end
   end
 
-  # WG `:test:select` key preference: among matching keys, `1.0`
-  # is better than `1`. Zero penalty for a `1.0` key on a test
-  # selector position, so those variants sort first.
-  defp test_select_penalty(selector_info, keys) do
+  defp variant_rank(selector_info, {:variant, keys, _pattern}) do
     selector_info
     |> Enum.zip(keys)
-    |> Enum.count(fn
-      {%{func: {:function, name, _options}}, key}
-      when name in ["test:select", "test:function"] ->
-        key_literal(key) != "1.0"
+    |> Enum.map(fn {info, key} -> key_rank(info, key) end)
+  end
 
-      _pair ->
-        false
-    end)
+  # TR35's BetterThan, 0 the best: a number key is better than a plural
+  # category, any key is better than the catch-all, and the WG
+  # `:test:select` prefers `1.0` to `1`.
+  defp key_rank(_info, :catchall) do
+    2
+  end
+
+  defp key_rank(%{func: {:function, name, _options}}, key) when name in @numeric_selectors do
+    if key_literal(key) in @plural_categories do
+      1
+    else
+      0
+    end
+  end
+
+  defp key_rank(%{func: {:function, name, _options}}, key) when name in @test_functions do
+    if key_literal(key) == "1.0" do
+      0
+    else
+      1
+    end
+  end
+
+  defp key_rank(_info, _key) do
+    0
   end
 
   defp key_literal({:literal, value}) do
@@ -1719,14 +1899,14 @@ defmodule Localize.Message.Interpreter do
     "*"
   end
 
-  defp match_keys?(selector_info, keys, options) do
+  defp match_keys?(selector_info, keys) do
     if length(selector_info) != length(keys) do
       false
     else
       Enum.zip(selector_info, keys)
       |> Enum.all?(fn
         {_info, :catchall} -> true
-        {info, key} -> match_selector?(info, key, options)
+        {info, key} -> match_selector?(info, key)
       end)
     end
   end
@@ -1734,77 +1914,54 @@ defmodule Localize.Message.Interpreter do
   # WG `:test:select` / `:test:function` selection: the value matches
   # only when it is exactly 1 — key `1` always, key `1.0` only when
   # decimalPlaces=1. Any other value matches only the catch-all.
-  defp match_selector?(%{func: {:function, name, options}} = info, key, _options_kw)
+  defp match_selector?(%{func: {:function, name, options}} = info, key)
        when name in ["test:select", "test:function"] do
-    value =
-      case info.original do
-        binary when is_binary(binary) -> parse_number(binary)
-        other -> other
-      end
-
     decimal_places = raw_option_value(options, "decimalPlaces")
 
     cond do
-      not (is_number(value) and value == 1) -> false
+      not numeric_key?(info.value, "1") -> false
       decimal_places == "1" -> key_literal(key) in ["1.0", "1"]
       true -> key_literal(key) == "1"
     end
   end
 
-  defp match_selector?(info, {:number_literal, key_str}, _options) do
-    match_value?(info.original, parse_number(key_str))
+  # TR35 Number Selection: a key that is a number matches the number itself,
+  # and a plural category the category of the number as it is displayed.
+  defp match_selector?(%{func: {:function, name, _options}} = info, key)
+       when name in @numeric_selectors do
+    key = key_literal(key)
+
+    if key in @plural_categories do
+      info.category == key
+    else
+      numeric_key?(info.value, key)
+    end
   end
 
-  defp match_selector?(info, {:literal, key_str}, options) do
-    if match_value?(info.original, key_str) do
-      true
-    else
-      case plural_match_type(info.func) do
-        nil ->
-          false
+  # TR35 compares a `:string` with a key by code points, so 1.0 is not 1.
+  defp match_selector?(%{func: {:function, "string", _options}} = info, key) do
+    match_string?(info.value, key_literal(key))
+  end
 
-        :exact ->
-          false
+  defp match_selector?(%{value: value}, key) when is_number(value) or is_struct(value, Decimal) do
+    numeric_key?(value, key_literal(key))
+  end
 
-        plural_type ->
-          category = resolve_plural_category(info.plural_operand, plural_type, options)
-          category != nil and Atom.to_string(category) == key_str
-      end
-    end
+  defp match_selector?(info, key) do
+    match_string?(info.value, key_literal(key))
   end
 
   # ── Selector helpers ───────────────────────────────────────────
 
-  defp selector_value(value, {:function, "integer", _}) when is_number(value) do
-    trunc(value)
-  end
-
-  defp selector_value(value, {:function, "integer", _}) when is_binary(value) do
-    case parse_number(value) do
-      num when is_number(num) -> trunc(num)
-      _ -> value
-    end
-  end
-
-  defp selector_value(value, {:function, "offset", func_options}) when is_number(value) do
-    offset_selector_value(value, func_options)
-  end
-
-  defp selector_value(value, {:function, "offset", func_options}) when is_binary(value) do
-    case parse_number(value) do
-      num when is_number(num) -> offset_selector_value(num, func_options)
-      _ -> value
-    end
-  end
-
-  defp selector_value(value, {:function, "percent", _}) when is_number(value) do
-    integerize(value * 100)
-  end
-
-  defp selector_value(value, {:function, "percent", _} = func) when is_binary(value) do
-    case parse_number(value) do
-      num when is_number(num) -> selector_value(num, func)
-      _ -> value
+  # The value a selector compares with a key that is a number. TR35 has
+  # `:percent` multiply it by 100, which is done on the exponent, as a float
+  # multiplication makes 0.07 seven and a bit.
+  defp selector_value(value, {:function, name, _options})
+       when name in @numeric_selectors or name in @test_functions do
+    case ensure_number(value) do
+      {:ok, number} when name == "percent" -> hundredfold(to_decimal(number))
+      {:ok, number} -> number
+      {:error, _not_a_number} -> value
     end
   end
 
@@ -1812,25 +1969,25 @@ defmodule Localize.Message.Interpreter do
     value
   end
 
-  # The `i:` selectors match the function's projection rather than its
-  # operand (see `inflect_projection/4`), as upstream's selectors do.
-  defp declaration_selector_value(value, {:function, name, func_options}, bindings, options)
-       when name in ["i:inflect", "i:pronoun"] do
+  defp hundredfold(%Decimal{coef: coef, exp: exp} = number) when is_integer(coef) do
+    %{number | exp: exp + 2}
+  end
+
+  defp hundredfold(number) do
+    number
+  end
+
+  defp projected_selector(name, value, func_options, options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    case projected_selector(name, value, func_options, bindings, locale) do
+    projection =
+      with {:ok, func_opts} <- resolve_func_options(func_options, options) do
+        inflection_selection(name, value, func_opts, locale)
+      end
+
+    case projection do
       {:ok, projected} -> Localize.Inflection.SpeakableString.print(projected)
       {:error, _no_projection} -> ""
-    end
-  end
-
-  defp declaration_selector_value(value, func, _bindings, _options) do
-    selector_value(value, func)
-  end
-
-  defp projected_selector(name, value, func_options, bindings, locale) do
-    with {:ok, func_opts} <- resolve_func_options(func_options, bindings) do
-      inflection_selection(name, value, func_opts, locale)
     end
   end
 
@@ -1842,96 +1999,111 @@ defmodule Localize.Message.Interpreter do
     pronoun_projection(value, func_opts, locale)
   end
 
-  defp offset_selector_value(number, func_options) do
-    case resolved_adjustment(func_options) do
-      {:ok, adjustment} -> number + adjustment
-      {:error, _no_adjustment} -> number
-    end
-  end
-
-  defp resolved_adjustment(func_options) do
-    with {:ok, func_opts} <- resolve_func_options(func_options, %{}) do
-      offset_adjustment(func_opts)
-    end
-  end
-
   # The MF2 `:offset` function requires exactly one of the `add` or
   # `subtract` options, each a digit size option (a non-negative
   # integer). See "The `:offset` function" in tr35-messageFormat.md.
 
-  defp offset_adjustment(func_opts) do
-    add = func_opts[:add]
-    subtract = func_opts[:subtract]
-    resolve_offset_adjustment(add, subtract)
-  end
-
-  defp resolve_offset_adjustment(add, nil) when is_integer(add) and add >= 0 do
-    {:ok, add}
-  end
-
-  defp resolve_offset_adjustment(nil, subtract) when is_integer(subtract) and subtract >= 0 do
-    {:ok, -subtract}
-  end
-
-  defp resolve_offset_adjustment(nil, nil) do
-    {:error, "the :offset function requires one of the `add` or `subtract` options"}
-  end
-
-  defp resolve_offset_adjustment(add, subtract) do
+  defp offset_adjustment(%{add: add, subtract: subtract})
+       when not is_nil(add) and not is_nil(subtract) do
     {:error,
      "the :offset function requires exactly one of `add` or `subtract` " <>
        "as a non-negative integer, got add=#{inspect(add)} subtract=#{inspect(subtract)}"}
   end
 
-  defp apply_offset(%Decimal{} = number, adjustment) do
-    Decimal.add(number, adjustment)
-  end
-
-  defp apply_offset(number, adjustment) do
-    number + adjustment
-  end
-
-  # The MF2 `:percent` function multiplies its operand by 100 at the
-  # start of selection. The default fraction digits are zero, so an
-  # exactly-integral scaled value selects as an integer.
-
-  defp integerize(value) when is_float(value) do
-    truncated = trunc(value)
-
-    if truncated == value do
-      truncated
-    else
-      value
+  defp offset_adjustment(func_opts) do
+    with {:ok, add} <- digit_size_option(func_opts, :add),
+         {:ok, subtract} <- digit_size_option(func_opts, :subtract) do
+      if is_nil(add) and is_nil(subtract) do
+        {:error, "the :offset function requires one of the `add` or `subtract` options"}
+      else
+        {:ok, (add || 0) - (subtract || 0)}
+      end
     end
   end
 
-  defp integerize(value) do
-    value
+  defp apply_offset(number, adjustment) when is_integer(number) do
+    number + adjustment
+  end
+
+  defp apply_offset(number, adjustment) do
+    number
+    |> to_decimal()
+    |> offset_number(adjustment)
+  end
+
+  @doc false
+  # A `Decimal` with an integer added, exactly, as an integer when it is
+  # one: the value `:offset` resolves to.
+  @spec offset_number(Decimal.t(), integer()) :: integer() | Decimal.t()
+  def offset_number(number, adjustment) do
+    number
+    |> add_integer(adjustment)
+    |> whole_number()
+  end
+
+  @doc false
+  # The whole part of a `Decimal`, toward zero, as an integer when it can
+  # be written out: the value `:integer` resolves to.
+  @spec whole_part(Decimal.t()) :: integer() | Decimal.t()
+  def whole_part(number) do
+    number
+    |> Localize.Utils.Decimal.round(0, :down)
+    |> whole_number()
+  end
+
+  # `Decimal.add/2` rounds to the context's precision; this does not.
+  defp add_integer(%Decimal{sign: sign, coef: coef, exp: exp}, integer)
+       when is_integer(coef) and exp in -@largest_exponent..@largest_exponent do
+    scale = min(exp, 0)
+    sum = sign * coef * Integer.pow(10, exp - scale) + integer * Integer.pow(10, -scale)
+    signed_decimal(sum, scale)
+  end
+
+  # An infinity, a NaN, or a number so large that the integer is far below
+  # its last digit. One as far below the integer is cut to fit.
+  defp add_integer(%Decimal{coef: coef, exp: exp} = number, integer)
+       when is_integer(coef) and exp < 0 do
+    number
+    |> Localize.Utils.Decimal.round(@largest_exponent, :half_even)
+    |> add_integer(integer)
+  end
+
+  defp add_integer(number, _integer) do
+    number
+  end
+
+  defp signed_decimal(coefficient, exponent) when coefficient < 0 do
+    Decimal.new(-1, -coefficient, exponent)
+  end
+
+  defp signed_decimal(coefficient, exponent) do
+    Decimal.new(1, coefficient, exponent)
+  end
+
+  # A `Decimal` with no fraction as an integer. One too long to write out
+  # stays as it is, as do an infinity and a NaN.
+  defp whole_number(%Decimal{coef: coef} = number) when is_integer(coef) do
+    %Decimal{sign: sign, coef: coef, exp: exp} = reduced = Localize.Utils.Decimal.reduce(number)
+
+    if exp in 0..@largest_exponent do
+      sign * coef * Integer.pow(10, exp)
+    else
+      reduced
+    end
+  end
+
+  defp whole_number(number) do
+    number
   end
 
   # ── Plural category resolution ────────────────────────────────
 
-  defp plural_match_type(nil) do
-    nil
-  end
-
-  defp plural_match_type({:function, name, func_options})
-       when name in ["number", "integer", "offset", "percent"] do
-    select_opt =
-      Enum.find_value(func_options, fn
-        {:option, "select", {:literal, value}} -> value
-        _ -> nil
-      end)
-
-    case select_opt do
+  defp plural_match_type(func_options) do
+    case raw_option_value(func_options, "select") do
       "exact" -> :exact
       "ordinal" -> :ordinal
-      _ -> :cardinal
+      _plural -> :cardinal
     end
-  end
-
-  defp plural_match_type(_) do
-    nil
   end
 
   # MF2 rule selection applies the plural rules to the operand "as modified
@@ -1939,74 +2111,113 @@ defmodule Localize.Message.Interpreter do
   # takes the plural operands from the digits displayed, so a numeric
   # declaration selects by the number as it formats: under
   # `minimumFractionDigits=1` Russian 2 is "2,0" and `other`, not `few`, and
-  # 100.0 is "100" and `many`. A value that does not format as a number
-  # selects by its selector value.
-  defp plural_operand(value, {:function, name, func_options}, bindings, options, fallback)
-       when name in ["number", "integer", "offset", "percent"] do
-    case prepared_number(name, value, func_options, bindings, options) do
-      {:ok, number, number_options} -> Localize.Number.source_number(number, number_options)
-      {:error, _not_a_number} -> fallback
+  # 100.0 is "100" and `many`. The value is already adjusted, so only the
+  # options are read here.
+  defp selector_category(value, {:function, name, func_options}, options)
+       when name in @numeric_selectors do
+    plural_type = plural_match_type(func_options)
+
+    if plural_type == :exact do
+      nil
+    else
+      displayed_category(value, {:function, name, func_options}, plural_type, options)
     end
   end
 
-  defp plural_operand(_value, _func, _bindings, _options, fallback) do
-    fallback
+  defp selector_category(_value, _func, _options) do
+    nil
   end
 
-  defp prepared_number(name, value, func_options, bindings, options) do
-    with {:ok, func_opts} <- resolve_func_options(func_options, bindings) do
-      prepare_number(name, value, func_opts, options)
+  # The options and the number are ones the declaration has formatted with,
+  # so an error has already been reported.
+  defp displayed_category(value, {:function, name, func_options}, plural_type, options) do
+    prepared =
+      with {:ok, func_opts} <- resolve_func_options(func_options, options),
+           {:ok, number} <- ensure_number(value),
+           {:ok, number_options} <- numeric_options(name, options, func_opts) do
+        {:ok, Localize.Number.source_number(number, number_options)}
+      end
+
+    case prepared do
+      {:ok, number} -> plural_category(number, plural_type, options)
+      _error -> nil
     end
   end
 
-  defp resolve_plural_category(value, plural_type, options)
-       when is_number(value) or is_struct(value, Decimal) do
+  defp plural_category(number, plural_type, options) do
     locale = Keyword.get(options, :locale) || Localize.get_locale()
 
     plural_options =
       [locale: locale, type: plural_type]
       |> maybe_add_backend(options)
 
-    Localize.Number.PluralRule.plural_type(value, plural_options)
-  end
-
-  defp resolve_plural_category(value, plural_type, options) when is_binary(value) do
-    case parse_number(value) do
-      num when is_number(num) -> resolve_plural_category(num, plural_type, options)
-      _ -> nil
+    case Localize.Number.PluralRule.plural_type(number, plural_options) do
+      category when is_atom(category) -> Atom.to_string(category)
+      _no_category -> nil
     end
-  end
-
-  defp resolve_plural_category(_, _, _) do
-    nil
   end
 
   # ── Value comparison ───────────────────────────────────────────
 
-  defp match_value?(value, key) when is_integer(value) and is_integer(key) do
-    value == key
+  # A key that is a number matches a number of the same value, whatever the
+  # type that holds it. Both are compared as exact decimals: as floats,
+  # 0.1 matches a key it does not equal.
+  defp numeric_key?(value, key)
+       when is_integer(value) or (is_float(value) and abs(value) < @exact_float_integer) do
+    case Integer.parse(key) do
+      {integer, ""} -> integer == value and number_literal?(key)
+      _not_an_integer -> equal_decimal?(to_decimal(value), key)
+    end
   end
 
-  defp match_value?(value, key) when is_float(value) and is_float(key) do
-    value == key
+  defp numeric_key?(value, key) when is_float(value) do
+    equal_decimal?(Localize.Utils.Float.to_decimal(value), key)
   end
 
-  defp match_value?(value, key) when is_number(value) and is_number(key) do
-    value == key
+  defp numeric_key?(%Decimal{} = value, key) do
+    equal_decimal?(value, key)
+  end
+
+  defp numeric_key?(_not_a_number, _key) do
+    false
+  end
+
+  defp equal_decimal?(%Decimal{coef: coef} = value, key) when is_integer(coef) do
+    case parse_decimal_literal(key) do
+      {:ok, key} -> same_value?(value, key)
+      :error -> false
+    end
+  end
+
+  defp equal_decimal?(_infinity_or_nan, _key) do
+    false
+  end
+
+  @doc false
+  # Whether two finite `Decimal`s are the same number, whatever digits and
+  # exponent each is written with.
+  @spec same_value?(Decimal.t(), Decimal.t()) :: boolean()
+  def same_value?(left, right) do
+    canonical(left) == canonical(right)
+  end
+
+  # Equal numbers have equal canonical forms, found without expanding an
+  # exponent. Zero has no sign here.
+  defp canonical(number) do
+    case Localize.Utils.Decimal.reduce(number) do
+      %Decimal{coef: 0} -> 0
+      %Decimal{sign: sign, coef: coef, exp: exp} -> {sign * coef, exp}
+    end
   end
 
   # TR35 Part 9 compares a key and a selector's string value in Unicode
   # Normalization Form C (NormalizeKey, and selection with `:string`),
   # while the parser keeps each literal's own code points.
-  defp match_value?(value, key) when is_binary(value) and is_binary(key) do
-    nfc(value) == nfc(key)
-  end
-
   # A value with no string form matches no key.
-  defp match_value?(value, key) do
-    case {to_string_value(value), to_string_value(key)} do
-      {{:ok, value_string}, {:ok, key_string}} -> nfc(value_string) == nfc(key_string)
-      _no_string_form -> false
+  defp match_string?(value, key) do
+    case to_string_value(value) do
+      {:ok, string} -> nfc(string) == nfc(key)
+      {:error, _no_string_form} -> false
     end
   end
 
@@ -2659,11 +2870,35 @@ defmodule Localize.Message.Interpreter do
   # ── Unit option mapping ────────────────────────────────────────
 
   defp map_unit_options(localize_opts, func_opts) do
-    localize_opts
-    |> add_unit_display(func_opts[:unitDisplay])
-    |> add_unit_grammar(:grammatical_case, localize_option(func_opts, :grammaticalCase))
-    |> add_unit_grammar(:grammatical_gender, localize_option(func_opts, :grammaticalGender))
-    |> add_unit_inflect(localize_option(func_opts, :inflect))
+    with {:ok, digit_options} <- unit_digit_options(func_opts) do
+      unit_options =
+        localize_opts
+        |> Keyword.merge(digit_options)
+        |> add_unit_display(func_opts[:unitDisplay])
+        |> add_unit_grammar(:grammatical_case, localize_option(func_opts, :grammaticalCase))
+        |> add_unit_grammar(:grammatical_gender, localize_option(func_opts, :grammaticalGender))
+        |> add_unit_inflect(localize_option(func_opts, :inflect))
+
+      {:ok, unit_options}
+    end
+  end
+
+  # An option left out stays out: the unit may carry a rounding of its own,
+  # which any digit option given overrides.
+  defp unit_digit_options(func_opts) do
+    with {:ok, min_fd} <- digit_size_option(func_opts, :minimumFractionDigits),
+         {:ok, max_fd} <- digit_size_option(func_opts, :maximumFractionDigits),
+         {:ok, min_sd} <- significant_digits_option(func_opts, :minimumSignificantDigits),
+         {:ok, max_sd} <- significant_digits_option(func_opts, :maximumSignificantDigits) do
+      digit_options =
+        []
+        |> put_present(:min_fractional_digits, min_fd)
+        |> put_present(:max_fractional_digits, max_fd)
+        |> put_present(:min_significant_digits, min_sd)
+        |> put_present(:max_significant_digits, max_sd)
+
+      {:ok, digit_options}
+    end
   end
 
   defp add_unit_display(opts, "long") do
@@ -3311,11 +3546,8 @@ defmodule Localize.Message.Interpreter do
     # TR35 Bad Operand: a string operand must match the MF2
     # `number-literal` production — no leading zeros, no leading
     # plus sign, no grouping separators.
-    if String.match?(value, ~r/^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?$/) do
-      case parse_number(value) do
-        num when is_number(num) -> {:ok, num}
-        _ -> {:error, "cannot parse #{inspect(value)} as a number."}
-      end
+    if number_literal?(value) do
+      parse_number_literal(value)
     else
       {:error, "#{inspect(value)} is not a valid number-literal operand."}
     end
@@ -3325,6 +3557,48 @@ defmodule Localize.Message.Interpreter do
     {:error,
      "cannot format #{inspect(value)} as a number. " <>
        "Expected a number or a numeric string."}
+  end
+
+  defp number_literal?(string) do
+    String.match?(string, ~r/\A-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?\z/)
+  end
+
+  defp parse_number_literal(string) do
+    case Integer.parse(string) do
+      {integer, ""} -> {:ok, integer}
+      _fraction_or_exponent -> parse_fraction_literal(string)
+    end
+  end
+
+  # A float where it is the number written, else a `Decimal`, which holds
+  # the digits a float has no room for.
+  defp parse_fraction_literal(string) do
+    case {Float.parse(string), parse_decimal_literal(string)} do
+      {{float, ""}, {:ok, decimal}} -> {:ok, exact_number(float, decimal)}
+      {{float, ""}, :error} -> {:ok, float}
+      {_out_of_range, {:ok, decimal}} -> {:ok, decimal}
+      {_out_of_range, :error} -> {:error, "#{inspect(string)} is too large a number."}
+    end
+  end
+
+  defp exact_number(float, decimal) do
+    if same_value?(Localize.Utils.Float.to_decimal(float), decimal) do
+      float
+    else
+      decimal
+    end
+  end
+
+  defp parse_decimal_literal(string) do
+    parsed =
+      if number_literal?(string) do
+        Localize.Utils.Decimal.parse(string)
+      end
+
+    case parsed do
+      {%Decimal{exp: exp} = decimal, ""} when abs(exp) <= @largest_exponent -> {:ok, decimal}
+      _not_a_number_or_out_of_range -> :error
+    end
   end
 
   # TR35 §Date and Time Operands: a date/time value, or a string holding an
@@ -3455,7 +3729,10 @@ defmodule Localize.Message.Interpreter do
   # (see "Unresolved Variable" in tr35-messageFormat.md), surfaced
   # as `{:unbound, var_name}` so callers report it like an unbound
   # operand rather than silently dropping the option.
-  defp resolve_func_options(func_options, bindings) do
+  # A variable a declaration binds gives its resolved value.
+  defp resolve_func_options(func_options, options) do
+    bindings = Keyword.get(options, :bindings, %{})
+
     Enum.reduce_while(func_options, {:ok, %{}}, fn
       {:option, name, {:literal, value}}, {:ok, acc} ->
         {:cont, {:ok, Map.put(acc, option_key(name), value)}}
@@ -3463,10 +3740,14 @@ defmodule Localize.Message.Interpreter do
       {:option, name, {:number_literal, value}}, {:ok, acc} ->
         {:cont, {:ok, Map.put(acc, option_key(name), parse_number(value))}}
 
-      {:option, name, {:variable, var_name}}, {:ok, acc} ->
+      {:option, name, {:variable, var_name} = variable}, {:ok, acc} ->
         case resolve_variable(var_name, bindings) do
-          {:ok, value} -> {:cont, {:ok, Map.put(acc, option_key(name), value)}}
-          :error -> {:halt, {:unbound, var_name}}
+          {:ok, value} ->
+            value = declaration_operand(variable, value, options)
+            {:cont, {:ok, Map.put(acc, option_key(name), value)}}
+
+          :error ->
+            {:halt, {:unbound, var_name}}
         end
     end)
   end
@@ -3642,9 +3923,9 @@ defmodule Localize.Message.Interpreter do
   end
 
   defp declared_u_dir({:variable, name}, nil, bindings, options) do
-    case options |> Keyword.get(:declaration_meta, %{}) |> Map.get(name) do
-      {_original, declared_func, _plural_operand} -> own_u_dir(declared_func, bindings)
-      _no_declaration -> nil
+    case declared_variable(name, options) do
+      %{func: declared_func} -> own_u_dir(declared_func, bindings)
+      nil -> nil
     end
   end
 
@@ -3780,8 +4061,8 @@ defmodule Localize.Message.Interpreter do
   end
 
   defp expression_function({{:variable, name}, nil}, options) do
-    case options |> Keyword.get(:declaration_meta, %{}) |> Map.get(name) do
-      {_original, {:function, raw_name, _func_options}, _plural_operand} ->
+    case declared_variable(name, options) do
+      %{func: {:function, raw_name, _func_options}} ->
         function_name(raw_name)
 
       _no_function ->

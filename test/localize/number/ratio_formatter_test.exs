@@ -49,9 +49,36 @@ defmodule Localize.Number.RatioFormatterTest do
   end
 
   describe "fractions that round to a whole number" do
+    # As `Localize.Number.to_string/2` writes a negative that rounds to zero,
+    # and ECMA-402 with it.
+    test "a negative number nearest zero is a negative zero" do
+      for number <- [
+            -0.04,
+            -0.01,
+            -1.0e-9,
+            -1.0e-11,
+            -0.0,
+            Decimal.new("-0.04"),
+            Decimal.new("-1e-40")
+          ] do
+        assert {number, Localize.Number.to_ratio_string(number, locale: :en)} ==
+                 {number, {:ok, "-0"}}
+      end
+
+      for number <- [0, 0.04, 0.01, 1.0e-11, 0.0, Decimal.new("0.04"), Decimal.new("1e-40")] do
+        assert {number, Localize.Number.to_ratio_string(number, locale: :en)} ==
+                 {number, {:ok, "0"}}
+      end
+
+      assert Localize.Number.to_ratio_string(-5.01, locale: :en) == {:ok, "-5"}
+
+      assert Localize.Number.to_ratio_string(-0.04, locale: :en, sign_display: :negative) ==
+               {:ok, "0"}
+    end
+
     test "a fraction nearest 0⁄n or n⁄n formats as the whole number" do
-      assert {:ok, "0"} = Localize.Number.to_ratio_string(-0.04, locale: :en)
-      assert {:ok, "0"} = Localize.Number.to_ratio_string(-1.0e-9, locale: :en)
+      assert {:ok, "0"} = Localize.Number.to_ratio_string(0.04, locale: :en)
+      assert {:ok, "0"} = Localize.Number.to_ratio_string(1.0e-9, locale: :en)
       assert {:ok, "-1"} = Localize.Number.to_ratio_string(-0.9999999, locale: :en)
       assert {:ok, "-4"} = Localize.Number.to_ratio_string(-3.9999999, locale: :en)
       assert {:ok, "1"} = Localize.Number.to_ratio_string(0.9999999, locale: :en)

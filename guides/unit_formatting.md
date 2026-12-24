@@ -420,7 +420,11 @@ Mixed-unit results — the case where preferred_units returns more than one unit
 iex> height = Localize.Unit.new!(1.83, "meter")
 iex> Localize.Unit.to_string(height, usage: :person_height, locale: "en-US")
 {:ok, "6 feet and 0.047 inches"}
+iex> Localize.Unit.to_string(height, usage: :person_height, locale: "en-US", fractional_digits: 0)
+{:ok, "6 feet"}
 ```
+
+Only the last unit takes the options for digits and rounding. It is rounded once, a unit that rounds to zero is left out, and one that rounds up to the size of the next unit is carried into it, so the output is never `"5 feet and 12 inches"`. A negative value shows its minus sign on the first unit only.
 
 To use CLDR's dedicated unit-list patterns instead of the standard list pattern (e.g. comma-joined `"6 feet, 0.047 inches"` instead of `"6 feet and 0.047 inches"`), pass `list_options: [list_style: :unit]` (or `:unit_short` / `:unit_narrow`).
 

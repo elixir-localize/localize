@@ -79,6 +79,30 @@ defmodule Localize.Number.PluralRule.CardinalTest do
     end
   end
 
+  # The categories `new Intl.PluralRules(locale, {roundingMode: "halfEven"})`
+  # selects in Node 23. A tie in the fourth digit lies to one side in binary.
+  test "a float is rounded by its shortest digits, as Intl rounds it" do
+    for {locale, categories} <- [
+          {"lv",
+           %{0.0095 => :one, 0.0005 => :zero, 0.0015 => :other, 1.0005 => :one, 0.1005 => :one}},
+          {"lt",
+           %{0.0095 => :many, 0.0005 => :other, 0.0015 => :many, 1.0005 => :one, 1.9995 => :few}},
+          {"mk",
+           %{0.0095 => :one, 0.0005 => :other, 1.0005 => :one, 1.0015 => :other, 0.1005 => :one}},
+          {"da",
+           %{0.0095 => :one, 0.0005 => :other, 0.0015 => :one, 0.0025 => :one, 1.9995 => :other}}
+        ],
+        {number, category} <- categories do
+      assert {locale, number, Cardinal.plural_rule(number, locale)} == {locale, number, category}
+    end
+  end
+
+  test "a compact float mantissa shows no trailing zero" do
+    assert Cardinal.plural_rule({1.0, 0}, "en") == :one
+    assert Cardinal.plural_rule({Decimal.new("1.0"), 0}, "en") == :other
+    assert Cardinal.plural_rule({1.0, 6}, "fr") == Cardinal.plural_rule({1, 6}, "fr")
+  end
+
   test "NaN and both infinities select :other" do
     for number <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")],
         locale <- ["en", "fr", "ru", "ar", "lv"] do

@@ -20,7 +20,7 @@ open Elixir.Localize.Utils.Decimal Elixir.Localize.Number.Format
 namespace Elixir.Localize.Utils.DecimalLawsTest
 
 /-- `round_significant/3` keeps the sign and gives a non-negative coefficient. -/
-theorem significant_shape (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n) (hn' : n ≤ 6178)
+theorem significant_shape (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n)
     (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
       mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
     ∃ r e', 0 ≤ r ∧
@@ -32,6 +32,10 @@ theorem significant_shape (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 
     simp [dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«=</2», hle]
   · obtain ⟨m, hdc, _, _⟩ := coefficient_digits_eval c hc
     rw [significant_step s c e n mode hc hn m hdc]
+    by_cases far : 6178 < e + -(e + (1 + (m : Int)) - n)
+    · rw [round_past _ _ _ _ _ far]
+      obtain ⟨r, j, hred, _, _, hp⟩ := reduce_int s c e (by omega)
+      exact ⟨r, _, by omega, hred⟩
     obtain ⟨c', hc', hr⟩ := round_at_places s c e (-(e + (1 + m) - n)) mode hm hs (by omega)
     rw [hr]
     simp only [bind, Except.bind]
@@ -65,7 +69,7 @@ theorem magnitude_positive (s r e w : Int) (hr : r ≠ 0) (hw : «coefficient_di
 set_option linter.unusedSimpArgs false in
 /-- The formatter's significant rounding magnitude and the law's `precision_magnitude/2` of the
 rounded value are the same integer `X`, and the rounded coefficient has `W` digits. -/
-theorem magnitudes (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n) (hn' : n ≤ 6178)
+theorem magnitudes (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n)
     (hm : mode = "down" ∨ mode = "up" ∨ mode = "ceiling" ∨ mode = "floor" ∨ mode = "half_up" ∨
       mode = "half_down" ∨ mode = "half_even") (hs : s = 1 ∨ s = -1) :
     ∃ r e' X W, Elixir.Localize.Utils.Math.«round_significant/3» (dec s c e) (.integer n) (.atom mode) =
@@ -75,13 +79,15 @@ theorem magnitudes (s : Int) (c : Nat) (e n : Int) (mode : String) (hn : 1 ≤ n
       «precision_magnitude/2» (dec s r e') (.integer n) = .ok (.integer X) ∧
       «coefficient_digits/1» (.integer r) = .ok (.integer W) ∧
       «width?/2» (.integer r) (.integer W) = .ok (.atom "true") := by
-  obtain ⟨r, e', hr, hrs⟩ := significant_shape s c e n mode hn hn' hm hs
+  obtain ⟨r, e', hr, hrs⟩ := significant_shape s c e n mode hn hm hs
   have hsrm : Elixir.Localize.Number.Format.Rounding.«significant_rounding_magnitude/3» (dec s c e) (.integer n)
       (.atom mode) = (do
         let x ← Elixir.Localize.Number.Format.Rounding.«magnitude/1» (dec s r e')
         Erlang.erlang.«-/2» x (.integer (n - 1))) := by
-    rw [Elixir.Localize.Number.Format.Rounding.«significant_rounding_magnitude/3», hrs]
-    simp [Erlang.erlang.«-/2»]
+    have hexact : Elixir.Localize.Number.Format.Rounding.«exact/1» (dec s c e) = .ok (dec s c e) := by
+      simp [Elixir.Localize.Number.Format.Rounding.«exact/1», dec, pure, Except.pure]
+    rw [Elixir.Localize.Number.Format.Rounding.«significant_rounding_magnitude/3», hexact]
+    simp [hrs, Erlang.erlang.«-/2»]
   by_cases z : r = 0
   · subst z
     refine ⟨0, e', 1 - n, 1, hrs, ?_, ?_, coefficient_digits_zero, ?_⟩
@@ -210,7 +216,7 @@ theorem priority_holds (s : Int) (c : Nat) (e : Int) (p : String)
     cases b with
     | none => simp
     | some k => simpa using hb k rfl
-  obtain ⟨r, e', X, W, hrs, hsrm, hpm, hdc, hw⟩ := magnitudes s c e (b.getD 21) mode hn.1 (by omega) hm hs
+  obtain ⟨r, e', X, W, hrs, hsrm, hpm, hdc, hw⟩ := magnitudes s c e (b.getD 21) mode hn.1 hm hs
   have chosen := priority_chosen_holds (dec s c e) s r e' X W p hp a b f g h dl dh mode hsrm hpm hdc hw
   simp only [«priority_chooses_bounds:ensures/12», new3_eval s c e hs (by omega), maximum_eval, hrs, bind,
     Except.bind, givenT] at chosen ⊢

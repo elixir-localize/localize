@@ -14,12 +14,8 @@ defmodule Localize.Unit.LocalizeTest do
   #
   # `Localize.Unit.localize/2` returns `{:ok, list}` where cldr_units returns
   # `list` directly; the assertion shape is updated accordingly. Decimal
-  # values are preserved end-to-end (Conversion + decompose both run in
-  # Decimal arithmetic when the input value is a Decimal). The trailing
-  # digits of the decimal-unit assertion differ slightly from cldr_units'
-  # because the conversion factors are stored as floats and coerced to
-  # Decimal at the boundary via `Decimal.from_float/1`; cldr_units stores
-  # rationals and avoids that quantisation.
+  # values are preserved end-to-end. As in cldr_units, the conversion
+  # factors are rationals and the arithmetic is exact.
 
   alias Localize.Unit
 
@@ -35,13 +31,13 @@ defmodule Localize.Unit.LocalizeTest do
       unit = Unit.new!(100, "meter")
 
       assert Unit.localize(unit, usage: :person, territory: :US) ==
-               {:ok, [Unit.new!(3937.007874015748, "inch", usage: "person")]}
+               {:ok, [Unit.new!(3937.0078740157483, "inch", usage: "person")]}
 
       assert Unit.localize(unit, usage: :person_height, territory: :US) ==
                {:ok,
                 [
                   Unit.new!(328, "foot", usage: "person-height"),
-                  Unit.new!(1.0078740157478023, "inch", usage: "person-height")
+                  Unit.new!(1.0078740157480315, "inch", usage: "person-height")
                 ]}
     end
 

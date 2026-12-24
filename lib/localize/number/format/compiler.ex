@@ -629,13 +629,21 @@ defmodule Localize.Number.Format.Compiler do
       |> String.replace(rounding_re(), "")
       |> String.trim_trailing(@decimal_separator)
 
-    case Float.parse(format) do
-      :error -> @default_round_nearest
-      {rounding, ""} -> rounding
-    end
+    increment(Decimal.parse(format))
   end
 
   defp round_nearest(_) do
+    @default_round_nearest
+  end
+
+  # A pattern's increment is read exactly, as the `Decimal` its digits write,
+  # so "#,##0.05" rounds to 0.05 itself, not to the float nearest it. Zero is
+  # none.
+  defp increment({%Decimal{coef: coef} = increment, ""}) when is_integer(coef) and coef > 0 do
+    increment
+  end
+
+  defp increment(_parsed) do
     @default_round_nearest
   end
 
