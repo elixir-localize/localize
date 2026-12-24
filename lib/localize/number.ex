@@ -473,6 +473,59 @@ defmodule Localize.Number do
     |> number_from_parts(number)
   end
 
+  # `to_string/2` and `source_number/2` from one rounding of the number,
+  # for a caller that writes a number and chooses a plural form by its
+  # digits: `{:ok, string, source_number}`. A decimal pattern takes both
+  # from the digits it writes; any other format writes the number and then
+  # reads its digits back, as `source_number/2` does.
+  @doc false
+  @spec to_string_with_source(number() | Decimal.t(), Options.t()) ::
+          {:ok, String.t(), number() | Decimal.t()} | {:error, Exception.t()}
+  def to_string_with_source(number, %Options{} = validated_options) do
+    with :ok <- validate_numbers([number]) do
+      written_with_source(number, Options.migrate_deprecated_fields(validated_options))
+    end
+  end
+
+  # `to_parts/2` and `source_number/2` from one rounding of the number.
+  @doc false
+  @spec to_parts_with_source(number() | Decimal.t(), Options.t()) ::
+          {:ok, [%{type: atom(), value: String.t()}], number() | Decimal.t()}
+          | {:error, Exception.t()}
+  def to_parts_with_source(number, %Options{} = validated_options) do
+    with :ok <- validate_numbers([number]) do
+      parts_with_source(number, Options.migrate_deprecated_fields(validated_options))
+    end
+  end
+
+  defp written_with_source(number, %Options{format: format} = validated_options)
+       when is_binary(format) do
+    with {:ok, string, displayed} <-
+           Formatter.Decimal.to_string_displayed(number, format, validated_options) do
+      {:ok, string, displayed || number}
+    end
+  end
+
+  defp written_with_source(number, validated_options) do
+    with {:ok, string} <- dispatch_format(number, validated_options) do
+      {:ok, string, source_number(number, validated_options)}
+    end
+  end
+
+  defp parts_with_source(number, %Options{format: format} = validated_options)
+       when is_binary(format) do
+    with {:ok, parts, displayed} <-
+           Formatter.Decimal.to_parts_displayed(number, format, validated_options) do
+      {:ok, parts, displayed || number}
+    end
+  end
+
+  defp parts_with_source(number, validated_options) do
+    with {:ok, parts} <- dispatch_parts(number, validated_options) do
+      {:ok, parts, source_number(number, validated_options)}
+    end
+  end
+
   defp number_from_parts({:ok, parts}, number) do
     case Decimal.parse(displayed_digits(parts)) do
       {%Decimal{} = decimal, ""} -> decimal

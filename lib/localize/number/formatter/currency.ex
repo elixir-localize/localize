@@ -126,8 +126,8 @@ defmodule Localize.Number.Formatter.Currency do
   end
 
   defp long_parts(number, format, currency_long_formats, options) do
-    with {:ok, number_parts} <- Formatter.Decimal.to_parts(number, format, options),
-         {:ok, displayed} <- Formatter.Decimal.displayed_number(number, format, options) do
+    with {:ok, number_parts, displayed} <-
+           Formatter.Decimal.to_parts_displayed(number, format, options) do
       category = Formatter.Decimal.plural_category(displayed, options)
       name = currency_display_name(category, options)
       plural_format = select_plural(category, currency_long_formats)
@@ -168,8 +168,8 @@ defmodule Localize.Number.Formatter.Currency do
   # as TR35's operands are: "1.00" (v=2) selects `other` ("1.00 US dollars")
   # and "1" selects `one` ("1 US dollar").
   defp long_string(number, format, currency_long_formats, options) do
-    with {:ok, number_string} <- Formatter.Decimal.to_string(number, format, options),
-         {:ok, displayed} <- Formatter.Decimal.displayed_number(number, format, options) do
+    with {:ok, number_string, displayed} <-
+           Formatter.Decimal.to_string_displayed(number, format, options) do
       category = Formatter.Decimal.plural_category(displayed, options)
       name = currency_display_name(category, options)
       plural_format = select_plural(category, currency_long_formats)

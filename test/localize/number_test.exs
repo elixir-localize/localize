@@ -64,4 +64,64 @@ defmodule Localize.NumberTest do
       assert "1,234" = Localize.Number.to_string!(1234)
     end
   end
+
+  describe "to_string_with_source/2 and to_parts_with_source/2" do
+    # A unit format writes its number and chooses its plural form from one
+    # rounding, so the pair must agree with the two calls it replaces.
+    @source_values [
+      0,
+      1,
+      -1,
+      1.0,
+      1.5,
+      0.95,
+      2.5,
+      -0.004,
+      1234.5678,
+      99.995,
+      1.0e21,
+      Decimal.new("1.00"),
+      Decimal.new("-0"),
+      Decimal.new("123.4500"),
+      Decimal.new("NaN"),
+      Decimal.new("-Infinity"),
+      Decimal.new("1E+3")
+    ]
+
+    @source_options [
+      [],
+      [fractional_digits: 2],
+      [max_fractional_digits: 0],
+      [max_significant_digits: 2],
+      [round_nearest: 5],
+      [minimum_integer_digits: 3],
+      [trailing_zero_display: :strip_if_integer, fractional_digits: 2],
+      [rounding_priority: :more_precision, max_significant_digits: 2, max_fractional_digits: 1],
+      [number_system: :arab],
+      [number_system: :roman]
+    ]
+
+    test "agree with to_string/2, to_parts/2 and source_number/2" do
+      for locale <- [:en, :fr, :ar, :pl], options <- @source_options, value <- @source_values do
+        {:ok, validated} =
+          Localize.Number.Format.Options.validate_options(0, [locale: locale] ++ options)
+
+        source = Localize.Number.source_number(value, validated)
+
+        case Localize.Number.to_string(value, validated) do
+          {:ok, string} ->
+            assert {:ok, ^string, ^source} =
+                     Localize.Number.to_string_with_source(value, validated)
+
+            {:ok, parts} = Localize.Number.to_parts(value, validated)
+
+            assert {:ok, ^parts, ^source} =
+                     Localize.Number.to_parts_with_source(value, validated)
+
+          {:error, _exception} = error ->
+            assert Localize.Number.to_string_with_source(value, validated) == error
+        end
+      end
+    end
+  end
 end

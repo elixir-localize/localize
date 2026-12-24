@@ -81,6 +81,29 @@ defmodule Localize.Number.Formatter.Decimal do
     end
   end
 
+  # # to_string_displayed/3
+  # `to_string/3` and `displayed_number/3` from one rounding of the number:
+  # `{:ok, formatted_string, displayed}`, for a caller that chooses a plural
+  # form by the digits it writes.
+  @spec to_string_displayed(number() | Decimal.t() | String.t(), String.t(), Options.t()) ::
+          {:ok, String.t(), Decimal.t() | nil} | {:error, Exception.t()}
+  def to_string_displayed(number, format, %Options{} = options) when is_binary(format) do
+    with {:ok, {number, meta, digits}} <- prepare(number, format, options) do
+      {:ok, do_to_string(number, meta, digits, options), displayed(digits)}
+    end
+  end
+
+  # # to_parts_displayed/3
+  # `to_parts/3` and `displayed_number/3` from one rounding of the number.
+  @spec to_parts_displayed(number() | Decimal.t(), String.t(), Options.t()) ::
+          {:ok, [%{type: atom(), value: String.t()}], Decimal.t() | nil}
+          | {:error, Exception.t()}
+  def to_parts_displayed(number, format, %Options{} = options) when is_binary(format) do
+    with {:ok, {number, meta, digits}} <- prepare(number, format, options) do
+      {:ok, do_to_parts(number, meta, digits, options), displayed(digits)}
+    end
+  end
+
   # # plural_category/2
   # The plural category of a displayed number, by the plural rules of the
   # loaded locale data, whose currency names and patterns it selects. A number
