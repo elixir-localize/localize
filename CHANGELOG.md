@@ -20,9 +20,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A unit format rounds its number once, to write it and to choose its plural form, where it rounded it twice; "12 µg" is about a quarter faster again.
 
+* `Localize.Number.Format.Options.validate_options/2` is about 2.5 times as fast, and a number format given keyword options a quarter to a third faster: the options struct is now a flat map of 31 keys, which costs tens of nanoseconds to build where a hash map of 35 cost about a microsecond.
+
 * Unit formatting reads only the display data of the units and compound patterns it writes, at `[:units, style, category, unit]`, where it read the locale's whole unit tree and searched every category. A composed unit such as "3 feet per second" is about 25% faster.
 
+### Removed
+
+* The `Localize.Number.Format.Options` fields `:minimum_significant_digits` and `:maximum_significant_digits`, so code that updates a validated struct by those names no longer compiles; the keyword options of those names are still read until 2.0. The unused fields `:currency_format` and `:separators` are removed too.
+
 ### Fixed
+
+* A number option given twice, such as `:use_grouping`, is held as the first value, the one validated, where the options struct held the last, unvalidated.
 
 * `Localize.Number.to_string/2` given an options struct and a value that is not a number returns an error instead of raising.
 

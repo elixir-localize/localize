@@ -5,6 +5,36 @@ defmodule Localize.Number.FormattingOptionsTest do
 
   alias Localize.Number
 
+  describe "the options struct" do
+    # A map of more than 32 keys is a hash map, which costs about a
+    # microsecond to build or update; a flat map costs tens of nanoseconds,
+    # and every validation builds the struct and every format updates it.
+    test "is a flat map, of at most 32 keys" do
+      {:ok, options} = Localize.Number.Format.Options.validate_options(0, locale: :en)
+
+      assert map_size(options) <= 32
+    end
+
+    test "holds the first value of an option given twice, the one validated" do
+      {:ok, options} =
+        Localize.Number.Format.Options.validate_options(0,
+          locale: :en,
+          use_grouping: :never,
+          use_grouping: :not_a_grouping
+        )
+
+      assert options.use_grouping == :never
+      assert Number.to_string(1234, options) == {:ok, "1234"}
+    end
+
+    test "names the significant-digit options by their current names only" do
+      {:ok, options} = Localize.Number.Format.Options.validate_options(0, locale: :en)
+
+      refute Map.has_key?(options, :minimum_significant_digits)
+      refute Map.has_key?(options, :maximum_significant_digits)
+    end
+  end
+
   describe "permille patterns" do
     test "permille multiplies by 1000 and appends the permille sign" do
       assert Number.to_string(0.125, format: "#0‰") == {:ok, "125‰"}

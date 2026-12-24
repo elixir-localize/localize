@@ -200,7 +200,7 @@ defmodule Localize.Number do
 
   def to_string(number, %Options{} = validated_options) do
     with :ok <- validate_numbers([number]) do
-      dispatch_format(number, Options.migrate_deprecated_fields(validated_options))
+      dispatch_format(number, validated_options)
     end
   end
 
@@ -402,7 +402,7 @@ defmodule Localize.Number do
 
   def to_parts(number, %Options{} = validated_options) do
     with :ok <- validate_numbers([number]) do
-      dispatch_parts(number, Options.migrate_deprecated_fields(validated_options))
+      dispatch_parts(number, validated_options)
     end
   end
 
@@ -483,7 +483,7 @@ defmodule Localize.Number do
           {:ok, String.t(), number() | Decimal.t()} | {:error, Exception.t()}
   def to_string_with_source(number, %Options{} = validated_options) do
     with :ok <- validate_numbers([number]) do
-      written_with_source(number, Options.migrate_deprecated_fields(validated_options))
+      written_with_source(number, validated_options)
     end
   end
 
@@ -494,7 +494,7 @@ defmodule Localize.Number do
           | {:error, Exception.t()}
   def to_parts_with_source(number, %Options{} = validated_options) do
     with :ok <- validate_numbers([number]) do
-      parts_with_source(number, Options.migrate_deprecated_fields(validated_options))
+      parts_with_source(number, validated_options)
     end
   end
 

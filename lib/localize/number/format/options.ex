@@ -26,7 +26,6 @@ defmodule Localize.Number.Format.Options do
     :grammatical_gender,
     :grammatical_number,
     :grammatical_definiteness,
-    :currency_format,
     :currency_digits,
     :currency_spacing,
     :currency_symbol,
@@ -45,7 +44,6 @@ defmodule Localize.Number.Format.Options do
     :max_significant_digits,
     :round_nearest,
     :wrapper,
-    :separators,
     :exponent_style,
     :sign_display,
     :trailing_zero_display,
@@ -104,11 +102,11 @@ defmodule Localize.Number.Format.Options do
   # the entry, and the compact formatters read them from the locale.
   @cached_format_fields @standard_formats ++ [:currency_spacing]
 
-  # The struct keeps the fields the significant-digit options had before
-  # 1.14.0, so code that updates a validated struct by those names
-  # (`%{options | maximum_significant_digits: 2}`) still compiles. They
-  # are read until 2.0 (`migrate_deprecated_fields/1`).
-  defstruct @options ++ Keyword.keys(@deprecated_options)
+  # The struct has at most 31 fields, so with `:__struct__` it is a flat
+  # map: past 32 keys a map is a hash map, and building or updating one
+  # costs about a microsecond where a flat map costs tens of nanoseconds.
+  # A test holds it there.
+  defstruct @options
 
   @type t :: %__MODULE__{}
 
@@ -246,37 +244,48 @@ defmodule Localize.Number.Format.Options do
           :positive
         end
 
-      # Build struct from the options keyword list (passthrough fields)
-      # then overlay the resolved values
-      result =
-        struct(__MODULE__, options)
-        |> Map.merge(%{
-          locale: language_tag,
-          number_system: locale_data.system_name,
-          currency: currency_struct,
-          format: resolved_format,
-          symbols: symbols,
-          locale_minimum_grouping_digits: locale_data.minimum_grouping_digits,
-          currency_symbol: currency_symbol,
-          currency_spacing: currency_spacing,
-          currency_digits: currency_digits,
-          pattern: pattern
-        })
-        |> Map.merge(grammatical_fields(grammar))
-        |> Map.merge(rounding)
-
-      {:ok, result}
+      # The struct is built by one update of every field, a single copy of
+      # its flat map. A field the options name and nothing resolves is taken
+      # as given: the first value of a key given twice, as validated.
+      {:ok,
+       %{
+         struct(__MODULE__)
+         | locale: language_tag,
+           number_system: locale_data.system_name,
+           currency: currency_struct,
+           format: resolved_format,
+           symbols: symbols,
+           locale_minimum_grouping_digits: locale_data.minimum_grouping_digits,
+           currency_symbol: currency_symbol,
+           currency_spacing: currency_spacing,
+           currency_digits: currency_digits,
+           pattern: pattern,
+           use_grouping: Keyword.get(options, :use_grouping),
+           minimum_grouping_digits: Keyword.get(options, :minimum_grouping_digits),
+           wrapper: Keyword.get(options, :wrapper),
+           exponent_style: Keyword.get(options, :exponent_style),
+           grammatical_case: Map.get(grammar, :grammatical_case),
+           grammatical_gender: Map.get(grammar, :grammatical_gender),
+           grammatical_number: Map.get(grammar, :grammatical_number),
+           grammatical_definiteness: Map.get(grammar, :grammatical_definiteness),
+           rounding_mode: rounding.rounding_mode,
+           min_significant_digits: rounding.min_significant_digits,
+           max_significant_digits: rounding.max_significant_digits,
+           minimum_integer_digits: rounding.minimum_integer_digits,
+           maximum_integer_digits: rounding.maximum_integer_digits,
+           sign_display: rounding.sign_display,
+           trailing_zero_display: rounding.trailing_zero_display,
+           rounding_priority: rounding.rounding_priority,
+           fractional_digits: rounding.fractional_digits,
+           min_fractional_digits: rounding.min_fractional_digits,
+           max_fractional_digits: rounding.max_fractional_digits,
+           round_nearest: rounding.round_nearest
+       }}
     end
   end
 
   def validate_options(_number, options) do
     {:error, Localize.Utils.Helpers.invalid_options(options)}
-  end
-
-  # Every grammatical field, as its validated atom or `nil`, so a value
-  # given as a string is held as its atom.
-  defp grammatical_fields(grammar) do
-    Map.new(Localize.GrammaticalFeature.features(), &{&1, Map.get(grammar, &1)})
   end
 
   # ── Format aliases ──────────────────────────────────────────
@@ -573,36 +582,6 @@ defmodule Localize.Number.Format.Options do
     else
       warn_deprecated(deprecated, current)
       Keyword.put_new(options, current, value)
-    end
-  end
-
-  @doc false
-  # A validated struct a caller updated by a field's name before 1.14.0
-  # (`%{options | maximum_significant_digits: 2}`) has the value moved to
-  # the field's new name, with a warning logged once. The new name wins
-  # when both are set.
-  @spec migrate_deprecated_fields(t()) :: t()
-  def migrate_deprecated_fields(
-        %__MODULE__{minimum_significant_digits: nil, maximum_significant_digits: nil} = options
-      ) do
-    options
-  end
-
-  def migrate_deprecated_fields(%__MODULE__{} = options) do
-    Enum.reduce(@deprecated_options, options, &migrate_deprecated_field/2)
-  end
-
-  defp migrate_deprecated_field({deprecated, current}, options) do
-    value = Map.get(options, deprecated)
-
-    if is_nil(value) do
-      options
-    else
-      warn_deprecated(deprecated, current)
-
-      options
-      |> Map.put(deprecated, nil)
-      |> Map.update!(current, &(&1 || value))
     end
   end
 
