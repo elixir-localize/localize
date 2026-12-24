@@ -1843,12 +1843,19 @@ defmodule Localize.Unit do
 
   # What a unit, or a list of units, is written as: `{:unit, unit, options}`,
   # or `{:list, parts, list_options}` for units that are joined as a list, each
-  # part a unit with the options that write it.
-  defp written_units([_ | _] = units, options) do
+  # part a unit with the options that write it. The locale is validated here,
+  # once, and every function the options reach takes the tag as it stands.
+  defp written_units(unit_or_units, options) do
+    with {:ok, options} <- with_validated_locale(options) do
+      units_written(unit_or_units, options)
+    end
+  end
+
+  defp units_written([_ | _] = units, options) do
     written_list(units, options)
   end
 
-  defp written_units(unit, options) do
+  defp units_written(unit, options) do
     with {:ok, unit, options} <- maybe_humanize(unit, options) do
       if Keyword.has_key?(options, :usage) or not is_nil(unit.usage) do
         written_for_usage(unit, options)
@@ -2118,11 +2125,43 @@ defmodule Localize.Unit do
     separate_parts(units, options)
   end
 
+  # Units written one by one, each with its own options and the number
+  # options those validate to, validated once for each distinct set: units
+  # that carry no format options of their own share one validation.
   defp separate_parts(units, options) do
-    Enum.map(units, fn
-      %__MODULE__{} = unit -> {unit, merge_struct_format_options(unit, options)}
-      other -> {other, options}
+    parts =
+      Enum.map(units, fn
+        %__MODULE__{} = unit -> {unit, merge_struct_format_options(unit, options)}
+        other -> {other, options}
+      end)
+
+    validated =
+      parts
+      |> Enum.flat_map(&unit_options/1)
+      |> Enum.uniq()
+      |> Map.new(&{&1, validated_number_options(&1)})
+
+    Enum.map(parts, fn
+      {%__MODULE__{} = unit, unit_options} -> {unit, unit_options, validated[unit_options]}
+      other -> other
     end)
+  end
+
+  defp unit_options({%__MODULE__{}, unit_options}) do
+    [unit_options]
+  end
+
+  defp unit_options(_not_a_unit) do
+    []
+  end
+
+  # Number options that do not validate are left for the formatter to
+  # validate again, so writing the unit returns the error.
+  defp validated_number_options(unit_options) do
+    case Localize.Unit.Formatter.number_options(unit_options) do
+      {:ok, number_options} -> number_options
+      {:error, _exception} -> nil
+    end
   end
 
   defp mixed_quantity(units) do
@@ -2230,6 +2269,16 @@ defmodule Localize.Unit do
     end
   end
 
+  # The options with their locale, or the current locale, validated once into
+  # the tag that every function they reach takes as it stands.
+  defp with_validated_locale(options) do
+    locale = Keyword.get(options, :locale, Localize.get_locale())
+
+    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+      {:ok, Keyword.put(options, :locale, language_tag)}
+    end
+  end
+
   @doc """
   Same as `to_string/2` but raises on error.
 
@@ -2316,7 +2365,9 @@ defmodule Localize.Unit do
 
   def to_range_string(%__MODULE__{} = unit_start, %__MODULE__{} = unit_end, options)
       when is_keyword_list(options) do
-    Localize.Unit.Formatter.to_range_string(unit_start, unit_end, options)
+    with {:ok, options} <- with_validated_locale(options) do
+      Localize.Unit.Formatter.to_range_string(unit_start, unit_end, options)
+    end
   end
 
   def to_range_string(unit_start, unit_end, options) do
@@ -2419,7 +2470,9 @@ defmodule Localize.Unit do
 
   def to_range_parts(%__MODULE__{} = unit_start, %__MODULE__{} = unit_end, options)
       when is_keyword_list(options) do
-    Localize.Unit.Formatter.to_range_parts(unit_start, unit_end, options)
+    with {:ok, options} <- with_validated_locale(options) do
+      Localize.Unit.Formatter.to_range_parts(unit_start, unit_end, options)
+    end
   end
 
   def to_range_parts(unit_start, unit_end, options) do

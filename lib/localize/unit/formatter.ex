@@ -149,7 +149,7 @@ defmodule Localize.Unit.Formatter do
            Localize.Number.PluralRule.Range.plural_rule_for(
              written_number(unit_1.value, number_options),
              written_number(unit_2.value, number_options),
-             Localize.Locale.data_locale_id(language_tag)
+             plural_locale(language_tag)
            ) do
       grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
 
@@ -809,7 +809,7 @@ defmodule Localize.Unit.Formatter do
   # pattern-shape fallbacks each contribute a branch.
   defp format_with_pattern(value, unit_formats, locale, grammatical_case, number_options, options) do
     {written, plural} =
-      written_plural(value, Localize.Locale.data_locale_id(locale), number_options)
+      written_plural(value, plural_locale(locale), number_options)
 
     case select_pattern(unit_formats, grammatical_case, plural, locale, options) do
       {:error, _reason} = error -> error
@@ -970,7 +970,30 @@ defmodule Localize.Unit.Formatter do
   # digits choose.
   defp written_parts(value, language_tag, %Options{} = number_options) do
     with {:ok, parts, source} <- Localize.Number.to_parts_with_source(value, number_options) do
-      {:ok, parts, plural_category(source, Localize.Locale.data_locale_id(language_tag))}
+      {:ok, parts, plural_category(source, plural_locale(language_tag))}
+    end
+  end
+
+  # The locale whose plural rules choose a unit pattern: the locale whose
+  # data the patterns are, since they are written in its language. That is
+  # the validated tag itself unless its data came from another locale, such
+  # as `fr` serving `fr-CA` in an application configured for `fr` alone;
+  # only then is that locale validated.
+  defp plural_locale(%Localize.LanguageTag{resolved_locale_id: locale_id} = language_tag) do
+    case Localize.Locale.data_locale_id(language_tag) do
+      ^locale_id -> language_tag
+      data_locale_id -> validated_or_id(data_locale_id)
+    end
+  end
+
+  defp plural_locale(locale) do
+    Localize.Locale.data_locale_id(locale)
+  end
+
+  defp validated_or_id(locale_id) do
+    case Localize.validate_locale(locale_id) do
+      {:ok, language_tag} -> language_tag
+      {:error, _exception} -> locale_id
     end
   end
 
@@ -1253,7 +1276,7 @@ defmodule Localize.Unit.Formatter do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
 
     {written, count_plural} =
-      written_plural(value, Localize.Locale.data_locale_id(locale), number_options)
+      written_plural(value, plural_locale(locale), number_options)
 
     composed =
       with prefix_tokens when is_list(prefix_tokens) <-
@@ -1434,7 +1457,7 @@ defmodule Localize.Unit.Formatter do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
 
     {written, count_plural} =
-      written_plural(value, Localize.Locale.data_locale_id(locale), number_options)
+      written_plural(value, plural_locale(locale), number_options)
 
     # CLDR derives each component's plural and case from the compound as a
     # whole (grammaticalFeatures.xml `deriveComponent structure="times"`):
