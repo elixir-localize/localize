@@ -102,6 +102,6 @@ end
 
 * 2026-12-24 — Kip: the transformer receives the provider's raw value in the internal format, and is a general-purpose hook, not a unit-specific one.
 
-* 2026-12-25 — The `locale` argument is what the provider was given, as decided: on a direct read the caller's locale, usually a validated `Localize.LanguageTag`; on a fallback read the id atom of the locale whose data it is. The guide says so and its examples match the data rather than the locale.
+* 2026-12-25 — Kip: the `locale` argument is always the id atom of the locale whose data the value is (a tag's `matched_locale_id`, a name resolved as the provider resolved it), not the form the provider was given, so a rule for one locale matches one value.
 
 * 2026-12-25 — Kip's unit-space example raised on every short and long unit format (`fn … end |> Map.new()` pipes the function into `Map.new/1`) and on compound patterns, which `[:units, style, _category, _unit]` also matches, for want of a clause without `:nominative`; it changed the nominative case only and set an unused `@nnbsp`. The guide's version maps every case, passes other values through and uses U+202F, which the issue asked for.

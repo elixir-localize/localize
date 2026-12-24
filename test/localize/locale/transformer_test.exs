@@ -195,9 +195,16 @@ defmodule Localize.Locale.TransformerTest do
       assert RecordedReads.get(:en, @keys, []) == {:ok, {:transformed, :en, @keys, [], "“"}}
     end
 
-    test "passes a validated locale as the provider was given it" do
-      {:ok, tag} = Localize.validate_locale(:en)
-      assert RecordedReads.get(tag, @keys, []) == {:ok, {:transformed, tag, @keys, [], "“"}}
+    test "passes a validated locale as the id of the locale whose data it is" do
+      {:ok, tag} = Localize.validate_locale("en-AU")
+      {:ok, value} = Localize.Locale.get(tag, @keys)
+
+      assert RecordedReads.get(tag, @keys, []) ==
+               {:ok, {:transformed, :"en-AU", @keys, [], value}}
+    end
+
+    test "passes a locale name as the id of the locale whose data it is" do
+      assert RecordedReads.get("en", @keys, []) == {:ok, {:transformed, :en, @keys, [], "“"}}
     end
 
     test "passes an error by" do

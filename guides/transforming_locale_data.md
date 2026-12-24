@@ -69,7 +69,7 @@ Two things decide which clause a transformer needs:
 
 * **The key path is the one Localize reads.** A formatter may read a whole subtree and pick from it: `Localize.quote/2` reads `[:delimiters]`, so a clause for `[:delimiters, :quotation_start, :default]` is never called by it. Unit formatting reads one unit at a time, at `[:units, style, category, unit]`, and a compound pattern at `[:units, style, :compound, key]`.
 
-* **The locale is the one the provider read.** On a direct read it is the locale the caller passed, usually a validated `t:Localize.LanguageTag.t/0`. When a read falls back to a parent locale or to the default locale, it is the id atom of the locale whose data the value is. A transformer that applies to some languages only matches both forms, or, as the example above does, matches the data instead.
+* **The locale is the id of the locale whose data the value is**, an atom such as `:fr` or `:"en-AU"`, whatever form the caller gave the locale in. When a read falls back to a parent locale or to the default locale, it is that locale's id. A rule for some locales matches their ids; a rule about the data, as the example above is, matches the data instead.
 
 The shape of the data and the paths Localize reads are internal, not public API. Either can change with a release or a CLDR data version, and the changelog records such a change. A transformer is written against them, so test it against each Localize release you adopt.
 

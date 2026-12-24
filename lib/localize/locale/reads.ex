@@ -310,14 +310,30 @@ defmodule Localize.Locale.Reads do
 
   defp transformed_definitions(transformer) do
     quote do
-      # The value a successful read returns, passed through the transformer.
+      # The value a successful read returns, passed through the transformer
+      # with the id of the locale whose data it is.
       if unquote(transformer) do
         defp transformed({:ok, value}, locale, keys, options) do
-          {:ok, unquote(transformer).transform(locale, keys, options, value)}
+          {:ok,
+           unquote(transformer).transform(transformed_locale_id(locale), keys, options, value)}
         end
 
         defp transformed(error, _locale, _keys, _options) do
           error
+        end
+
+        # A validated tag carries the id; anything else the provider read
+        # successfully resolves to one, as the provider resolved it.
+        defp transformed_locale_id(%Localize.LanguageTag{matched_locale_id: locale_id})
+             when not is_nil(locale_id) do
+          locale_id
+        end
+
+        defp transformed_locale_id(locale) do
+          case data_load_locale_id(locale) do
+            {:ok, locale_id} -> locale_id
+            {:error, _exception} -> locale
+          end
         end
       else
         @compile {:inline, transformed: 4}

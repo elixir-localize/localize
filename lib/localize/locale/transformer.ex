@@ -41,11 +41,10 @@ defmodule Localize.Locale.Transformer do
     public API: either can change with a release or a data version, and
     the changelog records such a change.
 
-  * **The locale is the one the provider read.** It is the locale the
-    provider's `get/3` was given: on a direct read, what the caller
-    passed, usually a validated `t:Localize.LanguageTag.t/0`; when a read
-    falls back to a parent locale or to the default locale, the id atom of
-    the locale whose data the value is.
+  * **The locale is the id of the locale whose data the value is,** an
+    atom such as `:fr` or `:"en-AU"`, whatever form the caller gave it in.
+    When a read falls back to a parent locale or to the default locale, it
+    is that locale's id, not the one the caller asked for.
 
   * **The keys are the path Localize reads**, which may be a whole subtree
     it then picks from: `Localize.quote/2` reads `[:delimiters]`, not
@@ -97,10 +96,9 @@ defmodule Localize.Locale.Transformer do
 
   ### Arguments
 
-  * `locale` is the locale the provider read, as it was given to the
-    provider's `get/3`: a locale id atom or a
-    `t:Localize.LanguageTag.t/0`. On a fallback read it is the id of the
-    parent or default locale whose data `value` is.
+  * `locale` is the id atom of the locale whose data `value` is, such as
+    `:fr`. On a fallback read it is the id of the parent or default locale
+    the value was read from.
 
   * `keys` is the key path that was read, such as
     `[:delimiters, :quotation_start, :default]`.
@@ -118,7 +116,7 @@ defmodule Localize.Locale.Transformer do
 
   """
   @callback transform(
-              locale :: Localize.Locale.Provider.locale(),
+              locale :: Localize.Locale.Provider.locale_id(),
               keys :: [term()],
               options :: Keyword.t(),
               value :: term()
