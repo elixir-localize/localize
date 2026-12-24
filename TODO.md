@@ -40,8 +40,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Interval patterns inherited from a different locale level than the single date** — plan item 35: whether to glue or keep the inherited pattern. Blocked on CLDR-14207.
 
-* [ ] **Report the date formats that write the week-based year to CLDR** — thirteen `availableFormats` entries and two standard date formats, in `de`, `de_CH`, `gd`, `gl`, `kek`, `ki`, `ksh`, `my`, `oc`, `pt`, `sc` and `te`, write `Y` where the skeleton names `y`, so 2025-12-29 is "29 Dezember 2026 n. Chr., Mo." at `de`'s `GyMMMMEd` and "dezembro de 2026 d.C." at `pt`'s `GyMMMM`, and `my` writes the Japanese calendar's 22 November 2023 "R 22/11/2023", which reads back as no date it was written from. Blocked on the user filing `cldr_issues/week-based-year-in-month-year-formats.md`.
-
 * [ ] **Report 12-hour patterns without a day period to CLDR** — `fr-CM`'s `h`, `hm` and `hms`, `bal-Latn`'s `hm` and `es-AR`'s `hms` are 12-hour patterns with no day period, which TR35 forbids, so the "12:30" and "1:45" they write each name two times. Blocked on the user filing `cldr_issues/twelve-hour-patterns-without-a-day-period.md`.
 
 * [ ] **Report `en_CA`'s month-first numeric intervals to CLDR** — its Gregorian `Md`, `MEd`, `yM`, `yMd` and `yMEd` interval items are "M/d/y–M/d/y" where its dates are "y-MM-dd" with a day-first variant, so 16 to 20 June 2026 is "6/16/2026–6/20/2026" beside "2026-06-16". Blocked on the user filing `cldr_issues/en-ca-numeric-intervals-month-first.md`.
@@ -85,6 +83,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Report the date formats that write the week-based year to CLDR** — CLDR 49.1 (CLDR-19873) writes the calendar year in all of them; tested in `week_based_year_pattern_test.exs`. 2026-12-25, v1.16.0.
 
 * [x] **`Localize.Unit.Math` and `Localize.Unit.convert/2` raise on zero, overflow and negative roots** — each returns an error, or an exact `Decimal` past the float range, and an odd root keeps its sign. 2026-12-10, v1.14.0.
 

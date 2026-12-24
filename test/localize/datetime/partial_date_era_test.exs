@@ -103,13 +103,10 @@ defmodule Localize.DateTime.PartialDateEraTest do
       {Localize.DateTime.SemanticSkeleton.semantic("YM", length: :long), [:year_and_month]}
     ]
 
-    # CLDR's `pt` gives `GyMMMM` as "MMMM 'de' Y G", with the week-based year
-    # `Y` that only a whole date has, where every sibling format has `y`.
     test "renders its era and year as a whole date inside it does" do
       failures =
         for locale <- @locales,
             {format, shapes} <- @formats,
-            {locale, format} != {:pt, :GyMMMM},
             shape <- shapes,
             year <- [2025, 1, 0, -1, -44],
             {partial, whole} = partial_and_whole(shape, year),
