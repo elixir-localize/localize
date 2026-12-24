@@ -1674,7 +1674,7 @@ defmodule Localize.DateTime.Timezone do
   # data with it, and zone parsing asks for that data once per candidate
   # pattern, so the resolution an id would repeat is paid many times over.
   defp offset_locale(options) do
-    case Localize.validate_locale(Keyword.get(options, :locale) || Localize.get_locale()) do
+    case Localize.Date.Parser.parsing_locale(options) do
       {:ok, language_tag} -> {:ok, language_tag}
       _invalid_locale -> :error
     end
@@ -1940,7 +1940,7 @@ defmodule Localize.DateTime.Timezone do
 
   defp read_zone(zone_string, options, sign) do
     with {:ok, language_tag} <-
-           Localize.validate_locale(Keyword.get(options, :locale) || Localize.get_locale()) do
+           Localize.Date.Parser.parsing_locale(options) do
       case read_offset(zone_string, [locale: language_tag], sign) do
         {:ok, offset} -> {:ok, {:offset, offset}}
         {:error, _not_an_offset} -> parse_named_zone(zone_string, language_tag)
@@ -2021,7 +2021,7 @@ defmodule Localize.DateTime.Timezone do
   def resolve(zone_string, %NaiveDateTime{} = naive_datetime, options)
       when is_binary(zone_string) and is_keyword_list(options) do
     with {:ok, language_tag} <-
-           Localize.validate_locale(Keyword.get(options, :locale) || Localize.get_locale()),
+           Localize.Date.Parser.parsing_locale(options),
          zone_string = Localize.DateTime.ParseOptions.nfc(zone_string),
          {:ok, readings} <- zone_readings(zone_string, language_tag) do
       database = Calendar.get_time_zone_database()

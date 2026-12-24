@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `false` given for `:rounding_mode` in `Localize.Currency.round/3`, `:locale` in the date, time and zone parsers, `:date_format` or `:time_format` in `Localize.DateTime` and `Localize.Interval`, or a collation `:type` was read as absent and replaced by the default. Only `nil` is now the default: `false` is refused, as the formatters already refused it, and a collation type of `false` names no tailoring.
+
 * `currency_digits: :iso` rounds to the ISO digits' last place, not to a multiple of the digit count: $19.99 was "$20.00" and KWD 1.250 "KWD 1.251" ([#74](https://github.com/elixir-localize/localize/issues/74)). A currency with no ISO digits uses CLDR's digits rather than raising `ArithmeticError`.
 
 * `:currency_digits` is documented in `Localize.Number.to_string/2`, and a value it does not take, `false` included, returns `Localize.InvalidValueError` rather than being ignored.

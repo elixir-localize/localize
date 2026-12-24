@@ -60,6 +60,28 @@ defmodule Localize.DateTime.ParserTest do
     end
   end
 
+  describe "the :locale option of the parsers" do
+    # Only an absent or `nil` locale is the process locale: `false` is an
+    # invalid locale, as it is for the formatters.
+    test "false is refused and nil is the process locale" do
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.Date.parse("1 Jan 2025", locale: false)
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.DateTime.parse("1 Jan 2025 10:00", locale: false)
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.Time.parse("10:00", locale: false)
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.DateTime.Timezone.resolve("Europe/Paris", ~N[2025-01-01 10:00:00],
+                 locale: false
+               )
+
+      assert Localize.Date.parse("1 Jan 2025", locale: nil) == {:ok, ~D[2025-01-01]}
+    end
+  end
+
   # Only the Gregorian half of the `:calendar` option can be exercised here.
   # The non-Gregorian cases need calendar modules that ship with
   # `calendrical`, and are covered by that package's own suite.

@@ -833,11 +833,17 @@ defmodule Localize.Date.Parser do
   # indicator).
   @doc false
   # The locale a parse reads in, validated once where the parse begins:
-  # `:locale`, or the process locale.
+  # `:locale`, or the process locale when it is absent or `nil`. Any
+  # other value, `false` among them, is validated as given.
   @spec parsing_locale(Keyword.t()) :: {:ok, Localize.LanguageTag.t()} | {:error, Exception.t()}
   def parsing_locale(options) do
-    locale = Keyword.get(options, :locale) || Localize.get_locale()
-    Localize.validate_locale(locale)
+    locale = Keyword.get(options, :locale)
+
+    if is_nil(locale) do
+      Localize.validate_locale(Localize.get_locale())
+    else
+      Localize.validate_locale(locale)
+    end
   end
 
   @doc false

@@ -366,10 +366,17 @@ defmodule Localize.Collation.Options do
     with {:ok, explicit} <- explicit(extra_options) do
       defaults = new()
 
+      # Only an absent (`nil`) type falls back: `false` is a type like any
+      # other atom, and names no tailoring.
+      explicit_type = Keyword.get(explicit, :type)
+      u_type = Keyword.get(u_options, :type)
+
       type =
-        Keyword.get(explicit, :type) ||
-          Keyword.get(u_options, :type) ||
-          Tailoring.LocaleDefaults.default_type(language_tag)
+        cond do
+          not is_nil(explicit_type) -> explicit_type
+          not is_nil(u_type) -> u_type
+          true -> Tailoring.LocaleDefaults.default_type(language_tag)
+        end
 
       prefer = Keyword.get(explicit, :prefer, defaults.prefer)
 

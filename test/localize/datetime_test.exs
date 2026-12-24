@@ -39,6 +39,17 @@ defmodule Localize.DateTimeTest do
       assert String.contains?(result, "7/7/24")
       assert String.contains?(result, "9:36:00")
     end
+
+    # Only an absent or `nil` half takes `:medium`: `false` is refused.
+    test "false is refused as a date or time format" do
+      for key <- [:date_format, :time_format] do
+        assert {:error, %Localize.DateTimeUnresolvedFormatError{format: false}} =
+                 Localize.DateTime.to_string(~N[2024-07-07 21:36:00], [{key, false}, locale: :en])
+      end
+
+      assert Localize.DateTime.to_string(~N[2024-07-07 21:36:00], time_format: nil, locale: :en) ==
+               Localize.DateTime.to_string(~N[2024-07-07 21:36:00], locale: :en)
+    end
   end
 
   describe "to_string/2 with locales" do

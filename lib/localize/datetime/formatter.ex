@@ -417,7 +417,7 @@ defmodule Localize.DateTime.Formatter do
   # the options the date half is written with, never the time's, and a
   # numbering the caller gives stands before it, as for a date alone.
   defp date_placeholder(datetime, locale_id, options) do
-    format = options[:date_format] || :medium
+    format = half_format(options, :date_format)
     variants = variant_options(options)
 
     with {:ok, pattern, numbers} <-
@@ -454,10 +454,23 @@ defmodule Localize.DateTime.Formatter do
   defp placeholder_pattern(:time, datetime, locale_id, options) do
     Localize.Time.resolve_pattern(
       datetime,
-      options[:time_format] || :medium,
+      half_format(options, :time_format),
       options[:locale] || locale_id,
       variant_options(options)
     )
+  end
+
+  # The format of a date or time half: `:medium` when the option is absent
+  # or `nil`. `false` is passed on, and refused, as any other invalid
+  # format is.
+  defp half_format(options, key) do
+    format = options[key]
+
+    if is_nil(format) do
+      :medium
+    else
+      format
+    end
   end
 
   defp pair_to_parts({_name, [%{} | _] = parts}) do

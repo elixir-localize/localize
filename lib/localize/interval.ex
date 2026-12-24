@@ -499,8 +499,7 @@ defmodule Localize.Interval do
     # over `:format`, mirroring the precedence used on the time-only
     # path with `:time_format`.
     format =
-      Keyword.get(options, :date_format) ||
-        Keyword.get(options, :format, @default_format)
+      format_override(options, :date_format, nil)
 
     fields = Keyword.get(options, :fields, @default_fields)
 
@@ -843,8 +842,7 @@ defmodule Localize.Interval do
     # honours it). For time-only intervals it must take precedence
     # over `:format`, which is overloaded across interval shapes.
     format =
-      Keyword.get(options, :time_format) ||
-        Keyword.get(options, :format, @default_format)
+      format_override(options, :time_format, nil)
 
     case resolve_time_style(format, from, locale, options) do
       {:ok, {:literal, pattern}} ->
@@ -1126,7 +1124,7 @@ defmodule Localize.Interval do
   end
 
   defp with_given_halves({:date_only, _skeleton}, {date_format, time_format}, format) do
-    {date_format || format, time_format || format, nil}
+    {given_or(date_format, format), given_or(time_format, format), nil}
   end
 
   defp with_given_halves(
@@ -1135,11 +1133,21 @@ defmodule Localize.Interval do
          _format
        )
        when not is_nil(time_format) do
-    {date_format || date_half, time_format, nil}
+    {given_or(date_format, date_half), time_format, nil}
   end
 
   defp with_given_halves({date_half, time_half, time_pattern}, {date_format, nil}, _format) do
-    {date_format || date_half, time_half, time_pattern}
+    {given_or(date_format, date_half), time_half, time_pattern}
+  end
+
+  # Only an absent (`nil`) half falls back: `false` is passed on, and
+  # refused, as any other invalid format is.
+  defp given_or(given, default) do
+    if is_nil(given) do
+      default
+    else
+      given
+    end
   end
 
   # `skeleton` is the skeleton the fields of `format` are written with
@@ -1453,10 +1461,23 @@ defmodule Localize.Interval do
       |> Map.new()
 
     format =
-      Keyword.get(options, :time_format) || time_pattern ||
-        Keyword.get(options, :format, @default_format)
+      format_override(options, :time_format, time_pattern)
 
     Map.put(base, :format, format)
+  end
+
+  # A `:date_format` or `:time_format` the caller gives replaces the main
+  # format; only an absent or `nil` one falls back, to the skeleton's
+  # pattern when there is one and then to `:format`. `false` is passed on,
+  # and refused, as any other invalid format is.
+  defp format_override(options, key, pattern) do
+    override = Keyword.get(options, key)
+
+    cond do
+      not is_nil(override) -> override
+      not is_nil(pattern) -> pattern
+      true -> Keyword.get(options, :format, @default_format)
+    end
   end
 
   # ── The difference an interval displays ────────────────────

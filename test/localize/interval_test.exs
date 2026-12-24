@@ -230,6 +230,25 @@ defmodule Localize.IntervalTest do
   end
 
   describe "to_string/3 with format options" do
+    # Only an absent or `nil` override falls back to `:format`: `false` is
+    # refused, where it once wrote one endpoint of a datetime interval.
+    test "false is refused as a date or time format" do
+      intervals = [
+        {~D[2022-04-22], ~D[2022-04-25], :date_format},
+        {~T[10:00:00], ~T[11:00:00], :time_format},
+        {~N[2022-04-22 10:00:00], ~N[2022-04-22 11:00:00], :date_format},
+        {~N[2022-04-22 10:00:00], ~N[2022-04-22 11:00:00], :time_format}
+      ]
+
+      for {from, to, key} <- intervals do
+        assert {:error, %Localize.DateTimeUnresolvedFormatError{format: false}} =
+                 Interval.to_string(from, to, [{key, false}, locale: :en])
+
+        assert Interval.to_string(from, to, [{key, nil}, locale: :en]) ==
+                 Interval.to_string(from, to, locale: :en)
+      end
+    end
+
     test "short format" do
       assert {:ok, result} =
                Interval.to_string(~D[2022-04-22], ~D[2022-04-25],

@@ -186,8 +186,7 @@ defmodule Localize.DateTime.Parser do
   # The locale is validated where a parse begins, so one that does not
   # validate is an `InvalidLocaleError` rather than text no pattern reads.
   defp valid_locale(options) do
-    locale = Keyword.get(options, :locale) || Localize.get_locale()
-    Localize.validate_locale(locale)
+    Localize.Date.Parser.parsing_locale(options)
   end
 
   # The `:calendar` option is the caller's calendar module, and the date

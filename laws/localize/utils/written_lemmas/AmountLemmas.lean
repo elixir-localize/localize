@@ -322,6 +322,8 @@ theorem currency_round_eval (A currency choice mode : Term) (whole : Bool) (s : 
       Erlang.erlang.«==/2», Term.compare, pure, Except.pure]
   have named : m ≠ "nil" ∧ m ≠ "false" := by
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  have not_nil : Erlang.erlang.«==/2» (.atom m) (.atom "nil") = .ok (.atom "false") := by
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   have keyword : ∀ {α : Type} (f g : Unit → Except Lynx.Exception α),
       Lynx.Except.guard (Lynx.Except.orElse (Erlang.erlang.«==/2» (amountOptions choice mode) Term.nil)
         (Lynx.Except.andAlso (Erlang.erlang.«is_list/1» (amountOptions choice mode)) (do
@@ -340,7 +342,7 @@ theorem currency_round_eval (A currency choice mode : Term) (whole : Bool) (s : 
       pure, Except.pure, bind, Except.bind]
   simp only [Elixir.Localize.Currency.«round/3», keyword, got]
   rcases moded with ⟨rfl, rfl⟩ | rfl <;>
-    simp [Term.isMember, Lynx.Except.guard, named, hA, valid, terms, fits, divided, Term.true, Term.false,
-      pure, Except.pure, bind, Except.bind]
+    simp [Term.isMember, Lynx.Except.guard, named, not_nil, hA, valid, terms, fits, divided, Term.true,
+      Term.false, pure, Except.pure, bind, Except.bind]
 
 end Elixir.Localize.Utils.DecimalLawsTest

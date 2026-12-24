@@ -115,6 +115,15 @@ defmodule Localize.Collation.OptionsTest do
       assert options.type == :phonebook
     end
 
+    # Only an absent or `nil` type falls back to `-u-co`: `false` is a type
+    # that names no tailoring, as any unknown atom is.
+    test "an explicit false type does not fall back to -u-co" do
+      {:ok, tag} = Localize.validate_locale("de-u-co-phonebk")
+
+      assert {:ok, %Options{type: false}} = Options.from_language_tag(tag, type: false)
+      assert {:ok, %Options{type: :phonebook}} = Options.from_language_tag(tag, type: nil)
+    end
+
     test "parses multiple options" do
       options = Options.from_locale("en-u-ks-level2-ka-shifted-kn-true")
       assert options.strength == :secondary
