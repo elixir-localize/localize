@@ -986,10 +986,6 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp plural_locale(locale) do
-    Localize.Locale.data_locale_id(locale)
-  end
-
   defp validated_or_id(locale_id) do
     case Localize.validate_locale(locale_id) do
       {:ok, language_tag} -> language_tag

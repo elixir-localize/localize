@@ -1116,6 +1116,9 @@ defmodule Localize.Locale do
   # Whether a `Localize.Locale.Transformer` is configured. Data a reader
   # derives from locale data at generation time has not been through it, so
   # a reader with a transformer configured derives the data from reads.
+  # The result is fixed when Localize compiles, so a build with no
+  # transformer configured can return only `false`.
+  @dialyzer {:nowarn_function, transformer?: 0}
   @spec transformer?() :: boolean()
   def transformer? do
     not is_nil(@locale_transformer)
