@@ -25,7 +25,7 @@ Warm `:en`, short style, OTP 29.2.1:
 | `to_string` of `3 ft/s` (composed per) | 16.1 µs |
 | `to_string` of `3 kWh` | 10.5 µs |
 
-The scans are about 5–8% of a plain format (`mix profile.tprof`: `direct_unit_formats/2` and its `Enum.find_value/3` callback 42,021 calls in 2,001 formats). Most of the time is number formatting, where the options are validated twice per unit format (`validate_options/2` 4,002 calls, `Keyword.get` 62 calls a format); that is a separate item.
+The scans are about 5–8% of a plain format (`mix profile.tprof`: `direct_unit_formats/2` and its `Enum.find_value/3` callback 42,021 calls in 2,001 formats). Most of the time was number formatting, where the options were validated twice per unit format (`validate_options/2` 4,002 calls, about 2.5 µs each); that is fixed (below).
 
 ## The change
 
@@ -47,4 +47,6 @@ The scans are about 5–8% of a plain format (`mix profile.tprof`: `direct_unit_
 
 * [ ] **Narrow reads** — the formatter reads per unit and per compound pattern through the category map; the whole unit suite and the conformance tests unchanged; the four benchmarks before and after.
 
-* [ ] **Number options validated once** — a unit format validates its number options twice (`format_number/2` and `written_number/2`); validate once and pass the result. Measured on the same four formats.
+### Done
+
+* [x] **Number options validated once** — a unit format validated its number options twice, a unit range four times and a number range once per end; each now validates once and passes the `Localize.Number.Format.Options` struct on, and a mixed unit validates each distinct set of options once. 2026-12-25.

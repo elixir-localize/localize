@@ -1915,22 +1915,34 @@ defmodule Localize.Unit do
   defp written_targets(unit, targets, format_options, options) do
     last_options = merge_format_options(format_options, options)
 
+    number_options = last_number_options(last_options)
+
     with {:ok, units} <- target_units(unit, targets),
          {:ok, split} <-
-           split_value(unit, Enum.map(units, & &1.parsed), written_with(last_options)) do
-      {:ok, written_parts(units, split, last_options)}
+           split_value(unit, Enum.map(units, & &1.parsed), written_with(number_options)) do
+      {:ok, written_parts(units, split, last_options, number_options)}
     end
   end
 
-  defp written_with(options) do
-    fn value -> Localize.Unit.Formatter.written_number(value, options) end
+  defp written_with(number_options) do
+    fn value -> Localize.Unit.Formatter.written_number(value, number_options) end
+  end
+
+  # The last unit's number options, validated once both to split the value
+  # and to write the last unit. Options that do not validate are kept as they
+  # are, so writing the unit returns the error, as it did before.
+  defp last_number_options(last_options) do
+    case Localize.Unit.Formatter.number_options(last_options) do
+      {:ok, number_options} -> number_options
+      {:error, _exception} -> last_options
+    end
   end
 
   # TR35 on writing a mixed unit: only the last unit has a fraction, so only
   # it takes the options about digits; a unit written as zero is left out,
   # and if every unit would be, the highest is written with zero; and "only
   # the highest unit shows the minus sign: eg, “-3 hours 27 minutes”".
-  defp written_parts(units, {whole_numbers, last, written}, last_options) do
+  defp written_parts(units, {whole_numbers, last, written}, last_options, number_options) do
     {higher_units, [last_unit]} = Enum.split(units, -1)
 
     higher_parts =
@@ -1942,13 +1954,23 @@ defmodule Localize.Unit do
       if zero_value?(written) do
         []
       else
-        [{%{last_unit | value: last}, last_options}]
+        [last_part(%{last_unit | value: last}, last_options, number_options)]
       end
 
     case higher_parts ++ last_parts do
       [] -> [whole_part(hd(units), highest_zero(last), last_options)]
       [first | rest] -> [first | Enum.map(rest, &unsigned_part(&1, written))]
     end
+  end
+
+  # The last unit carries the number options validated for it, so it is not
+  # validated again.
+  defp last_part(unit, last_options, %Localize.Number.Format.Options{} = number_options) do
+    {unit, last_options, number_options}
+  end
+
+  defp last_part(unit, last_options, _not_validated) do
+    {unit, last_options}
   end
 
   defp whole_part(unit, whole_number, options) do
@@ -1972,6 +1994,14 @@ defmodule Localize.Unit do
 
   # The last value was rounded with its sign, which a mode such as `:floor`
   # needs, so its digits are taken from that and not rounded again without.
+  # A unit whose options lose their sign display is validated with them anew.
+  defp unsigned_part({unit, options, number_options}, written) do
+    case unsigned_part({unit, options}, written) do
+      {unsigned_unit, ^options} -> {unsigned_unit, options, number_options}
+      unsigned -> unsigned
+    end
+  end
+
   defp unsigned_part({%{value: value} = unit, options}, written) do
     options = Keyword.replace(options, :sign_display, :never)
 
@@ -2075,8 +2105,9 @@ defmodule Localize.Unit do
     case mixed_quantity(units) do
       {:ok, whole_numbers, last, linear_units} ->
         last_options = merge_struct_format_options(List.last(units), options)
-        split = Mixed.carry(whole_numbers, last, linear_units, written_with(last_options))
-        written_parts(units, split, last_options)
+        number_options = last_number_options(last_options)
+        split = Mixed.carry(whole_numbers, last, linear_units, written_with(number_options))
+        written_parts(units, split, last_options, number_options)
 
       _not_one_quantity ->
         separate_parts(units, options)
@@ -2148,7 +2179,7 @@ defmodule Localize.Unit do
   end
 
   defp format_written({:list, parts, list_options}) do
-    with {:ok, strings} <- format_each(parts, &Localize.Unit.Formatter.to_string/2) do
+    with {:ok, strings} <- format_each(parts, &Localize.Unit.Formatter.to_string/3) do
       Localize.List.to_string(strings, list_options)
     end
   end
@@ -2158,7 +2189,7 @@ defmodule Localize.Unit do
   end
 
   defp written_to_parts({:list, parts, list_options}) do
-    with {:ok, unit_parts} <- format_each(parts, &Localize.Unit.Formatter.to_parts/2),
+    with {:ok, unit_parts} <- format_each(parts, &Localize.Unit.Formatter.to_parts/3),
          {:ok, joined} <- Localize.List.intersperse(unit_parts, list_options) do
       {:ok, Enum.map(joined, &list_part/1)}
     end
@@ -2174,7 +2205,11 @@ defmodule Localize.Unit do
   end
 
   defp format_part({%__MODULE__{} = unit, options}, formatter) do
-    formatter.(unit, options)
+    formatter.(unit, options, nil)
+  end
+
+  defp format_part({%__MODULE__{} = unit, options, number_options}, formatter) do
+    formatter.(unit, options, number_options)
   end
 
   defp format_part({not_a_unit, _options}, _formatter) do

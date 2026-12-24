@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Locale data is CLDR 49.1, data version `v49.1.0`. CLDR-19873 writes the calendar year `y` where 19 locales, among them `de`, `pt`, `gl`, `ak` and `te`, had the week-based year `Y`, so their dates no longer show the ISO week year near January 1st.
 
-* A unit format validates its number options once, where it validated them twice and a unit range four times, and a number range validates once rather than once for each end. `Localize.Unit.to_string/2` of "12 µg" is about 18% faster.
+* A unit format validates its number options once, where it validated them twice and a unit range four times; a mixed unit validates each set of options its units are written with once, and a number range validates once rather than once for each end. `Localize.Unit.to_string/2` of "12 µg" is about 18% faster.
 
 ### Fixed
 

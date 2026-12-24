@@ -54,6 +54,15 @@ defmodule Localize.Unit.Formatter do
   @spec to_string(Localize.Unit.t(), Keyword.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def to_string(%Localize.Unit{} = unit, options \\ []) do
+    to_string(unit, options, nil)
+  end
+
+  # As `to_string/2`, with the number options already validated from
+  # `options` by `number_options/1`, or `nil` to validate them here.
+  @doc false
+  @spec to_string(Localize.Unit.t(), Keyword.t(), Options.t() | nil) ::
+          {:ok, String.t()} | {:error, Exception.t()}
+  def to_string(%Localize.Unit{} = unit, options, number_options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
     format = Keyword.get(options, :format, :long)
 
@@ -69,7 +78,7 @@ defmodule Localize.Unit.Formatter do
       :elixir ->
         with {:ok, language_tag} <- Localize.validate_locale(locale),
              {:ok, unit_data} <- load_unit_data(language_tag, format) do
-          format_unit(unit, unit_data, language_tag, options)
+          format_unit(unit, unit_data, language_tag, options, number_options)
         end
     end
   end
@@ -94,7 +103,7 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, unit_data} <- load_unit_data(language_tag, format),
-         {:ok, number_options} <- number_options(unit_1.value, options),
+         {:ok, number_options} <- number_options(options),
          {:ok, tokens} <-
            range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options),
          {:ok, range_string} <-
@@ -184,7 +193,7 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, unit_data} <- load_unit_data(language_tag, format),
-         {:ok, number_options} <- number_options(unit_1.value, options),
+         {:ok, number_options} <- number_options(options),
          {:ok, tokens} <-
            range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options),
          {:ok, range_parts} <-
@@ -240,13 +249,22 @@ defmodule Localize.Unit.Formatter do
   # matching ECMA-402 `formatToParts` for unit style.
   @spec to_parts(Localize.Unit.t(), Keyword.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
-  def to_parts(%Localize.Unit{value: value, name: name}, options \\ []) do
+  def to_parts(%Localize.Unit{} = unit, options \\ []) do
+    to_parts(unit, options, nil)
+  end
+
+  # As `to_parts/2`, with the number options already validated from
+  # `options` by `number_options/1`, or `nil` to validate them here.
+  @doc false
+  @spec to_parts(Localize.Unit.t(), Keyword.t(), Options.t() | nil) ::
+          {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
+  def to_parts(%Localize.Unit{value: value, name: name}, options, given_number_options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
     format = Keyword.get(options, :format, :long)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, unit_data} <- load_unit_data(language_tag, format),
-         {:ok, number_options} <- number_options(value, options),
+         {:ok, number_options} <- given_number_options(given_number_options, options),
          {:ok, tokens} <-
            parts_pattern_tokens(unit_data, name, value, language_tag, number_options, options),
          {:ok, number_parts} <- Localize.Number.to_parts(value, number_options) do
@@ -390,14 +408,15 @@ defmodule Localize.Unit.Formatter do
          %Localize.Unit{value: value, parsed: parsed} = unit,
          unit_data,
          locale,
-         options
+         options,
+         number_options
        ) do
     case currency_unit_parts(parsed) do
       {:ok, currency_code, denominator_units} ->
         format_currency_unit(value, currency_code, denominator_units, unit_data, locale, options)
 
       :not_currency ->
-        format_measure_unit(unit, unit_data, locale, options)
+        format_measure_unit(unit, unit_data, locale, options, number_options)
     end
   end
 
@@ -405,9 +424,10 @@ defmodule Localize.Unit.Formatter do
          %Localize.Unit{value: value, name: name, parsed: parsed},
          unit_data,
          locale,
-         options
+         options,
+         given_number_options
        ) do
-    with {:ok, number_options} <- number_options(value, options) do
+    with {:ok, number_options} <- given_number_options(given_number_options, options) do
       case find_unit_formats(unit_data, normalize_unit_name(name)) do
         nil ->
           format_compound_or_fallback(
@@ -883,12 +903,22 @@ defmodule Localize.Unit.Formatter do
     Localize.Number.to_string(value, number_options)
   end
 
-  # The number options of a unit format, validated once.
+  # The number options of a unit format, validated once. The struct serves
+  # any value: each format chooses its sign pattern from the number it writes.
   @doc false
-  @spec number_options(number() | Decimal.t() | nil, Keyword.t()) ::
-          {:ok, Options.t()} | {:error, Exception.t()}
-  def number_options(value, options) do
-    Options.validate_options(value, Keyword.take(options, @number_format_options))
+  @spec number_options(Keyword.t()) :: {:ok, Options.t()} | {:error, Exception.t()}
+  def number_options(options) do
+    Options.validate_options(0, Keyword.take(options, @number_format_options))
+  end
+
+  # The number options a caller validated already, or else these options
+  # validated now.
+  defp given_number_options(%Options{} = number_options, _options) do
+    {:ok, number_options}
+  end
+
+  defp given_number_options(nil, options) do
+    number_options(options)
   end
 
   # ── Plural form resolution ────────────────────────────────
