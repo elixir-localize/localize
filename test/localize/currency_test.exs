@@ -772,6 +772,15 @@ defmodule Localize.CurrencyTest do
       assert {:error, %Localize.InvalidValueError{expected: :rounding_mode}} =
                Localize.Currency.round(Decimal.new("1.5"), :USD, rounding_mode: :bogus)
 
+      # `false` is not a mode; only an absent or `nil` mode is the default.
+      for mode <- [false, true, "up", 1] do
+        assert {:error, %Localize.InvalidValueError{expected: :rounding_mode, value: ^mode}} =
+                 Localize.Currency.round(Decimal.new("1.235"), :CHF, rounding_mode: mode)
+      end
+
+      assert Localize.Currency.round(Decimal.new("1.235"), :CHF, rounding_mode: nil) ==
+               {:ok, Decimal.new("1.24")}
+
       assert {:error, %Localize.UnknownCurrencyError{}} = Localize.Currency.round(1, :XYZ)
       assert {:error, %Localize.InvalidValueError{}} = Localize.Currency.round(1, :USD, :bad)
     end

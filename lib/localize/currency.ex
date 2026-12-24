@@ -785,7 +785,16 @@ defmodule Localize.Currency do
   def round(amount, currency, options \\ [])
 
   def round(amount, currency, options) when is_keyword_list(options) do
-    rounding_mode = Keyword.get(options, :rounding_mode) || :half_even
+    # Only an absent or `nil` mode takes the default: `false` is an invalid
+    # mode, as it is for the formatter.
+    rounding_mode = Keyword.get(options, :rounding_mode)
+
+    rounding_mode =
+      if is_nil(rounding_mode) do
+        :half_even
+      else
+        rounding_mode
+      end
 
     with {:ok, decimal} <- decimal_amount(amount),
          :ok <- validate_rounding_mode(rounding_mode),
