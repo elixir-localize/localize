@@ -6,9 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [1.15.1] — Unreleased
 
+### Added
+
+* `Localize.Number.to_parts/2`, `to_range_string/3` and `to_range_parts/3` take the struct `Localize.Number.Format.Options.validate_options/2` returns, as `to_string/2` does, and use it without validating it again.
+
 ### Changed
 
 * Locale data is CLDR 49.1, data version `v49.1.0`. CLDR-19873 writes the calendar year `y` where 19 locales, among them `de`, `pt`, `gl`, `ak` and `te`, had the week-based year `Y`, so their dates no longer show the ISO week year near January 1st.
+
+* A unit format validates its number options once, where it validated them twice and a unit range four times, and a number range validates once rather than once for each end. `Localize.Unit.to_string/2` of "12 µg" is about 18% faster.
+
+### Fixed
+
+* `Localize.Number.to_string/2` given an options struct and a value that is not a number returns an error instead of raising.
 
 ## [1.15.0] — December 24th, 2026
 

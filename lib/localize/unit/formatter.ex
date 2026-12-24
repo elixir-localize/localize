@@ -1,6 +1,7 @@
 defmodule Localize.Unit.Formatter do
   @moduledoc false
 
+  alias Localize.Number.Format.Options
   alias Localize.Utils.Helpers
 
   import Kernel, except: [to_string: 1]
@@ -68,7 +69,7 @@ defmodule Localize.Unit.Formatter do
       :elixir ->
         with {:ok, language_tag} <- Localize.validate_locale(locale),
              {:ok, unit_data} <- load_unit_data(language_tag, format) do
-          format_unit(unit, unit_data, language_tag, format, options)
+          format_unit(unit, unit_data, language_tag, options)
         end
     end
   end
@@ -93,13 +94,11 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, unit_data} <- load_unit_data(language_tag, format),
-         {:ok, tokens} <- range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, options),
+         {:ok, number_options} <- number_options(unit_1.value, options),
+         {:ok, tokens} <-
+           range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options),
          {:ok, range_string} <-
-           Localize.Number.to_range_string(
-             unit_1.value,
-             unit_2.value,
-             Keyword.take(options, @number_format_options)
-           ) do
+           Localize.Number.to_range_string(unit_1.value, unit_2.value, number_options) do
       result = Localize.Substitution.substitute(range_string, tokens)
       {:ok, result |> :erlang.iolist_to_binary() |> String.trim()}
     end
@@ -114,12 +113,12 @@ defmodule Localize.Unit.Formatter do
      )}
   end
 
-  defp range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, options) do
+  defp range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options) do
     unit_name = normalize_unit_name(unit_1.name)
 
     case find_unit_formats(unit_data, unit_name) do
       unit_formats when is_map(unit_formats) ->
-        range_tokens(unit_formats, unit_1, unit_2, language_tag, options)
+        range_tokens(unit_formats, unit_1, unit_2, language_tag, number_options, options)
 
       _no_formats ->
         {:error, no_direct_pattern(unit_1.name, "Localize.Unit.to_range_string/3")}
@@ -129,11 +128,11 @@ defmodule Localize.Unit.Formatter do
   # The range's category comes from the categories of its two numbers, and
   # those, as for a single unit, from the numbers as they are displayed:
   # with no fraction digits 1.4–1.9 is "1–2".
-  defp range_tokens(unit_formats, unit_1, unit_2, language_tag, options) do
+  defp range_tokens(unit_formats, unit_1, unit_2, language_tag, number_options, options) do
     with {:ok, range_category} <-
            Localize.Number.PluralRule.Range.plural_rule_for(
-             written_number(unit_1.value, options),
-             written_number(unit_2.value, options),
+             written_number(unit_1.value, number_options),
+             written_number(unit_2.value, number_options),
              Localize.Locale.data_locale_id(language_tag)
            ) do
       grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
@@ -185,13 +184,11 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, unit_data} <- load_unit_data(language_tag, format),
-         {:ok, tokens} <- range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, options),
+         {:ok, number_options} <- number_options(unit_1.value, options),
+         {:ok, tokens} <-
+           range_pattern_tokens(unit_data, unit_1, unit_2, language_tag, number_options, options),
          {:ok, range_parts} <-
-           Localize.Number.to_range_parts(
-             unit_1.value,
-             unit_2.value,
-             Keyword.take(options, @number_format_options)
-           ) do
+           Localize.Number.to_range_parts(unit_1.value, unit_2.value, number_options) do
       parts =
         [range_parts]
         |> Localize.Substitution.substitute_parts(tokens, :unit)
@@ -249,9 +246,10 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, unit_data} <- load_unit_data(language_tag, format),
-         {:ok, tokens} <- parts_pattern_tokens(unit_data, name, value, language_tag, options),
-         {:ok, number_parts} <-
-           Localize.Number.to_parts(value, Keyword.take(options, @number_format_options)) do
+         {:ok, number_options} <- number_options(value, options),
+         {:ok, tokens} <-
+           parts_pattern_tokens(unit_data, name, value, language_tag, number_options, options),
+         {:ok, number_parts} <- Localize.Number.to_parts(value, number_options) do
       parts =
         [number_parts]
         |> Localize.Substitution.substitute_parts(tokens, :unit)
@@ -261,20 +259,20 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp parts_pattern_tokens(unit_data, name, value, language_tag, options) do
+  defp parts_pattern_tokens(unit_data, name, value, language_tag, number_options, options) do
     unit_name = normalize_unit_name(name)
 
     case find_unit_formats(unit_data, unit_name) do
       unit_formats when is_map(unit_formats) ->
-        parts_tokens(unit_formats, name, value, language_tag, options)
+        parts_tokens(unit_formats, name, value, language_tag, number_options, options)
 
       _no_formats ->
         {:error, no_direct_pattern(name, "Localize.Unit.to_parts/2")}
     end
   end
 
-  defp parts_tokens(unit_formats, name, value, language_tag, options) do
-    plural = plural_form(value, Localize.Locale.data_locale_id(language_tag), options)
+  defp parts_tokens(unit_formats, name, value, language_tag, number_options, options) do
+    plural = plural_form(value, Localize.Locale.data_locale_id(language_tag), number_options)
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
 
     with {:ok, pattern} <-
@@ -389,10 +387,9 @@ defmodule Localize.Unit.Formatter do
   # ── Unit formatting ────────────────────────────────────────
 
   defp format_unit(
-         %Localize.Unit{value: value, name: name, parsed: parsed},
+         %Localize.Unit{value: value, parsed: parsed} = unit,
          unit_data,
          locale,
-         _style,
          options
        ) do
     case currency_unit_parts(parsed) do
@@ -400,21 +397,45 @@ defmodule Localize.Unit.Formatter do
         format_currency_unit(value, currency_code, denominator_units, unit_data, locale, options)
 
       :not_currency ->
-        unit_name = normalize_unit_name(name)
+        format_measure_unit(unit, unit_data, locale, options)
+    end
+  end
 
-        case find_unit_formats(unit_data, unit_name) do
-          nil ->
-            format_compound_or_fallback(value, name, parsed, unit_data, locale, options)
+  defp format_measure_unit(
+         %Localize.Unit{value: value, name: name, parsed: parsed},
+         unit_data,
+         locale,
+         options
+       ) do
+    with {:ok, number_options} <- number_options(value, options) do
+      case find_unit_formats(unit_data, normalize_unit_name(name)) do
+        nil ->
+          format_compound_or_fallback(
+            value,
+            name,
+            parsed,
+            unit_data,
+            locale,
+            number_options,
+            options
+          )
 
-          unit_formats ->
-            grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
-            # `:grammatical_gender` is accepted on the public API but only
-            # meaningful for compound-unit patterns (`compound_unit_pattern`
-            # keyed by gender). For simple units the gender of the unit
-            # itself is fixed by CLDR data and the option has no effect —
-            # same as cldr_units' simple-unit path.
-            format_with_pattern(value, unit_formats, locale, grammatical_case, options)
-        end
+        unit_formats ->
+          grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
+          # `:grammatical_gender` is accepted on the public API but only
+          # meaningful for compound-unit patterns (`compound_unit_pattern`
+          # keyed by gender). For simple units the gender of the unit
+          # itself is fixed by CLDR data and the option has no effect —
+          # same as cldr_units' simple-unit path.
+          format_with_pattern(
+            value,
+            unit_formats,
+            locale,
+            grammatical_case,
+            number_options,
+            options
+          )
+      end
     end
   end
 
@@ -468,9 +489,14 @@ defmodule Localize.Unit.Formatter do
          locale,
          options
        ) do
-    currency_options = Keyword.merge(options, currency: currency_atom, locale: locale)
+    # A currency unit writes its amount with the currency's own options, so
+    # it is validated here and not by `format_measure_unit/4`.
+    currency_options =
+      options
+      |> Keyword.merge(currency: currency_atom, locale: locale)
+      |> Keyword.take(@number_format_options)
 
-    with {:ok, currency_string} <- format_number(value, currency_options) do
+    with {:ok, currency_string} <- Localize.Number.to_string(value, currency_options) do
       case extract_denominator_parts(denominator_units) do
         {nil, nil} ->
           {:ok, currency_string}
@@ -727,32 +753,39 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  defp format_with_pattern(nil, unit_formats, _locale, _case, _options) do
+  defp format_with_pattern(nil, unit_formats, _locale, _case, _number_options, _options) do
     # No value — return display name
     {:ok, Map.get(unit_formats, :display_name, "")}
   end
 
-  defp format_with_pattern(value, unit_formats, locale, grammatical_case, options)
+  defp format_with_pattern(value, unit_formats, locale, grammatical_case, number_options, options)
        when is_list(value) do
     # Mixed units — not yet supported, format the first value
-    format_with_pattern(hd(value), unit_formats, locale, grammatical_case, options)
+    format_with_pattern(
+      hd(value),
+      unit_formats,
+      locale,
+      grammatical_case,
+      number_options,
+      options
+    )
   end
 
   # CLDR unit pattern resolution: grammatical-case, plural-form, and
   # pattern-shape fallbacks each contribute a branch.
-  defp format_with_pattern(value, unit_formats, locale, grammatical_case, options) do
-    plural = plural_form(value, Localize.Locale.data_locale_id(locale), options)
+  defp format_with_pattern(value, unit_formats, locale, grammatical_case, number_options, options) do
+    plural = plural_form(value, Localize.Locale.data_locale_id(locale), number_options)
 
     case select_pattern(unit_formats, grammatical_case, plural, locale, options) do
       {:error, _reason} = error -> error
-      {:ok, pattern} -> format_selected_pattern(pattern, value, unit_formats, options)
+      {:ok, pattern} -> format_selected_pattern(pattern, value, unit_formats, number_options)
     end
   end
 
-  defp format_selected_pattern(pattern, value, unit_formats, options) do
+  defp format_selected_pattern(pattern, value, unit_formats, number_options) do
     case pattern do
       [position, pattern_str] when is_integer(position) and is_binary(pattern_str) ->
-        with {:ok, number_str} <- format_number(value, options) do
+        with {:ok, number_str} <- format_number(value, number_options) do
           # Build a Substitution-compatible token list from position + pattern
           tokens = unit_pattern_to_tokens(position, pattern_str)
           result = Localize.Substitution.substitute(number_str, tokens)
@@ -761,16 +794,16 @@ defmodule Localize.Unit.Formatter do
 
       tokens when is_list(tokens) ->
         # Substitution-format pattern like ["華氏 ", 0, " 度"]
-        with {:ok, number_str} <- format_number(value, options) do
+        with {:ok, number_str} <- format_number(value, number_options) do
           result = Localize.Substitution.substitute(number_str, tokens)
           {:ok, result |> :erlang.iolist_to_binary() |> String.trim()}
         end
 
       nil ->
-        format_fallback(value, Map.get(unit_formats, :display_name, ""), options)
+        format_fallback(value, Map.get(unit_formats, :display_name, ""), number_options)
 
       other when is_binary(other) ->
-        with {:ok, number_str} <- format_number(value, options) do
+        with {:ok, number_str} <- format_number(value, number_options) do
           {:ok, "#{number_str} #{other}"}
         end
     end
@@ -843,9 +876,19 @@ defmodule Localize.Unit.Formatter do
 
   # ── Number formatting ──────────────────────────────────────
 
-  defp format_number(value, options) do
-    number_options = Keyword.take(options, @number_format_options)
+  # A unit format validates its number options once, with `number_options/2`,
+  # and writes the number and chooses its plural category from that one
+  # struct.
+  defp format_number(value, %Options{} = number_options) do
     Localize.Number.to_string(value, number_options)
+  end
+
+  # The number options of a unit format, validated once.
+  @doc false
+  @spec number_options(number() | Decimal.t() | nil, Keyword.t()) ::
+          {:ok, Options.t()} | {:error, Exception.t()}
+  def number_options(value, options) do
+    Options.validate_options(value, Keyword.take(options, @number_format_options))
   end
 
   # ── Plural form resolution ────────────────────────────────
@@ -860,20 +903,26 @@ defmodule Localize.Unit.Formatter do
   # The displayed digits are what carry the v, w, f and t operands, including
   # any rounding, significant digits or `:round_nearest` increment: under
   # `hr`, 0.0045 displays as "0,004" (`:few`), not 0.005 (`:other`).
-  defp plural_form(value, locale, options) when is_number(value) or is_struct(value, Decimal) do
+  defp plural_form(value, locale, %Options{} = number_options)
+       when is_number(value) or is_struct(value, Decimal) do
     value
-    |> written_number(options)
+    |> written_number(number_options)
     |> Localize.Number.PluralRule.Cardinal.plural_rule(locale)
   end
 
-  defp plural_form(_value, _locale, _options) do
+  defp plural_form(_value, _locale, %Options{}) do
     :other
   end
 
   # The number a unit's value is displayed as with the options, without its
   # sign.
   @doc false
-  @spec written_number(number() | Decimal.t(), Keyword.t()) :: number() | Decimal.t()
+  @spec written_number(number() | Decimal.t(), Keyword.t() | Options.t()) ::
+          number() | Decimal.t()
+  def written_number(value, %Options{} = number_options) do
+    Localize.Number.source_number(value, number_options)
+  end
+
   def written_number(value, options) do
     Localize.Number.source_number(value, Keyword.take(options, @number_format_options))
   end
@@ -994,7 +1043,15 @@ defmodule Localize.Unit.Formatter do
   # ("2 feet") with the denominator's per-unit pattern ("{0} per
   # second"), the same composition the currency-unit path uses.
 
-  defp format_compound_or_fallback(value, name, parsed, unit_data, locale, options) do
+  defp format_compound_or_fallback(
+         value,
+         name,
+         parsed,
+         unit_data,
+         locale,
+         number_options,
+         options
+       ) do
     case compound_per_formats(parsed, unit_data) do
       {:ok, numerator_formats, denominator_units} ->
         format_compound_per_unit(
@@ -1003,11 +1060,12 @@ defmodule Localize.Unit.Formatter do
           denominator_units,
           unit_data,
           locale,
+          number_options,
           options
         )
 
       _not_a_per_compound ->
-        format_times_or_fallback(value, name, parsed, unit_data, locale, options)
+        format_times_or_fallback(value, name, parsed, unit_data, locale, number_options, options)
     end
   end
 
@@ -1029,19 +1087,27 @@ defmodule Localize.Unit.Formatter do
   # When composition is not possible (a component has no locale pattern,
   # or the times pattern is absent) fall back to the custom-unit / raw
   # path so nothing regresses to an error.
-  defp format_times_or_fallback(value, name, parsed, unit_data, locale, options) do
-    case times_compound(value, parsed, unit_data, locale, options) do
+  defp format_times_or_fallback(value, name, parsed, unit_data, locale, number_options, options) do
+    case times_compound(value, parsed, unit_data, locale, number_options, options) do
       {:ok, string} ->
         {:ok, string}
 
       _not_a_times_compound ->
-        format_prefixed_or_fallback(value, name, parsed, unit_data, locale, options)
+        format_prefixed_or_fallback(
+          value,
+          name,
+          parsed,
+          unit_data,
+          locale,
+          number_options,
+          options
+        )
     end
   end
 
-  defp times_compound(value, parsed, unit_data, locale, options) do
+  defp times_compound(value, parsed, unit_data, locale, number_options, options) do
     with {:ok, single_units} <- compound_times_parts(parsed) do
-      format_times_compound(value, single_units, unit_data, locale, options)
+      format_times_compound(value, single_units, unit_data, locale, number_options, options)
     end
   end
 
@@ -1050,16 +1116,24 @@ defmodule Localize.Unit.Formatter do
   # base unit's noun ("mega" + "joules" → "megajoules", "M" + "J" → "MJ"),
   # per the CLDR `si_prefix` step of `patternTimes`. Prefixed units that
   # do have their own pattern ("kilojoule", "milligram") never reach here.
-  defp format_prefixed_or_fallback(value, name, parsed, unit_data, locale, options) do
-    case prefixed_unit(value, parsed, unit_data, locale, options) do
+  defp format_prefixed_or_fallback(
+         value,
+         name,
+         parsed,
+         unit_data,
+         locale,
+         number_options,
+         options
+       ) do
+    case prefixed_unit(value, parsed, unit_data, locale, number_options, options) do
       {:ok, string} -> {:ok, string}
-      _not_prefixed -> format_custom_or_fallback(value, name, locale, options)
+      _not_prefixed -> format_custom_or_fallback(value, name, locale, number_options, options)
     end
   end
 
-  defp prefixed_unit(value, parsed, unit_data, locale, options) do
+  defp prefixed_unit(value, parsed, unit_data, locale, number_options, options) do
     with {:ok, prefix, base} <- prefixed_single_unit(parsed) do
-      format_prefixed_unit(value, prefix, base, unit_data, locale, options)
+      format_prefixed_unit(value, prefix, base, unit_data, locale, number_options, options)
     end
   end
 
@@ -1090,9 +1164,9 @@ defmodule Localize.Unit.Formatter do
     :not_prefixed
   end
 
-  defp format_prefixed_unit(value, prefix, base, unit_data, locale, options) do
+  defp format_prefixed_unit(value, prefix, base, unit_data, locale, number_options, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
-    count_plural = plural_form(value, Localize.Locale.data_locale_id(locale), options)
+    count_plural = plural_form(value, Localize.Locale.data_locale_id(locale), number_options)
 
     composed =
       with prefix_tokens when is_list(prefix_tokens) <-
@@ -1108,7 +1182,7 @@ defmodule Localize.Unit.Formatter do
         final_tokens =
           splice_combined_noun(pattern_tokens(base_pattern), base_noun, prefixed_noun)
 
-        substituted(value, final_tokens, options)
+        substituted(value, final_tokens, number_options)
       end
 
     composed_or_error(composed)
@@ -1127,8 +1201,8 @@ defmodule Localize.Unit.Formatter do
     :error
   end
 
-  defp substituted(value, final_tokens, options) do
-    with {:ok, number_str} <- format_number(value, options) do
+  defp substituted(value, final_tokens, number_options) do
+    with {:ok, number_str} <- format_number(value, number_options) do
       result = Localize.Substitution.substitute(number_str, final_tokens)
       {:ok, result |> :erlang.iolist_to_binary() |> String.trim()}
     end
@@ -1190,12 +1264,20 @@ defmodule Localize.Unit.Formatter do
          denominator_units,
          unit_data,
          locale,
+         number_options,
          options
        ) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
 
     with {:ok, numerator_string} <-
-           format_with_pattern(value, numerator_formats, locale, grammatical_case, options) do
+           format_with_pattern(
+             value,
+             numerator_formats,
+             locale,
+             grammatical_case,
+             number_options,
+             options
+           ) do
       {count, denominator_base} = extract_denominator_parts(denominator_units)
       format_per_denominator(numerator_string, count, denominator_base, unit_data, value, locale)
     end
@@ -1256,9 +1338,9 @@ defmodule Localize.Unit.Formatter do
     :not_compound
   end
 
-  defp format_times_compound(value, single_units, unit_data, locale, options) do
+  defp format_times_compound(value, single_units, unit_data, locale, number_options, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
-    count_plural = plural_form(value, Localize.Locale.data_locale_id(locale), options)
+    count_plural = plural_form(value, Localize.Locale.data_locale_id(locale), number_options)
 
     # CLDR derives each component's plural and case from the compound as a
     # whole (grammaticalFeatures.xml `deriveComponent structure="times"`):
@@ -1289,7 +1371,7 @@ defmodule Localize.Unit.Formatter do
         final_tokens =
           splice_combined_noun(pattern_tokens(leading_pattern), hd(nouns), combined_noun)
 
-        substituted(value, final_tokens, options)
+        substituted(value, final_tokens, number_options)
       end
 
     composed_or_error(composed)
@@ -1402,7 +1484,7 @@ defmodule Localize.Unit.Formatter do
   # custom registry for display patterns before falling back to
   # the bare "value name" format.
 
-  defp format_custom_or_fallback(value, name, locale, options) do
+  defp format_custom_or_fallback(value, name, locale, number_options, options) do
     style = Keyword.get(options, :format, :long)
 
     with {:ok, locale_id} <- extract_locale_id(locale) do
@@ -1410,34 +1492,34 @@ defmodule Localize.Unit.Formatter do
         %{display: display} when is_map(display) ->
           locale_display = Map.get(display, locale_id, %{})
           style_display = Map.get(locale_display, style, %{})
-          format_custom_display(style_display, value, name, locale, options)
+          format_custom_display(style_display, value, name, locale, number_options, options)
 
         _ ->
-          format_fallback(value, name, options)
+          format_fallback(value, name, number_options)
       end
     end
   end
 
-  defp format_custom_display(patterns, value, _name, locale, options)
+  defp format_custom_display(patterns, value, _name, locale, number_options, options)
        when map_size(patterns) > 0 do
-    format_custom_patterns(value, patterns, locale, options)
+    format_custom_patterns(value, patterns, locale, number_options, options)
   end
 
-  defp format_custom_display(_patterns, value, name, _locale, options) do
-    format_fallback(value, name, options)
+  defp format_custom_display(_patterns, value, name, _locale, number_options, _options) do
+    format_fallback(value, name, number_options)
   end
 
   # Custom display patterns are "{0}"-style strings keyed by plural
   # category, optionally nested under grammatical-case keys. They are
   # normalized to the CLDR pattern shape so case resolution and the
   # `:inflect` engine fallback work exactly as for CLDR units.
-  defp format_custom_patterns(value, patterns, locale, options) do
-    plural = plural_form(value, locale, options)
+  defp format_custom_patterns(value, patterns, locale, number_options, options) do
+    plural = plural_form(value, locale, number_options)
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
     unit_formats = custom_unit_formats(patterns)
 
     with {:ok, pattern} <- select_pattern(unit_formats, grammatical_case, plural, locale, options),
-         {:ok, number_str} <- format_number(value, options) do
+         {:ok, number_str} <- format_number(value, number_options) do
       case pattern do
         [0, literal] when is_binary(literal) ->
           {:ok, number_str <> literal}
@@ -1492,12 +1574,12 @@ defmodule Localize.Unit.Formatter do
 
   # ── Fallback formatting ────────────────────────────────────
 
-  defp format_fallback(nil, name, _options) do
+  defp format_fallback(nil, name, _number_options) do
     {:ok, Kernel.to_string(name)}
   end
 
-  defp format_fallback(value, name, options) do
-    with {:ok, number_str} <- format_number(value, options) do
+  defp format_fallback(value, name, number_options) do
+    with {:ok, number_str} <- format_number(value, number_options) do
       {:ok, "#{number_str} #{name}"}
     end
   end

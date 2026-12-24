@@ -25,7 +25,7 @@ defmodule Localize.Number do
 
   * `number` is an integer, float, or Decimal.
 
-  * `options` is a keyword list of options.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by `Localize.Number.Format.Options.validate_options/2`, which is used as it is, without validating it again.
 
   ### Options
 
@@ -194,12 +194,14 @@ defmodule Localize.Number do
       {:ok, "3-й"}
 
   """
-  @spec to_string(number() | Decimal.t(), Keyword.t() | struct()) ::
+  @spec to_string(number() | Decimal.t(), Keyword.t() | Options.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def to_string(number, options \\ [])
 
   def to_string(number, %Options{} = validated_options) do
-    dispatch_format(number, Options.migrate_deprecated_fields(validated_options))
+    with :ok <- validate_numbers([number]) do
+      dispatch_format(number, Options.migrate_deprecated_fields(validated_options))
+    end
   end
 
   def to_string(number, options) do
@@ -226,10 +228,17 @@ defmodule Localize.Number do
   # raised on: options that are not a keyword list, or a value that is not a
   # number.
   defp validate_arguments(numbers, options) do
-    case {Keyword.keyword?(options), Enum.reject(numbers, &number?/1)} do
-      {false, _numbers} -> {:error, invalid_options(options)}
-      {true, [invalid | _rest]} -> {:error, invalid_number(invalid)}
-      {true, []} -> :ok
+    if Keyword.keyword?(options) do
+      validate_numbers(numbers)
+    else
+      {:error, invalid_options(options)}
+    end
+  end
+
+  defp validate_numbers(numbers) do
+    case Enum.reject(numbers, &number?/1) do
+      [invalid | _rest] -> {:error, invalid_number(invalid)}
+      [] -> :ok
     end
   end
 
@@ -354,7 +363,7 @@ defmodule Localize.Number do
 
   * `number` is an integer, float, or Decimal.
 
-  * `options` is a keyword list of options. All `to_string/2` options are supported except `:wrapper` and `backend: :nif` (parts are produced by the Elixir formatting pipeline).
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by `Localize.Number.Format.Options.validate_options/2`, which is used as it is, without validating it again. All `to_string/2` options are supported except `:wrapper` and `backend: :nif` (parts are produced by the Elixir formatting pipeline).
 
   ### Returns
 
@@ -387,9 +396,17 @@ defmodule Localize.Number do
        ]}
 
   """
-  @spec to_parts(number() | Decimal.t(), Keyword.t()) ::
+  @spec to_parts(number() | Decimal.t(), Keyword.t() | Options.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
-  def to_parts(number, options \\ []) do
+  def to_parts(number, options \\ [])
+
+  def to_parts(number, %Options{} = validated_options) do
+    with :ok <- validate_numbers([number]) do
+      dispatch_parts(number, Options.migrate_deprecated_fields(validated_options))
+    end
+  end
+
+  def to_parts(number, options) do
     with :ok <- validate_arguments([number], options),
          {:ok, validated_options} <- Options.validate_options(number, options) do
       dispatch_parts(number, validated_options)
@@ -553,7 +570,9 @@ defmodule Localize.Number do
   * `number_end` is the end of the range (integer, float, or
     Decimal).
 
-  * `options` is a keyword list of options.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by
+    `Localize.Number.Format.Options.validate_options/2`, used for both numbers as it is. The
+    struct carries no `:approximate`, so a range formatted with one is not made approximate.
 
   ### Options
 
@@ -588,32 +607,53 @@ defmodule Localize.Number do
       {:ok, "~3–5"}
 
   """
-  @spec to_range_string(number() | Decimal.t(), number() | Decimal.t(), Keyword.t()) ::
+  @spec to_range_string(number() | Decimal.t(), number() | Decimal.t(), Keyword.t() | Options.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
-  def to_range_string(number_start, number_end, options \\ []) do
+  def to_range_string(number_start, number_end, options \\ [])
+
+  def to_range_string(number_start, number_end, %Options{} = validated_options) do
+    with :ok <- validate_numbers([number_start, number_end]) do
+      validated_range_string(number_start, number_end, false, validated_options)
+    end
+  end
+
+  def to_range_string(number_start, number_end, options) do
     with :ok <- validate_arguments([number_start, number_end], options),
          {approximate, format_options} = Keyword.pop(options, :approximate, false),
-         locale = Keyword.get(format_options, :locale, Localize.get_locale()),
-         format_options = Keyword.put_new(format_options, :locale, locale),
-         {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, number_system} <- System.number_system_from_locale(language_tag),
-         {:ok, patterns} <- Format.misc_patterns_for(language_tag, number_system),
-         {:ok, formatted_start} <- to_string(number_start, format_options),
+         {:ok, validated_options} <- Options.validate_options(number_start, format_options) do
+      validated_range_string(number_start, number_end, approximate, validated_options)
+    end
+  end
+
+  # Both ends are written with the one validated struct: validation does
+  # not depend on the number, since each format chooses its sign pattern
+  # from the number it writes.
+  defp validated_range_string(number_start, number_end, approximate, validated_options) do
+    with {:ok, patterns} <- range_patterns(validated_options),
+         {:ok, formatted_start} <- to_string(number_start, validated_options),
          {:ok, formatted_end} <-
-           format_range_end(number_start, number_end, formatted_start, format_options) do
+           format_range_end(number_start, number_end, formatted_start, validated_options) do
       {:ok, range_string(formatted_start, formatted_end, approximate, patterns)}
+    end
+  end
+
+  # The range and approximately patterns of the locale's own number system,
+  # whatever system the numbers are written in.
+  defp range_patterns(%Options{locale: language_tag}) do
+    with {:ok, number_system} <- System.number_system_from_locale(language_tag) do
+      Format.misc_patterns_for(language_tag, number_system)
     end
   end
 
   # The same number is written the same, so it is formatted once. Not so a
   # float: before OTP 27, 0.0 matches -0.0, which is written "-0".
-  defp format_range_end(number, number, formatted, _format_options)
+  defp format_range_end(number, number, formatted, _validated_options)
        when not is_float(number) do
     {:ok, formatted}
   end
 
-  defp format_range_end(_number_start, number_end, _formatted_start, format_options) do
-    to_string(number_end, format_options)
+  defp format_range_end(_number_start, number_end, _formatted_start, validated_options) do
+    to_string(number_end, validated_options)
   end
 
   # TR35 formats both ends before it compares them, so whether a range is
@@ -716,7 +756,7 @@ defmodule Localize.Number do
 
   * `number_end` is the end of the range (integer, float, or Decimal).
 
-  * `options` is a keyword list of options.
+  * `options` is a keyword list of options, or a `t:Localize.Number.Format.Options.t/0` returned by `Localize.Number.Format.Options.validate_options/2`, used for both numbers as it is. The struct carries no `:approximate`, so a range formatted with one is not made approximate.
 
   ### Options
 
@@ -746,19 +786,29 @@ defmodule Localize.Number do
        ]}
 
   """
-  @spec to_range_parts(number() | Decimal.t(), number() | Decimal.t(), Keyword.t()) ::
+  @spec to_range_parts(number() | Decimal.t(), number() | Decimal.t(), Keyword.t() | Options.t()) ::
           {:ok, [%{type: atom(), value: String.t(), source: atom()}]} | {:error, Exception.t()}
-  def to_range_parts(number_start, number_end, options \\ []) do
+  def to_range_parts(number_start, number_end, options \\ [])
+
+  def to_range_parts(number_start, number_end, %Options{} = validated_options) do
+    with :ok <- validate_numbers([number_start, number_end]) do
+      validated_range_parts(number_start, number_end, false, validated_options)
+    end
+  end
+
+  def to_range_parts(number_start, number_end, options) do
     with :ok <- validate_arguments([number_start, number_end], options),
          {approximate, format_options} = Keyword.pop(options, :approximate, false),
-         locale = Keyword.get(format_options, :locale, Localize.get_locale()),
-         format_options = Keyword.put_new(format_options, :locale, locale),
-         {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, number_system} <- System.number_system_from_locale(language_tag),
-         {:ok, patterns} <- Format.misc_patterns_for(language_tag, number_system),
-         {:ok, start_parts} <- to_parts(number_start, format_options),
+         {:ok, validated_options} <- Options.validate_options(number_start, format_options) do
+      validated_range_parts(number_start, number_end, approximate, validated_options)
+    end
+  end
+
+  defp validated_range_parts(number_start, number_end, approximate, validated_options) do
+    with {:ok, patterns} <- range_patterns(validated_options),
+         {:ok, start_parts} <- to_parts(number_start, validated_options),
          {:ok, end_parts} <-
-           range_end_parts(number_start, number_end, start_parts, format_options) do
+           range_end_parts(number_start, number_end, start_parts, validated_options) do
       {:ok, range_parts(start_parts, end_parts, approximate, patterns)}
     end
   end
@@ -797,12 +847,12 @@ defmodule Localize.Number do
     end
   end
 
-  defp range_end_parts(number, number, parts, _format_options) when not is_float(number) do
+  defp range_end_parts(number, number, parts, _validated_options) when not is_float(number) do
     {:ok, parts}
   end
 
-  defp range_end_parts(_number_start, number_end, _start_parts, format_options) do
-    to_parts(number_end, format_options)
+  defp range_end_parts(_number_start, number_end, _start_parts, validated_options) do
+    to_parts(number_end, validated_options)
   end
 
   # The parts of `range_string/4`: the two ends are the same number when
