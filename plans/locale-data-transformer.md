@@ -1,6 +1,6 @@
 # Locale data transformer
 
-**Status:** in progress, 2026-12-25
+**Status:** implemented (v1.16.0), 2026-12-25
 
 Implemented; only the release task is open. The status becomes implemented when 1.16.0 ships.
 

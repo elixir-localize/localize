@@ -16,8 +16,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Read common spellings CLDR does not list** (found 2026-12-11, from date_time_parser 1.5.0) — `en` "Sept", "Tues", "Weds", "Thur" and "Thurs" are refused; date_time_parser layers these on the CLDR names, and Localize needs a per-locale table of them.
 
-* [ ] **`Localize.Unit.Math` and `Localize.Unit.convert/2` raise on zero, overflow and negative roots** (1.13, user 2026-12-02) — `add`, `sub`, `mult` and `div` raise `ArithmeticError` on a float overflow, `div` by zero (integer, float, `Decimal` or a zero unit) and `invert` of zero raise, `sqrt` and `cbrt` of a negative value raise (`cbrt(-8)` should be `-2`), and `convert/2` of `1.0e308` km to mm raises, though each spec promises `{:error, _}` (rule 2). Check the divisor, the float range and the root's sign before computing, with no rescue. Found by unity's release review; unity checks for zero before calling.
-
 * [ ] **A public way to read a locale's date format patterns for a calendar module** — localize_inputs_playground calls the internal `Localize.DateTime.Format.date_formats/2` with a CLDR calendar type, since no public function returns a locale's date patterns for a calendar module (rule 9). Found 2026-12-02.
 
 * [ ] **Rewrite the older code to house style** (after the 1.12.0 release, user 2026-12-02) — about 2,300 keyword-form `def` in `lib` and 660 in `test`, 265 keyword-form `if`, about 200 `== nil` or `!= nil`, 250 `== []` or `!= []` and 45 `case` or `if` on a pipeline, none added in 1.12; a mechanical rewrite checked file by file for an unchanged AST, as its own change.
@@ -87,6 +85,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`Localize.Unit.Math` and `Localize.Unit.convert/2` raise on zero, overflow and negative roots** — each returns an error, or an exact `Decimal` past the float range, and an odd root keeps its sign. 2026-12-10, v1.14.0.
 
 * [x] **An optional locale data transformer** (#73) — `Localize.Locale.Transformer`, configured at compile time as `:locale_transformer`, is given every value a successful read returns; guide `guides/transforming_locale_data.md`. 2026-12-25, for 1.16.0.
 

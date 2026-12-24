@@ -1,6 +1,6 @@
 # Unit data reads
 
-**Status:** in progress, 2026-12-25
+**Status:** implemented (v1.16.0), 2026-12-25
 
 All three tasks are done; the change ships in 1.16.0 with `plans/locale-data-transformer.md`, and the status becomes implemented then.
 
