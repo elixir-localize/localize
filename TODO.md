@@ -74,6 +74,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **`backend: :nif` wrote digits for a number system with rules** — a locale such as `zh-u-nu-hans` is formatted in Elixir; both backends agree in all 97 CLDR number systems. 2026-12-26, unreleased.
+
 * [x] **`backend: :nif` wrote up to six fraction digits** — ICU is given the digits of the locale's CLDR pattern, and a message with a longer fraction is formatted in Elixir. 2026-12-26, unreleased.
 
 * [x] **`backend: :nif` ignored most number and unit options** — a call with an option ICU is not given is formatted in Elixir, as messages already were. 2026-12-26, unreleased.

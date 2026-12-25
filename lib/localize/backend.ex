@@ -66,9 +66,10 @@ defmodule Localize.Backend do
   end
 
   # The most fraction digits the locale's CLDR pattern for a plain number
-  # writes, or nil where the locale's number system has rules and no pattern.
-  # ICU writes up to six by default, whatever the pattern, so it is given
-  # these.
+  # writes. ICU writes up to six by default, whatever the pattern, so it is
+  # given these. They are nil where the locale's number system has rules and no
+  # pattern, as `zh-u-nu-hans` has: ICU does not apply the rules, so such a
+  # locale is formatted in Elixir.
   @spec max_fraction_digits(Localize.LanguageTag.t()) ::
           {:ok, non_neg_integer() | nil} | {:error, Exception.t()}
   def max_fraction_digits(%Localize.LanguageTag{} = language_tag) do

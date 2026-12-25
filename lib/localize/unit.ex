@@ -1771,8 +1771,8 @@ defmodule Localize.Unit do
   * `:backend` is `:nif` or `:elixir`. The default is `:elixir`. With
     `:nif`, ICU4C formats a unit where the NIF is available and no option
     changes how its number or its name is written. A call with an option
-    that does, such as `:grammatical_case` or `:fractional_digits`, is
-    formatted in Elixir.
+    that does, such as `:grammatical_case` or `:fractional_digits`, or in
+    a locale whose number system has rules, is formatted in Elixir.
 
   ### Returns
 

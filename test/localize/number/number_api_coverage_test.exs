@@ -61,6 +61,24 @@ defmodule Localize.Number.ApiCoverageTest do
                Number.to_string(1.23456, locale: :en, currency: :KWD)
     end
 
+    test "a number system with rules is written in Elixir" do
+      for {locale, expected} <- [
+            {"zh-u-nu-hans", "一千二百三十四"},
+            {"ta-u-nu-taml", "௲௨௱௩௰௪"},
+            {"en-u-nu-roman", "MCCXXXIV"}
+          ] do
+        options = [locale: locale, backend: :nif]
+
+        assert Number.to_string(1234, options) == {:ok, expected}
+
+        assert Localize.Message.format("{$n :number}", %{"n" => 1234}, [bidi: :none] ++ options) ==
+                 {:ok, expected}
+
+        assert Number.to_string(1234, [currency: :USD] ++ options) ==
+                 Number.to_string(1234, currency: :USD, locale: locale)
+      end
+    end
+
     test "a message writes the fraction digits of the locale's pattern" do
       options = [locale: :en, backend: :nif, bidi: :none]
 

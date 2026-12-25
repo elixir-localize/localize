@@ -77,9 +77,9 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, locale_units} <- units_source(language_tag, format) do
-      case unit_backend(unit, options) do
-        :nif ->
-          format_with_nif(unit, language_tag, format)
+      case unit_backend(unit, language_tag, options) do
+        {:nif, digits} ->
+          format_with_nif(unit, language_tag, style: format, max_fraction_digits: digits)
 
         :elixir ->
           format_unit(unit, locale_units, language_tag, options, number_options)
@@ -87,24 +87,33 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  # ICU is given the canonical BCP 47 string of the validated locale, and
-  # `Localize.Nif.unit_format/4` takes its option name, `:style`.
-  defp format_with_nif(%Localize.Unit{value: value, name: name}, language_tag, format) do
-    with {:ok, digits} <- Localize.Backend.max_fraction_digits(language_tag) do
-      locale_string = Localize.LanguageTag.to_string(language_tag)
-      options = [style: format, max_fraction_digits: digits]
-      Localize.Nif.unit_format(value, name, locale_string, options)
-    end
+  # ICU is given the canonical BCP 47 string of the validated locale.
+  defp format_with_nif(%Localize.Unit{value: value, name: name}, language_tag, icu_options) do
+    locale_string = Localize.LanguageTag.to_string(language_tag)
+    Localize.Nif.unit_format(value, name, locale_string, icu_options)
   end
 
-  # ICU formats a number with a unit, so the display name written for a unit
-  # without a value is always the Elixir formatter's.
-  defp unit_backend(%Localize.Unit{value: nil}, _options) do
+  # `{:nif, digits}` with the most fraction digits ICU is to write, or
+  # `:elixir`. ICU formats a number with a unit, so the display name written
+  # for a unit without a value is always the Elixir formatter's, as is a
+  # number in a system with rules and no pattern.
+  defp unit_backend(%Localize.Unit{value: nil}, _language_tag, _options) do
     :elixir
   end
 
-  defp unit_backend(_unit, options) do
-    Localize.Backend.resolve(options, &given_to_icu?/1)
+  defp unit_backend(_unit, language_tag, options) do
+    with :nif <- Localize.Backend.resolve(options, &given_to_icu?/1) do
+      nif_or_elixir(Localize.Backend.max_fraction_digits(language_tag))
+    end
+  end
+
+  defp nif_or_elixir({:ok, digits}) when is_integer(digits) do
+    {:nif, digits}
+  end
+
+  # The Elixir formatter reports an error of the locale's number data.
+  defp nif_or_elixir(_rules_or_error) do
+    :elixir
   end
 
   # ICU is given the format. The list options are those of the list a unit is

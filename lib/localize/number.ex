@@ -171,7 +171,8 @@ defmodule Localize.Number do
   * `:backend` is `:nif` or `:elixir`. The default is `:elixir`. With
     `:nif`, ICU4C formats the number where the NIF is available and the
     only other options are `:locale` and `:currency`. A call with any
-    other option is formatted in Elixir.
+    other option, or in a locale whose number system has rules, such as
+    `zh-u-nu-hans`, is formatted in Elixir.
 
   ### Returns
 
@@ -231,9 +232,13 @@ defmodule Localize.Number do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, icu_options} <- icu_options(options[:currency], language_tag) do
-      locale_string = Localize.LanguageTag.to_string(language_tag)
-      Localize.Nif.number_format(number, locale_string, icu_options)
+         {:ok, digits} <- Localize.Backend.max_fraction_digits(language_tag) do
+      if is_nil(digits) do
+        format_number(number, Keyword.put(options, :locale, language_tag), :elixir)
+      else
+        locale_string = Localize.LanguageTag.to_string(language_tag)
+        Localize.Nif.number_format(number, locale_string, icu_options(options[:currency], digits))
+      end
     end
   end
 
@@ -244,14 +249,12 @@ defmodule Localize.Number do
   end
 
   # A currency has fraction digits of its own.
-  defp icu_options(nil, language_tag) do
-    with {:ok, digits} <- Localize.Backend.max_fraction_digits(language_tag) do
-      {:ok, [max_fraction_digits: digits]}
-    end
+  defp icu_options(nil, digits) do
+    [max_fraction_digits: digits]
   end
 
-  defp icu_options(currency, _language_tag) do
-    {:ok, [currency: currency]}
+  defp icu_options(currency, _digits) do
+    [currency: currency]
   end
 
   # Arguments of the wrong type are answered with an error rather than

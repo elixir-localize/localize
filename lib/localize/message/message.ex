@@ -278,15 +278,16 @@ defmodule Localize.Message do
   # Whether no number has more fraction digits than the locale's pattern
   # writes. ICU's MessageFormat writes up to six and takes no other number,
   # so the interpreter formats a message with such a number, whether it is
-  # bound or written in the message.
+  # bound or written in the message, and any message in a locale whose number
+  # system has rules and no pattern.
   defp pattern_fractions?(message, bindings_map, options) do
     case Localize.Backend.max_fraction_digits(Keyword.fetch!(options, :locale)) do
       {:ok, digits} when is_integer(digits) ->
         values = [message_source(message) | Map.values(bindings_map)]
         not Enum.any?(values, &longer_fraction?(&1, digits))
 
-      _no_pattern_or_error ->
-        true
+      _rules_or_error ->
+        false
     end
   end
 

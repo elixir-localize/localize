@@ -76,6 +76,13 @@ defmodule Localize.Unit.FormatterBranchTest do
                Unit.to_string(unit, locale: :de, format: :short)
     end
 
+    test "a number system with rules is written in Elixir" do
+      unit = unit!(5, "meter")
+
+      assert Unit.to_string(unit, locale: "zh-u-nu-hans", backend: :nif) == {:ok, "五米"}
+      assert Unit.to_string(unit, locale: "en-u-nu-roman", backend: :nif) == {:ok, "V meters"}
+    end
+
     test "an option ICU is not given is formatted in Elixir" do
       unit = unit!(5, "meter")
 
