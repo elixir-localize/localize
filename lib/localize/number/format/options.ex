@@ -65,6 +65,25 @@ defmodule Localize.Number.Format.Options do
 
   @rounding_modes Rounding.rounding_modes()
 
+  # The options `Rounding.validated_options/2` validates, and what it gives
+  # for a number formatted with none of them and no currency's digits, as
+  # most are.
+  @rounding_options [
+    :rounding_mode,
+    :min_significant_digits,
+    :max_significant_digits,
+    :minimum_integer_digits,
+    :maximum_integer_digits,
+    :sign_display,
+    :trailing_zero_display,
+    :rounding_priority,
+    :fractional_digits,
+    :min_fractional_digits,
+    :max_fractional_digits,
+    :round_nearest
+  ]
+  @default_rounding @rounding_options |> Map.new(&{&1, nil}) |> Rounding.validated_options(nil)
+
   @standard_formats [
     :standard,
     :accounting,
@@ -410,6 +429,20 @@ defmodule Localize.Number.Format.Options do
   # float increment is read as its shortest decimal, which every step after
   # this rounds with exactly.
   defp validate_rounding(options, rounding_mode, format, currency, currency_digits) do
+    default = default_currency_fractional_digits(format, currency, currency_digits)
+
+    if is_nil(default) and not Enum.any?(options, &rounding_option?/1) do
+      @default_rounding
+    else
+      validate_given_rounding(options, rounding_mode, default)
+    end
+  end
+
+  defp rounding_option?({option, _value}) do
+    option in @rounding_options
+  end
+
+  defp validate_given_rounding(options, rounding_mode, default) do
     given = %{
       rounding_mode: rounding_mode,
       min_significant_digits: Keyword.get(options, :min_significant_digits),
@@ -424,8 +457,6 @@ defmodule Localize.Number.Format.Options do
       max_fractional_digits: Keyword.get(options, :max_fractional_digits),
       round_nearest: exact_increment(Keyword.get(options, :round_nearest))
     }
-
-    default = default_currency_fractional_digits(format, currency, currency_digits)
 
     case Rounding.validated_options(given, default) do
       {:ok, fields} -> {:ok, fields}

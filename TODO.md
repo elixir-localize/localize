@@ -74,7 +74,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
-* [x] **Calls where ex_cldr was faster** — spelled-out numbers, date intervals and lists now match or beat ex_cldr on the same text, but for a spelled-out number of seven digits or more in some locales (1,234,567 in `de` 11 µs against 9.5). 2026-12-25, unreleased.
+* [x] **Calls where ex_cldr was faster** — spelled-out numbers up to the hundreds of millions, date intervals and lists are now faster than ex_cldr on the same text. From the trillions up it is still ahead in most locales (999,999,999,999,999 in `de` 16.5 µs against 12). 2026-12-25, unreleased.
 
 * [x] **The rounding paths with tests and no law** — every path that rounds now has a law: the formatter's entry, validated options, compact and scientific notation, currencies, units and the other callers. Only the digits OTP gives for a float are taken on trust. [plans/formal-verification.md](plans/formal-verification.md). 2026-12-24, v1.15.0.
 

@@ -58,14 +58,20 @@ defmodule Localize.FormatCache do
   """
   @spec lookup(term()) :: {:ok, term()} | :miss
   def lookup(key) do
-    if :ets.whereis(@table) != :undefined do
-      case :ets.lookup(@table, key) do
-        [{^key, value}] -> {:ok, value}
-        [] -> :miss
-      end
-    else
+    if :ets.whereis(@table) == :undefined do
       :miss
+    else
+      # `:ets.lookup/2` would copy the key out with the value.
+      found(:ets.lookup_element(@table, key, 2, :miss))
     end
+  end
+
+  defp found(:miss) do
+    :miss
+  end
+
+  defp found(value) do
+    {:ok, value}
   end
 
   @doc """

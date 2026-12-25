@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Lists of strings are about 1.3 times as fast (three in `de` 0.82 µs to 0.62 µs), and the locale is validated once for a list and not again for each number or date in it.
 
-* Spelled-out numbers are about twice as fast (1234 in `de` 14 µs to 6.5 µs), spelled-out ordinals 1.7 times ("twenty-first" 6.9 µs to 3.9 µs) and digit ordinals slightly faster ("21st" 7.6 µs to 6.5 µs).
+* Spelled-out numbers are about three times as fast (1234 in `de` 14 µs to 4.3 µs, 1,234,567 24 µs to 7.7 µs), as are spelled-out ordinals ("twenty-first" 7 µs to 2.4 µs); digit ordinals such as "21st" take 4.7 µs, down from 7.5 µs.
 
 ### Fixed
 

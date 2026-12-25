@@ -212,6 +212,31 @@ defmodule Localize.Number.RbnfRuleProcessorTest do
       assert Rule.parsed(definition) == Rule.parse(definition)
       assert Rule.parsed(definition) == Rule.parse(definition)
     end
+
+    test "a definition that is words alone is itself, and is not kept" do
+      for definition <- ["seven", "vingt-et-un", "sieben und", "семь", "七"] do
+        assert Rule.parsed(definition) == {:ok, [literal: definition]}
+        assert Rule.parsed(definition) == Rule.parse(definition)
+        assert Localize.FormatCache.lookup({:rbnf_rule, definition}) == :miss
+      end
+    end
+
+    test "a definition with any syntax in it is parsed" do
+      for definition <- ["", "'e ", "→→", "a→→", "←← a", "x[y]", "7", "=%a=", "a,b"] do
+        assert Rule.parsed(definition) == Rule.parse(definition)
+      end
+    end
+
+    test "every rule of a locale is read as the parser reads it" do
+      for locale <- [:en, :de, :fr, :ja, :ru, :und] do
+        {:ok, language_tag} = Localize.validate_locale(locale)
+        {:ok, groups} = Localize.Locale.get(language_tag, [:rbnf])
+
+        for {_group, rule_sets} <- groups, {_name, %{rules: rules}} <- rule_sets, rule <- rules do
+          assert Rule.parsed(rule.definition) == Rule.parse(rule.definition)
+        end
+      end
+    end
   end
 
   describe "rule name errors" do

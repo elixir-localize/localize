@@ -398,9 +398,10 @@ defmodule Localize.Number.Rbnf do
   defp rule_set_in(rule_name, grammar, locale_id, requested_id) do
     with {:ok, rbnf_data} <- load_rbnf_data(locale_id),
          {:ok, all_rule_sets} <- rule_groups(rbnf_data),
-         {:ok, resolved_name} <- resolve_rule_name(rule_name, grammar, all_rule_sets, locale_id),
+         {:ok, {resolved_name, data_name}} <-
+           resolve_rule_name(rule_name, grammar, all_rule_sets, locale_id),
          :ok <- reject_und_spellout_stub(locale_id, requested_id, resolved_name),
-         {:ok, rule_set} <- find_rule_set(all_rule_sets, resolved_name, locale_id) do
+         {:ok, rule_set} <- find_rule_set(all_rule_sets, data_name, locale_id) do
       {:ok, resolved_name, rule_set, all_rule_sets}
     end
   end
@@ -540,11 +541,15 @@ defmodule Localize.Number.Rbnf do
   # The name a family resolves to depends on the locale's rule sets and the
   # grammatical options alone, so it is kept. Any other name is a caller's
   # own text, which would grow the cache, and names its rule set as it is.
+  #
+  # The name comes with the one the locale data files the rule set under, an
+  # atom with underscores for a family, so that a kept name is not rewritten
+  # again for each number.
   defp resolve_rule_name(rule_name, grammar, all_rule_sets, locale_id) do
     key = {:rbnf_family, locale_id, rule_name, grammar}
 
     case Localize.FormatCache.lookup(key) do
-      {:ok, name} -> {:ok, name}
+      {:ok, names} -> {:ok, names}
       :miss -> resolve_new_name(rule_name, grammar, all_rule_sets, locale_id, key)
     end
   end
@@ -552,12 +557,19 @@ defmodule Localize.Number.Rbnf do
   defp resolve_new_name(rule_name, grammar, all_rule_sets, locale_id, key) do
     if Resolver.family?(rule_name) do
       with {:ok, name} <- resolve_family(rule_name, grammar, all_rule_sets, locale_id) do
-        Localize.FormatCache.store(key, name)
-        {:ok, name}
+        names = {name, data_name(name)}
+        Localize.FormatCache.store(key, names)
+        {:ok, names}
       end
     else
-      resolved(Resolver.resolve(rule_name, grammar, [], locale_id))
+      with {:ok, name} <- resolved(Resolver.resolve(rule_name, grammar, [], locale_id)) do
+        {:ok, {name, name}}
+      end
     end
+  end
+
+  defp data_name(name) do
+    Localize.Utils.Helpers.existing_atom(String.replace(name, "-", "_")) || name
   end
 
   defp resolve_family(rule_name, grammar, all_rule_sets, locale_id) do

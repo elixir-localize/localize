@@ -53,16 +53,26 @@ defmodule Localize.Number.Rbnf.Processor do
         all_rule_sets,
         context \\ %{locale: :en, plural_locale: :en}
       ) do
+    case spell(number, {rule_set_name, rules}, all_rule_sets, context) do
+      {:error, _reason} = error -> error
+      text -> {:ok, IO.iodata_to_binary(text)}
+    end
+  end
+
+  # The text of a number as iodata, or an error. A number is spelled by the
+  # rules for each of its parts, one inside another, so the text is joined
+  # once, by `process/5`, and not again for each part.
+  defp spell(number, {rule_set_name, rules} = rule_set, all_rule_sets, context) do
     case find_matching_rule(number, rules, context) do
       nil ->
         {:error, "No matching rule for #{inspect(number)} in #{rule_set_name}"}
 
       rule ->
-        process_matched_rule(number, rule, {rule_set_name, rules}, all_rule_sets, context)
+        process_matched_rule(number, rule, rule_set, all_rule_sets, context)
     end
   end
 
-  defp process_matched_rule(number, rule, {_name, rules} = rule_set, all_rule_sets, context) do
+  defp process_matched_rule(number, rule, rule_set, all_rule_sets, context) do
     rule = complete_rule(rule)
 
     # Synthesize a leading "-" when a negative number falls
@@ -92,25 +102,25 @@ defmodule Localize.Number.Rbnf.Processor do
 
     case Rule.parsed(rule.definition) do
       {:ok, parsed} ->
-        result =
-          do_rule(
-            effective_number,
-            rule_set,
-            with_preceding_rule(rule, parsed, rules),
-            parsed,
-            all_rule_sets,
-            context
-          )
-
-        case result do
-          {:error, _} = error -> error
-          string when is_binary(string) and need_minus -> {:ok, "-" <> string}
-          string -> {:ok, string}
-        end
+        effective_number
+        |> do_rule(rule_set, rule, parsed, all_rule_sets, context)
+        |> with_minus(need_minus)
 
       {:error, reason} ->
         {:error, "Failed to parse rule: #{inspect(reason)}"}
     end
+  end
+
+  defp with_minus({:error, _reason} = error, _need_minus) do
+    error
+  end
+
+  defp with_minus(text, true) do
+    ["-", text]
+  end
+
+  defp with_minus(text, false) do
+    text
   end
 
   # A "special-base" rule is one whose base value is a TR35-defined
@@ -129,40 +139,17 @@ defmodule Localize.Number.Rbnf.Processor do
     false
   end
 
-  # Stash the source-order preceding rule on the matched rule
-  # struct so `:modulo_preceding` (TR35 `>>>`) can apply it for
-  # integer modulo without re-running rule selection. Source
-  # order is the order of the `rules` list, not that of the base values.
-  # Only a rule that writes `>>>` reads it, and few do.
-  defp with_preceding_rule(rule, parsed, rules) do
-    if operation?(parsed, [:modulo_preceding]) do
-      Map.put(rule, :preceding_rule, preceding_chain(rule.base_value, rules))
-    else
-      rule
-    end
-  end
-
-  # The chain is built all the way down, not one link. `>>>` formats the
-  # remainder with the rule preceding the current one in source order, and
-  # that rule may use `>>>` in turn. Japanese year digits are `1000: <<>>>`
-  # over `100: <<>>>` over `10: <<>>>` over `0: =%spellout-numbering=`, and
-  # 1001 spells "一〇〇一" only if each level can reach its own predecessor.
-  # Linking a single level left the second `>>>` with none, so it fell back to
-  # ordinary rule selection and lost a digit ("一〇一").
-  defp preceding_chain(base_value, rules) do
+  # The rule before this one in source order, the order of the `rules` list
+  # and not that of the base values, for `>>>` to apply, or `nil`. It is
+  # looked up where a rule writes `>>>`, which few do. The rule it finds may
+  # write `>>>` in turn: Japanese year digits are `1000: <<>>>` over
+  # `100: <<>>>` over `10: <<>>>` over `0: =%spellout-numbering=`, and 1001
+  # spells "一〇〇一" only if each level reaches its own predecessor.
+  defp preceding_rule(%{base_value: base_value}, rules) do
     case Enum.find_index(rules, &(get_base_value(&1) == base_value)) do
-      nil ->
-        nil
-
-      0 ->
-        nil
-
-      index ->
-        preceding = Enum.at(rules, index - 1)
-
-        preceding
-        |> complete_rule()
-        |> Map.put(:preceding_rule, preceding_chain(get_base_value(preceding), rules))
+      nil -> nil
+      0 -> nil
+      index -> Enum.at(rules, index - 1)
     end
   end
 
@@ -364,22 +351,42 @@ defmodule Localize.Number.Rbnf.Processor do
   # ── Rule execution ─────────────────────────────────────────
 
   # `rule_set` is the name and the rules of the set the rule is in, which
-  # `<<` and `>>` apply again.
+  # `<<` and `>>` apply again. The text is iodata.
+  defp do_rule(_number, _rule_set, _rule, [{:literal, text}], _all_rule_sets, _context) do
+    text
+  end
+
   defp do_rule(number, rule_set, rule, parsed, all_rule_sets, context) do
-    parts =
-      Enum.map(parsed, fn {operation, argument} ->
-        do_operation(operation, number, rule_set, rule, argument, all_rule_sets, context)
-      end)
+    parts = do_parts(parsed, number, rule_set, rule, all_rule_sets, context)
 
     if all_text?(parts) do
-      IO.iodata_to_binary(parts)
+      parts
     else
       {:error, joined_errors(parts)}
     end
   end
 
-  defp all_text?([part | parts]) do
-    is_binary(part) and all_text?(parts)
+  defp do_parts([], _number, _rule_set, _rule, _all_rule_sets, _context) do
+    []
+  end
+
+  defp do_parts([{:literal, text} | parsed], number, rule_set, rule, all_rule_sets, context) do
+    [text | do_parts(parsed, number, rule_set, rule, all_rule_sets, context)]
+  end
+
+  defp do_parts([{operation, argument} | parsed], number, rule_set, rule, all_sets, context) do
+    [
+      do_operation(operation, number, rule_set, rule, argument, all_sets, context)
+      | do_parts(parsed, number, rule_set, rule, all_sets, context)
+    ]
+  end
+
+  defp all_text?([{:error, _reason} | _parts]) do
+    false
+  end
+
+  defp all_text?([_text | parts]) do
+    all_text?(parts)
   end
 
   defp all_text?([]) do
@@ -387,16 +394,10 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp joined_errors(parts) do
-    parts
-    |> Enum.reject(&is_binary/1)
-    |> Enum.map_join(", ", fn {:error, message} -> message end)
+    Enum.join(for({:error, message} <- parts, do: message), ", ")
   end
 
   # ── Operations ─────────────────────────────────────────────
-
-  defp do_operation(:literal, _number, _rule_set, _rule, string, _all_sets, _context) do
-    string
-  end
 
   # Modulo for negative numbers (-x rule)
   defp do_operation(:modulo, number, rule_set, _rule, argument, all_sets, context)
@@ -406,7 +407,7 @@ defmodule Localize.Number.Rbnf.Processor do
         apply_named_rule_set(magnitude(number), rule_name, all_sets, context)
 
       nil ->
-        apply_rule_set(magnitude(number), rule_set, all_sets, context)
+        spell(magnitude(number), rule_set, all_sets, context)
 
       {:format, format} ->
         format_with_pattern(magnitude(number), format, context)
@@ -466,7 +467,7 @@ defmodule Localize.Number.Rbnf.Processor do
         apply_named_rule_set(mod, rule_name, all_sets, context)
 
       nil ->
-        apply_rule_set(mod, rule_set, all_sets, context)
+        spell(mod, rule_set, all_sets, context)
 
       {:format, format} ->
         format_with_pattern(mod, format, context)
@@ -492,27 +493,29 @@ defmodule Localize.Number.Rbnf.Processor do
   # `>>>` for integers: TR35 says "bypass normal rule selection
   # and apply the rule preceding this one in the rule list".
   # Compute the modulo and walk the *preceding* rule's body
-  # directly. Falls through to `:modulo` (same-rule-set selection)
-  # when no preceding rule is available — at-source-list-position
-  # 0, or for the synthesized special-base path that has no
-  # source neighbour.
+  # directly. The remainder is spelled as `>>` spells it where there is no
+  # preceding rule, and in a rule applied to the denominator of a fraction,
+  # which stands for the numerator (`apply_matched_fraction_rule/6`).
   defp do_operation(
          :modulo_preceding,
          number,
-         rule_set,
-         %{preceding_rule: preceding} = rule,
+         {_name, rules} = rule_set,
+         rule,
          argument,
          all_sets,
          context
-       )
-       when is_integer(number) and not is_nil(preceding) do
-    mod = number - div(number, rule.divisor) * rule.divisor
+       ) do
+    preceding =
+      if is_nil(Map.get(rule, :fraction_numerator)) do
+        preceding_rule(rule, rules)
+      end
 
-    apply_preceding_rule(mod, preceding, rule_set, all_sets, context, argument)
-  end
-
-  defp do_operation(:modulo_preceding, number, rule_set, rule, argument, all_sets, context) do
-    do_operation(:modulo, number, rule_set, rule, argument, all_sets, context)
+    if is_nil(preceding) do
+      do_operation(:modulo, number, rule_set, rule, argument, all_sets, context)
+    else
+      mod = number - div(number, rule.divisor) * rule.divisor
+      apply_preceding_rule(mod, preceding, rule_set, all_sets, context)
+    end
   end
 
   # Quotient for a number with a fraction. It takes the integer
@@ -524,7 +527,7 @@ defmodule Localize.Number.Rbnf.Processor do
   # path crashes on a float input.
   defp do_operation(:quotient, number, rule_set, _rule, nil, all_sets, context)
        when is_fractional(number) do
-    apply_rule_set(whole(number), rule_set, all_sets, context)
+    spell(whole(number), rule_set, all_sets, context)
   end
 
   defp do_operation(:quotient, number, _rule_set, _rule, {:rule, rule_name}, all_sets, context)
@@ -571,7 +574,7 @@ defmodule Localize.Number.Rbnf.Processor do
         apply_named_rule_set(divisor, rule_name, all_sets, context)
 
       nil ->
-        apply_rule_set(divisor, rule_set, all_sets, context)
+        spell(divisor, rule_set, all_sets, context)
 
       {:format, format} ->
         format_with_pattern(divisor, format, context)
@@ -813,14 +816,7 @@ defmodule Localize.Number.Rbnf.Processor do
   defp apply_named_rule_set(number, name, all_rule_sets, context) do
     case rule_set(all_rule_sets, name) do
       nil -> {:error, "Rule set #{inspect(to_string(name))} not found"}
-      %{rules: rules} -> apply_rule_set(number, {name, rules}, all_rule_sets, context)
-    end
-  end
-
-  defp apply_rule_set(number, {name, rules}, all_rule_sets, context) do
-    case process(number, name, rules, all_rule_sets, context) do
-      {:ok, result} -> result
-      {:error, _reason} = error -> error
+      %{rules: rules} -> spell(number, {name, rules}, all_rule_sets, context)
     end
   end
 
@@ -924,7 +920,7 @@ defmodule Localize.Number.Rbnf.Processor do
   defp format_fraction(number, rule_set, all_sets, separator, context) do
     number
     |> fractional_digit_list()
-    |> Enum.map_join(separator, fn n ->
+    |> Enum.map(fn n ->
       # TR35 spells each fraction digit with the *current* rule set, so a
       # case-marked or gendered set carries into the fraction: Finnish
       # `%spellout-cardinal-allative-plural` renders 0.5 as "nollille pilkku
@@ -933,11 +929,12 @@ defmodule Localize.Number.Rbnf.Processor do
       #
       # It stays as the fallback: a rule set need not define rules for the
       # single digits, and `spellout_numbering` always does.
-      case apply_rule_set(n, rule_set, all_sets, context) do
+      case spell(n, rule_set, all_sets, context) do
         {:error, _} -> apply_named_or_string(n, :spellout_numbering, all_sets, context)
         result -> result
       end
     end)
+    |> Enum.intersperse(separator)
   end
 
   # TR35 fraction-with-rule numerator/denominator algorithm.
@@ -1032,7 +1029,7 @@ defmodule Localize.Number.Rbnf.Processor do
       {:ok, parsed} ->
         case do_rule(denominator, rule_set, wrapped, parsed, all_sets, context) do
           {:error, _} -> Integer.to_string(numerator)
-          string when is_binary(string) -> string
+          text -> text
         end
 
       {:error, _} ->
@@ -1064,22 +1061,22 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   # Apply a *specific* rule (typically the source-order preceding
-  # rule, found via `with_preceding_rule/3`) to a value, bypassing
+  # rule, found by `preceding_rule/2`) to a value, bypassing
   # `find_matching_rule/2` rule selection. Used by `>>>` (TR35
   # `:modulo_preceding`) for integers. Falls back to standard
   # rule-selection on the same rule set on parse error.
-  defp apply_preceding_rule(value, preceding_rule, rule_set, all_sets, context, _argument) do
+  defp apply_preceding_rule(value, preceding_rule, rule_set, all_sets, context) do
     rule = complete_rule(preceding_rule)
 
     case Rule.parsed(rule.definition) do
       {:ok, parsed} ->
         case do_rule(value, rule_set, rule, parsed, all_sets, context) do
-          {:error, _} -> apply_rule_set(value, rule_set, all_sets, context)
-          string when is_binary(string) -> string
+          {:error, _} -> spell(value, rule_set, all_sets, context)
+          text -> text
         end
 
       {:error, _} ->
-        apply_rule_set(value, rule_set, all_sets, context)
+        spell(value, rule_set, all_sets, context)
     end
   end
 
