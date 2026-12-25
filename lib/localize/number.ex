@@ -274,16 +274,14 @@ defmodule Localize.Number do
     end
   end
 
-  # The locale and the grammatical options, which choose the rule set when
-  # the format is an RBNF family such as `:ordinal`.
-  defp rbnf_options(validated_options) do
-    grammar =
-      for feature <- Localize.GrammaticalFeature.features(),
-          value = Map.get(validated_options, feature),
-          not is_nil(value),
-          do: {feature, value}
-
-    [{:locale, validated_options.locale} | grammar]
+  # The grammatical options, which choose the rule set when the format is an
+  # RBNF family such as `:ordinal`. They were validated with the others.
+  defp grammar(validated_options) do
+    for feature <- Localize.GrammaticalFeature.features(),
+        value = Map.get(validated_options, feature),
+        not is_nil(value),
+        into: %{},
+        do: {feature, value}
   end
 
   defp dispatch_format_style(number, format, validated_options) do
@@ -303,7 +301,7 @@ defmodule Localize.Number do
         System.to_system(number, validated_options.number_system)
 
       is_atom(format) ->
-        Rbnf.to_string(number, format, rbnf_options(validated_options))
+        Rbnf.format(number, format, grammar(validated_options), validated_options.locale)
 
       true ->
         {:error,

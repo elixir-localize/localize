@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.2] — Unreleased
+
+### Changed
+
+* Spelled-out numbers are about twice as fast (1234 in `de` 14 µs to 6.5 µs), spelled-out ordinals 1.7 times ("twenty-first" 6.9 µs to 3.9 µs) and digit ordinals slightly faster ("21st" 7.6 µs to 6.5 µs).
+
 ## [1.16.1] — December 25th, 2026
 
 ### Changed

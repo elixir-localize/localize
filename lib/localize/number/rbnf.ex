@@ -9,8 +9,8 @@ defmodule Localize.Number.Rbnf do
   twenty-three".
 
   RBNF rules are loaded from locale data at runtime and interpreted
-  by an internal rule processor. Parsed rule ASTs are cached in
-  `:persistent_term` for performance.
+  by an internal rule processor. Each rule is parsed the first time
+  it is used, and kept.
 
   ### Where a rule set is looked for
 
@@ -36,7 +36,6 @@ defmodule Localize.Number.Rbnf do
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
   alias Localize.Number.Rbnf.{Processor, Resolver}
-  alias Localize.Utils.Helpers
 
   # The most fraction digits a decimal128 value can have, and the most of a
   # `Decimal` that are spelled one by one. A number with more is read as a
@@ -136,7 +135,7 @@ defmodule Localize.Number.Rbnf do
 
     with {:ok, grammar} <- Localize.GrammaticalFeature.from_options(options),
          {:ok, language_tag} <- Localize.validate_locale(requested_locale) do
-      lookup_and_format(rbnf_value(number), rule_name, grammar, language_tag)
+      format(number, rule_name, grammar, language_tag)
     end
   end
 
@@ -151,6 +150,15 @@ defmodule Localize.Number.Rbnf do
 
   def to_string(number, _rule_name, _options) do
     {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
+
+  @doc false
+  # `to_string/3` for a caller that has validated the locale and the
+  # grammatical options, given as a map of each feature to its value.
+  @spec format(number() | Decimal.t(), atom() | String.t(), map(), Localize.LanguageTag.t()) ::
+          {:ok, String.t()} | {:error, Exception.t()}
+  def format(number, rule_name, grammar, language_tag) do
+    lookup_and_format(rbnf_value(number), rule_name, grammar, language_tag)
   end
 
   # The number as `Localize.Number.Rbnf.Processor` takes it, exactly: a
@@ -192,10 +200,8 @@ defmodule Localize.Number.Rbnf do
   # the requested locale.
   defp lookup_and_format(number, rule_name, grammar, language_tag) do
     with {:ok, requested_id} <- matched_locale_id_from(language_tag) do
-      requested_id
-      |> locale_chain()
-      |> Enum.find_value(&format_in(number, rule_name, grammar, &1, requested_id))
-      |> Kernel.||(
+      format_in(number, rule_name, grammar, requested_id, requested_id) ||
+        format_in_parents(number, rule_name, grammar, requested_id) ||
         {:error,
          Localize.UnknownRbnfRuleError.exception(
            rule_name: rule_name,
@@ -203,8 +209,20 @@ defmodule Localize.Number.Rbnf do
            available: available_rule_names(requested_id),
            rules_in: unlisted_rules_locale(language_tag, requested_id)
          )}
-      )
     end
+  end
+
+  # The CLDR locales a locale's data inherits from
+  # (`Localize.Locale.data_parents/1`: its fallback chain kept to the
+  # supported locales, then `und`, whose rules write Hebrew and Roman
+  # numerals). A parent is never negotiated among the supported locales, so
+  # one that is not supported is skipped rather than replaced by a
+  # neighbour. Most requests are answered by the locale's own rules, so its
+  # parents are found only when they are not.
+  defp format_in_parents(number, rule_name, grammar, requested_id) do
+    requested_id
+    |> Localize.Locale.data_parents()
+    |> Enum.find_value(&format_in(number, rule_name, grammar, &1, requested_id))
   end
 
   # The nearest ancestor of the locale with RBNF rules of its own, where
@@ -379,22 +397,12 @@ defmodule Localize.Number.Rbnf do
   # rules, which `$(cardinal,…)$` and `%%rule` references are resolved in.
   defp rule_set_in(rule_name, grammar, locale_id, requested_id) do
     with {:ok, rbnf_data} <- load_rbnf_data(locale_id),
-         {:ok, all_rule_sets} <- extract_rule_sets(rbnf_data),
+         {:ok, all_rule_sets} <- rule_groups(rbnf_data),
          {:ok, resolved_name} <- resolve_rule_name(rule_name, grammar, all_rule_sets, locale_id),
          :ok <- reject_und_spellout_stub(locale_id, requested_id, resolved_name),
          {:ok, rule_set} <- find_rule_set(all_rule_sets, resolved_name, locale_id) do
       {:ok, resolved_name, rule_set, all_rule_sets}
     end
-  end
-
-  # The CLDR locales a locale's rules are looked up in: its own, then the
-  # locales its data inherits from (`Localize.Locale.data_parents/1`: its
-  # fallback chain kept to the supported locales, then `und`, whose rules
-  # write Hebrew and Roman numerals). A parent is never negotiated among
-  # the supported locales, so one that is not supported is skipped rather
-  # than replaced by a neighbour.
-  defp locale_chain(locale_id) do
-    [locale_id | Localize.Locale.data_parents(locale_id)]
   end
 
   # The `und` (root) locale's spellout rule sets are digit-format
@@ -465,17 +473,12 @@ defmodule Localize.Number.Rbnf do
   def rule_names_for_locale(locale) do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, rbnf_data} <- load_rbnf_data(language_tag),
-         {:ok, all_rule_sets} <- extract_rule_sets(rbnf_data) do
+         {:ok, groups} <- rule_groups(rbnf_data) do
+      # A map's atom keys come back in the order the atoms were created,
+      # which varies from one VM to the next.
       names =
-        all_rule_sets
-        |> Map.keys()
-        |> Enum.map(&to_string_key/1)
-        |> Enum.filter(fn name ->
-          rule_set = all_rule_sets[name] || all_rule_sets[String.to_atom(name)]
-          rule_set && Map.get(rule_set, :access, :public) == :public
-        end)
-        # A map's atom keys come back in the order the atoms were created,
-        # which varies from one VM to the next.
+        groups
+        |> public_names()
         |> Enum.sort()
 
       {:ok, names}
@@ -488,46 +491,45 @@ defmodule Localize.Number.Rbnf do
     Localize.Locale.get(locale_id, [:rbnf])
   end
 
-  defp extract_rule_sets(rbnf_data) when is_map(rbnf_data) do
-    # RBNF data is organized by rule group type:
-    # %{SpelloutRules: %{spellout_cardinal: %{access: "public", rules: [...]}}}
-    # Flatten into a single map of rule_name => rule_set
-    all_sets =
-      Enum.reduce(rbnf_data, %{}, fn {_group_type, rule_sets}, acc ->
-        if is_map(rule_sets) do
-          Map.merge(acc, rule_sets, &resolve_name_collision/3)
-        else
-          acc
-        end
-      end)
-
-    {:ok, all_sets}
+  # RBNF data is organized by group of rules:
+  # `%{SpelloutRules: %{spellout_cardinal: %{access: :public, rules: [...]}}}`.
+  # The groups are searched as they are (`Processor.rule_set/2`): merging
+  # them for each number would cost more than most numbers do.
+  defp rule_groups(rbnf_data) when is_map(rbnf_data) do
+    {:ok, for({_type, rule_sets} when is_map(rule_sets) <- rbnf_data, do: rule_sets)}
   end
 
-  defp extract_rule_sets(_) do
+  defp rule_groups(_no_rules) do
     {:error, "No RBNF data available"}
   end
 
-  defp find_rule_set(all_rule_sets, rule_name_str, locale_id) do
-    # Try various key forms: string, atom, hyphenated, underscored
-    rule_set =
-      Map.get(all_rule_sets, rule_name_str) ||
-        Map.get(all_rule_sets, safe_to_atom(rule_name_str)) ||
-        Map.get(all_rule_sets, String.replace(rule_name_str, "_", "-")) ||
-        Map.get(all_rule_sets, safe_to_atom(String.replace(rule_name_str, "_", "-"))) ||
-        Map.get(all_rule_sets, String.replace(rule_name_str, "-", "_")) ||
-        Map.get(all_rule_sets, safe_to_atom(String.replace(rule_name_str, "-", "_")))
+  defp find_rule_set(groups, rule_name, locale_id) do
+    rule_set = Processor.rule_set(groups, rule_name)
 
-    if rule_set do
-      {:ok, %{rules: extract_rules(rule_set), access: Map.get(rule_set, :access, :public)}}
-    else
+    if is_nil(rule_set) do
       {:error,
        Localize.UnknownRbnfRuleError.exception(
-         rule_name: rule_name_str,
+         rule_name: rule_name,
          locale: locale_id,
-         available: all_rule_sets |> Map.keys() |> Enum.map(&to_string_key/1) |> Enum.sort()
+         available: groups |> rule_set_names() |> Enum.sort()
        )}
+    else
+      {:ok, %{rules: extract_rules(rule_set), access: Map.get(rule_set, :access, :public)}}
     end
+  end
+
+  defp rule_set_names(groups) do
+    for group <- groups, {key, _rule_set} <- group, uniq: true, do: to_string_key(key)
+  end
+
+  # The names a caller can use. A name in two groups is public where either
+  # of its rule sets is, since `Processor.rule_set/2` takes that one.
+  defp public_names(groups) do
+    for group <- groups,
+        {key, rule_set} <- group,
+        is_map(rule_set) and Processor.public?(rule_set),
+        uniq: true,
+        do: to_string_key(key)
   end
 
   # The rule-set name a request resolves to in one locale: a family
@@ -539,25 +541,22 @@ defmodule Localize.Number.Rbnf do
   # grammatical options alone, so it is kept. Any other name is a caller's
   # own text, which would grow the cache, and names its rule set as it is.
   defp resolve_rule_name(rule_name, grammar, all_rule_sets, locale_id) do
-    if Resolver.family?(rule_name) do
-      family_rule_name(rule_name, grammar, all_rule_sets, locale_id)
-    else
-      resolved(Resolver.resolve(rule_name, grammar, [], locale_id))
-    end
-  end
-
-  defp family_rule_name(rule_name, grammar, all_rule_sets, locale_id) do
     key = {:rbnf_family, locale_id, rule_name, grammar}
 
     case Localize.FormatCache.lookup(key) do
-      {:ok, name} ->
-        {:ok, name}
+      {:ok, name} -> {:ok, name}
+      :miss -> resolve_new_name(rule_name, grammar, all_rule_sets, locale_id, key)
+    end
+  end
 
-      :miss ->
-        with {:ok, name} <- resolve_family(rule_name, grammar, all_rule_sets, locale_id) do
-          Localize.FormatCache.store(key, name)
-          {:ok, name}
-        end
+  defp resolve_new_name(rule_name, grammar, all_rule_sets, locale_id, key) do
+    if Resolver.family?(rule_name) do
+      with {:ok, name} <- resolve_family(rule_name, grammar, all_rule_sets, locale_id) do
+        Localize.FormatCache.store(key, name)
+        {:ok, name}
+      end
+    else
+      resolved(Resolver.resolve(rule_name, grammar, [], locale_id))
     end
   end
 
@@ -586,41 +585,9 @@ defmodule Localize.Number.Rbnf do
   # gendered rule set per OTP version.
   defp public_rule_names(all_rule_sets) do
     all_rule_sets
-    |> Enum.filter(fn {_key, rule_set} ->
-      is_map(rule_set) and Map.get(rule_set, :access, :public) == :public
-    end)
-    |> Enum.map(fn {key, _rule_set} ->
-      key |> to_string_key() |> String.replace("_", "-")
-    end)
+    |> public_names()
+    |> Enum.map(&String.replace(&1, "_", "-"))
     |> Enum.sort()
-  end
-
-  # A rule set name is unique only within its group, so flattening the groups
-  # can collide. CLDR 49 gave `en` a private `%%digits-ordinal` helper inside
-  # SpelloutRules alongside the long-standing public `%digits-ordinal` in
-  # OrdinalRules; under last-writer-wins the private one landed on top, which
-  # demoted the public rule set and dropped `digits_ordinal` from
-  # `rule_names_for_locale/1` altogether. Public wins a collision — it is the
-  # one callers can name, and it is the one that carries the full rule list
-  # (the private helper here lacks the `-x` negative rule).
-  defp resolve_name_collision(_name, existing, replacement) do
-    if rule_set_access(existing) == :public and rule_set_access(replacement) == :private do
-      existing
-    else
-      replacement
-    end
-  end
-
-  defp rule_set_access(rule_set) when is_map(rule_set) do
-    case Map.get(rule_set, :access, :public) do
-      :private -> :private
-      "private" -> :private
-      _public -> :public
-    end
-  end
-
-  defp rule_set_access(_rule_set) do
-    :public
   end
 
   defp extract_rules(%{rules: rules}) when is_list(rules) do
@@ -645,9 +612,5 @@ defmodule Localize.Number.Rbnf do
 
   defp to_string_key(key) when is_binary(key) do
     key
-  end
-
-  defp safe_to_atom(string) do
-    Helpers.existing_atom(string)
   end
 end

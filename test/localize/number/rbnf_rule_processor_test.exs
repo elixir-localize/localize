@@ -484,6 +484,33 @@ defmodule Localize.Number.RbnfRuleProcessorTest do
                {:ok, "two"}
     end
 
+    test "the highest rule that applies is found in whatever order the rules are listed" do
+      all_rule_sets = %{"units" => %{rules: units()}}
+
+      for number <- [0, 1, 2, 9, 20, 21, 29],
+          rules <- [Enum.reverse(units()), Enum.shuffle(units())] do
+        assert Processor.process(number, "units", rules, all_rule_sets) ==
+                 Processor.process(number, "units", units(), all_rule_sets)
+      end
+    end
+
+    test "a name in two groups of rule sets is the public one's, whichever comes first" do
+      call_rules = [
+        %{base_value: 0, radix: 10, definition: "=%units=", range: "undefined", divisor: 1}
+      ]
+
+      helper = [
+        %{base_value: 0, radix: 10, definition: "helper", range: "undefined", divisor: 1}
+      ]
+
+      public = %{units: %{access: :public, rules: units()}}
+      private = %{units: %{access: :private, rules: helper}}
+
+      for groups <- [[public, private], [private, public]] do
+        assert Processor.process(2, "call", call_rules, groups) == {:ok, "two"}
+      end
+    end
+
     test "a missing ruleset is an error" do
       call_rules = [
         %{

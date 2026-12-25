@@ -9,6 +9,7 @@ defmodule Localize.Number.Rbnf.Processor do
 
   alias Localize.Number.Rbnf.Rule
   alias Localize.Utils.Digits
+  alias Localize.Utils.Helpers
 
   # A number with a fraction, which the fraction rules spell: a float, or a
   # `Decimal`, which keeps the digits a float would lose. A whole number is
@@ -25,10 +26,10 @@ defmodule Localize.Number.Rbnf.Processor do
   # ### Arguments
   # * `number` is an integer, a float or a finite `Decimal` that is no
   #   whole number.
-  # * `rule_set_name` is the rule set name string.
+  # * `rule_set_name` is the rule set's name, a string or an atom.
   # * `rules` is a list of rule maps from the locale data.
-  # * `all_rule_sets` is the complete map of rule sets for
-  #   the locale (for cross-referencing).
+  # * `all_rule_sets` holds the rule sets of the locale, which rules
+  #   call by name, as `rule_set/2` takes them.
   # * `context` is a map of two locale ids, threaded through the
   #   processor. `:locale` is the requested locale, whose number
   #   symbols format the digits and whose decimal separator picks
@@ -40,7 +41,7 @@ defmodule Localize.Number.Rbnf.Processor do
   #
   # ### Returns
   # * `{:ok, formatted_string}` or `{:error, reason}`.
-  @spec process(number() | Decimal.t(), String.t(), list(), map(), %{
+  @spec process(number() | Decimal.t(), atom() | String.t(), list(), map() | [map()], %{
           locale: atom(),
           plural_locale: atom()
         }) ::
@@ -57,11 +58,11 @@ defmodule Localize.Number.Rbnf.Processor do
         {:error, "No matching rule for #{inspect(number)} in #{rule_set_name}"}
 
       rule ->
-        process_matched_rule(number, rule, rule_set_name, rules, all_rule_sets, context)
+        process_matched_rule(number, rule, {rule_set_name, rules}, all_rule_sets, context)
     end
   end
 
-  defp process_matched_rule(number, rule, rule_set_name, rules, all_rule_sets, context) do
+  defp process_matched_rule(number, rule, {_name, rules} = rule_set, all_rule_sets, context) do
     rule_struct = to_rule_struct(rule)
 
     # Synthesize a leading "-" when a negative number falls
@@ -94,7 +95,7 @@ defmodule Localize.Number.Rbnf.Processor do
         result =
           do_rule(
             effective_number,
-            rule_set_name,
+            rule_set,
             with_preceding_rule(rule_struct, parsed, rules),
             parsed,
             all_rule_sets,
@@ -226,36 +227,47 @@ defmodule Localize.Number.Rbnf.Processor do
   # allows it, or the rule for 0.
   defp find_matching_integer_rule(number, rules) do
     rules
-    |> highest_rule(&applies?(&1, number))
+    |> highest_applying(number, nil, -1)
     |> roll_back_rule(number, rules)
     |> Kernel.||(Enum.find(rules, &(get_base_value(&1) == 0)))
   end
 
-  defp applies?(rule, number) do
-    get_base_value(rule) <= number and in_range?(get_range(rule), number)
+  # Every rule is looked at, in whatever order they are listed: CLDR lists
+  # them by ascending base value, and an application's own locale data
+  # (`Localize.Locale.Transformer`) need not. Where two have the highest
+  # base value the first is taken. A search runs for each part of a number,
+  # so it is one pass that calls nothing.
+  defp highest_applying(
+         [%{base_value: base, range: range} = rule | rules],
+         number,
+         _found,
+         highest
+       )
+       when is_integer(base) and base > highest and base <= number and
+              (range == "undefined" or is_nil(range) or (is_integer(range) and number < range)) do
+    highest_applying(rules, number, rule, base)
   end
 
-  defp in_range?(range, number) when is_integer(range) do
-    number < range
+  defp highest_applying([_other_rule | rules], number, found, highest) do
+    highest_applying(rules, number, found, highest)
   end
 
-  defp in_range?(range, _number) do
-    range == "undefined" or is_nil(range)
+  defp highest_applying([], _number, found, _highest) do
+    found
   end
 
-  # The rule of the highest integer base value that `candidate?` accepts,
-  # the first in the list where two have it, or `nil`.
-  defp highest_rule(rules, candidate?) do
-    Enum.reduce(rules, nil, fn rule, highest ->
-      base = get_base_value(rule)
+  # The rule of the highest integer base value below `limit`, or `nil`.
+  defp highest_below([%{base_value: base} = rule | rules], limit, _found, highest)
+       when is_integer(base) and base > highest and base < limit do
+    highest_below(rules, limit, rule, base)
+  end
 
-      if is_integer(base) and (is_nil(highest) or base > get_base_value(highest)) and
-           candidate?.(rule) do
-        rule
-      else
-        highest
-      end
-    end)
+  defp highest_below([_other_rule | rules], limit, found, highest) do
+    highest_below(rules, limit, found, highest)
+  end
+
+  defp highest_below([], _limit, found, _highest) do
+    found
   end
 
   # TR35's rule selection: "Binary-search the rule list for the rule with
@@ -289,7 +301,7 @@ defmodule Localize.Number.Rbnf.Processor do
     divisor = get_divisor(rule)
 
     if rolls_back?(rule, number, base, divisor) do
-      highest_rule(rules, &(get_base_value(&1) < base)) || rule
+      highest_below(rules, base, nil, -1) || rule
     else
       rule
     end
@@ -320,16 +332,24 @@ defmodule Localize.Number.Rbnf.Processor do
 
   # Whether a parsed rule has any of `operations`, in its optional text or
   # outside it.
-  defp operation?(parsed, operations) when is_list(parsed) do
-    Enum.any?(parsed, fn
-      {:conditional, argument} -> operation?(argument, operations)
-      {:conditional_alternate, {present, absent}} -> operation?(present ++ absent, operations)
-      {operation, _argument} -> operation in operations
-      _other_operation -> false
-    end)
+  defp operation?([{:conditional, argument} | parsed], operations) do
+    operation?(argument, operations) or operation?(parsed, operations)
   end
 
-  defp operation?(_parsed, _operations) do
+  defp operation?([{:conditional_alternate, {present, absent}} | parsed], operations) do
+    operation?(present, operations) or operation?(absent, operations) or
+      operation?(parsed, operations)
+  end
+
+  defp operation?([{:literal, _text} | parsed], operations) do
+    operation?(parsed, operations)
+  end
+
+  defp operation?([{operation, _argument} | parsed], operations) do
+    operation in operations or operation?(parsed, operations)
+  end
+
+  defp operation?([], _operations) do
     false
   end
 
@@ -351,26 +371,33 @@ defmodule Localize.Number.Rbnf.Processor do
 
   # ── Rule execution ─────────────────────────────────────────
 
-  defp do_rule(number, rule_set_name, rule, parsed, all_rule_sets, context) do
-    results =
+  # `rule_set` is the name and the rules of the set the rule is in, which
+  # `<<` and `>>` apply again.
+  defp do_rule(number, rule_set, rule, parsed, all_rule_sets, context) do
+    parts =
       Enum.map(parsed, fn {operation, argument} ->
-        do_operation(operation, number, rule_set_name, rule, argument, all_rule_sets, context)
+        do_operation(operation, number, rule_set, rule, argument, all_rule_sets, context)
       end)
 
-    if Enum.any?(results, &match?({:error, _}, &1)) do
-      errors =
-        results
-        |> Enum.filter(&match?({:error, _}, &1))
-        |> Enum.map_join(", ", fn {:error, msg} -> msg end)
-
-      {:error, errors}
+    if all_text?(parts) do
+      IO.iodata_to_binary(parts)
     else
-      results
-      |> Enum.map_join(fn
-        s when is_binary(s) -> s
-        other -> to_string(other)
-      end)
+      {:error, joined_errors(parts)}
     end
+  end
+
+  defp all_text?([part | parts]) do
+    is_binary(part) and all_text?(parts)
+  end
+
+  defp all_text?([]) do
+    true
+  end
+
+  defp joined_errors(parts) do
+    parts
+    |> Enum.reject(&is_binary/1)
+    |> Enum.map_join(", ", fn {:error, message} -> message end)
   end
 
   # ── Operations ─────────────────────────────────────────────
@@ -384,7 +411,7 @@ defmodule Localize.Number.Rbnf.Processor do
        when is_negative(number) do
     case argument do
       {:rule, rule_name} ->
-        apply_rule_set(magnitude(number), to_string(rule_name), all_sets, context)
+        apply_named_rule_set(magnitude(number), rule_name, all_sets, context)
 
       nil ->
         apply_rule_set(magnitude(number), rule_set, all_sets, context)
@@ -418,7 +445,7 @@ defmodule Localize.Number.Rbnf.Processor do
     # (`x.x: ←← бүтүн →%%z-spellout-fraction→`); produces e.g.
     # `1.5 ky → бир бүтүн ондон беш` instead of the prior
     # best-effort `бир бүтүн беш`.
-    format_fraction_via_rule(number, to_string(rule_name), all_sets, context)
+    format_fraction_via_rule(number, rule_name, all_sets, context)
   end
 
   defp do_operation(:modulo, number, _rule_set, _rule, {:format, format}, _all_sets, context)
@@ -444,7 +471,7 @@ defmodule Localize.Number.Rbnf.Processor do
 
     case argument do
       {:rule, rule_name} ->
-        apply_rule_set(mod, to_string(rule_name), all_sets, context)
+        apply_named_rule_set(mod, rule_name, all_sets, context)
 
       nil ->
         apply_rule_set(mod, rule_set, all_sets, context)
@@ -510,7 +537,7 @@ defmodule Localize.Number.Rbnf.Processor do
 
   defp do_operation(:quotient, number, _rule_set, _rule, {:rule, rule_name}, all_sets, context)
        when is_fractional(number) do
-    apply_rule_set(whole(number), to_string(rule_name), all_sets, context)
+    apply_named_rule_set(whole(number), rule_name, all_sets, context)
   end
 
   defp do_operation(
@@ -549,7 +576,7 @@ defmodule Localize.Number.Rbnf.Processor do
 
     case argument do
       {:rule, rule_name} ->
-        apply_rule_set(divisor, to_string(rule_name), all_sets, context)
+        apply_named_rule_set(divisor, rule_name, all_sets, context)
 
       nil ->
         apply_rule_set(divisor, rule_set, all_sets, context)
@@ -565,7 +592,7 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp do_operation(:call, number, _rule_set, _rule, {:rule, rule_name}, all_sets, context) do
-    apply_rule_set(number, to_string(rule_name), all_sets, context)
+    apply_named_rule_set(number, rule_name, all_sets, context)
   end
 
   # Plural operations — use the requested locale (Bug L). Without
@@ -791,52 +818,102 @@ defmodule Localize.Number.Rbnf.Processor do
     abs(number)
   end
 
-  defp apply_rule_set(number, rule_set_name, all_rule_sets, context) do
-    case lookup_rule_set(all_rule_sets, rule_set_name) do
-      nil ->
-        {:error, "Rule set #{inspect(rule_set_name)} not found"}
-
-      %{rules: rules} ->
-        case process(number, rule_set_name, rules, all_rule_sets, context) do
-          {:ok, result} -> result
-          {:error, _} = error -> error
-        end
+  defp apply_named_rule_set(number, name, all_rule_sets, context) do
+    case rule_set(all_rule_sets, name) do
+      nil -> {:error, "Rule set #{inspect(to_string(name))} not found"}
+      %{rules: rules} -> apply_rule_set(number, {name, rules}, all_rule_sets, context)
     end
   end
 
-  @dialyzer {:nowarn_function, find_rule_set: 2}
-  defp find_rule_set(all_rule_sets, name) when is_binary(name) do
-    # Try direct string match, then atom match, then underscore/hyphen variations
-    # Also handle the "r" prefix for rule names that start with digits
-    # (ex_cldr renames "2d_year" to "r2d_year" for valid function names,
-    # but in our data the key is :"2d_year"). A name reaches here from a
-    # rule's own text or after `Localize.Number.Rbnf` has matched it to an
-    # existing rule set, so the atoms are the data's own.
-    stripped = strip_r_prefix(name)
-
-    Map.get(all_rule_sets, name) ||
-      Map.get(all_rule_sets, String.to_atom(name)) ||
-      Map.get(all_rule_sets, String.replace(name, "_", "-")) ||
-      Map.get(all_rule_sets, String.to_atom(String.replace(name, "_", "-"))) ||
-      (stripped != name && find_rule_set(all_rule_sets, stripped)) ||
-      nil
+  defp apply_rule_set(number, {name, rules}, all_rule_sets, context) do
+    case process(number, name, rules, all_rule_sets, context) do
+      {:ok, result} -> result
+      {:error, _reason} = error -> error
+    end
   end
 
-  defp find_rule_set(all_rule_sets, name) when is_atom(name) do
-    Map.get(all_rule_sets, name) ||
-      Map.get(all_rule_sets, Atom.to_string(name))
+  # # rule_set/2
+  # The rule set of a name, or `nil`.
+  #
+  # `all_rule_sets` is one map of rule sets, or a list of them, one for each
+  # of CLDR's groups of rules (spellout, ordinal, numbering system).
+  #
+  # The locale data names a rule set by an atom with underscores, as the
+  # parser names the ones a rule calls, so the first look finds it. A name
+  # with hyphens, as CLDR and a caller write it, and one that starts with a
+  # digit, which the parser gives an "r", are tried after that.
+  @spec rule_set(map() | [map()], atom() | String.t()) :: map() | nil
+  def rule_set(all_rule_sets, name) when is_map(all_rule_sets) do
+    rule_set([all_rule_sets], name)
   end
 
-  # Strip "r" prefix added by ex_cldr for function names that start with digits
-  defp strip_r_prefix("r" <> rest = _name) do
-    if String.match?(rest, ~r/^[0-9]/) do
-      rest
+  def rule_set(groups, name) when is_list(groups) do
+    in_groups(groups, name, nil) || spelled_otherwise(groups, name)
+  end
+
+  # A name is unique only within its group. CLDR 49 gave `en` a private
+  # `%%digits-ordinal` helper among its spellout rules beside the public
+  # `%digits-ordinal` of its ordinal rules. The public one is taken: it is
+  # the one a caller can name, and it has the full list of rules, where the
+  # helper has no `-x` rule. Of two alike the later is taken.
+  defp in_groups([], _name, found) do
+    found
+  end
+
+  defp in_groups([group | groups], name, found) do
+    case group do
+      %{^name => rule_set} -> in_groups(groups, name, preferred(found, rule_set))
+      _without_it -> in_groups(groups, name, found)
+    end
+  end
+
+  defp preferred(nil, rule_set) do
+    rule_set
+  end
+
+  defp preferred(found, rule_set) do
+    if public?(found) and not public?(rule_set) do
+      found
     else
-      "r" <> rest
+      rule_set
     end
   end
 
-  defp strip_r_prefix(name) do
+  # # public?/1
+  # Whether a caller can name the rule set.
+  @spec public?(map()) :: boolean()
+  def public?(rule_set) do
+    Map.get(rule_set, :access, :public) not in [:private, "private"]
+  end
+
+  defp spelled_otherwise(groups, name) do
+    name
+    |> to_string()
+    |> spellings()
+    |> Enum.find_value(&in_groups(groups, &1, nil))
+  end
+
+  defp spellings(name) do
+    names = Enum.uniq([name, without_r_prefix(name)])
+
+    for spelled <- names,
+        written <- [
+          String.replace(spelled, "-", "_"),
+          spelled,
+          String.replace(spelled, "_", "-")
+        ],
+        key <- [Helpers.existing_atom(written), written],
+        not is_nil(key),
+        do: key
+  end
+
+  # The parser starts a name that begins with a digit with an "r", as
+  # ex_cldr names it for a function: "%%2d-year" is `:r2d_year`.
+  defp without_r_prefix(<<"r", digit, _rest::binary>> = name) when digit in ?0..?9 do
+    binary_part(name, 1, byte_size(name) - 1)
+  end
+
+  defp without_r_prefix(name) do
     name
   end
 
@@ -865,7 +942,7 @@ defmodule Localize.Number.Rbnf.Processor do
       # It stays as the fallback: a rule set need not define rules for the
       # single digits, and `spellout_numbering` always does.
       case apply_rule_set(n, rule_set, all_sets, context) do
-        {:error, _} -> apply_rule_set_or_string(n, "spellout_numbering", all_sets, context)
+        {:error, _} -> apply_named_or_string(n, :spellout_numbering, all_sets, context)
         result -> result
       end
     end)
@@ -904,7 +981,7 @@ defmodule Localize.Number.Rbnf.Processor do
   #           apply spellout-numbering(5) → `беш`
   #       Result: `ондон беш`
   #   * Final: `бир бүтүн ондон беш`
-  defp format_fraction_via_rule(number, rule_set_name, all_sets, context) do
+  defp format_fraction_via_rule(number, name, all_sets, context) do
     digits = fractional_digit_list(number)
 
     cond do
@@ -919,26 +996,19 @@ defmodule Localize.Number.Rbnf.Processor do
         denominator = Integer.pow(10, length(digits))
         numerator = Integer.undigits(digits)
 
-        case lookup_rule_set(all_sets, rule_set_name) do
+        case rule_set(all_sets, name) do
           nil ->
-            # Fall back to digit-by-digit through the named rule
-            # set if it can't be found.
-            format_fraction(number, rule_set_name, all_sets, " ", context)
+            # Fall back to digit-by-digit where the named rule set
+            # can't be found.
+            format_fraction(number, {name, []}, all_sets, " ", context)
 
           %{rules: rules} ->
-            apply_fraction_rule(
-              numerator,
-              denominator,
-              rule_set_name,
-              rules,
-              all_sets,
-              context
-            )
+            apply_fraction_rule(numerator, denominator, {name, rules}, all_sets, context)
         end
     end
   end
 
-  defp apply_fraction_rule(numerator, denominator, rule_set_name, rules, all_sets, context) do
+  defp apply_fraction_rule(numerator, denominator, {_name, rules} = rule_set, all_sets, context) do
     case find_matching_rule(denominator, rules, context) do
       nil ->
         Integer.to_string(numerator)
@@ -948,7 +1018,7 @@ defmodule Localize.Number.Rbnf.Processor do
           rule,
           numerator,
           denominator,
-          rule_set_name,
+          rule_set,
           all_sets,
           context
         )
@@ -959,7 +1029,7 @@ defmodule Localize.Number.Rbnf.Processor do
          rule,
          numerator,
          denominator,
-         rule_set_name,
+         rule_set,
          all_sets,
          context
        ) do
@@ -968,7 +1038,7 @@ defmodule Localize.Number.Rbnf.Processor do
 
     case Rule.parsed(rule_struct.definition) do
       {:ok, parsed} ->
-        case do_rule(denominator, rule_set_name, wrapped, parsed, all_sets, context) do
+        case do_rule(denominator, rule_set, wrapped, parsed, all_sets, context) do
           {:error, _} -> Integer.to_string(numerator)
           string when is_binary(string) -> string
         end
@@ -976,12 +1046,6 @@ defmodule Localize.Number.Rbnf.Processor do
       {:error, _} ->
         Integer.to_string(numerator)
     end
-  end
-
-  defp lookup_rule_set(all_rule_sets, rule_set_name) do
-    # CLDR's names have hyphens, and a caller's may have underscores.
-    find_rule_set(all_rule_sets, rule_set_name) ||
-      find_rule_set(all_rule_sets, String.replace(rule_set_name, "-", "_"))
   end
 
   # Returns the fractional digits of a number as a list, preserving
@@ -1027,8 +1091,8 @@ defmodule Localize.Number.Rbnf.Processor do
     end
   end
 
-  defp apply_rule_set_or_string(number, rule_set, all_sets, context) do
-    case apply_rule_set(number, rule_set, all_sets, context) do
+  defp apply_named_or_string(number, name, all_sets, context) do
+    case apply_named_rule_set(number, name, all_sets, context) do
       {:error, _} -> to_string(number)
       result -> result
     end
@@ -1048,25 +1112,34 @@ defmodule Localize.Number.Rbnf.Processor do
     0
   end
 
-  defp get_range(%{range: range}) do
-    range
-  end
-
-  defp get_range(_) do
-    "undefined"
-  end
-
   defp to_rule_struct(%Rule{} = rule) do
     rule
   end
 
+  # A rule of the locale data has every field.
+  defp to_rule_struct(%{
+         base_value: base_value,
+         radix: radix,
+         definition: definition,
+         range: range,
+         divisor: divisor
+       }) do
+    %Rule{
+      base_value: base_value,
+      radix: radix || 10,
+      definition: definition,
+      range: range,
+      divisor: divisor || 1
+    }
+  end
+
   defp to_rule_struct(rule) when is_map(rule) do
-    struct!(Rule,
+    %Rule{
       base_value: rule[:base_value],
       radix: rule[:radix] || 10,
       definition: rule[:definition],
       range: rule[:range],
       divisor: rule[:divisor] || 1
-    )
+    }
   end
 end
