@@ -263,6 +263,22 @@ defmodule Localize.Unit.FormatterTest do
       assert {:ok, "5 feet and 10.5 inches"} = Unit.to_string(exact)
     end
 
+    test "splits a single number, which is of the first unit, over the units" do
+      assert {:ok, "1 foot and 3 inches"} = Unit.to_string(Unit.new!(1.25, "foot-and-inch"))
+
+      assert {:ok, "5 Fuß und 6 Zoll"} =
+               Unit.to_string(Unit.new!(5.5, "foot-and-inch"), locale: :de)
+
+      assert {:ok, "6 feet"} = Unit.to_string(Unit.new!(6, "foot-and-inch"))
+      assert {:ok, "-5 feet and 6 inches"} = Unit.to_string(Unit.new!(-5.5, "foot-and-inch"))
+
+      assert {:ok, "1 hour and 30 minutes"} =
+               Unit.to_string(Unit.new!(Decimal.new("1.5"), "hour-and-minute"))
+
+      assert {:ok, parts} = Unit.to_parts(Unit.new!(1.25, "foot-and-inch"))
+      assert Enum.map_join(parts, & &1.value) == "1 foot and 3 inches"
+    end
+
     test "is an error when the value does not have one number for each unit" do
       {:ok, time} = Unit.convert(Unit.new!(1.5, "hour"), "hour-and-minute")
 

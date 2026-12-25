@@ -545,9 +545,10 @@ defmodule Localize.Message.Interpreter do
   end
 
   defp declared_variable(name, options) do
-    options
-    |> Keyword.get(:declaration_meta, %{})
-    |> Map.get(name)
+    case Keyword.get(options, :declaration_meta) do
+      %{^name => declared} -> declared
+      _not_declared -> nil
+    end
   end
 
   # A declaration binds the printed form, as in plain output, so the

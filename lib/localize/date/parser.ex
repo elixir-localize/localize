@@ -196,6 +196,11 @@ defmodule Localize.Date.Parser do
   @written_range_joins for separator <- ["–", "—", "−", "〜", "~", "to", " - ", " / "],
                            do: {"", separator, :earliest_first}
 
+  # The most times a range's separator is in either of its dates. Every cut
+  # of a text costs the reading of two dates, and a date of any locale has a
+  # separator three times at most (`kgp`'s "-").
+  @separators_in_a_date 8
+
   # A weekday beside a week of the year: with the week's year (`ywE`),
   # without it (`wE`) and with the year's era (`GywE`). No locale has a
   # format for any of them: the formatter appends the weekday to the
@@ -681,25 +686,51 @@ defmodule Localize.Date.Parser do
   @spec leading_weekday(String.t(), Localize.LanguageTag.t() | atom(), module()) ::
           {String.t(), [1..7]} | nil
   def leading_weekday(input, locale, calendar_module) when is_binary(input) do
-    case Localize.Calendar.cldr_calendar_data(locale, cldr_calendar_type(calendar_module), :days) do
-      {:ok, %{} = days_data} -> weekday_named_first(input, collect_weekday_names(days_data))
-      _no_days -> nil
+    leading_names =
+      locale_cached(:leading_weekdays, locale, calendar_module, fn ->
+        leading_weekday_names(locale, calendar_module)
+      end)
+
+    weekday_named_first(input, leading_names)
+  end
+
+  # The weekday names a text may begin with and the pattern that takes one
+  # off it, or `:none` where the calendar's data has none.
+  defp leading_weekday_names(locale, calendar_module) do
+    cldr_calendar = cldr_calendar_type(calendar_module)
+
+    case Localize.Calendar.cldr_calendar_data(locale, cldr_calendar, :days) do
+      {:ok, %{} = days_data} ->
+        spellings = name_spellings(locale, calendar_module)
+
+        days_data
+        |> collect_weekday_names(spellings.days)
+        |> leading_name_pattern()
+
+      _no_days ->
+        :none
     end
   end
 
-  defp weekday_named_first(_input, []) do
-    nil
+  defp leading_name_pattern([]) do
+    :none
   end
 
-  defp weekday_named_first(input, names) do
+  defp leading_name_pattern(names) do
     alternation =
       names
       |> Enum.map(&elem(&1, 0))
       |> Enum.uniq()
       |> Enum.map_join("|", &Regex.escape/1)
 
-    regex = Regex.compile!("\\A(?i:(" <> alternation <> "))[\\.,;]?(?:\\s+|\\z)", "u")
+    {names, Regex.compile!("\\A(?i:(" <> alternation <> "))[\\.,;]?(?:\\s+|\\z)", "u")}
+  end
 
+  defp weekday_named_first(_input, :none) do
+    nil
+  end
+
+  defp weekday_named_first(input, {names, regex}) do
     case Regex.run(regex, input) do
       [prefix, name] ->
         rest = binary_part(input, byte_size(prefix), byte_size(input) - byte_size(prefix))
@@ -723,17 +754,36 @@ defmodule Localize.Date.Parser do
   # false-match). For abbreviated/short variants where the CLDR name
   # carries a trailing period (fr "lun.", de format "Mo."), include
   # both the literal and the period-stripped form so input that either
-  # has or lacks the period matches.
-  defp collect_weekday_names(days_data) do
-    for ctx <- [:format, :stand_alone],
-        width <- [:wide, :abbreviated, :short],
-        name_map = get_in(days_data, [ctx, width]) || %{},
-        {weekday, name} when is_integer(weekday) and is_binary(name) <- name_map,
-        variant <- weekday_name_variants(name) do
-      {variant, weekday}
-    end
+  # has or lacks the period matches. The spellings the locale's data does
+  # not list (`Localize.Date.NameSpellings`) are names beside them.
+  defp collect_weekday_names(days_data, spellings) do
+    listed =
+      for ctx <- [:format, :stand_alone],
+          width <- [:wide, :abbreviated, :short],
+          name_map = get_in(days_data, [ctx, width]) || %{},
+          {weekday, name} when is_integer(weekday) and is_binary(name) <- name_map,
+          variant <- weekday_name_variants(name) do
+        {variant, weekday}
+      end
+
+    (listed ++ Enum.map(spellings, fn {weekday, name} -> {name, weekday} end))
     |> Enum.uniq()
     |> Enum.sort_by(&(-String.length(elem(&1, 0))))
+  end
+
+  # The month and weekday names read beside those of the locale's data.
+  defp name_spellings(locale, calendar_module) do
+    locale_cached(:name_spellings, locale, calendar_module, fn ->
+      cldr_calendar = cldr_calendar_type(calendar_module)
+
+      case Localize.validate_locale(locale) do
+        {:ok, language_tag} ->
+          Localize.Date.NameSpellings.spellings(language_tag, cldr_calendar)
+
+        {:error, _exception} ->
+          %{months: [], days: []}
+      end
+    end)
   end
 
   @doc false
@@ -3194,14 +3244,26 @@ defmodule Localize.Date.Parser do
     end
   end
 
-  # The text on each side of each place the separator is found.
+  # The text on each side of each place the separator is found, where
+  # neither side has it more often than a date does. Text with too many for
+  # any such place is cut at the first, whose error is the one reported.
   defp cuts_at(text, separator) do
     parts = String.split(text, separator)
 
-    for index <- 1..(Enum.count(parts) - 1)//1 do
+    for index <- cut_places(Enum.count(parts) - 1) do
       {left, right} = Enum.split(parts, index)
       {Enum.join(left, separator), Enum.join(right, separator)}
     end
+  end
+
+  defp cut_places(separators) when separators > 2 * @separators_in_a_date + 1 do
+    [1]
+  end
+
+  defp cut_places(separators) do
+    first = max(1, separators - @separators_in_a_date)
+    last = min(separators, @separators_in_a_date + 1)
+    first..last//1
   end
 
   # ── ISO 8601 ─────────────────────────────────────────────────
@@ -3662,7 +3724,7 @@ defmodule Localize.Date.Parser do
            format: Keyword.get(options, :format)
          )}
 
-      own_only? = Keyword.get(options, :own_formats_only, false)
+      own_only? = Keyword.get(options, :own_formats_only) == true
       read_in_each(read.(parsing), {parsing, others}, calendar_module, read, refused, own_only?)
     end
   end
@@ -4857,7 +4919,9 @@ defmodule Localize.Date.Parser do
 
   defp field_regex({:M, count}, months, _eras, _lenient, ctx) when count in 3..5 do
     month_patterns = Map.get(ctx, :month_patterns, %{})
-    {:capture, :month, month_name_regex(months, @month_name_widths[count], month_patterns)}
+    spellings = name_spellings(ctx.locale, ctx.calendar_module).months
+    declared_width = @month_name_widths[count]
+    {:capture, :month, month_name_regex(months, declared_width, month_patterns, spellings)}
   end
 
   defp field_regex({:L, count}, months, eras, lenient, ctx) do
@@ -4906,8 +4970,7 @@ defmodule Localize.Date.Parser do
   end
 
   defp field_regex({:e, count}, _months, _eras, _lenient, ctx) when count in 3..6 do
-    days_data = Map.get(ctx, :days)
-    day_name_field(days_data, day_name_width(count), :format)
+    day_name_field(ctx, day_name_width(count), :format)
   end
 
   # `c` — standalone day of week. Same widths as `e`. `cc`
@@ -4918,8 +4981,7 @@ defmodule Localize.Date.Parser do
   end
 
   defp field_regex({:c, count}, _months, _eras, _lenient, ctx) when count in 3..6 do
-    days_data = Map.get(ctx, :days)
-    day_name_field(days_data, day_name_width(count), :stand_alone)
+    day_name_field(ctx, day_name_width(count), :stand_alone)
   end
 
   # `E` — day of week (format context). Width 1..3 ⇒
@@ -4927,8 +4989,7 @@ defmodule Localize.Date.Parser do
   # so the builder can validate the weekday matches the
   # constructed date.
   defp field_regex({:E, count}, _months, _eras, _lenient, ctx) do
-    days_data = Map.get(ctx, :days)
-    day_name_field(days_data, day_name_width(count), :format)
+    day_name_field(ctx, day_name_width(count), :format)
   end
 
   # `Q` / `q` — quarter (format / standalone). Widths 1..2
@@ -5358,7 +5419,7 @@ defmodule Localize.Date.Parser do
     false
   end
 
-  defp month_name_regex(months_data, declared_width, month_patterns) do
+  defp month_name_regex(months_data, declared_width, month_patterns, spellings) do
     # CLDR TR35 §6.5 (lenient parsing): the pattern declares a
     # width (`MMM` = abbreviated, `MMMM` = wide), but real-world
     # input may use any of them. We accept both wide and
@@ -5377,12 +5438,21 @@ defmodule Localize.Date.Parser do
     # both) are deduplicated. Longest-form-first inside the group
     # so the regex prefers `"June"` over `"Jun"` when both could
     # match a prefix of input.
-    by_index =
+    #
+    # The spellings the locale's data does not list
+    # (`Localize.Date.NameSpellings`) are read as abbreviated names,
+    # with or without a period.
+    listed =
       for context <- [:format, :stand_alone],
           width <- month_name_widths(months_data, declared_width),
           {index, name} <- get_in(months_data, [context, width]) || %{} do
         {index, name, width}
       end
+
+    unlisted = Enum.map(spellings, fn {index, name} -> {index, name, :abbreviated} end)
+
+    by_index =
+      (listed ++ unlisted)
       |> Enum.group_by(fn {index, _name, _w} -> index end, fn {_index, name, w} -> {name, w} end)
 
     branches =
@@ -5630,7 +5700,9 @@ defmodule Localize.Date.Parser do
   # alongside the pattern's own width, as TR35 §Parsing Dates
   # and Times asks: input rarely knows which width a pattern
   # declares.
-  defp day_name_field(days_data, width, context) when is_map(days_data) do
+  # A spelling the locale's data does not list is accepted with or
+  # without a closing period.
+  defp day_name_field(%{days: days_data} = ctx, width, context) when is_map(days_data) do
     declared =
       day_names(get_in(days_data, [context, width]) || get_in(days_data, [:format, width]))
 
@@ -5640,13 +5712,18 @@ defmodule Localize.Date.Parser do
           name <- day_names(get_in(days_data, [name_context, name_width])),
           do: name
 
-    case grouped_name_regex(declared, lenient, "__d") do
+    unlisted =
+      for {index, name} <- name_spellings(ctx.locale, ctx.calendar_module).days,
+          spelling <- [name, name <> "."],
+          do: {index, spelling}
+
+    case grouped_name_regex(declared, lenient ++ unlisted, "__d") do
       :none -> {:plain, "[\\p{L}\\.]+"}
       {:branches, regex} -> {:capture, :day_of_week, regex}
     end
   end
 
-  defp day_name_field(_data, _width, _context) do
+  defp day_name_field(_ctx, _width, _context) do
     {:plain, "[\\p{L}\\.]+"}
   end
 

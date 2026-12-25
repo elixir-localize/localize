@@ -4,6 +4,7 @@ defmodule Localize.Number.RbnfRuleProcessorTest do
   @en_context %{locale: :en, plural_locale: :en}
 
   alias Localize.Number
+  alias Localize.Number.Rbnf
   alias Localize.Number.Rbnf.Rule
 
   describe "Rule.tokenize/1" do
@@ -180,6 +181,36 @@ defmodule Localize.Number.RbnfRuleProcessorTest do
     test "values beyond the rule range fall back to the decimal format" do
       assert Number.to_string(12_345_678_901_234_567_890, format: :spellout) ==
                {:ok, "12,345,678,901,234,567,890"}
+    end
+  end
+
+  describe "what is kept between calls" do
+    test "a family is resolved for each locale and grammatical option" do
+      for _call <- 1..2 do
+        assert Rbnf.to_string(1, :spellout_ordinal, locale: :de) == {:ok, "erste"}
+
+        assert Rbnf.to_string(1, :spellout_ordinal,
+                 locale: :de,
+                 grammatical_gender: :neuter,
+                 grammatical_case: :dative
+               ) == {:ok, "erstem"}
+
+        assert Rbnf.to_string(1, :spellout, locale: :en) == {:ok, "one"}
+      end
+    end
+
+    test "a caller's own rule name is not kept" do
+      name = "no-such-rule-#{System.unique_integer([:positive])}"
+
+      assert {:error, _exception} = Rbnf.to_string(1, name, locale: :en)
+      assert Localize.FormatCache.lookup({:rbnf_family, :en, name, []}) == :miss
+    end
+
+    test "a rule's definition is parsed once and read back as it was parsed" do
+      definition = "<<hundred[>>]"
+
+      assert Rule.parsed(definition) == Rule.parse(definition)
+      assert Rule.parsed(definition) == Rule.parse(definition)
     end
   end
 

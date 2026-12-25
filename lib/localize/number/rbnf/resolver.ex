@@ -67,6 +67,12 @@ defmodule Localize.Number.Rbnf.Resolver do
     end
   end
 
+  # Whether a request names a family rather than one rule set.
+  @spec family?(atom() | String.t()) :: boolean()
+  def family?(rule_name) do
+    is_map_key(@families, family_key(rule_name))
+  end
+
   defp family_key(rule_name) when is_atom(rule_name) do
     rule_name
     |> Atom.to_string()

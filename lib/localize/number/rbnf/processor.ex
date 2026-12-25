@@ -4,8 +4,8 @@ defmodule Localize.Number.Rbnf.Processor do
   # Runtime RBNF rule interpreter.
   #
   # Unlike ex_cldr which generates function clauses at compile time,
-  # this processor interprets RBNF rules at runtime. Rules are parsed
-  # on first use and cached in :persistent_term.
+  # this processor interprets RBNF rules at runtime. A rule is parsed on
+  # first use and kept in the format cache (`Rule.parsed/1`).
 
   alias Localize.Number.Rbnf.Rule
   alias Localize.Utils.Digits
@@ -62,10 +62,7 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp process_matched_rule(number, rule, rule_set_name, rules, all_rule_sets, context) do
-    rule_struct =
-      rule
-      |> to_rule_struct()
-      |> with_preceding_rule(rule, rules)
+    rule_struct = to_rule_struct(rule)
 
     # Synthesize a leading "-" when a negative number falls
     # through to a *special-base* rule (`0.x`, `x.x`, `x,x`,
@@ -92,13 +89,13 @@ defmodule Localize.Number.Rbnf.Processor do
         number
       end
 
-    case Rule.parse(rule_struct.definition) do
+    case Rule.parsed(rule_struct.definition) do
       {:ok, parsed} ->
         result =
           do_rule(
             effective_number,
             rule_set_name,
-            rule_struct,
+            with_preceding_rule(rule_struct, parsed, rules),
             parsed,
             all_rule_sets,
             context
@@ -134,10 +131,14 @@ defmodule Localize.Number.Rbnf.Processor do
   # Stash the source-order preceding rule on the matched rule
   # struct so `:modulo_preceding` (TR35 `>>>`) can apply it for
   # integer modulo without re-running rule selection. Source
-  # order is the *original* `rules` list, not the descending-
-  # base-value sort produced by `find_matching_integer_rule/2`.
-  defp with_preceding_rule(rule_struct, original_rule, rules) do
-    %{rule_struct | preceding_rule: preceding_chain(get_base_value(original_rule), rules)}
+  # order is the order of the `rules` list, not that of the base values.
+  # Only a rule that writes `>>>` reads it, and few do.
+  defp with_preceding_rule(rule_struct, parsed, rules) do
+    if operation?(parsed, [:modulo_preceding]) do
+      %{rule_struct | preceding_rule: preceding_chain(rule_struct.base_value, rules)}
+    else
+      rule_struct
+    end
   end
 
   # The chain is built all the way down, not one link. `>>>` formats the
@@ -221,29 +222,40 @@ defmodule Localize.Number.Rbnf.Processor do
     end
   end
 
+  # The rule of the highest base value not above the number whose range
+  # allows it, or the rule for 0.
   defp find_matching_integer_rule(number, rules) do
-    # Filter to integer rules sorted by base_value descending
-    integer_rules =
-      rules
-      |> Enum.filter(fn rule ->
-        base = get_base_value(rule)
-        is_integer(base)
-      end)
-      |> Enum.sort_by(&get_base_value/1, :desc)
+    rules
+    |> highest_rule(&applies?(&1, number))
+    |> roll_back_rule(number, rules)
+    |> Kernel.||(Enum.find(rules, &(get_base_value(&1) == 0)))
+  end
 
-    # Find the first rule (highest base_value) where base <= number
-    # and range allows it
-    # Fallback: rule with base_value 0
-    Enum.find(integer_rules, fn rule ->
+  defp applies?(rule, number) do
+    get_base_value(rule) <= number and in_range?(get_range(rule), number)
+  end
+
+  defp in_range?(range, number) when is_integer(range) do
+    number < range
+  end
+
+  defp in_range?(range, _number) do
+    range == "undefined" or is_nil(range)
+  end
+
+  # The rule of the highest integer base value that `candidate?` accepts,
+  # the first in the list where two have it, or `nil`.
+  defp highest_rule(rules, candidate?) do
+    Enum.reduce(rules, nil, fn rule, highest ->
       base = get_base_value(rule)
-      range = get_range(rule)
 
-      base <= number and
-        (range == "undefined" or range == nil or
-           (is_integer(range) and number < range))
+      if is_integer(base) and (is_nil(highest) or base > get_base_value(highest)) and
+           candidate?.(rule) do
+        rule
+      else
+        highest
+      end
     end)
-    |> roll_back_rule(number, integer_rules)
-    |> Kernel.||(Enum.find(integer_rules, &(get_base_value(&1) == 0)))
   end
 
   # TR35's rule selection: "Binary-search the rule list for the rule with
@@ -277,7 +289,7 @@ defmodule Localize.Number.Rbnf.Processor do
     divisor = get_divisor(rule)
 
     if rolls_back?(rule, number, base, divisor) do
-      Enum.find(rules, &(get_base_value(&1) < base)) || rule
+      highest_rule(rules, &(get_base_value(&1) < base)) || rule
     else
       rule
     end
@@ -297,35 +309,27 @@ defmodule Localize.Number.Rbnf.Processor do
   # divisor is never split, so its brackets always render and the
   # substitution inside them always runs.
   defp two_substitutions?(rule) do
-    case Rule.parse(get_definition(rule) || "") do
-      {:ok, parsed} -> remainder_operation?(parsed) and quotient_operation?(parsed)
-      _unparseable -> false
+    case Rule.parsed(get_definition(rule) || "") do
+      {:ok, parsed} ->
+        operation?(parsed, [:modulo, :modulo_preceding]) and operation?(parsed, [:quotient])
+
+      _unparseable ->
+        false
     end
   end
 
-  defp quotient_operation?(parsed) when is_list(parsed) do
+  # Whether a parsed rule has any of `operations`, in its optional text or
+  # outside it.
+  defp operation?(parsed, operations) when is_list(parsed) do
     Enum.any?(parsed, fn
-      {:quotient, _argument} -> true
-      {:conditional, argument} -> quotient_operation?(argument)
-      {:conditional_alternate, {present, absent}} -> quotient_operation?(present ++ absent)
+      {:conditional, argument} -> operation?(argument, operations)
+      {:conditional_alternate, {present, absent}} -> operation?(present ++ absent, operations)
+      {operation, _argument} -> operation in operations
       _other_operation -> false
     end)
   end
 
-  defp quotient_operation?(_parsed) do
-    false
-  end
-
-  defp remainder_operation?(parsed) when is_list(parsed) do
-    Enum.any?(parsed, fn
-      {operation, _argument} when operation in [:modulo, :modulo_preceding] -> true
-      {:conditional, argument} -> remainder_operation?(argument)
-      {:conditional_alternate, {present, absent}} -> remainder_operation?(present ++ absent)
-      _other_operation -> false
-    end)
-  end
-
-  defp remainder_operation?(_parsed) do
+  defp operation?(_parsed, _operations) do
     false
   end
 
@@ -788,14 +792,7 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp apply_rule_set(number, rule_set_name, all_rule_sets, context) do
-    # Normalize rule set name (CLDR uses hyphens, we may use underscores)
-    normalized_name = String.replace(rule_set_name, "-", "_")
-
-    rule_set =
-      find_rule_set(all_rule_sets, rule_set_name) ||
-        find_rule_set(all_rule_sets, normalized_name)
-
-    case rule_set do
+    case lookup_rule_set(all_rule_sets, rule_set_name) do
       nil ->
         {:error, "Rule set #{inspect(rule_set_name)} not found"}
 
@@ -969,7 +966,7 @@ defmodule Localize.Number.Rbnf.Processor do
     rule_struct = to_rule_struct(rule)
     wrapped = %{rule_struct | fraction_numerator: numerator}
 
-    case Rule.parse(rule_struct.definition) do
+    case Rule.parsed(rule_struct.definition) do
       {:ok, parsed} ->
         case do_rule(denominator, rule_set_name, wrapped, parsed, all_sets, context) do
           {:error, _} -> Integer.to_string(numerator)
@@ -982,10 +979,9 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp lookup_rule_set(all_rule_sets, rule_set_name) do
-    normalized_name = String.replace(rule_set_name, "-", "_")
-
+    # CLDR's names have hyphens, and a caller's may have underscores.
     find_rule_set(all_rule_sets, rule_set_name) ||
-      find_rule_set(all_rule_sets, normalized_name)
+      find_rule_set(all_rule_sets, String.replace(rule_set_name, "-", "_"))
   end
 
   # Returns the fractional digits of a number as a list, preserving
@@ -1019,7 +1015,7 @@ defmodule Localize.Number.Rbnf.Processor do
   defp apply_preceding_rule(value, preceding_rule, rule_set, all_sets, context, _argument) do
     rule_struct = to_rule_struct(preceding_rule)
 
-    case Rule.parse(rule_struct.definition) do
+    case Rule.parsed(rule_struct.definition) do
       {:ok, parsed} ->
         case do_rule(value, rule_set, rule_struct, parsed, all_sets, context) do
           {:error, _} -> apply_rule_set(value, rule_set, all_sets, context)

@@ -16,11 +16,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `:format_cache_max_entries` defaults to 10,000, up from 2,000, which is about 3 MB when full. More of a format is cached, and 2,000 entries were too few for the formats of a hundred locales.
 
+* Spelled-out numbers and ordinals are 10 to 30 times faster (1234 at `:spellout` in `de` 155 µs to 13 µs, 12 at `:ordinal` 173 µs to 6 µs): the rule set a locale and its grammatical options resolve to, and each parsed rule, are cached.
+
+* `Localize.Date.parse/2` is about a third faster, and a date-time and an interval parse about a fifth: the pattern that finds a weekday at the start of a text is kept for each locale.
+
+* The date, date-time and interval parsers read month and weekday names a locale's own data does not list, where they can mean one thing: those of the locales it inherits from ("4 Sep 2020" in `en-GB`), names without their accents ("4 aout 2020" in `fr`), and English "Sept", "Tues", "Weds", "Thur" and "Thurs". Text that was read before is read as it was.
+
 ### Fixed
 
 * Options that are a list but not a keyword list throughout, such as `[{:locale, :de}, :b]`, return an error from the date, time, date-time, interval and unit functions. They raised, or were accepted where the first option was well formed.
 
 * `Localize.Locale.store/3` clears the format cache, so formats of the data it replaces are no longer used.
+
+* A mixed unit of a single number is split over its units: `Localize.Unit.new!(1.25, "foot-and-inch")` is written "1 foot and 3 inches", where it was "1.25 foot-and-inch".
+
+* `Localize.Interval.parse/2` of 1 KB of separators takes 7 ms, down from 2 s: the text is no longer cut where either side has more separators than a date can.
+
+* A value that `:numeric_date_separator`, `:numeric_time_separator`, `:prefer`, `:except` or a message's `:bidi` does not take returns an error, where some raised. `Localize.Message.format_to_safe_list/3` checks its options and bindings as `format/3` does.
 
 ## [1.16.0] — December 25th, 2026
 

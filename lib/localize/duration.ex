@@ -450,8 +450,12 @@ defmodule Localize.Duration do
     {:error, Localize.Utils.Helpers.invalid_value(duration, "a Localize.Duration")}
   end
 
-  defp validate_except(except) when is_list(except) do
+  defp validate_except([]) do
     :ok
+  end
+
+  defp validate_except([unit | rest]) when is_atom(unit) do
+    validate_except(rest)
   end
 
   defp validate_except(except) do

@@ -66,6 +66,27 @@ defmodule Localize.Number.Rbnf.Rule do
     tokenize(definition)
   end
 
+  # # parsed/1
+  # The AST of a rule's definition, as `parse/1` gives it, kept in the
+  # format cache. A rule set applies a rule for each part of a number, and
+  # the definitions are the locale data's own, so there are only so many.
+  @spec parsed(String.t()) :: {:ok, list()} | {:error, term()}
+  def parsed(definition) do
+    key = {:rbnf_rule, definition}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, parsed} -> {:ok, parsed}
+      :miss -> parse_and_keep(definition, key)
+    end
+  end
+
+  defp parse_and_keep(definition, key) do
+    with {:ok, parsed} <- parse(definition) do
+      Localize.FormatCache.store(key, parsed)
+      {:ok, parsed}
+    end
+  end
+
   # # parse/1
   # Parses an RBNF rule definition into an AST.
   #

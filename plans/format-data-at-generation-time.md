@@ -1,6 +1,6 @@
 # Format data at generation time
 
-**Status:** in progress, 2026-12-25
+**Status:** implemented (v1.16.0), 2026-12-25
 
 All tasks but the publish are done; the regenerated data waits on Kip's publish of `v49.1.0`.
 
@@ -29,7 +29,7 @@ All the locale data changes land in one data regeneration, in the release that a
 
 ## Tasks
 
-* [ ] **Publish the regenerated locale data** — `mix localize.publish_locales` replaces the unreleased `v49.1.0`; CI compares the committed hash manifest with the published one until then.
+* [x] **Publish the regenerated locale data** — `v49.1.0` is published. 2026-12-25, v1.16.0.
 
 ### Abandoned
 

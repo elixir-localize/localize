@@ -440,11 +440,11 @@ defmodule Localize.Locale do
           {:ok, [atom()]} | {:error, Exception.t()}
   def fallback_chain(locale, options \\ [])
 
-  def fallback_chain(nil, options) when is_list(options) do
+  def fallback_chain(nil, options) when is_keyword_list(options) do
     {:error, Localize.InvalidLocaleError.exception(locale_id: "nil")}
   end
 
-  def fallback_chain(locale, options) when is_list(options) do
+  def fallback_chain(locale, options) when is_keyword_list(options) do
     with {:ok, component} <- inheritance_component(options),
          {:ok, supported} <- chain_supported(Keyword.get(options, :supported)),
          chains = locale_chains(component),
@@ -1213,19 +1213,31 @@ defmodule Localize.Locale do
   # it, so a parent the application does not support is skipped rather than
   # replaced by a neighbour.
   @doc false
-  @spec data_parents(locale_id()) :: [locale_id()]
+  @spec data_parents(LanguageTag.t() | locale_id()) :: [locale_id()]
   def data_parents(:und) do
     []
   end
 
-  def data_parents(locale_id) do
-    supported = Localize.supported_locales()
+  def data_parents(%LanguageTag{matched_locale_id: :und}) do
+    []
+  end
 
-    parents =
-      case fallback_chain(locale_id) do
-        {:ok, [^locale_id | parents]} -> parents
-        _other -> []
-      end
+  def data_parents(%LanguageTag{matched_locale_id: locale_id} = language_tag) do
+    case fallback_chain(language_tag) do
+      {:ok, [^locale_id | parents]} -> supported_parents(parents)
+      _other -> [:und]
+    end
+  end
+
+  def data_parents(locale_id) do
+    case fallback_chain(locale_id) do
+      {:ok, [^locale_id | parents]} -> supported_parents(parents)
+      _other -> [:und]
+    end
+  end
+
+  defp supported_parents(parents) do
+    supported = Localize.supported_locales()
 
     Enum.filter(parents, &(&1 in supported)) ++ [:und]
   end

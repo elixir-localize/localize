@@ -440,6 +440,8 @@ Parsing is the inverse of formatting and reads the same CLDR data, so a locale t
 | `Localize.Interval.parse/2` | `t:Date.Range.t/0` |
 | `Localize.DateTime.Parser.parse/2` | whichever of the four the input turns out to be |
 
+Months and weekdays are read by the locale's own names and by three others, where a name can mean only one of them: the names of the locales it inherits from ("4 Sep 2020" in `en-GB`, whose own name is "Sept"), common spellings ("Tues" in `en`), and names without their accents ("4 aout 2020" in `fr`).
+
 Text written with a `Calendar.strftime/3` format, `%d/%m/%Y` and the other C directives, reads through `Localize.Date.strptime/3`, `Localize.Time.strptime/3` and `Localize.DateTime.strptime/3`, which translate the format into the pattern `parse/2` reads with. The [strptime guide](strptime.html) lists the directives and where the reading differs from C's `strptime(3)`.
 
 ### Dates and times

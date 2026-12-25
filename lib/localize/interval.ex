@@ -292,7 +292,7 @@ defmodule Localize.Interval do
   # An interval is formatted with the formats of its endpoints' calendar, so
   # endpoints in two calendars have none to share.
   defp format_closed_interval(from, to, options, output) do
-    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_date_time_options(options),
          :ok <- validate_one_calendar(from, to),
          :ok <- Localize.Calendar.validate_value(from),
          :ok <- Localize.Calendar.validate_value(to),
@@ -2060,7 +2060,7 @@ defmodule Localize.Interval do
   # goes into slot 1 and we trim the leading separator. For
   # `:open_end`, it goes into slot 0 and we trim the trailing separator.
   defp format_open_interval(value, side, options) do
-    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_date_time_options(options),
          :ok <- Localize.Calendar.validate_value(value),
          :ok <- validate_string_skeletons(options),
          language_tag = Keyword.get(options, :locale),

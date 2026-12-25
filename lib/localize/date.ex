@@ -137,7 +137,7 @@ defmodule Localize.Date do
   """
   @spec to_string(map(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_string(date, options \\ []) do
-    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_date_time_options(options),
          :ok <- Localize.Calendar.validate_value(date),
          {:ok, date} <- convert_to_locale_calendar(date, options),
          {:ok, pattern, locale_id, formatter_options} <- formatting_plan(date, options) do
@@ -312,7 +312,7 @@ defmodule Localize.Date do
   @spec to_parts(map(), Keyword.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
   def to_parts(date, options \\ []) do
-    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_date_time_options(options),
          :ok <- Localize.Calendar.validate_value(date),
          {:ok, date} <- convert_to_locale_calendar(date, options),
          {:ok, pattern, locale_id, formatter_options} <- formatting_plan(date, options) do
@@ -767,6 +767,12 @@ defmodule Localize.Date do
   Accepts any shape the locale accepts, including the locale's CLDR short,
   medium, long and full patterns and ISO 8601.
 
+  A month or a weekday is read by any of the locale's names for it, whatever
+  its case, and by the names of the locales it inherits from ("Sep" as well
+  as "Sept" in `en-GB`), a common spelling ("Tues" in `en`) or a name
+  without its accents ("aout" in `fr`), where that can mean only one month
+  or weekday.
+
   A date in another calendar is parsed by passing that calendar's module
   as `:calendar`; the companion
   [calendrical](https://hex.pm/packages/calendrical) package supplies the
@@ -838,6 +844,9 @@ defmodule Localize.Date do
     is not a string or an option is malformed.
 
   ### Examples
+
+      iex> Localize.Date.parse("4 aout 2020", locale: :fr)
+      {:ok, ~D[2020-08-04]}
 
       iex> Localize.Date.parse("22.03.2026", locale: :de)
       {:ok, ~D[2026-03-22]}

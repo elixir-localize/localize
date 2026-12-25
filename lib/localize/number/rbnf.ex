@@ -534,14 +534,51 @@ defmodule Localize.Number.Rbnf do
   # (`:ordinal`, `:spellout`, `:spellout_ordinal`, …) by the grammatical
   # features its names mark, any other name as it is. See
   # `Localize.Number.Rbnf.Resolver`.
+  #
+  # The name a family resolves to depends on the locale's rule sets and the
+  # grammatical options alone, so it is kept. Any other name is a caller's
+  # own text, which would grow the cache, and names its rule set as it is.
   defp resolve_rule_name(rule_name, grammar, all_rule_sets, locale_id) do
+    if Resolver.family?(rule_name) do
+      family_rule_name(rule_name, grammar, all_rule_sets, locale_id)
+    else
+      resolved(Resolver.resolve(rule_name, grammar, [], locale_id))
+    end
+  end
+
+  defp family_rule_name(rule_name, grammar, all_rule_sets, locale_id) do
+    key = {:rbnf_family, locale_id, rule_name, grammar}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, name} ->
+        {:ok, name}
+
+      :miss ->
+        with {:ok, name} <- resolve_family(rule_name, grammar, all_rule_sets, locale_id) do
+          Localize.FormatCache.store(key, name)
+          {:ok, name}
+        end
+    end
+  end
+
+  defp resolve_family(rule_name, grammar, all_rule_sets, locale_id) do
     public_names = public_rule_names(all_rule_sets)
 
-    case Resolver.resolve(rule_name, grammar, public_names, locale_id) do
-      {:ok, name} -> {:ok, name}
-      :not_found -> {:error, :not_found}
-      {:error, _exception} = error -> {:halt, error}
-    end
+    rule_name
+    |> Resolver.resolve(grammar, public_names, locale_id)
+    |> resolved()
+  end
+
+  defp resolved({:ok, name}) do
+    {:ok, name}
+  end
+
+  defp resolved(:not_found) do
+    {:error, :not_found}
+  end
+
+  defp resolved({:error, _exception} = error) do
+    {:halt, error}
   end
 
   # Sorted so a listing is deterministic — map iteration order varies

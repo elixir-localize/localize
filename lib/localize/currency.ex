@@ -1925,11 +1925,11 @@ defmodule Localize.Currency do
   @spec currency_filter(map(), filter(), filter()) :: map() | {:error, Exception.t()}
   def currency_filter(currencies, only \\ :all, except \\ nil)
 
-  def currency_filter(currencies, :all, nil) when is_map(currencies) do
+  def currency_filter(currencies, :all, nil) when is_non_struct_map(currencies) do
     currencies
   end
 
-  def currency_filter(currencies, only, except) when is_map(currencies) do
+  def currency_filter(currencies, only, except) when is_non_struct_map(currencies) do
     with :ok <- validate_filter(only),
          :ok <- validate_filter(except) do
       included = expand_filter(currencies, :only, List.wrap(only))

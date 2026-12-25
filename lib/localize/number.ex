@@ -1220,7 +1220,8 @@ defmodule Localize.Number do
   @spec to_ratio_string(number() | Decimal.t(), Keyword.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def to_ratio_string(number, options \\ []) do
-    with :ok <- validate_arguments([number], options) do
+    with :ok <- validate_arguments([number], options),
+         :ok <- Localize.Utils.Helpers.validate_prefer(Keyword.get(options, :prefer, [])) do
       Localize.Number.Formatter.Ratio.to_ratio_string(number, options)
     end
   end

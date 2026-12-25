@@ -1808,6 +1808,10 @@ defmodule Localize.Unit do
       iex> Localize.Unit.to_string(unit, use_grouping: :never, sign_display: :always)
       {:ok, "+1234.5 meters"}
 
+      iex> unit = Localize.Unit.new!(5.5, "foot-and-inch")
+      iex> Localize.Unit.to_string(unit)
+      {:ok, "5 feet and 6 inches"}
+
       iex> Localize.Unit.new!(1_500_000, "byte")
       ...> |> Localize.Unit.to_string(humanize: true, format: :narrow)
       {:ok, "1.5MB"}
@@ -1889,6 +1893,18 @@ defmodule Localize.Unit do
     else
       {:error,
        Localize.Utils.Helpers.invalid_value(values, "one number for each unit of the mixed unit")}
+    end
+  end
+
+  # A single number of a mixed unit is of its first unit, so 5.5
+  # "foot-and-inch" is split over the units and written as 5 feet and 6 inches.
+  defp written_value(
+         %__MODULE__{parsed: {:mixed_unit, _units} = parsed, value: value} = unit,
+         options
+       )
+       when not is_nil(value) do
+    with {:ok, split} <- convert_to_mixed(unit, parsed) do
+      written_value(split, options)
     end
   end
 

@@ -160,6 +160,72 @@ defmodule Localize.Utils.Helpers do
   end
 
   @doc false
+  # The options of a public date, time or interval function: the locale
+  # validated as `validate_locale_option/1` does, and the options that every
+  # one of them hands to the pattern formatter checked at the same boundary.
+  @spec validate_date_time_options(term()) :: {:ok, Keyword.t()} | {:error, Exception.t()}
+  def validate_date_time_options(options) do
+    with {:ok, options} <- validate_locale_option(options),
+         :ok <- validate_separator(options, :numeric_date_separator),
+         :ok <- validate_separator(options, :numeric_time_separator),
+         :ok <- validate_prefer(Keyword.get(options, :prefer, [])),
+         :ok <- validate_overrides(Keyword.get(options, :number_system_overrides)) do
+      {:ok, options}
+    end
+  end
+
+  defp validate_separator(options, key) do
+    case Keyword.get(options, key) do
+      nil -> :ok
+      separator when is_binary(separator) -> :ok
+      separator -> {:error, option_error(separator, "a string", key)}
+    end
+  end
+
+  @doc false
+  # The `:prefer` option, an atom or a list of atoms.
+  @spec validate_prefer(term()) :: :ok | {:error, Exception.t()}
+  def validate_prefer(prefer) when is_atom(prefer) do
+    :ok
+  end
+
+  def validate_prefer(prefer) do
+    if atoms?(prefer) do
+      :ok
+    else
+      {:error, option_error(prefer, "an atom or a list of atoms", :prefer)}
+    end
+  end
+
+  defp atoms?([]) do
+    true
+  end
+
+  defp atoms?([atom | rest]) when is_atom(atom) do
+    atoms?(rest)
+  end
+
+  defp atoms?(_prefer) do
+    false
+  end
+
+  defp validate_overrides(overrides) when is_nil(overrides) or is_non_struct_map(overrides) do
+    :ok
+  end
+
+  defp validate_overrides(overrides) do
+    {:error, option_error(overrides, "a map", :number_system_overrides)}
+  end
+
+  defp option_error(value, expected, key) do
+    Localize.InvalidValueError.exception(
+      value: value,
+      expected: expected,
+      context: "the #{inspect(key)} option"
+    )
+  end
+
+  @doc false
   # The error for options that are not a keyword list, as `Localize.Number`
   # reports it.
   @spec invalid_options(term()) :: Exception.t()

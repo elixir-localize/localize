@@ -8,14 +8,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Lenient date and time reads a person would not make** (found 2026-12-07 in the 1.12.0 review, all as in 1.11.0) — the default read drops a weekday that contradicts its date ("Tuesday, December 7, 2026" is the 7th, a Monday) where a format refuses it; a bare number is an hour, so "12/7 - 9" and "7 Dec 10" are 09:00 and 10:00 on the 7th; "11:30 noon" is 12:30, "2:30 at night" is 14:30, and a trailing "at" is Atlantic Time.
 
-* [ ] **Interval and general parsing take seconds on 1 KB of separators** (found 2026-12-07, as in 1.11.0) — `Localize.Interval.parse(String.duplicate("1/", 512), locale: :en)` takes 2.1 s and `Localize.DateTime.Parser.parse(String.duplicate("1 - ", 256), locale: :en)` 1.4 s; bound the places a range is cut as the date and time join is.
-
-* [ ] **A regional locale reads its language's month and weekday names** (found 2026-12-11, from date_time_parser 1.5.0) — `Localize.Date.parse("4 Sep 2020", locale: :"en-GB")` is refused, as it is in `en-AU`, because CLDR abbreviates September "Sept" there; read the parent chain's names too where they name the same month or day, as date_time_parser does.
-
-* [ ] **Read month and weekday names written without their accents** (found 2026-12-11, from date_time_parser 1.5.0) — `Localize.Date.parse("4 aout 2020", locale: :fr)` is refused where "4 août 2020" reads; accept the name with its marks removed where that leaves it unambiguous in the locale.
-
-* [ ] **Read common spellings CLDR does not list** (found 2026-12-11, from date_time_parser 1.5.0) — `en` "Sept", "Tues", "Weds", "Thur" and "Thurs" are refused; date_time_parser layers these on the CLDR names, and Localize needs a per-locale table of them.
-
 * [ ] **A public way to read a locale's date format patterns for a calendar module** — localize_inputs_playground calls the internal `Localize.DateTime.Format.date_formats/2` with a CLDR calendar type, since no public function returns a locale's date patterns for a calendar module (rule 9). Found 2026-12-02.
 
 * [ ] **Rewrite the older code to house style** (after the 1.12.0 release, user 2026-12-02) — about 2,300 keyword-form `def` in `lib` and 660 in `test`, 265 keyword-form `if`, about 200 `== nil` or `!= nil`, 250 `== []` or `!= []` and 45 `case` or `if` on a pipeline, none added in 1.12; a mechanical rewrite checked file by file for an unchanged AST, as its own change.
@@ -83,6 +75,16 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **Spelled-out numbers and ordinals look their rules up on every call** — the resolved rule set and each parsed rule are cached, and a rule's predecessors are found only where it uses them; `:spellout` 155 µs to 13 µs, `:ordinal` 173 µs to 6 µs. 2026-12-25, for 1.16.1.
+
+* [x] **A regional locale reads its language's month and weekday names** — `Localize.Date.NameSpellings` adds the names of the locales it inherits from, "4 Sep 2020" for `en-GB`. 2026-12-25, for 1.16.1.
+
+* [x] **Read month and weekday names written without their accents** — "4 aout 2020" for `fr`, where the name still means one thing. 2026-12-25, for 1.16.1.
+
+* [x] **Read common spellings CLDR does not list** — English "Sept", "Tues", "Weds", "Thur" and "Thurs", from a table for each language. 2026-12-25, for 1.16.1.
+
+* [x] **Interval and general parsing take seconds on 1 KB of separators** — a range's text is cut only where neither side has more separators than a date can; 2.1 s to 7 ms. 2026-12-25, for 1.16.1.
 
 * [x] **Report the date formats that write the week-based year to CLDR** — CLDR 49.1 (CLDR-19873) writes the calendar year in all of them; tested in `week_based_year_pattern_test.exs`. 2026-12-25, v1.16.0.
 

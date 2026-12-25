@@ -137,4 +137,27 @@ defmodule Localize.DateTime.ParseLengthTest do
                Localize.DateTime.parse("Jun 15, 2026, 10:30:00 AM", locale: :en)
     end
   end
+
+  describe "a text of separators" do
+    # Each cut of a range costs the reading of two dates. The work is counted
+    # in reductions, which do not vary with the load on the machine.
+    test "is cut no more often than two dates have separators" do
+      reductions = fn text ->
+        {:reductions, before} = Process.info(self(), :reductions)
+        assert {:error, _exception} = Localize.Interval.parse(text, locale: :en)
+        {:reductions, later} = Process.info(self(), :reductions)
+        later - before
+      end
+
+      few = String.duplicate("1/", 9)
+      reductions.(few)
+
+      assert reductions.(String.duplicate("1/", 500)) < 4 * reductions.(few)
+    end
+
+    test "is still cut between two dates that have separators of their own" do
+      assert {:ok, range} = Localize.Interval.parse("2026-W25-2-2026-W27-1", locale: :da)
+      assert range == Date.range(~D[2026-06-16], ~D[2026-06-29])
+    end
+  end
 end

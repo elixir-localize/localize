@@ -78,7 +78,7 @@ end
 
 ## Tasks
 
-* [ ] **Release** — 1.16.0: `mix.exs`, the CHANGELOG date and the release checks. The CHANGELOG section is already retitled `[1.16.0] — Unreleased` with the entry.
+* [x] **Release** — 2026-12-25, v1.16.0.
 
 ### Done
 

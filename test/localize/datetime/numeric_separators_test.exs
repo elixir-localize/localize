@@ -176,4 +176,25 @@ defmodule Localize.DateTime.NumericSeparatorsTest do
              ) == {:ok, "7/6/2024"}
     end
   end
+
+  describe "a separator that is not a string" do
+    test "is an error of every function that takes one" do
+      for option <- [:numeric_date_separator, :numeric_time_separator],
+          separator <- [%{}, 3, :dash, [a: 1], {1, 2}] do
+        options = [{option, separator}]
+
+        for result <- [
+              Localize.Date.to_string(@date, options),
+              Localize.Date.to_parts(@date, options),
+              Localize.Time.to_string(@time, options),
+              Localize.Time.to_parts(@time, options),
+              Localize.DateTime.to_string(~N[2024-07-06 14:05:09], options),
+              Localize.DateTime.to_parts(~N[2024-07-06 14:05:09], options),
+              Localize.Interval.to_string(@date, ~D[2024-08-06], options)
+            ] do
+          assert {:error, %Localize.InvalidValueError{value: ^separator}} = result
+        end
+      end
+    end
+  end
 end

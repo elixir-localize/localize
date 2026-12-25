@@ -183,8 +183,16 @@ defmodule Localize.Message do
 
   defp validate_output(options) do
     case Keyword.get(options, :output, :plain) do
-      output when output in [:plain, :ssml] -> :ok
+      output when output in [:plain, :ssml] -> validate_bidi(options)
       output -> {:error, Localize.Utils.Helpers.invalid_value(output, ":plain or :ssml")}
+    end
+  end
+
+  # `:isolate` and `:auto` are the interpreter's own modes.
+  defp validate_bidi(options) do
+    case Keyword.get(options, :bidi, :default) do
+      bidi when bidi in [:default, :none, :isolate, :auto] -> :ok
+      bidi -> {:error, Localize.Utils.Helpers.invalid_value(bidi, ":default or :none")}
     end
   end
 
@@ -795,12 +803,17 @@ defmodule Localize.Message do
 
   def format_to_safe_list(%Parsed{source: source, ast: ast}, bindings, options)
       when is_bindings(bindings) and is_keyword_list(options) do
-    format_structured(source, ast, bindings, options)
+    with :ok <- validate_bindings(bindings),
+         :ok <- validate_output(options) do
+      format_structured(source, ast, bindings, options)
+    end
   end
 
   def format_to_safe_list(message, bindings, options)
       when is_binary(message) and is_bindings(bindings) and is_keyword_list(options) do
-    with {:ok, message} <- maybe_trim(message, options[:trim]),
+    with :ok <- validate_bindings(bindings),
+         :ok <- validate_output(options),
+         {:ok, message} <- maybe_trim(message, options[:trim]),
          {:ok, parsed} <- parse_and_validate(message, :format_to_safe_list) do
       format_structured(message, parsed, bindings, options)
     end

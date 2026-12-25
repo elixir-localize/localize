@@ -852,6 +852,20 @@ defmodule Localize.DurationTest do
     end
   end
 
+  describe "to_string/2 with an :except that is not a list of units" do
+    test "is an error" do
+      {:ok, duration} = Localize.Duration.new(~D[2025-01-01], ~D[2026-03-04])
+
+      for except <- [[:day | :month], [1], ["day"], :day] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Duration.to_string(duration, except: except)
+
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Duration.to_parts(duration, except: except)
+      end
+    end
+  end
+
   describe "to_string!/2" do
     test "returns the formatted string" do
       duration = Localize.Duration.new_from_seconds(60)

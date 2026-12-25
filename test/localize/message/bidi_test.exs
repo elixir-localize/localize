@@ -141,4 +141,19 @@ defmodule Localize.Message.BidiTest do
       end
     end
   end
+
+  describe "a strategy there is not" do
+    test "is an error of every function that formats a message" do
+      for bidi <- [nil, :bogus, "none", 3] do
+        for format <- [
+              &Localize.Message.format/3,
+              &Localize.Message.format_to_iolist/3,
+              &Localize.Message.format_to_safe_list/3
+            ] do
+          assert {:error, %Localize.InvalidValueError{value: ^bidi}} =
+                   format.("Hello {$name}", %{"name" => "World"}, bidi: bidi)
+        end
+      end
+    end
+  end
 end

@@ -84,4 +84,13 @@ defmodule Localize.Number.RatioFormatterTest do
       assert {:ok, "1"} = Localize.Number.to_ratio_string(0.9999999, locale: :en)
     end
   end
+
+  describe "a :prefer that is not a list of atoms" do
+    test "is an error" do
+      for prefer <- [[:default | :super_sub], ["super_sub"], 3] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Number.to_ratio_string(0.5, prefer: prefer)
+      end
+    end
+  end
 end

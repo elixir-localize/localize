@@ -19,4 +19,25 @@ defmodule Localize.Utils.HelpersTest do
       assert Helpers.existing_atom(nil) == nil
     end
   end
+
+  describe "validate_date_time_options/1" do
+    test "returns the options with the validated locale" do
+      assert {:ok, options} =
+               Localize.Utils.Helpers.validate_date_time_options(locale: "de", prefer: :ascii)
+
+      assert %Localize.LanguageTag{matched_locale_id: :de} = options[:locale]
+    end
+
+    test "is an error for a value an option does not take" do
+      for option <- [
+            {:prefer, [:ascii | :unicode]},
+            {:prefer, "ascii"},
+            {:number_system_overrides, 3},
+            {:numeric_date_separator, :dash}
+          ] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Utils.Helpers.validate_date_time_options([option])
+      end
+    end
+  end
 end
