@@ -20,7 +20,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Message resource support** — read and write the Message Resource format of the Unicode message-resource working group, a file of named MessageFormat 2 messages with their comments and metadata, so a set of messages can be kept and loaded as a unit beside Gettext PO files. Scope to be settled before work starts: which draft of the format, and how a resource reaches `Localize.Message` and the `~t` sigil.
 
-* [ ] **The rounding paths with tests and no law** — the formatter's calls, validation, a float's shortest decimal, and the other callers that round, units first. [plans/formal-verification.md](plans/formal-verification.md).
+* [ ] **Calls where ex_cldr is faster** (measured 2026-12-25 in `de` with warm caches, against ex_cldr_numbers 2.38, ex_cldr_dates_times 2.25 and ex_cldr_lists 2.12) — a spelled-out number takes 14 µs against 8, an interval of two dates 8 µs against 5.5 (the two write different default formats, so compare like with like first), and a list 0.9 µs against 0.7. The aim is to match ex_cldr on each with no change of output.
 
 ## In progress
 
@@ -75,6 +75,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **The rounding paths with tests and no law** — every path that rounds now has a law: the formatter's entry, validated options, compact and scientific notation, currencies, units and the other callers. Only the digits OTP gives for a float are taken on trust. [plans/formal-verification.md](plans/formal-verification.md). 2026-12-24, v1.15.0.
 
 * [x] **Spelled-out numbers and ordinals look their rules up on every call** — the resolved rule set and each parsed rule are cached, and a rule's predecessors are found only where it uses them; `:spellout` 155 µs to 13 µs, `:ordinal` 173 µs to 6 µs. 2026-12-25, for 1.16.1.
 
@@ -138,7 +140,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [x] **Remaining collation differences from ICU 79** — reordering kept only two bytes of a fractional primary, so letters within a lead byte and tailored weights in a gap collapsed (`kk`, `my`), and Han's implicit weights never moved; it now moves whole blocks of root weights, Han and Tangut included, leaving implicit trails alone. A shifted quaternary weight keeps its primary sub-weight (`th`). The `zh` differences are ICU 79's older rules, which leave out the supplementary Han CLDR 49 tailors (U+3135B, U+2016C, U+2A6D9 among them); `bo` is its own item. 2026-11-29.
 
-* [x] **Key the locale display-name data by the parts of a locale** — `Localize.Language.names_by_subtags/1` parses each locale's `languages` codes once into `{language, script, territory, variants}` keys, kept in `Localize.FormatCache`, and `LocaleDisplay` and its `-t-` names look display names up through it, so no locale text is built from a tag's parts. The ETFs are re-keyed when loaded rather than regenerated, so no data-version release was needed. 2026-11-28, in `3bb32c91`.
+* [x] **Key the locale display-name data by the parts of a locale** — `Localize.Language.Names` parses each locale's `languages` codes once into `{language, script, territory, variants}` keys, kept in `Localize.FormatCache`, and `LocaleDisplay` and its `-t-` names look display names up through it, so no locale text is built from a tag's parts. The ETFs are re-keyed when loaded rather than regenerated, so no data-version release was needed. 2026-11-28, in `3bb32c91`.
 
 * [x] **The `cu` collation, and logical reset positions** — a locale with CLDR collation rules but no main data (`cu`, `aa`, `sgs`, `ssy`, `vo`) is found by its requested subtags, as TR35's bundle lookup finds it; the ignorable logical reset positions are the root's elements, and a weight placed after a weight of 0 starts at its level's floor (UCA WF2). Against ICU 79 compiling the same rules the five agree at every strength, and the rule-string sweep lost every `search` collation's pair and `ar`'s 3. 2026-11-29.
 

@@ -11,6 +11,7 @@ defmodule Localize.DateTime.Relative do
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
   alias Localize.DateTime.WallClock
+  alias Localize.Number.Format.Options
 
   # A number of seconds has no calendar, so it is counted only in units of a
   # fixed length, largest first. A difference between two dates or times is
@@ -81,7 +82,7 @@ defmodule Localize.DateTime.Relative do
   def to_string(relative, options \\ [])
 
   def to_string(relative, options) when is_keyword_list(options) do
-    with {:ok, parts} <- to_parts(relative, options) do
+    with {:ok, parts} <- written(relative, options, :string) do
       {:ok, Enum.map_join(parts, & &1.value)}
     end
   end
@@ -177,20 +178,7 @@ defmodule Localize.DateTime.Relative do
   def to_parts(relative, options \\ [])
 
   def to_parts(relative, options) when is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
-    format = Keyword.get(options, :format, :standard)
-    unit = Keyword.get(options, :unit)
-    numeric = Keyword.get(options, :numeric, :auto)
-    relative_to = Keyword.get_lazy(options, :relative_to, &DateTime.utc_now/0)
-
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, unit} <- validate_unit(unit),
-         {:ok, format} <- validate_format(format),
-         {:ok, numeric} <- validate_numeric(numeric),
-         {:ok, {count, resolved_unit}} <-
-           relative_count(relative, relative_to, unit, language_tag) do
-      {:ok, relative_parts(count, resolved_unit, format, language_tag, numeric)}
-    end
+    written(relative, options, :parts)
   end
 
   def to_parts(_relative, options) do
@@ -252,18 +240,40 @@ defmodule Localize.DateTime.Relative do
 
   # ── Formatting ────────────────────────────────────────────
 
-  # `to_string/2` joins these parts, so the two always agree. A unit the
-  # locale has no data for formats as the number alone.
-  defp relative_parts(relative, unit, format, locale, numeric) do
-    case unit_format_data(locale, unit, format) do
-      {:ok, unit_data} -> named_or_pattern_parts(relative, unit, unit_data, locale, numeric)
-      {:error, _no_data} -> number_parts(relative, unit, locale)
+  # The parts of a relative time. `number_as` is `:parts` for the typed parts
+  # of its number, or `:string` for the number as one part, which is all
+  # `to_string/2` needs to join. Everything else is common to the two, so
+  # they always agree.
+  defp written(relative, options, number_as) do
+    locale = Keyword.get(options, :locale, Localize.get_locale())
+    format = Keyword.get(options, :format, :standard)
+    unit = Keyword.get(options, :unit)
+    numeric = Keyword.get(options, :numeric, :auto)
+
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, unit} <- validate_unit(unit),
+         {:ok, format} <- validate_format(format),
+         {:ok, numeric} <- validate_numeric(numeric),
+         {:ok, {count, resolved_unit}} <-
+           relative_count(relative, options, unit, language_tag) do
+      {:ok, relative_parts(count, resolved_unit, format, language_tag, numeric, number_as)}
     end
   end
 
-  defp named_or_pattern_parts(relative, unit, unit_data, locale, numeric) do
+  # A unit the locale has no data for formats as the number alone.
+  defp relative_parts(relative, unit, format, locale, numeric, number_as) do
+    case unit_format_data(locale, unit, format) do
+      {:ok, unit_data} ->
+        named_or_pattern_parts(relative, unit, unit_data, locale, numeric, number_as)
+
+      {:error, _no_data} ->
+        number_parts(relative, unit, locale)
+    end
+  end
+
+  defp named_or_pattern_parts(relative, unit, unit_data, locale, numeric, number_as) do
     case named_form(relative, unit_data, numeric) do
-      nil -> pattern_parts(relative, unit, unit_data, locale)
+      nil -> pattern_parts(relative, unit, unit_data, locale, number_as)
       name -> [%{type: :literal, value: name}]
     end
   end
@@ -286,12 +296,24 @@ defmodule Localize.DateTime.Relative do
   # The parts of the pattern the unit gives for the direction and the plural
   # category of the number as displayed. A unit may carry no pattern for the
   # direction, and a direction none for the category, so the caller formats
-  # the number plainly instead.
-  defp direction_pattern_parts(magnitude, unit, unit_data, direction, locale) do
+  # the number plainly instead. The number is rounded once: its parts and the
+  # digits its category is chosen by come from the same rounding.
+  defp direction_pattern_parts(magnitude, unit, unit_data, direction, locale, number_as) do
     with {:ok, patterns} <- fetch_direction(unit_data, direction),
-         {:ok, number} <- Localize.Number.to_parts(magnitude, locale: locale),
-         {:ok, pattern} <- fetch_category(patterns, magnitude, locale) do
+         {:ok, options} <- Options.validate_options(magnitude, locale: locale),
+         {:ok, number, displayed} <- number_with_source(magnitude, options, number_as),
+         {:ok, pattern} <- fetch_category(patterns, displayed, locale) do
       {:ok, Localize.Substitution.substitute_parts([with_unit(number, unit)], pattern)}
+    end
+  end
+
+  defp number_with_source(magnitude, options, :parts) do
+    Localize.Number.to_parts_with_source(magnitude, options)
+  end
+
+  defp number_with_source(magnitude, options, :string) do
+    with {:ok, string, displayed} <- Localize.Number.to_string_with_source(magnitude, options) do
+      {:ok, [%{type: :number, value: string}], displayed}
     end
   end
 
@@ -302,11 +324,12 @@ defmodule Localize.DateTime.Relative do
     end
   end
 
-  defp fetch_category(patterns, magnitude, locale) do
+  defp fetch_category(patterns, displayed, locale) do
     category =
-      magnitude
-      |> Localize.Number.source_number(locale: locale)
-      |> Localize.Number.PluralRule.Cardinal.plural_rule(Localize.Locale.data_locale_id(locale))
+      Localize.Number.PluralRule.Cardinal.plural_rule(
+        displayed,
+        Localize.Locale.data_locale_id(locale)
+      )
 
     case Map.get(patterns, category) || Map.get(patterns, :other) do
       nil -> {:error, :no_category_pattern}
@@ -346,7 +369,7 @@ defmodule Localize.DateTime.Relative do
   # English and "dans 1,5 jour" `:one` in French. Zero takes the future
   # pattern ("in 0 days"), as ECMA-402 has it; TR35 does not say which
   # pattern zero takes (user, 2026-10-06, `plans/tr35-audit.md`).
-  defp pattern_parts(relative, unit, unit_data, locale) do
+  defp pattern_parts(relative, unit, unit_data, locale, number_as) do
     direction =
       if negative?(relative) do
         :relative_past
@@ -356,7 +379,7 @@ defmodule Localize.DateTime.Relative do
 
     magnitude = magnitude(relative)
 
-    case direction_pattern_parts(magnitude, unit, unit_data, direction, locale) do
+    case direction_pattern_parts(magnitude, unit, unit_data, direction, locale, number_as) do
       {:ok, parts} -> parts
       {:error, _no_pattern} -> number_parts(relative, unit, locale)
     end
@@ -394,13 +417,13 @@ defmodule Localize.DateTime.Relative do
   # ── Counting ───────────────────────────────────────────────
 
   # A number with a unit is a count of that unit, whole or fractional.
-  defp relative_count(relative, _relative_to, unit, _locale)
+  defp relative_count(relative, _options, unit, _locale)
        when (is_number(relative) or is_struct(relative, Decimal)) and not is_nil(unit) do
     {:ok, {relative, unit}}
   end
 
   # NaN and ±Infinity are no count of seconds.
-  defp relative_count(%Decimal{coef: coef} = relative, _relative_to, nil, _locale)
+  defp relative_count(%Decimal{coef: coef} = relative, _options, nil, _locale)
        when coef in [:NaN, :inf] do
     {:error, Localize.Utils.Helpers.invalid_value(relative, "a finite number of seconds")}
   end
@@ -412,7 +435,7 @@ defmodule Localize.DateTime.Relative do
   # integers, as a number of seconds can be beyond the range of a float.
   # Whole half seconds are enough to round it: every unit is a whole number
   # of seconds, so half a unit is a whole number of half seconds.
-  defp relative_count(relative, _relative_to, nil, _locale)
+  defp relative_count(relative, _options, nil, _locale)
        when is_number(relative) or is_struct(relative, Decimal) do
     {:ok, seconds_count(relative)}
   end
@@ -420,7 +443,10 @@ defmodule Localize.DateTime.Relative do
   # A difference between two dates or times is counted with the calendar's
   # own arithmetic from their fields, never through a number of seconds.
   # Both calendars must answer Localize, as `Localize.Calendar` checks.
-  defp relative_count(relative, relative_to, unit, locale) do
+  # Only here is the baseline used, so only here is the clock read.
+  defp relative_count(relative, options, unit, locale) do
+    relative_to = Keyword.get_lazy(options, :relative_to, &DateTime.utc_now/0)
+
     with :ok <- Localize.Calendar.validate_value(relative),
          :ok <- Localize.Calendar.validate_value(relative_to),
          {:ok, moment, baseline} <- moments(relative, relative_to) do

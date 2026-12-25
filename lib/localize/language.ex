@@ -37,6 +37,7 @@ defmodule Localize.Language do
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
+  alias Localize.Language.Names
   alias Localize.LanguageTag
   alias Localize.Locale.LocaleDisplay
 
@@ -284,48 +285,10 @@ defmodule Localize.Language do
     {:error, Localize.Utils.Helpers.invalid_options(options)}
   end
 
-  @doc false
-  # A locale's language display names keyed by the subtags of each CLDR code
-  # (`display_key/4`), so a tag is looked up by its subtags, never by text
-  # built from them: `{:en, nil, :GB, []}` is "British English". Read once
-  # per locale and kept in `Localize.FormatCache`.
-  @spec names_by_subtags(LanguageTag.t() | atom() | String.t()) ::
-          {:ok, %{tuple() => map()}} | {:error, Exception.t()}
-  def names_by_subtags(locale) do
-    with {:ok, locale_id} <- Localize.Locale.matched_locale_id_from(locale) do
-      key = {:localize, :language_names_by_subtags, locale_id}
-
-      case Localize.FormatCache.lookup(key) do
-        {:ok, names} -> {:ok, names}
-        :miss -> store_names_by_subtags(key, locale_id)
-      end
-    end
-  end
-
-  defp store_names_by_subtags(key, locale_id) do
-    with {:ok, languages} <- Localize.Locale.get(locale_id, [:languages]) do
-      names =
-        for {code, names} <- languages, {:ok, tag} <- [LanguageTag.parse(code)], into: %{} do
-          {display_key(tag.language, tag.script, tag.territory, tag.language_variants), names}
-        end
-
-      Localize.FormatCache.store(key, names)
-      {:ok, names}
-    end
-  end
-
-  @doc false
-  # The key a language display name is found by: the subtags, variants in
-  # order.
-  @spec display_key(atom(), atom() | nil, atom() | nil, [String.t()]) :: tuple()
-  def display_key(language, script, territory, variants \\ []) do
-    {language, script, territory, Enum.sort(variants)}
-  end
-
   # ── Private helpers ─────────────────────────────────────────
 
   defp lookup_language(language_tag, locale_id, style) do
-    with {:ok, names} <- names_by_subtags(locale_id) do
+    with {:ok, names} <- Names.for_locale(locale_id) do
       language_tag
       |> candidate_keys()
       |> first_matching_name(names, style)
@@ -379,10 +342,10 @@ defmodule Localize.Language do
     {language, script, territory} = display_subtags(tag)
 
     [
-      display_key(language, script, territory),
-      display_key(language, script, nil),
-      display_key(language, nil, territory),
-      display_key(language, nil, nil)
+      Names.key(language, script, territory),
+      Names.key(language, script, nil),
+      Names.key(language, nil, territory),
+      Names.key(language, nil, nil)
     ]
     |> Enum.uniq()
   end
@@ -411,7 +374,7 @@ defmodule Localize.Language do
   end
 
   defp styled_name(names, key, style) do
-    case Map.fetch(names, key) do
+    case Names.fetch(names, key) do
       {:ok, names} -> resolve_style_with_standard(names, style)
       :error -> :error
     end

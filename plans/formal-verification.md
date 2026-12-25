@@ -296,7 +296,7 @@ All were fixed on 2026-12-24 for 1.15.0. The corrected strings match JavaScript'
 
 ### What the 1.15.0 release review found
 
-Number rounding is **not** proven on every path; the table below says what each path has, and this plan must not be read as saying more. When the laws of this pick were first called done, a release review on 2026-12-24 found four rounding defects that none of them could see, and the reference model and comparisons written in answer found five more. All nine are fixed in 1.15.0, as are the ones the later work on the open paths found, listed after them.
+Every path that rounds a number now has a law, listed in the table below, with one thing taken on trust: the digits OTP gives for a float. This was not so at first. When the laws of this pick were first called done, a release review on 2026-12-24 found four rounding defects that none of them could see, and the reference model and comparisons written in answer found five more. All nine are fixed in 1.15.0, as are the ones the later work on the open paths found, listed after them.
 
 Found by the review:
 

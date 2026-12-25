@@ -268,4 +268,22 @@ defmodule Localize.DateTimeTest do
       end
     end
   end
+
+  describe "a skeleton with a half the locale has no pattern for" do
+    # A weekday joins the pattern of the time half, and fractional seconds
+    # alone have none.
+    test "returns an error from to_string/2 and to_parts/2" do
+      for locale <- [:en, :de, :ja, :und], format <- [:Se, :ES, :EEEESS, :cmS] do
+        options = [locale: locale, format: format]
+
+        for datetime <- [~N[2026-06-16 10:30:05], ~U[2026-06-16 10:30:05.123Z]] do
+          assert {:error, %Localize.DateTimeUnresolvedFormatError{}} =
+                   Localize.DateTime.to_string(datetime, options)
+
+          assert {:error, %Localize.DateTimeUnresolvedFormatError{}} =
+                   Localize.DateTime.to_parts(datetime, options)
+        end
+      end
+    end
+  end
 end

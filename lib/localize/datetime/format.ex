@@ -379,28 +379,28 @@ defmodule Localize.DateTime.Format do
           Localize.locale(),
           atom()
         ) :: %{String.t() => atom()}
-  def number_system_overrides(format_type, format_name, locale_id, calendar_type)
+  def number_system_overrides(format_type, format_name, locale, calendar_type)
       when is_atom(format_name) do
-    case formats_with_available(format_type, locale_id, calendar_type) do
-      {:ok, formats_map, available} ->
-        number_system_of(
-          named_pattern(
-            format_type,
-            format_name,
-            formats_map,
-            available,
-            locale_id,
-            calendar_type
-          )
-        )
-
-      :none ->
-        %{}
+    case Localize.validate_locale(locale) do
+      {:ok, language_tag} -> overrides_of(format_type, format_name, language_tag, calendar_type)
+      {:error, _exception} -> %{}
     end
   end
 
   def number_system_overrides(_format_type, _format_name, _locale_id, _calendar_type) do
     %{}
+  end
+
+  defp overrides_of(format_type, format_name, language_tag, calendar_type) do
+    case formats_with_available(format_type, language_tag, calendar_type) do
+      {:ok, formats_map, available} ->
+        format_type
+        |> named_pattern(format_name, formats_map, available, language_tag, calendar_type)
+        |> number_system_of()
+
+      :none ->
+        %{}
+    end
   end
 
   defp formats_with_available(format_type, locale_id, calendar_type) do

@@ -170,7 +170,7 @@ An audit of the Localize family against rule 13 of the system `CLAUDE.md`: every
 
 * [x] **Locale ids from parts: tag internals** — the resolver's CLDR id index, `parentLocales` and the locale-chain table are keyed by subtags (`LanguageTag.subtags_key/1`), `territory_language` builds its tag as a struct, and `Inspect` renders with the serializer. Same ids and chains; `new/1` 48 µs, from 52. 2026-11-28.
 
-* [x] **Locale display names** — `Localize.Language`, `LocaleDisplay` and its `-t-` names look language names up by subtags (`Localize.Language.names_by_subtags/1`, cached in `Localize.FormatCache`); `locale_id_from/4` is deprecated. 2026-11-28.
+* [x] **Locale display names** — `Localize.Language`, `LocaleDisplay` and its `-t-` names look language names up by subtags (`Localize.Language.Names`, cached in `Localize.FormatCache`); `locale_id_from/4` is deprecated. 2026-11-28.
 
 * [x] **Collation locale defaults** — keyed by language atoms, looked up by the tag's language and its collation chain's ids. 2026-11-28.
 

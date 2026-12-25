@@ -851,6 +851,8 @@ defmodule Localize.DateTime do
     |> Enum.all?(&(&1 in @weekday_symbols))
   end
 
+  # A half the locale has no pattern for, such as the fractional seconds of
+  # `:ES` with no second, leaves the skeleton unresolved.
   defp format_glued(
          {kind, date_skeleton, time_skeleton, skeleton},
          datetime,
@@ -858,8 +860,6 @@ defmodule Localize.DateTime do
          locale_id,
          output
        ) do
-    alias Localize.DateTime.Format.AppendItems
-
     calendar = Localize.Calendar.date_calendar_type(datetime)
 
     case glued_pattern(kind, date_skeleton, time_skeleton, locale_id, calendar, options) do
@@ -885,10 +885,7 @@ defmodule Localize.DateTime do
   # A zone-only skeleton is its own pattern, as `format_with_skeleton/5`
   # already treats it; the date half resolves as any date does.
   defp glue_parts(:date_timezone, date_skeleton, time_skeleton, {locale_id, calendar}, options) do
-    alias Localize.DateTime.Format.AppendItems
-
-    with {:ok, date_pattern} <-
-           AppendItems.resolve_pattern(date_skeleton, locale_id, calendar, options) do
+    with {:ok, date_pattern} <- resolved_half(date_skeleton, locale_id, calendar, options) do
       {:ok, date_pattern, Kernel.to_string(time_skeleton)}
     end
   end
@@ -897,10 +894,7 @@ defmodule Localize.DateTime do
   # is otherwise its own single-field pattern. The time half takes a
   # `-u-hc-` override exactly as the wrapper path does.
   defp glue_parts(:time_day_of_week, date_skeleton, time_skeleton, {locale_id, calendar}, options) do
-    alias Localize.DateTime.Format.AppendItems
-
-    with {:ok, time_pattern} <-
-           AppendItems.resolve_pattern(time_skeleton, locale_id, calendar, options) do
+    with {:ok, time_pattern} <- resolved_half(time_skeleton, locale_id, calendar, options) do
       time_pattern =
         Localize.Time.apply_hour_cycle(
           time_pattern,
@@ -909,9 +903,9 @@ defmodule Localize.DateTime do
         )
 
       weekday_pattern =
-        case AppendItems.resolve_pattern(date_skeleton, locale_id, calendar, options) do
+        case resolved_half(date_skeleton, locale_id, calendar, options) do
           {:ok, pattern} -> pattern
-          _unresolved -> Kernel.to_string(date_skeleton)
+          :none -> Kernel.to_string(date_skeleton)
         end
 
       {:ok, time_pattern, weekday_pattern}

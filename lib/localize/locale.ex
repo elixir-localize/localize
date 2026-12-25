@@ -1310,22 +1310,25 @@ defmodule Localize.Locale do
     {:ok, :und}
   end
 
-  # Same reasoning for the bare root locale however it is spelled. `root` is
-  # BCP-47's legacy identifier for `und` and CLDR treats the two as the same
-  # locale, so both resolve here rather than through `validate_locale/1`,
-  # which would maximize them.
-  #
-  # The string forms matter as much as the atoms. `matched_locale_id_from("und")`
-  # used to fall through to `validate_locale/1` and come back `:en`, while
-  # `matched_locale_id_from(:und)` returned `:und` — the same locale resolving two
-  # ways depending on whether the caller happened to hold an atom. Anything
-  # asking for root explicitly wants root's own (empty) data, not English.
-  def matched_locale_id_from(input) do
+  # A tag not yet validated is asked whether it is the root before it is
+  # resolved. Text and atoms are validated, where the root, however it is
+  # spelled (`:und`, "und", BCP 47's legacy "root"), is matched as `:und`:
+  # anything asking for the root wants the root's own data, not English.
+  def matched_locale_id_from(%LanguageTag{} = input) do
     if LanguageTag.root_locale?(input) do
       {:ok, :und}
     else
       validated_matched_locale_id(input)
     end
+  end
+
+  def matched_locale_id_from(input)
+      when is_binary(input) or is_atom(input) or is_tuple(input) do
+    validated_matched_locale_id(input)
+  end
+
+  def matched_locale_id_from(input) do
+    {:error, Localize.InvalidLocaleError.exception(locale_id: inspect(input))}
   end
 
   defp validated_matched_locale_id(input) do
@@ -1621,11 +1624,16 @@ defmodule Localize.Locale do
   # where the two are no distance apart, resolved against every CLDR
   # locale, not negotiated against the supported ones. "pt_BR" and
   # `:"en-US"` name `:pt` and `:en`; "de-JP", which only inherits from
-  # `:de`, names none.
+  # `:de`, names none. An atom that is a CLDR locale id names itself, so
+  # only another is resolved.
   @spec exact_cldr_locale_id(atom() | String.t() | term()) ::
           {:ok, atom()} | {:error, Exception.t()}
   def exact_cldr_locale_id(locale) when is_atom(locale) and not is_nil(locale) do
-    entry_locale_id(Atom.to_string(locale))
+    if locale in Localize.SupplementalData.all_locale_ids() do
+      {:ok, locale}
+    else
+      entry_locale_id(Atom.to_string(locale))
+    end
   end
 
   def exact_cldr_locale_id(locale) when is_binary(locale) do

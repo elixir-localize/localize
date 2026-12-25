@@ -12,6 +12,8 @@ defmodule Localize.Locale.LocaleDisplay do
 
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
+  alias Localize.Language.Names
+
   # The closed vocabulary of display-name preferences. Every value is a
   # CLDR alternate we actually carry: `:standard` is the unqualified entry,
   # the rest name an `-alt-` variant. Each module declares the subset its
@@ -226,7 +228,7 @@ defmodule Localize.Locale.LocaleDisplay do
   defp load_display_names(locale_id) do
     with {:ok, locale_display_names} <- Localize.Locale.get(locale_id, [:locale_display_names]),
          {:ok, languages} <- Localize.Locale.get(locale_id, [:languages]),
-         {:ok, languages_by_subtags} <- Localize.Language.names_by_subtags(locale_id),
+         {:ok, languages_by_subtags} <- Names.for_locale(locale_id),
          {:ok, territories} <- Localize.Locale.get(locale_id, [:territories]),
          {:ok, bracket_replacements} <-
            Localize.Locale.get(locale_id, [:nested_bracket_replacement]) do
@@ -506,7 +508,7 @@ defmodule Localize.Locale.LocaleDisplay do
   # ── Language Name Resolution ─────────────────────────────────
 
   defp language_name(parts, language_tag, display_names, prefer, standard_or_dialect) do
-    match_fun = &language_match_fun(&1, &2, :language_by_subtags, prefer, display_names)
+    match_fun = &language_match(&1, &2, display_names.language_by_subtags, prefer)
 
     case first_match(parts, match_fun, standard_or_dialect) do
       {matched_tags, name} ->
@@ -536,16 +538,11 @@ defmodule Localize.Locale.LocaleDisplay do
     {:error, Localize.LocaleDisplayError.exception(locale: language_tag)}
   end
 
-  defp language_match_fun(key, matched_tags, field, prefer, display_names) do
-    cond do
-      display_name = get_in(display_names, [field, key, prefer]) ->
-        {matched_tags, display_name}
-
-      display_name = get_in(display_names, [field, key, :standard]) ->
-        {matched_tags, display_name}
-
-      true ->
-        nil
+  defp language_match(key, matched_tags, names, prefer) do
+    case Names.fetch(names, key) do
+      {:ok, %{^prefer => name}} when not is_nil(name) -> {matched_tags, name}
+      {:ok, %{standard: name}} when not is_nil(name) -> {matched_tags, name}
+      _no_name -> nil
     end
   end
 
@@ -617,7 +614,7 @@ defmodule Localize.Locale.LocaleDisplay do
   end
 
   defp name_key(language, script, territory, variants \\ []) do
-    Localize.Language.display_key(language, script, territory, variants)
+    Names.key(language, script, territory, variants)
   end
 
   # ── Subtag Display Names ─────────────────────────────────────

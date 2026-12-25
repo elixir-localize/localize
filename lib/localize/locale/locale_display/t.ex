@@ -1,6 +1,7 @@
 defmodule Localize.Locale.LocaleDisplay.T do
   @moduledoc false
 
+  alias Localize.Language.Names
   alias Localize.Utils.Helpers
 
   import Localize.Locale.LocaleDisplay,
@@ -325,8 +326,14 @@ defmodule Localize.Locale.LocaleDisplay.T do
   end
 
   defp language_name(display_names, {language, script, territory}, prefer) do
-    key = Localize.Language.display_key(language, script, territory)
-    get_display_preference(get_in(display_names, [:language_by_subtags, key]), prefer)
+    key = Names.key(language, script, territory)
+
+    names = Map.get(display_names, :language_by_subtags, {%{}, %{}})
+
+    case Names.fetch(names, key) do
+      {:ok, forms} -> get_display_preference(forms, prefer)
+      :error -> nil
+    end
   end
 
   defp get_special(:x0, _key_name, values, _transform, _locale_id, display_names)

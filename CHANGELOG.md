@@ -18,11 +18,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Spelled-out numbers and ordinals are 10 to 30 times faster (1234 at `:spellout` in `de` 155 µs to 13 µs, 12 at `:ordinal` 173 µs to 6 µs): the rule set a locale and its grammatical options resolve to, and each parsed rule, are cached.
 
+* Language and locale display names are four to ten times faster (`Localize.Language.display_name/2` 29 µs to 3 µs, `Localize.Locale.LocaleDisplay.display_name/2` 33 µs to 7 µs): a name is read in place, where the locale's whole table of names was copied for each call.
+
+* Relative times are twice as fast (6 µs to 3 µs), since their number is rounded once, and `Localize.available_locale_id?/1` answers for an atom that is a CLDR locale id without resolving it (29 µs to under 1 µs).
+
 * `Localize.Date.parse/2` is about a third faster, and a date-time and an interval parse about a fifth: the pattern that finds a weekday at the start of a text is kept for each locale.
 
 * The date, date-time and interval parsers read month and weekday names a locale's own data does not list, where they can mean one thing: those of the locales it inherits from ("4 Sep 2020" in `en-GB`), names without their accents ("4 aout 2020" in `fr`), and English "Sept", "Tues", "Weds", "Thur" and "Thurs". Text that was read before is read as it was.
 
 ### Fixed
+
+* `Localize.DateTime.to_string/2` and `to_parts/2` return an error for a skeleton of a weekday and a time half the locale has no pattern for, such as `:ES`. They raised.
 
 * Options that are a list but not a keyword list throughout, such as `[{:locale, :de}, :b]`, return an error from the date, time, date-time, interval and unit functions. They raised, or were accepted where the first option was well formed.
 
