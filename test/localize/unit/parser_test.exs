@@ -73,6 +73,12 @@ defmodule Localize.Unit.ParserTest do
   # ── Power prefixed units ────────────────────────────────────────
 
   describe "power prefixed units" do
+    test "reads pow2 and pow3 as square and cubic, as TR35 canonicalizes them" do
+      assert Parser.parse("pow2-meter") == Parser.parse("square-meter")
+      assert Parser.parse("meter-per-pow3-second") == Parser.parse("meter-per-cubic-second")
+      assert Parser.parse("pow4-meter") != Parser.parse("cubic-meter")
+    end
+
     test "parses square-meter" do
       assert {:ok, {:unit, type: nil, numerator: [single], denominator: []}} =
                Parser.parse("square-meter")

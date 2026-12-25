@@ -18,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `Localize.Unit.to_string/2`, `to_iolist/2` and `display_name/2` no longer raise for a compound with a fourth or higher power, such as `meter-per-pow4-second`; it is written "1 meter per pow4 second".
+
+* A unit named with `pow2` or `pow3` is the `square` or `cubic` unit, as TR35 canonicalizes it: `pow2-meter` is written "3 square meters", where it was "3 pow2-meter".
+
 * `Localize.List.to_string/2` writes an element that is itself a list as `Localize.List.to_parts/2` does: `[~c"abc", "d"]` is "abc and d", where it was "979899 and d".
 
 ## [1.16.1] — December 25th, 2026

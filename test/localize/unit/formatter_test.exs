@@ -132,6 +132,58 @@ defmodule Localize.Unit.FormatterTest do
     end
   end
 
+  describe "a compound with a fourth or higher power" do
+    test "is written on either side of the per, and in a product" do
+      for {name, expected} <- [
+            {"meter-per-pow4-second", "3 meters per pow4 second"},
+            {"meter-per-pow15-second", "3 meters per pow15 second"},
+            {"meter-per-pow4-millisecond", "3 meters per pow4 millisecond"},
+            {"kilogram-per-pow4-meter", "3 kilograms per pow4 meter"},
+            {"watt-per-square-meter-pow4-kelvin", "3 watts per square meter-pow4 kelvin"},
+            {"liter-per-100-pow4-kilometer", "3 liters per 100 pow4 kilometer"},
+            {"curr-usd-per-pow4-meter", "$3.00 per pow4 meter"},
+            {"pow4-meter-per-second", "3 pow4-meter-per-second"},
+            {"meter-pow4-second", "3 meter-pow4-second"}
+          ] do
+        assert {:ok, ^expected} = Unit.to_string(Unit.new!(3, name), locale: :en)
+      end
+    end
+
+    test "is written in every format, locale and function that names the unit" do
+      unit = Unit.new!(1, "meter-per-pow4-second")
+
+      assert {:ok, "1 m/pow4 second"} = Unit.to_string(unit, locale: :en, format: :short)
+      assert {:ok, "1m/pow4 second"} = Unit.to_string(unit, locale: :en, format: :narrow)
+      assert {:ok, "1 Meter pro pow4 second"} = Unit.to_string(unit, locale: :de)
+      assert {:ok, "meters per pow4 second"} = Unit.display_name(unit, locale: :en)
+
+      assert {:ok, "1 Meter pro pow4 second"} =
+               Unit.to_string(unit, locale: :de, grammatical_case: :accusative)
+
+      assert {:ok, iolist} = Unit.to_iolist(unit, locale: :en)
+      assert IO.iodata_to_binary(iolist) == "1 meter per pow4 second"
+    end
+
+    test "returns an error from the functions that need a pattern of the unit's own" do
+      unit = Unit.new!(1, "meter-per-pow4-second")
+
+      assert {:error, %Localize.InvalidValueError{}} = Unit.to_parts(unit, locale: :en)
+      assert {:error, %Localize.InvalidValueError{}} = Unit.to_range_string(unit, unit)
+      assert {:error, %Localize.InvalidValueError{}} = Unit.to_range_parts(unit, unit)
+    end
+  end
+
+  describe "a power of two or three written pow2 or pow3" do
+    test "is the square or cubic unit" do
+      assert %Unit{name: "square-meter"} = square = Unit.new!(3, "pow2-meter")
+      assert %Unit{name: "cubic-meter"} = Unit.new!(3, "pow3-meter")
+      assert {:ok, "3 square meters"} = Unit.to_string(square, locale: :en)
+
+      assert {:ok, "3 meters per second squared"} =
+               Unit.to_string(Unit.new!(3, "meter-per-pow2-second"), locale: :en)
+    end
+  end
+
   describe "to_string/2 with locales" do
     test "formats in German" do
       {:ok, unit} = Unit.new(2.5, "kilogram")

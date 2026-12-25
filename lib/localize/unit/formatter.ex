@@ -728,7 +728,7 @@ defmodule Localize.Unit.Formatter do
         _ -> nil
       end)
 
-    names = for {:single_unit, keyword} <- units, do: denominator_unit_name(keyword)
+    names = for {:single_unit, keyword} <- units, do: single_unit_name(keyword)
 
     {constant, denominator_base(names)}
   end
@@ -745,27 +745,13 @@ defmodule Localize.Unit.Formatter do
     names
   end
 
-  # Builds the full unit name for a denominator single unit, including
-  # the SI prefix (kilo + meter → "kilometer") and the power
-  # (square + kilometer → "square-kilometer"), so CLDR data lookups
-  # resolve the actual unit rather than only its base.
-  defp denominator_unit_name(keyword) do
-    base = Keyword.fetch!(keyword, :base)
-    prefix = Keyword.get(keyword, :prefix)
-    power = Keyword.get(keyword, :power)
-
-    prefixed =
-      if prefix do
-        "#{prefix}#{base}"
-      else
-        base
-      end
-
-    if power do
-      "#{power}-#{prefixed}"
-    else
-      prefixed
-    end
+  # The full name of one unit of a compound, on either side of the "per",
+  # with its SI prefix (kilo + meter → "kilometer") and its power (square +
+  # kilometer → "square-kilometer", the fourth power of second →
+  # "pow4-second"), so CLDR data lookups resolve the actual unit rather than
+  # only its base.
+  defp single_unit_name(keyword) do
+    Localize.Unit.Canonical.format_name([{:single_unit, keyword}], [])
   end
 
   defp find_per_unit_pattern(locale_units, denominator_name, _value, _locale) do
@@ -1403,7 +1389,7 @@ defmodule Localize.Unit.Formatter do
 
     case {numerator, denominator} do
       {[{:single_unit, kw}], [_ | _]} ->
-        {:ok, denominator_unit_name(kw), denominator}
+        {:ok, single_unit_name(kw), denominator}
 
       _ ->
         :not_compound
@@ -1506,7 +1492,7 @@ defmodule Localize.Unit.Formatter do
   defp resolve_times_components(specs, locale_units) do
     patterns =
       Enum.map(specs, fn {{:single_unit, keyword}, grammatical_case, plural} ->
-        unit_name = normalize_unit_name(denominator_unit_name(keyword))
+        unit_name = normalize_unit_name(single_unit_name(keyword))
 
         case find_unit_formats(locale_units, unit_name) do
           nil -> nil

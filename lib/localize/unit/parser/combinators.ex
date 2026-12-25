@@ -48,8 +48,13 @@ defmodule Localize.Unit.Parser.Combinator do
   end
 
   @doc false
+  # TR35: "pow2-" and "pow3-" canonicalize to "square-" and "cubic-".
   def wrap_pow([_pow_string, digits]) do
-    {:power, {:pow, String.to_integer(digits)}}
+    case String.to_integer(digits) do
+      2 -> {:power, :square}
+      3 -> {:power, :cubic}
+      power -> {:power, {:pow, power}}
+    end
   end
 
   @doc false

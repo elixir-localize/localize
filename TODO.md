@@ -4,6 +4,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
+* [ ] **Units with a power CLDR has no name for are written in English** (found 2026-12-26) — `meter-per-cubic-second` is "1 Meter pro cubic second" in `de` and "1 m/cubic second" in the short format, and `square-kelvin` is the raw identifier. CLDR's `power2` and `power3` patterns ("1 m/s³", "Kubik…") are in the locale data and unread; TR35's `patternTimes` composes them, with their case, gender and plural. CLDR has no pattern from the fourth power up, so "m/s⁴" would be a form of our own.
+
+* [ ] **`backend: :nif` returns a unit error as a string** (found 2026-12-26) — `Localize.Unit.to_string/2` passes on `{:error, "format error"}` from ICU, for `pow4-meter` for example, where its `@spec` promises an exception.
+
 * [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
 
 * [ ] **Lenient date and time reads a person would not make** (found 2026-12-07 in the 1.12.0 review, all as in 1.11.0) — the default read drops a weekday that contradicts its date ("Tuesday, December 7, 2026" is the 7th, a Monday) where a format refuses it; a bare number is an hour, so "12/7 - 9" and "7 Dec 10" are 09:00 and 10:00 on the 7th; "11:30 noon" is 12:30, "2:30 at night" is 14:30, and a trailing "at" is Atlantic Time.
@@ -73,6 +77,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **A unit per a fourth or higher power raises** — a compound with a power from the fourth up is written on either side of the "per" and in a product, and `pow2` and `pow3` are read as `square` and `cubic`. 2026-12-26, unreleased.
 
 * [x] **Calls where ex_cldr was faster** — spelled-out numbers up to the hundreds of millions, date intervals and lists are now faster than ex_cldr on the same text. From the trillions up it is still ahead in most locales (999,999,999,999,999 in `de` 16.5 µs against 12). 2026-12-25, unreleased.
 
