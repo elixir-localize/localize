@@ -46,6 +46,39 @@ defmodule Localize.Number.ApiCoverageTest do
       end
     end
 
+    test "an option ICU is not given is formatted in Elixir" do
+      for {options, expected} <- [
+            {[format: :percent], "123,450%"},
+            {[format: "0000.00"], "1234.50"},
+            {[min_fractional_digits: 3], "1,234.500"},
+            {[fractional_digits: 0], "1,234"},
+            {[use_grouping: :never], "1234.5"},
+            {[number_system: :arab], "١٬٢٣٤٫٥"},
+            {[sign_display: :always], "+1,234.5"},
+            {[currency: :EUR, format: :short], "€1.2K"},
+            {[currency: :EUR, fractional_digits: 1], "€1,234.5"}
+          ] do
+        assert Number.to_string(1234.5, [locale: :en, backend: :nif] ++ options) ==
+                 {:ok, expected}
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Number.to_string(1, locale: :en, backend: :nif, format: "0#0.0.0")
+
+      assert {:error, %Localize.UnknownCurrencyError{currency: :ZZZ}} =
+               Number.to_string(1, locale: :en, backend: :nif, currency: :ZZZ)
+    end
+
+    test "a message formats a number with its options" do
+      for {message, expected} <- [
+            {"{$n :number minimumFractionDigits=3}", "1,234.500"},
+            {"{$n :number useGrouping=never}", "1234.5"}
+          ] do
+        assert Localize.Message.format(message, %{"n" => 1234.5}, locale: :en, backend: :nif) ==
+                 {:ok, expected}
+      end
+    end
+
     test "returns an exception for an invalid currency" do
       for currency <- [{1}, "TOOLONG"], backend <- [:nif, :elixir] do
         assert {:error, %Localize.UnknownCurrencyError{}} =

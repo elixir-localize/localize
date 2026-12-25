@@ -67,6 +67,25 @@ defmodule Localize.Unit.FormatterBranchTest do
       end
     end
 
+    test "an option ICU is not given is formatted in Elixir" do
+      unit = unit!(5, "meter")
+
+      for {locale, options, expected} <- [
+            {:pl, [grammatical_case: :dative], "5 metrom"},
+            {:en, [fractional_digits: 2], "5.00 meters"},
+            {:en, [number_system: :arab], "٥ meters"},
+            {:en, [sign_display: :always, format: :short], "+5 m"}
+          ] do
+        assert Unit.to_string(unit, [locale: locale, backend: :nif] ++ options) ==
+                 {:ok, expected}
+      end
+
+      height = unit!(1.83, "meter")
+      options = [usage: :person_height, locale: "en-US", max_fractional_digits: 1]
+
+      assert Unit.to_string(height, [backend: :nif] ++ options) == Unit.to_string(height, options)
+    end
+
     test "writes the display name of a unit without a value" do
       assert Unit.to_string(Unit.new!("meter"), locale: :en, backend: :nif) == {:ok, "meters"}
       assert Unit.display_name("meter", locale: :en, backend: :nif) == {:ok, "meters"}

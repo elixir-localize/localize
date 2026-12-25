@@ -28,6 +28,19 @@ defmodule Localize.BackendTest do
     end
   end
 
+  describe "resolve/2" do
+    test "resolves to :elixir for an option ICU is not given" do
+      given_to_icu? = fn {option, _value} -> option == :currency end
+      nif = Backend.resolve(backend: :nif)
+
+      assert Backend.resolve([backend: :nif, locale: :en], given_to_icu?) == nif
+      assert Backend.resolve([backend: :nif, currency: :USD], given_to_icu?) == nif
+      assert Backend.resolve([backend: :nif, format: nil], given_to_icu?) == :elixir
+      assert Backend.resolve([backend: :nif, format: :percent], given_to_icu?) == :elixir
+      assert Backend.resolve([currency: :USD], given_to_icu?) == :elixir
+    end
+  end
+
   describe "resolve/1 with a map" do
     test "returns :elixir when no backend is requested" do
       assert Backend.resolve(%{}) == :elixir

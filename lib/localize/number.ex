@@ -168,6 +168,11 @@ defmodule Localize.Number do
   * `:wrapper` is a function of arity 2 that wraps formatted
     components. Useful for adding HTML markup.
 
+  * `:backend` is `:nif` or `:elixir`. The default is `:elixir`. With
+    `:nif`, ICU4C formats the number where the NIF is available and the
+    only other options are `:locale` and `:currency`. A call with any
+    other option is formatted in Elixir.
+
   ### Returns
 
   * `{:ok, formatted_string}` on success.
@@ -206,8 +211,17 @@ defmodule Localize.Number do
 
   def to_string(number, options) do
     with :ok <- validate_arguments([number], options) do
-      format_number(number, options, Localize.Backend.resolve(options))
+      format_number(number, options, Localize.Backend.resolve(options, &given_to_icu?/1))
     end
+  end
+
+  # Of the number options, ICU is given a currency it knows.
+  defp given_to_icu?({:currency, currency}) do
+    Localize.Currency.known_currency_code?(currency)
+  end
+
+  defp given_to_icu?(_option) do
+    false
   end
 
   defp format_number(number, options, :nif) do

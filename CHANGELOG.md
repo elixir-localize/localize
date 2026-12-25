@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * With `backend: :nif` a number keeps all its digits: 4,294,967,297 is `:other` in English, where it was `:one`, and integers beyond 64 bits and infinities are formatted, where they were errors.
 
+* `Localize.Number.to_string/2` and `Localize.Unit.to_string/2` with `backend: :nif` no longer ignore the options ICU is not given: a call with one, such as `format: :percent` or `:grammatical_case`, is formatted in Elixir.
+
 * `Localize.List.to_string/2` writes an element that is itself a list as `Localize.List.to_parts/2` does: `[~c"abc", "d"]` is "abc and d", where it was "979899 and d".
 
 ## [1.16.1] — December 25th, 2026

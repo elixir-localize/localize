@@ -97,7 +97,13 @@ defmodule Localize.Unit.Formatter do
   end
 
   defp unit_backend(_unit, options) do
-    Localize.Backend.resolve(options)
+    Localize.Backend.resolve(options, &given_to_icu?/1)
+  end
+
+  # ICU is given the format. The list options are those of the list a unit is
+  # part of, and do not change the unit.
+  defp given_to_icu?({option, _value}) do
+    option in [:format, :list_options]
   end
 
   # # to_range_string/3

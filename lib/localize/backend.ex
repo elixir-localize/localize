@@ -39,6 +39,29 @@ defmodule Localize.Backend do
     end
   end
 
+  # As `resolve/1`, but `:nif` only where ICU is given every option of the
+  # call: `given_to_icu?` answers that for an option other than the backend and
+  # the locale. ICU would ignore an option it is not given, so the Elixir
+  # formatter takes the call.
+  @spec resolve(Keyword.t(), ({atom(), term()} -> boolean())) :: :nif | :elixir
+  def resolve(options, given_to_icu?) when is_list(options) do
+    backend = resolve(options)
+
+    if backend == :nif and not Enum.all?(options, &icu_option?(&1, given_to_icu?)) do
+      :elixir
+    else
+      backend
+    end
+  end
+
+  defp icu_option?({option, _value}, _given_to_icu?) when option in [:backend, :locale] do
+    true
+  end
+
+  defp icu_option?(option, given_to_icu?) do
+    given_to_icu?.(option)
+  end
+
   defp nif_available? do
     Localize.Nif.available?()
   end

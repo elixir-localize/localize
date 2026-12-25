@@ -1768,9 +1768,11 @@ defmodule Localize.Unit do
     gender is a fixed property of the unit in CLDR data and the option
     has no effect on output.
 
-  * `:backend` is `:nif` or `:elixir`. When `:nif` is specified and the
-    NIF is available, ICU4C is used for formatting. Otherwise falls
-    back to the pure-Elixir formatter. The default is `:elixir`.
+  * `:backend` is `:nif` or `:elixir`. The default is `:elixir`. With
+    `:nif`, ICU4C formats a unit where the NIF is available and no option
+    changes how its number or its name is written. A call with an option
+    that does, such as `:grammatical_case` or `:fractional_digits`, is
+    formatted in Elixir.
 
   ### Returns
 
