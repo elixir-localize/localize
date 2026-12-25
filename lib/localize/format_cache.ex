@@ -9,10 +9,14 @@ defmodule Localize.FormatCache do
   # existing entry is evicted synchronously, keeping the cache at
   # or below the cap at all times.
   #
-  # The maximum number of entries defaults to 2,000 and can be
-  # overridden with:
+  # The maximum number of entries defaults to 10,000, about 3 MB, and
+  # can be overridden with:
   #
-  #     config :localize, :format_cache_max_entries, 5_000
+  #     config :localize, :format_cache_max_entries, 20_000
+  #
+  # A locale keeps some 25 entries for six formats of dates, times and
+  # intervals. A cache too small for the locales and formats in use is
+  # slow, since every miss is then a write through the one owner.
   #
   # ## Trust model
   #
@@ -33,7 +37,7 @@ defmodule Localize.FormatCache do
   use GenServer
 
   @table :localize_format_cache
-  @default_max_entries 2_000
+  @default_max_entries 10_000
 
   # ── Client API ──────────────────────────────────────────────
 

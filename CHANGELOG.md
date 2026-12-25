@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.16.1] — Unreleased
+## [1.16.1] — December 25th, 2026
 
 ### Changed
 
@@ -12,7 +12,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Intervals are two to seven times faster (two dates in `en` 26 µs to 8 µs, in `ja` at `:medium` 82 µs to 11 µs, two date-times 47 µs to 25 µs): the parts that do not depend on the values are cached. Two dates of any calendar, whole or partial, that are written with different numbers are no longer formatted a second time to compare them.
 
-* `Localize.Date`, `Localize.Time`, `Localize.DateTime`, `Localize.Interval` and the `Localize.Currency` string functions validate the locale once, where they are called, and pass the tag on. An invalid locale is now reported before any other error, and a locale given as an atom or a string formats as fast as a tag.
+* `Localize.Date`, `Localize.Time`, `Localize.DateTime`, `Localize.Interval` and the `Localize.Currency` string functions validate the locale once, where they are called, and pass the tag on. An invalid locale is now reported before an invalid value or format, and a locale given as an atom or a string formats as fast as a tag.
+
+* `:format_cache_max_entries` defaults to 10,000, up from 2,000, which is about 3 MB when full. More of a format is cached, and 2,000 entries were too few for the formats of a hundred locales.
+
+### Fixed
+
+* Options that are a list but not a keyword list throughout, such as `[{:locale, :de}, :b]`, return an error from the date, time, date-time, interval and unit functions. They raised, or were accepted where the first option was well formed.
+
+* `Localize.Locale.store/3` clears the format cache, so formats of the data it replaces are no longer used.
 
 ## [1.16.0] — December 25th, 2026
 

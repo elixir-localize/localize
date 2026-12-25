@@ -88,4 +88,14 @@ defmodule Localize.FormatCacheTest do
       assert FormatCache.size() == 10
     end
   end
+
+  describe "replacing a locale's data" do
+    test "clears what was cached of the data it replaces" do
+      :ok = FormatCache.store({:test, :of_the_old_data}, :compiled)
+      {:ok, locale_data} = Localize.Locale.load(:en)
+
+      assert Localize.Locale.store(:en, locale_data) == :ok
+      assert FormatCache.lookup({:test, :of_the_old_data}) == :miss
+    end
+  end
 end

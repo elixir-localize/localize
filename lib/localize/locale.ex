@@ -874,7 +874,9 @@ defmodule Localize.Locale do
   @doc """
   Stores locale data in the provider's backing store.
 
-  Delegates to the configured provider module to persist locale data.
+  Delegates to the configured provider module to persist locale data, and
+  clears the format cache, whose entries may hold formats of the data
+  replaced.
 
   ### Arguments
 
@@ -911,8 +913,9 @@ defmodule Localize.Locale do
       when is_atom(locale_id) and is_map(locale_data) and is_keyword_list(options) do
     provider = Keyword.get(options, :provider, default_provider())
 
-    with :ok <- validate_provider(provider) do
-      provider.store(locale_id, locale_data)
+    with :ok <- validate_provider(provider),
+         :ok <- provider.store(locale_id, locale_data) do
+      Localize.FormatCache.clear()
     end
   end
 

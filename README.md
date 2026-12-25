@@ -162,7 +162,7 @@ config :localize,
   supported_locales: [:en, :fr, :de, :ja, :es, "zh-*"],
   locale_provider: MyApp.LocaleProvider,
   locale_cache_max_entries: 2_000,
-  format_cache_max_entries: 5_000,
+  format_cache_max_entries: 20_000,
   otp_app: :my_app,
   nif: true,
   cacertfile: "/path/to/cacerts.pem",
@@ -209,7 +209,7 @@ Why `:otp_app` is the recommended anchor: `Application.app_dir/2` is re-resolved
 
 * `:locale_cache_max_entries` is the number of validated locales the ETS cache is trimmed to. A background sweeper runs every 10 seconds and evicts entries above it, and between sweeps the cache takes no entry once it holds twice this many, so distinct inputs cannot grow it without bound; a locale that finds the cache full is validated without being cached. The default is `1_000`.
 
-* `:format_cache_max_entries` is the maximum number of entries in the ETS cache, which holds compiled format patterns (number and date/time) and the Gettext locale match of a locale. An insert beyond the maximum evicts an entry first, and a background sweeper runs every 10 seconds, so the cache cannot grow without bound. The default is `2_000`.
+* `:format_cache_max_entries` is the maximum number of entries in the ETS cache, which holds compiled format patterns (number and date/time) and the Gettext locale match of a locale. An insert beyond the maximum evicts an entry first, and a background sweeper runs every 10 seconds, so the cache cannot grow without bound. The default is `10_000`, about 3 MB when full; raise it for an application that formats in hundreds of locales with many formats each.
 
 * `:otp_app` is an atom naming your application, and is **recommended**. Localize stores downloaded locale data under `Application.app_dir(<otp_app>, "priv/localize/locales")` — the same `:otp_app` convention used by `Ecto.Repo`, `Phoenix.Endpoint` and `Gettext.Backend`. It is resolved at every read, so it works correctly in mix tasks, `mix test` and releases without per-phase config. See [Configuring the locale cache directory](#configuring-the-locale-cache-directory) above for all three supported forms. The default is `nil`.
 
@@ -333,7 +333,7 @@ Localize ships a [Claude Code](https://claude.com/claude-code) skill that teache
 /plugin install localize@localize
 ```
 
-The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.16.0/skills/localize/SKILL.md).
+The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.16.1/skills/localize/SKILL.md).
 
 ## MCP server
 
@@ -399,4 +399,4 @@ If you are migrating from the `ex_cldr` family of libraries, see the [Migration 
 
 ## License
 
-Apache License 2.0, together with the Unicode License v3 for the CLDR and UCD data embedded in the package. See the [LICENSE](https://github.com/elixir-localize/localize/blob/v1.16.0/LICENSE.md) file for details, including which Unicode data is used and what it becomes.
+Apache License 2.0, together with the Unicode License v3 for the CLDR and UCD data embedded in the package. See the [LICENSE](https://github.com/elixir-localize/localize/blob/v1.16.1/LICENSE.md) file for details, including which Unicode data is used and what it becomes.

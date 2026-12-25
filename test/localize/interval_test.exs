@@ -2256,5 +2256,47 @@ defmodule Localize.IntervalTest do
                format: :y
              ) == {:ok, "2025"}
     end
+
+    test "two dates of one week of the month are one, whatever months they are in" do
+      for {from, to, format, expected} <- [
+            {~D[2026-06-30], ~D[2026-07-02], :MMMMW, "week 1 of July"},
+            {~D[2026-12-30], ~D[2027-01-01], :yMMMMW, "January 2027 (week: 1)"}
+          ] do
+        options = [locale: :en, format: format]
+        assert Localize.Interval.to_string(from, to, options) == {:ok, expected}
+
+        assert {:ok, parts} = Localize.Interval.to_parts(from, to, options)
+        assert Enum.map_join(parts, & &1.value) == expected
+      end
+
+      assert {:ok, apart} =
+               Localize.Interval.to_string(~D[2026-06-02], ~D[2026-07-02],
+                 locale: :en,
+                 format: :MMMMW
+               )
+
+      assert apart =~ "week 1 of June"
+      assert apart =~ "week 1 of July"
+    end
+  end
+
+  describe "options" do
+    test "that are not a keyword list throughout are an error, for one value or two" do
+      for options <- [[{:format, :short}, {"x", 1}], [{:locale, :de}, :b], [{:locale, :de} | :b]],
+          to <- [~D[2026-06-18], nil] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Interval.to_string(~D[2026-06-15], to, options)
+      end
+    end
+
+    test "with an unknown locale are reported before dates of two calendars" do
+      other = %{year: 2026, month: 6, day: 18, calendar: Localize.IntervalTest.GenericGregorian}
+
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Localize.Interval.to_string(~D[2026-06-15], other, locale: "zzzz-bad!!")
+
+      assert {:error, %Localize.DateTimeIntervalFormatError{reason: :mixed_calendars}} =
+               Localize.Interval.to_string(~D[2026-06-15], other, locale: :en)
+    end
   end
 end

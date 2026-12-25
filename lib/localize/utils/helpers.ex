@@ -145,10 +145,9 @@ defmodule Localize.Utils.Helpers do
   # The options of a public function with their locale, or the current
   # locale, validated once into the tag that every function they reach
   # takes as it stands. A locale that does not validate is the error, at the
-  # boundary. Options that are not a keyword list are returned as they are,
-  # for the function to report as it reports them.
-  @spec validate_locale_option(term()) :: {:ok, term()} | {:error, Exception.t()}
-  def validate_locale_option(options) when is_list(options) do
+  # boundary, as are options that are not a keyword list throughout.
+  @spec validate_locale_option(term()) :: {:ok, Keyword.t()} | {:error, Exception.t()}
+  def validate_locale_option(options) do
     if Keyword.keyword?(options) do
       locale = Keyword.get(options, :locale, Localize.get_locale())
 
@@ -156,12 +155,8 @@ defmodule Localize.Utils.Helpers do
         {:ok, Keyword.put(options, :locale, language_tag)}
       end
     else
-      {:ok, options}
+      {:error, invalid_options(options)}
     end
-  end
-
-  def validate_locale_option(options) do
-    {:ok, options}
   end
 
   @doc false

@@ -231,7 +231,7 @@ Exception messages use `Gettext.dpgettext/5` with domain `"localize"` and contex
 
 ## Compiled artifact caching
 
-Number format metadata and datetime format tokens are parsed from CLDR pattern strings at runtime. To avoid repeated parsing, Localize caches compiled artifacts in a bounded ETS table (`Localize.FormatCache`, 2,000 entries unless `config :localize, :format_cache_max_entries` says otherwise):
+Number format metadata and datetime format tokens are parsed from CLDR pattern strings at runtime. To avoid repeated parsing, Localize caches compiled artifacts in a bounded ETS table (`Localize.FormatCache`, 10,000 entries unless `config :localize, :format_cache_max_entries` says otherwise):
 
 * **Number formats** — `Localize.Number.Format.Compiler` output (a `Meta` struct) cached by format string.
 

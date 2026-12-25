@@ -292,21 +292,26 @@ defmodule Localize.Interval do
   # An interval is formatted with the formats of its endpoints' calendar, so
   # endpoints in two calendars have none to share.
   defp format_closed_interval(from, to, options, output) do
-    if calendar_of(from) != calendar_of(to) do
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+         :ok <- validate_one_calendar(from, to),
+         :ok <- Localize.Calendar.validate_value(from),
+         :ok <- Localize.Calendar.validate_value(to),
+         :ok <- validate_string_skeletons(options),
+         {:ok, from} <- convert_to_locale_calendar(from, options),
+         {:ok, to} <- convert_to_locale_calendar(to, options) do
+      format_endpoints(from, to, options, output)
+    end
+  end
+
+  defp validate_one_calendar(from, to) do
+    if calendar_of(from) == calendar_of(to) do
+      :ok
+    else
       {:error,
        Localize.DateTimeIntervalFormatError.exception(
          reason: :mixed_calendars,
          detail: "#{inspect(calendar_of(from))} and #{inspect(calendar_of(to))}"
        )}
-    else
-      with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
-           :ok <- Localize.Calendar.validate_value(from),
-           :ok <- Localize.Calendar.validate_value(to),
-           :ok <- validate_string_skeletons(options),
-           {:ok, from} <- convert_to_locale_calendar(from, options),
-           {:ok, to} <- convert_to_locale_calendar(to, options) do
-        format_endpoints(from, to, options, output)
-      end
     end
   end
 
@@ -1674,9 +1679,12 @@ defmodule Localize.Interval do
   # ones the formatter writes for `d`, `M` and `u`, the extended year the
   # comparison writes beside every year. Dates written with the same number,
   # as a leap month and the month it repeats are, or with none, are compared
-  # as they are written.
+  # as they are written. So are the months and years of a format that writes
+  # a week of the month, which are the week's and not the date's: 30 June and
+  # 2 July 2026 are both "week 1 of July".
   defp written_apart?(fields, difference, from, to) when difference in [:day, :month, :year] do
     Map.fetch!(@numbered_fields, difference) in fields and
+      (difference == :day or "W" not in fields) and
       numbers_differ?(written_number(from, difference), written_number(to, difference))
   end
 
