@@ -12,7 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Dates, times, date-times and intervals of times or date-times are 15 to 20 percent faster: a pattern's fields are joined in one pass, and the current locale is read only when none is given.
 
+* Lists of strings are about 1.3 times as fast (three in `de` 0.82 µs to 0.62 µs), and the locale is validated once for a list and not again for each number or date in it.
+
 * Spelled-out numbers are about twice as fast (1234 in `de` 14 µs to 6.5 µs), spelled-out ordinals 1.7 times ("twenty-first" 6.9 µs to 3.9 µs) and digit ordinals slightly faster ("21st" 7.6 µs to 6.5 µs).
+
+### Fixed
+
+* `Localize.List.to_string/2` writes an element that is itself a list as `Localize.List.to_parts/2` does: `[~c"abc", "d"]` is "abc and d", where it was "979899 and d".
 
 ## [1.16.1] — December 25th, 2026
 

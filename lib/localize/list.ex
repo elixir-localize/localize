@@ -63,8 +63,9 @@ defmodule Localize.List do
   # passed through to per-element formatters. `:list_style`
   # selects the CLDR list pattern; `:treat_middle_as_end` controls
   # which pattern is applied to the last element. Neither has a
-  # meaning for per-element formatters.
-  @list_specific_options [:list_style, :treat_middle_as_end]
+  # meaning for per-element formatters. `:locale` is passed through
+  # as the validated tag in place of the one given.
+  @replaced_options [:locale, :list_style, :treat_middle_as_end]
 
   @doc """
   Formats a list into a string according to the list pattern
@@ -121,12 +122,17 @@ defmodule Localize.List do
   @spec to_string([term()], Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_string(list, options \\ [])
 
-  def to_string(list, options) when is_list(list) and is_keyword_list(options) do
-    element_options = element_options(options)
+  def to_string([], options) when is_keyword_list(options) do
+    {:ok, ""}
+  end
 
-    with {:ok, interspersed} <- intersperse(list, options),
-         {:ok, parts} <- format_elements(interspersed, element_options) do
-      {:ok, :erlang.iolist_to_binary(parts)}
+  # Each element is formatted before the separators are put between them, so
+  # an element that is itself a list is one element.
+  def to_string(list, options) when is_list(list) and is_keyword_list(options) do
+    with :ok <- validate_proper_list(list),
+         {:ok, language_tag, pattern, middle_as_end?} <- normalize_options(options),
+         {:ok, strings} <- format_elements(list, language_tag, options) do
+      {:ok, strings |> do_intersperse(pattern, middle_as_end?) |> IO.iodata_to_binary()}
     end
   end
 
@@ -134,11 +140,13 @@ defmodule Localize.List do
     invalid_arguments(list, options)
   end
 
-  # The options each element is formatted with: all but the list's own.
-  # Unlike `Keyword.drop/2`, an entry that is not a keyword pair is kept
-  # rather than raised on.
-  defp element_options(options) do
-    Enum.reject(options, &match?({key, _value} when key in @list_specific_options, &1))
+  # The options each element is formatted with: all but the list's own, and
+  # the locale as the list validated it, so that no element validates it
+  # again. Unlike `Keyword.drop/2`, an entry that is not a keyword pair is
+  # kept rather than raised on.
+  defp element_options(options, language_tag) do
+    given = Enum.reject(options, &match?({key, _value} when key in @replaced_options, &1))
+    [{:locale, language_tag} | given]
   end
 
   # A value that is not a list, or options that are not a keyword list.
@@ -160,19 +168,29 @@ defmodule Localize.List do
     end
   end
 
-  defp format_elements(elements, options) do
-    Enum.reduce_while(elements, {:ok, []}, fn elem, {:ok, acc} ->
-      case format_element(elem, options) do
-        {:ok, string} -> {:cont, {:ok, [acc, string]}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
+  # The elements as strings, or the error of the first that has none. A list
+  # of strings is already so.
+  defp format_elements(elements, language_tag, options) do
+    if Enum.all?(elements, &is_binary/1) do
+      {:ok, elements}
+    else
+      format_each(elements, element_options(options, language_tag), [])
+    end
   end
 
-  # Strings (both original list elements and the separator strings
-  # inserted by `intersperse/2`) pass through unchanged. Anything
-  # else is dispatched through the `Localize.Chars` protocol so
-  # that numbers, dates, units, etc. pick up the outer locale.
+  defp format_each([element | elements], options, strings) do
+    with {:ok, string} <- format_element(element, options) do
+      format_each(elements, options, [string | strings])
+    end
+  end
+
+  defp format_each([], _options, strings) do
+    {:ok, Enum.reverse(strings)}
+  end
+
+  # Strings pass through unchanged. Anything else is dispatched
+  # through the `Localize.Chars` protocol so that numbers, dates,
+  # units, etc. pick up the outer locale.
   defp format_element(elem, _options) when is_binary(elem) do
     {:ok, elem}
   end
@@ -254,12 +272,11 @@ defmodule Localize.List do
   def to_parts(list, options \\ [])
 
   def to_parts(list, options) when is_list(list) and is_keyword_list(options) do
-    element_options = element_options(options)
-
     with :ok <- validate_proper_list(list),
-         {:ok, pattern, middle_as_end?} <- normalize_options(options),
-         {:ok, element_parts} <- elements_to_parts(list, element_options) do
-      {:ok, do_intersperse_parts(element_parts, pattern, middle_as_end?)}
+         {:ok, language_tag, pattern, middle_as_end?} <- normalize_options(options),
+         {:ok, strings} <- format_elements(list, language_tag, options) do
+      parts = Enum.map(strings, &[%{type: :element, value: &1}])
+      {:ok, do_intersperse_parts(parts, pattern, middle_as_end?)}
     end
   end
 
@@ -299,21 +316,6 @@ defmodule Localize.List do
     case to_parts(list, options) do
       {:ok, parts} -> parts
       {:error, exception} -> raise exception
-    end
-  end
-
-  defp elements_to_parts(list, options) do
-    result =
-      Enum.reduce_while(list, {:ok, []}, fn elem, {:ok, acc} ->
-        case format_element(elem, options) do
-          {:ok, string} -> {:cont, {:ok, [[%{type: :element, value: string}] | acc]}}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
-
-    case result do
-      {:ok, reversed} -> {:ok, Enum.reverse(reversed)}
-      {:error, _} = error -> error
     end
   end
 
@@ -409,7 +411,7 @@ defmodule Localize.List do
 
   def intersperse(list, options) when is_list(list) and is_keyword_list(options) do
     with :ok <- validate_proper_list(list),
-         {:ok, pattern, middle_as_end?} <- normalize_options(options) do
+         {:ok, _language_tag, pattern, middle_as_end?} <- normalize_options(options) do
       result =
         list
         |> do_intersperse(pattern, middle_as_end?)
@@ -600,13 +602,13 @@ defmodule Localize.List do
   # ── Options normalization ──────────────────────────────────
 
   defp normalize_options(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     list_style = Keyword.get(options, :list_style, @default_list_style)
     middle_as_end? = !!Keyword.get(options, :treat_middle_as_end, false)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, pattern} <- resolve_list_style(language_tag, list_style) do
-      {:ok, pattern, middle_as_end?}
+      {:ok, language_tag, pattern, middle_as_end?}
     end
   end
 
@@ -639,6 +641,4 @@ defmodule Localize.List do
        context: "Localize.List"
      )}
   end
-
-  # ── Helpers ────────────────────────────────────────────────
 end

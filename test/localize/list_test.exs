@@ -129,6 +129,25 @@ defmodule Localize.ListTest do
     end
   end
 
+  describe "an element that is itself a list" do
+    test "is one element, written as it is written alone" do
+      assert ListFormatter.to_string([[1, 2], 3], locale: :en) == {:ok, "1 and 2 and 3"}
+      assert ListFormatter.to_string([~c"abc", "d"], locale: :en) == {:ok, "abc and d"}
+
+      assert ListFormatter.to_string([["x", "y"], "z", ["p", "q"]], locale: :fr) ==
+               {:ok, "x et y, z et p et q"}
+    end
+
+    test "is written by to_string/2 as to_parts/2 writes it" do
+      for list <- [[[1, 2], 3], [~c"abc", "d"], [[["a"]]], [[], "a"], [["a", 1]]] do
+        {:ok, parts} = ListFormatter.to_parts(list, locale: :en)
+
+        assert ListFormatter.to_string(list, locale: :en) ==
+                 {:ok, Enum.map_join(parts, & &1.value)}
+      end
+    end
+  end
+
   describe "intersperse/2" do
     test "intersperses two elements" do
       assert {:ok, [1, " and ", 2]} = ListFormatter.intersperse([1, 2], locale: :en)

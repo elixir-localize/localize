@@ -63,7 +63,7 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   defp process_matched_rule(number, rule, {_name, rules} = rule_set, all_rule_sets, context) do
-    rule_struct = to_rule_struct(rule)
+    rule = complete_rule(rule)
 
     # Synthesize a leading "-" when a negative number falls
     # through to a *special-base* rule (`0.x`, `x.x`, `x,x`,
@@ -81,7 +81,7 @@ defmodule Localize.Number.Rbnf.Processor do
     # word ("マイナス"/"moins"/"minus"/etc.). Stripping the
     # sign here would hide that handler.
     need_minus =
-      is_negative(number) and special_base_other_than_minus_x?(rule_struct.base_value)
+      is_negative(number) and special_base_other_than_minus_x?(rule.base_value)
 
     effective_number =
       if need_minus do
@@ -90,13 +90,13 @@ defmodule Localize.Number.Rbnf.Processor do
         number
       end
 
-    case Rule.parsed(rule_struct.definition) do
+    case Rule.parsed(rule.definition) do
       {:ok, parsed} ->
         result =
           do_rule(
             effective_number,
             rule_set,
-            with_preceding_rule(rule_struct, parsed, rules),
+            with_preceding_rule(rule, parsed, rules),
             parsed,
             all_rule_sets,
             context
@@ -134,11 +134,11 @@ defmodule Localize.Number.Rbnf.Processor do
   # integer modulo without re-running rule selection. Source
   # order is the order of the `rules` list, not that of the base values.
   # Only a rule that writes `>>>` reads it, and few do.
-  defp with_preceding_rule(rule_struct, parsed, rules) do
+  defp with_preceding_rule(rule, parsed, rules) do
     if operation?(parsed, [:modulo_preceding]) do
-      %{rule_struct | preceding_rule: preceding_chain(rule_struct.base_value, rules)}
+      Map.put(rule, :preceding_rule, preceding_chain(rule.base_value, rules))
     else
-      rule_struct
+      rule
     end
   end
 
@@ -161,7 +161,7 @@ defmodule Localize.Number.Rbnf.Processor do
         preceding = Enum.at(rules, index - 1)
 
         preceding
-        |> to_rule_struct()
+        |> complete_rule()
         |> Map.put(:preceding_rule, preceding_chain(get_base_value(preceding), rules))
     end
   end
@@ -353,20 +353,12 @@ defmodule Localize.Number.Rbnf.Processor do
     false
   end
 
-  defp get_definition(%Rule{definition: definition}) do
-    definition
+  defp get_definition(rule) do
+    Map.get(rule, :definition)
   end
 
-  defp get_definition(rule) when is_map(rule) do
-    rule[:definition]
-  end
-
-  defp get_divisor(%Rule{divisor: divisor}) do
-    divisor
-  end
-
-  defp get_divisor(rule) when is_map(rule) do
-    rule[:divisor]
+  defp get_divisor(rule) do
+    Map.get(rule, :divisor)
   end
 
   # ── Rule execution ─────────────────────────────────────────
@@ -508,7 +500,7 @@ defmodule Localize.Number.Rbnf.Processor do
          :modulo_preceding,
          number,
          rule_set,
-         %Rule{preceding_rule: preceding} = rule,
+         %{preceding_rule: preceding} = rule,
          argument,
          all_sets,
          context
@@ -746,12 +738,12 @@ defmodule Localize.Number.Rbnf.Processor do
   # `10: <…< $(cardinal,one{десятой}other{десятыми})$` spells 0.5 as "пятью
   # десятыми": five, so `other`. Selecting on the denominator gave
   # `div(10, 10)` — one — and the singular "десятой".
-  defp plural_operand(_number, %Rule{fraction_numerator: numerator})
+  defp plural_operand(_number, %{fraction_numerator: numerator})
        when is_integer(numerator) do
     numerator
   end
 
-  defp plural_operand(number, %Rule{divisor: divisor}) when is_integer(divisor) and divisor > 0 do
+  defp plural_operand(number, %{divisor: divisor}) when is_integer(divisor) and divisor > 0 do
     whole = whole(number)
 
     if whole == 0 and not is_negative(number) do
@@ -963,7 +955,7 @@ defmodule Localize.Number.Rbnf.Processor do
   #      substitutes the numerator directly rather than computing
   #      `div(denominator, rule.divisor)`.
   #
-  # The numerator override is carried in `Rule.fraction_numerator`
+  # The numerator override is carried in the rule's `:fraction_numerator`
   # and read by `do_operation(:quotient, integer, ...)` below.
   #
   # Example — ky `1.5 spellout-cardinal`:
@@ -1033,10 +1025,10 @@ defmodule Localize.Number.Rbnf.Processor do
          all_sets,
          context
        ) do
-    rule_struct = to_rule_struct(rule)
-    wrapped = %{rule_struct | fraction_numerator: numerator}
+    rule = complete_rule(rule)
+    wrapped = Map.put(rule, :fraction_numerator, numerator)
 
-    case Rule.parsed(rule_struct.definition) do
+    case Rule.parsed(rule.definition) do
       {:ok, parsed} ->
         case do_rule(denominator, rule_set, wrapped, parsed, all_sets, context) do
           {:error, _} -> Integer.to_string(numerator)
@@ -1077,11 +1069,11 @@ defmodule Localize.Number.Rbnf.Processor do
   # `:modulo_preceding`) for integers. Falls back to standard
   # rule-selection on the same rule set on parse error.
   defp apply_preceding_rule(value, preceding_rule, rule_set, all_sets, context, _argument) do
-    rule_struct = to_rule_struct(preceding_rule)
+    rule = complete_rule(preceding_rule)
 
-    case Rule.parsed(rule_struct.definition) do
+    case Rule.parsed(rule.definition) do
       {:ok, parsed} ->
-        case do_rule(value, rule_set, rule_struct, parsed, all_sets, context) do
+        case do_rule(value, rule_set, rule, parsed, all_sets, context) do
           {:error, _} -> apply_rule_set(value, rule_set, all_sets, context)
           string when is_binary(string) -> string
         end
@@ -1112,34 +1104,20 @@ defmodule Localize.Number.Rbnf.Processor do
     0
   end
 
-  defp to_rule_struct(%Rule{} = rule) do
+  # A rule with the fields its execution reads. A rule of the locale data has
+  # them and is taken as it is, since one is applied for each part of a
+  # number; one without a divisor, or a radix, has CLDR's default for it.
+  defp complete_rule(%{base_value: _, definition: _, radix: radix, divisor: divisor} = rule)
+       when is_integer(radix) and is_integer(divisor) do
     rule
   end
 
-  # A rule of the locale data has every field.
-  defp to_rule_struct(%{
-         base_value: base_value,
-         radix: radix,
-         definition: definition,
-         range: range,
-         divisor: divisor
-       }) do
-    %Rule{
-      base_value: base_value,
-      radix: radix || 10,
-      definition: definition,
-      range: range,
-      divisor: divisor || 1
-    }
-  end
-
-  defp to_rule_struct(rule) when is_map(rule) do
-    %Rule{
-      base_value: rule[:base_value],
-      radix: rule[:radix] || 10,
-      definition: rule[:definition],
-      range: rule[:range],
-      divisor: rule[:divisor] || 1
-    }
+  defp complete_rule(rule) when is_map(rule) do
+    Map.merge(rule, %{
+      base_value: Map.get(rule, :base_value),
+      definition: Map.get(rule, :definition),
+      radix: Map.get(rule, :radix) || 10,
+      divisor: Map.get(rule, :divisor) || 1
+    })
   end
 end
