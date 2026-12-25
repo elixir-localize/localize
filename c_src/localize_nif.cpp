@@ -953,11 +953,12 @@ static ERL_NIF_TERM make_format_error(ErlNifEnv* env, UErrorCode status) {
     return make_error(env, std::string("format error: ") + u_errorName(status));
 }
 
-// nif_plural_rule(number_binary, locale_binary, type_binary, rounding_int)
+// nif_plural_rule(number_binary, locale_binary, type_binary, min_fraction_int)
 //   number_binary: string representation of the number (e.g. "1", "2.5", "1.00")
 //   locale_binary: locale identifier (e.g. "en", "ar", "fr")
 //   type_binary: "cardinal" or "ordinal"
-//   rounding_int: number of fractional digits (unused, for API compat)
+//   min_fraction_int: the fraction digits the number shows, trailing zeros
+//     included: 1 for "1.0", which is :other in English where "1" is :one
 //
 // Returns: {:ok, category_atom} | {:error, reason}
 //   where category_atom is one of: :zero, :one, :two, :few, :many, :other
@@ -968,11 +969,11 @@ static ERL_NIF_TERM nif_plural_rule(ErlNifEnv* env, int argc,
     }
 
     std::string number_str, locale_str, type_str;
-    int rounding;
+    int min_fraction;
 
     if (!get_string_capped(env, argv[1], locale_str, 256) ||
         !get_string_capped(env, argv[2], type_str, 64) ||
-        !enif_get_int(env, argv[3], &rounding)) {
+        !enif_get_int(env, argv[3], &min_fraction)) {
         return enif_make_badarg(env);
     }
     if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES)) {
@@ -996,9 +997,9 @@ static ERL_NIF_TERM nif_plural_rule(ErlNifEnv* env, int argc,
     }
 
     // The number is read as a decimal, so an integer of any size keeps all
-    // its digits. Trailing zeros are not visible digits to ICU here.
+    // its digits. Its trailing zeros are lost, and restored as the minimum.
     auto formatted = icu::number::NumberFormatter::withLocale(locale)
-                         .precision(icu::number::Precision::unlimited())
+                         .precision(icu::number::Precision::minFraction(min_fraction))
                          .formatDecimal(number_str, status);
     UnicodeString keyword;
     if (U_SUCCESS(status)) {

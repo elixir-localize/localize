@@ -21,6 +21,8 @@ defmodule Localize.Number.PluralRule do
   import Localize.Utils.Helpers, only: [is_keyword_list: 1]
 
   alias Localize.LanguageTag
+  alias Localize.Number.PluralRule.Operands
+  alias Localize.Utils.Math
 
   @type operand :: any()
 
@@ -37,6 +39,9 @@ defmodule Localize.Number.PluralRule do
   @type plural_rule :: Keyword.t()
 
   @plural_types [:zero, :one, :two, :few, :many, :other]
+
+  # ICU is given a number of up to 15 digits, which its operands hold exactly.
+  @icu_operand_limit 1_000_000_000_000_000
 
   @doc """
   Returns the list of possible plural categories.
@@ -104,21 +109,8 @@ defmodule Localize.Number.PluralRule do
   def plural_type(number, options)
       when (is_number(number) or is_struct(number, Decimal)) and is_keyword_list(options) do
     case Localize.Backend.resolve(options) do
-      :nif ->
-        locale = Keyword.get(options, :locale, Localize.get_locale())
-        type = Keyword.get(options, :type, :cardinal)
-
-        # The NIF returns `{:ok, plural_type}` — unwrap it so both
-        # backends return a bare plural category atom on success,
-        # as documented by the `@spec`. Error tuples pass through.
-        with {:ok, _module} <- plural_rules_module(type),
-             {:ok, locale_string} <- validated_locale_string(locale),
-             {:ok, plural} <- Localize.Nif.plural_rule(number, locale_string, type) do
-          plural
-        end
-
-      :elixir ->
-        plural_type_elixir(number, options)
+      :nif -> plural_type_nif(number, options)
+      :elixir -> plural_type_elixir(number, options)
     end
   end
 
@@ -128,6 +120,62 @@ defmodule Localize.Number.PluralRule do
 
   def plural_type(number, _options) do
     {:error, Localize.Utils.Helpers.invalid_value(number, "a number or a Decimal")}
+  end
+
+  # A number with more digits than ICU's operands hold exactly takes the
+  # Elixir rules.
+  defp plural_type_nif(number, options) do
+    icu_number = icu_number(number)
+
+    if icu_operands?(icu_number) do
+      icu_plural_type(icu_number, options)
+    else
+      plural_type_elixir(number, options)
+    end
+  end
+
+  # `Localize.Nif.plural_rule/3` returns `{:ok, plural_type}`, and both
+  # backends the bare category.
+  defp icu_plural_type(number, options) do
+    locale = Keyword.get(options, :locale, Localize.get_locale())
+    type = Keyword.get(options, :type, :cardinal)
+
+    with {:ok, _module} <- plural_rules_module(type),
+         {:ok, locale_string} <- validated_locale_string(locale),
+         {:ok, plural} <- Localize.Nif.plural_rule(number, locale_string, type) do
+      plural
+    end
+  end
+
+  # A float is rounded to the fraction digits the Elixir rules consider, and
+  # read by its shortest digits. A `Decimal` keeps the digits it shows.
+  defp icu_number(number) when is_float(number) do
+    number
+    |> Operands.shortest_decimal()
+    |> Localize.Utils.Decimal.round(Math.default_rounding(), Math.default_rounding_mode())
+    |> Localize.Utils.Decimal.reduce()
+  end
+
+  defp icu_number(number) do
+    number
+  end
+
+  # ICU holds the value as a float and its integer and fraction digits as
+  # 64-bit integers, so 15 digits are exact in each.
+  defp icu_operands?(number) when is_integer(number) do
+    abs(number) < @icu_operand_limit
+  end
+
+  defp icu_operands?(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
+    true
+  end
+
+  defp icu_operands?(%Decimal{coef: coef, exp: exp}) when exp in 0..15 do
+    coef * Integer.pow(10, exp) < @icu_operand_limit
+  end
+
+  defp icu_operands?(%Decimal{coef: coef, exp: exp}) do
+    exp in -15..-1//1 and coef < @icu_operand_limit
   end
 
   # The NIF backend validates the locale through the same canonical

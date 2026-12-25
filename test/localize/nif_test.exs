@@ -123,6 +123,11 @@ defmodule Localize.NifTest do
           assert Nif.plural_rule(2, "en", :ordinal) == {:ok, :two}
           assert Nif.plural_rule(1.0, "en") == {:ok, :one}
           assert Nif.plural_rule(Decimal.new("1.5"), "en", :cardinal) == {:ok, :other}
+
+          # A Decimal's trailing zeros are visible digits.
+          assert Nif.plural_rule(Decimal.new("1"), "en") == {:ok, :one}
+          assert Nif.plural_rule(Decimal.new("1.0"), "en") == {:ok, :other}
+          assert Nif.plural_rule(Decimal.new("1E-1200"), "en") == {:ok, :other}
       end
     end
 

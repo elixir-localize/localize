@@ -100,6 +100,26 @@ defmodule Localize.Number.PluralRuleDispatchTest do
       end
     end
 
+    test "both backends give every number the same category" do
+      decimals =
+        ~w(1.0 1.00 2.0 1.10 0.0 21.0 1000000.0 -1.0 1E3 1E15 1E-7 1E-1200) ++
+          ["1.000000000000000000000000000001", "Infinity", "NaN"]
+
+      numbers =
+        [0, 1, 2, 5, 21, 1_000_000, Integer.pow(10, 15), Integer.pow(10, 40)] ++
+          [1.0, 1.5, 1.0004, 0.0005, 1.2e-7, 1.0e20] ++ Enum.map(decimals, &Decimal.new/1)
+
+      for locale <- [:en, :fr, :ru, :lv, :lt, :da, :ar, :cy, :pt],
+          type <- [:cardinal, :ordinal],
+          number <- numbers do
+        options = [locale: locale, type: type]
+        nif = PluralRule.plural_type(number, [backend: :nif] ++ options)
+
+        assert {locale, type, number, nif} ==
+                 {locale, type, number, PluralRule.plural_type(number, options)}
+      end
+    end
+
     test "a large number, an infinity and an invalid type are as in the Elixir backend" do
       if Localize.Nif.available?() do
         for number <- [4_294_967_297, Integer.pow(10, 40), Decimal.new("Infinity")],

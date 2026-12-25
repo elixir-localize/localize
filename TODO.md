@@ -74,6 +74,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **`plural_type/2` with `backend: :nif` dropped a Decimal's trailing zeros** — ICU is given the fraction digits shown, floats are rounded as in Elixir and long numbers take the Elixir rules; both backends agree in every locale. 2026-12-26, unreleased.
+
 * [x] **`backend: :nif` wrote digits for a number system with rules** — a locale such as `zh-u-nu-hans` is formatted in Elixir; both backends agree in all 97 CLDR number systems. 2026-12-26, unreleased.
 
 * [x] **`backend: :nif` wrote up to six fraction digits** — ICU is given the digits of the locale's CLDR pattern, and a message with a longer fraction is formatted in Elixir. 2026-12-26, unreleased.

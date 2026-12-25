@@ -500,7 +500,9 @@ defmodule Localize.Nif do
 
   ### Arguments
 
-  * `number` is a number (integer, float, or Decimal) to classify.
+  * `number` is a number (integer, float, or Decimal) to classify. The
+    trailing zeros of a Decimal count, so `Decimal.new("1.0")` is
+    `:other` in English.
 
   * `locale` is a locale identifier string (e.g., `"en"`, `"ar"`).
 
@@ -532,7 +534,7 @@ defmodule Localize.Nif do
       when (is_number(number) or is_struct(number, Decimal)) and type in [:cardinal, :ordinal] do
     number
     |> number_string()
-    |> nif_plural_rule(locale, Atom.to_string(type), 0)
+    |> nif_plural_rule(locale, Atom.to_string(type), visible_fraction_digits(number))
     |> plural_result(number, locale, type)
   end
 
@@ -547,6 +549,17 @@ defmodule Localize.Nif do
        expected: :plural_type,
        allowed_values: [:cardinal, :ordinal]
      )}
+  end
+
+  # The fraction digits a `Decimal` shows, its trailing zeros included, are
+  # part of its plural category. A float is taken at its shortest digits, so
+  # 1.0 is 1. ICU takes 999 at most, and needs no more of the zeros.
+  defp visible_fraction_digits(%Decimal{exp: exponent}) when exponent < 0 do
+    min(-exponent, 999)
+  end
+
+  defp visible_fraction_digits(_number) do
+    0
   end
 
   defp plural_result({:error, "failed to create plural rules"}, _number, locale, type) do
@@ -606,7 +619,7 @@ defmodule Localize.Nif do
   end
 
   @dialyzer {:no_return, nif_plural_rule: 4}
-  defp nif_plural_rule(_number, _locale, _type, _rounding) do
+  defp nif_plural_rule(_number, _locale, _type, _min_fraction_digits) do
     :erlang.nif_error(:nif_library_not_loaded)
   end
 

@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Numbers, units and messages with `backend: :nif` are written with the fraction digits of the locale's CLDR pattern, not ICU's default of six: 1.23456 is "1.235". `Localize.Nif.unit_format/4` takes `:max_fraction_digits`.
 
+* `Localize.Number.PluralRule.plural_type/2` with `backend: :nif` agrees with Elixir on every number: `Decimal.new("1.0")` is `:other` in English, where it was `:one`. A float is rounded to three fraction digits, and a number over 15 digits takes the Elixir rules.
+
 * A locale whose number system has rules, such as `zh-u-nu-hans`, is formatted in Elixir with `backend: :nif`: 1234 is "一千二百三十四", where it was "1,234".
 
 * `Localize.List.to_string/2` writes an element that is itself a list as `Localize.List.to_parts/2` does: `[~c"abc", "d"]` is "abc and d", where it was "979899 and d".
