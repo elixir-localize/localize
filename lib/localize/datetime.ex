@@ -780,7 +780,6 @@ defmodule Localize.DateTime do
          fraction_count,
          output
        ) do
-    alias Localize.DateTime.Format.AppendItems
     alias Localize.DateTime.Format.Match
 
     calendar = Localize.Calendar.date_calendar_type(datetime)

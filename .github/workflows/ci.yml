@@ -110,7 +110,12 @@ jobs:
         run: mix compile --warnings-as-errors
 
       - name: Download the unicode_string dictionaries
-        run: mix unicode.string.download.dictionaries
+        run: |
+          for attempt in 1 2 3 4; do
+            mix unicode.string.download.dictionaries && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       - name: Run tests
         if: ${{ !matrix.lint }}
@@ -198,7 +203,12 @@ jobs:
         run: mix compile --warnings-as-errors
 
       - name: Download the unicode_string dictionaries
-        run: mix unicode.string.download.dictionaries
+        run: |
+          for attempt in 1 2 3 4; do
+            mix unicode.string.download.dictionaries && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       - name: Run tests
         run: mix test
@@ -340,7 +350,12 @@ jobs:
           mix run -e 'unless Localize.Nif.available?() do raise "the ICU NIF did not load" end'
 
       - name: Download the unicode_string dictionaries
-        run: mix unicode.string.download.dictionaries
+        run: |
+          for attempt in 1 2 3 4; do
+            mix unicode.string.download.dictionaries && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       - name: Run tests
         run: mix test
