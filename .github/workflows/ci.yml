@@ -13,6 +13,10 @@ on:
 env:
   MIX_ENV: test
   LOCALIZE_DEFAULT_LOCALE: en
+  # The suite loads about 300 locales, the word-break dictionaries and the
+  # inflection data, which nearly fill the VM's default literal area of
+  # 1024 MB, so a test that loads a table late found no room for it.
+  ELIXIR_ERL_OPTIONS: "+MIscs 2048"
 
 permissions:
   contents: read
