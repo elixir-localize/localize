@@ -286,7 +286,7 @@ defmodule Localize.DateTime.Formatter do
   @spec format(map(), String.t(), Localize.locale(), map()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def format(datetime, format_string, locale_id, options \\ %{}) do
-    with {:ok, {tokens, week_month_day, options}} <-
+    with {:ok, {tokens, week_month_day, options, self_contained?}} <-
            prepared(datetime, format_string, locale_id, options) do
       results =
         Enum.map(tokens, fn
@@ -297,25 +297,38 @@ defmodule Localize.DateTime.Formatter do
             format_field(token, field_value(token, datetime, week_month_day), locale_id, options)
         end)
 
-      case Enum.find(results, &match?({:error, _}, &1)) do
-        {:error, _} = error ->
-          error
-
-        nil ->
-          {tokens, results} =
-            separate_digit_boundaries(
-              tokens,
-              results,
-              formatting_locale(options[:locale], locale_id)
-            )
-
-          stripped =
-            tokens
-            |> strip_empty_zone_padding(results, [])
-            |> Enum.map(&elem(&1, 1))
-
-          {:ok, stripped |> Enum.map(&ensure_string/1) |> IO.iodata_to_binary()}
+      if self_contained? and all_text?(results) do
+        {:ok, IO.iodata_to_binary(results)}
+      else
+        joined_fields(tokens, results, formatting_locale(options[:locale], locale_id))
       end
+    end
+  end
+
+  defp all_text?([result | results]) do
+    is_binary(result) and all_text?(results)
+  end
+
+  defp all_text?([]) do
+    true
+  end
+
+  # The fields of a pattern as one string, or the first error among them.
+  defp joined_fields(tokens, results, locale) do
+    case Enum.find(results, &match?({:error, _}, &1)) do
+      {:error, _} = error ->
+        error
+
+      nil ->
+        {tokens, results} = separate_digit_boundaries(tokens, results, locale)
+
+        text =
+          tokens
+          |> strip_empty_zone_padding(results, [])
+          |> Enum.map(fn {_name, value} -> ensure_string(value) end)
+          |> IO.iodata_to_binary()
+
+        {:ok, text}
     end
   end
 
@@ -330,7 +343,7 @@ defmodule Localize.DateTime.Formatter do
   @spec format_to_parts(map(), String.t(), Localize.locale(), map()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
   def format_to_parts(datetime, format_string, locale_id, options \\ %{}) do
-    with {:ok, {tokens, week_month_day, options}} <-
+    with {:ok, {tokens, week_month_day, options, _self_contained?}} <-
            prepared(datetime, format_string, locale_id, options) do
       results =
         Enum.map(tokens, fn
@@ -1101,15 +1114,17 @@ defmodule Localize.DateTime.Formatter do
          options = with_week_data(options, plan, locale_id),
          {:ok, week_month_day} <- week_month_day(datetime, plan, locale_id, options) do
       tokens = substitute_numeric_separators(plan.tokens, datetime, locale_id, options)
-      {:ok, {tokens, week_month_day, Map.put(options, :displayed_precision, plan.precision)}}
+      options = Map.put(options, :displayed_precision, plan.precision)
+      {:ok, {tokens, week_month_day, options, plan.self_contained?}}
     end
   end
 
   # What a pattern's text alone says about formatting it, kept with its
   # tokens so that no call works it out again: the fields a value must hold,
   # whether the week data is read, whether a week of the month is written,
-  # whether a partial date's calendar is asked to settle a field, and the
-  # precision day periods are judged at. An error is not kept.
+  # whether a partial date's calendar is asked to settle a field, the
+  # precision day periods are judged at, and whether each field is written
+  # without regard to its neighbours. An error is not kept.
   defp pattern_plan(format_string) do
     key = {:localize, :datetime_format_plan, format_string}
 
@@ -1138,8 +1153,29 @@ defmodule Localize.DateTime.Formatter do
       week_data?: Enum.any?(valid_tokens, &reads_week_data?/1),
       week_of_month?: :week_of_month in handlers,
       asks_calendar?: Enum.any?(handlers, &(&1 in @era_handlers or &1 in @week_handlers)),
-      precision: displayed_precision(handlers)
+      precision: displayed_precision(handlers),
+      self_contained?: not Enum.any?(handlers, &(&1 in @zone_handlers)) and not touching?(tokens)
     }
+  end
+
+  # Whether two fields of a pattern stand side by side, one of them text, so
+  # that the locale's boundary spacing may come between them
+  # (`separate_digit_boundaries/3`).
+  defp touching?([{:literal, _line, _text} | tokens]) do
+    touching?(tokens)
+  end
+
+  defp touching?([_field, {:literal, _line, _text} | tokens]) do
+    touching?(tokens)
+  end
+
+  defp touching?([{first, _, first_count}, {second, _, second_count} = next | tokens]) do
+    text_field?(first, first_count) or text_field?(second, second_count) or
+      touching?([next | tokens])
+  end
+
+  defp touching?(_one_or_none) do
+    false
   end
 
   @doc false
@@ -1293,6 +1329,12 @@ defmodule Localize.DateTime.Formatter do
       system ->
         transliterate_to_number_system(string, system, locale_id) || string
     end
+  end
+
+  # Most locales write their dates in the digits a number already has.
+  defp fetch_override(options, _field)
+       when is_map(options) and not is_map_key(options, :number_system_overrides) do
+    nil
   end
 
   defp fetch_override(options, field) do
@@ -2754,9 +2796,13 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
+  defp pad(integer, 2) when is_integer(integer) and integer >= 10 do
+    Integer.to_string(integer)
+  end
+
   defp pad(integer, n) when is_integer(integer) and integer >= 0 do
     str = Integer.to_string(integer)
-    padding = n - String.length(str)
+    padding = n - byte_size(str)
 
     if padding <= 0 do
       str

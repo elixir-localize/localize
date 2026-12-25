@@ -372,8 +372,7 @@ defmodule Localize.Number.System do
   # `:traditional`. A locale without the type has its default system.
   def number_system_from_locale(%Localize.LanguageTag{locale: %{nu: system_type}} = locale)
       when system_type in [:native, :traditional, :finance] do
-    with {:ok, validated} <- Localize.validate_locale(locale),
-         {:ok, systems} <- number_systems_for(validated) do
+    with {:ok, systems} <- number_systems_for(locale) do
       {:ok,
        Map.get_lazy(systems, system_type, fn ->
          Map.fetch!(systems, @default_number_system_type)
@@ -387,8 +386,7 @@ defmodule Localize.Number.System do
   end
 
   def number_system_from_locale(%Localize.LanguageTag{} = locale) do
-    with {:ok, validated} <- Localize.validate_locale(locale),
-         {:ok, systems} <- number_systems_for(validated) do
+    with {:ok, systems} <- number_systems_for(locale) do
       {:ok, Map.fetch!(systems, @default_number_system_type)}
     end
   end

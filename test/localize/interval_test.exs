@@ -2299,4 +2299,41 @@ defmodule Localize.IntervalTest do
                Localize.Interval.to_string(~D[2026-06-15], other, locale: :en)
     end
   end
+
+  describe "to_string/3 with plans kept from one call to the next" do
+    # An interval of dates is planned once for its format, locale, options and
+    # the unit its dates differ in, so no call may be answered by the plan of
+    # another that differs in one of them.
+    test "intervals that differ in one of those are written the same in any order" do
+      from = ~D[2026-06-16]
+      ends = [from, ~D[2026-06-20], ~D[2026-08-20], ~D[2027-08-20]]
+
+      calls =
+        for to <- ends,
+            locale <- [:en, :de, "de-u-nu-arab"],
+            options <- [[], [format: :short], [format: :MMMd], [fields: :month]] do
+          {from, to, [locale: locale] ++ options}
+        end
+
+      written = fn calls ->
+        Localize.FormatCache.clear()
+
+        Map.new(calls, fn {from, to, options} = call ->
+          {call, Localize.Interval.to_string(from, to, options)}
+        end)
+      end
+
+      assert written.(calls) == written.(Enum.reverse(calls))
+    end
+
+    test "two dates of one unit's difference that a format does not write are one" do
+      options = [locale: :en, format: :MMMd]
+
+      assert Localize.Interval.to_string(~D[2026-06-16], ~D[2027-08-20], options) ==
+               {:ok, "Jun 16\u2009–\u2009Aug 20"}
+
+      assert Localize.Interval.to_string(~D[2026-06-16], ~D[2027-06-16], options) ==
+               {:ok, "Jun 16"}
+    end
+  end
 end

@@ -20,7 +20,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Message resource support** — read and write the Message Resource format of the Unicode message-resource working group, a file of named MessageFormat 2 messages with their comments and metadata, so a set of messages can be kept and loaded as a unit beside Gettext PO files. Scope to be settled before work starts: which draft of the format, and how a resource reaches `Localize.Message` and the `~t` sigil.
 
-* [ ] **Calls where ex_cldr is faster** (measured 2026-12-25 in `de` with warm caches, against ex_cldr_dates_times 2.25 and ex_cldr_lists 2.12) — an interval of two dates takes 8 µs against 5.5 (the two write different default formats, so compare like with like first), and a list 0.9 µs against 0.7. A spelled-out number is done, but for one of seven digits or more, 11 µs against 9.5 for 1,234,567. The aim is to match ex_cldr on each with no change of output.
+* [ ] **Calls where ex_cldr is faster** (measured 2026-12-25 in `de` with warm caches, against ex_cldr_dates_times 2.25 and ex_cldr_lists 2.12) — a list takes 0.9 µs against 0.7. An interval of two dates now matches ex_cldr on the same text, and a spelled-out number is faster but for one of seven digits or more, 11 µs against 9.5 for 1,234,567. The aim is to match ex_cldr on each with no change of output.
 
 ## In progress
 

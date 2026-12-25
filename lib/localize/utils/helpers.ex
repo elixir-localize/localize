@@ -149,7 +149,7 @@ defmodule Localize.Utils.Helpers do
   @spec validate_locale_option(term()) :: {:ok, Keyword.t()} | {:error, Exception.t()}
   def validate_locale_option(options) do
     if Keyword.keyword?(options) do
-      locale = Keyword.get(options, :locale, Localize.get_locale())
+      locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
 
       with {:ok, language_tag} <- Localize.validate_locale(locale) do
         {:ok, Keyword.put(options, :locale, language_tag)}

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+* Intervals of dates are 1.6 to 2.3 times as fast (two dates in `en` 7.5 µs to 4.5 µs, in `ja` 10.3 µs to 4.4 µs): an interval is planned once for its format, locale and greatest difference.
+
+* Dates, times, date-times and intervals of times or date-times are 15 to 20 percent faster: a pattern's fields are joined in one pass, and the current locale is read only when none is given.
+
 * Spelled-out numbers are about twice as fast (1234 in `de` 14 µs to 6.5 µs), spelled-out ordinals 1.7 times ("twenty-first" 6.9 µs to 3.9 µs) and digit ordinals slightly faster ("21st" 7.6 µs to 6.5 µs).
 
 ## [1.16.1] — December 25th, 2026

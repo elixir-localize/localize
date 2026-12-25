@@ -277,7 +277,7 @@ defmodule Localize.Calendar do
 
   def display_name(:calendar, calendar_type, options) when is_keyword_list(options) do
     name_options = [
-      locale: Keyword.get(options, :locale, Localize.get_locale()),
+      locale: Keyword.get_lazy(options, :locale, &Localize.get_locale/0),
       prefer: Keyword.get(options, :prefer, :standard)
     ]
 
@@ -289,7 +289,7 @@ defmodule Localize.Calendar do
 
   def display_name(:date_time_field, field, options)
       when field in @date_time_fields and is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     style = map_field_style(Keyword.get(options, :style, :wide))
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
@@ -368,7 +368,7 @@ defmodule Localize.Calendar do
         result
 
       usage ->
-        locale = Keyword.get(options, :locale, Localize.get_locale())
+        locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
         Localize.ContextTransform.capitalize(result, usage, options, locale)
     end
   end
@@ -491,10 +491,9 @@ defmodule Localize.Calendar do
   end
 
   defp lookup_calendar_field(data_key, value, options, expected, defaults \\ []) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     style = Keyword.get(options, :style, Keyword.get(defaults, :style, :wide))
     unwrap? = Keyword.get(defaults, :unwrap, false)
-    variant? = Keyword.get(options, :day_period) == :variant
 
     with {:ok, calendar_type} <- names_calendar_type(options, data_key),
          {:ok, language_tag} <- Localize.validate_locale(locale),
@@ -503,7 +502,7 @@ defmodule Localize.Calendar do
          {:ok, names} <- field_names(styles, style) do
       names
       |> Map.get(value)
-      |> maybe_unwrap_name(unwrap?, variant?)
+      |> maybe_unwrap_name(unwrap?, options)
       |> wrap_or_invalid(value, expected)
     end
   end
@@ -523,7 +522,7 @@ defmodule Localize.Calendar do
   # the CLDR calendar type it names a date's era from.
   defp option_era_names(options) do
     calendar = Keyword.get(options, :calendar, Calendar.ISO)
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
 
     if Keyword.has_key?(options, :cldr_calendar_type) do
       :cldr
@@ -622,11 +621,11 @@ defmodule Localize.Calendar do
     nil
   end
 
-  defp maybe_unwrap_name(value, true, variant?) do
-    unwrap_localized_name(value, variant?)
+  defp maybe_unwrap_name(value, true, options) do
+    unwrap_localized_name(value, Keyword.get(options, :day_period) == :variant)
   end
 
-  defp maybe_unwrap_name(value, false, _variant?) do
+  defp maybe_unwrap_name(value, false, _options) do
     value
   end
 
@@ -1197,6 +1196,10 @@ defmodule Localize.Calendar do
   # answers a pattern the value cannot fill. The first value of the part was
   # named instead: January for a year alone, Monday for a year and a month,
   # and the current era for a month and a day.
+  defp holds_part(%{month: month}, :month) when is_integer(month) do
+    :ok
+  end
+
   defp holds_part(datetime, part) do
     {symbol, fields} = part_fields(part)
     missing = Enum.reject(fields, &Map.has_key?(datetime, &1))
@@ -1338,7 +1341,7 @@ defmodule Localize.Calendar do
   end
 
   defp strftime_options(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     calendar = Keyword.get(options, :calendar, Calendar.ISO)
 
     with :ok <- no_calendar_type(options),
@@ -2201,7 +2204,7 @@ defmodule Localize.Calendar do
   # so the variant asked for is the name.
   defp era_name(datetime, era, era_key, options) do
     calendar = Map.get(datetime, :calendar, Calendar.ISO)
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
 
     case own_era_names(calendar, locale) do
       {:ok, names} ->
@@ -2892,6 +2895,12 @@ defmodule Localize.Calendar do
   # a month.
   @spec written_month(map()) ::
           Calendar.month() | {Calendar.month(), :leap} | nil | {:error, Exception.t()}
+  # `Calendar.ISO` writes a date's month and day as they are.
+  def written_month(%{calendar: Calendar.ISO, year: year, month: month})
+      when is_integer(year) and is_integer(month) do
+    month
+  end
+
   def written_month(%{month: month} = date) when is_integer(month) do
     calendar = Map.get(date, :calendar, Calendar.ISO)
     answers = answering(calendar)
@@ -2948,6 +2957,10 @@ defmodule Localize.Calendar do
   # Any other calendar's day is its own, as is the day of a date without
   # its year or month. `nil` when the date has no day.
   @spec written_day(map()) :: Calendar.day() | nil
+  def written_day(%{calendar: Calendar.ISO, day: day}) do
+    day
+  end
+
   def written_day(%{year: year, month: month, day: day} = date)
       when is_integer(year) and is_integer(month) and is_integer(day) do
     answers = date |> Map.get(:calendar, Calendar.ISO) |> answering()
@@ -3212,7 +3225,7 @@ defmodule Localize.Calendar do
   end
 
   defp in_leap_month_pattern(name, options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     context = Keyword.get(options, :context, :format)
     style = Keyword.get(options, :style, :wide)
 

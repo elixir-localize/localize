@@ -130,7 +130,7 @@ defmodule Localize.Time do
   # time — the shared front half of `to_string/2` and `to_parts/2`.
   defp formatting_plan(%{hour: _, minute: _, second: _} = time, options)
        when is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     format = Keyword.get(options, :format, @default_format)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
@@ -149,7 +149,7 @@ defmodule Localize.Time do
   # CLDR skeleton from the fields that are actually present
   # (`:h`, `:hm`, `:hms`, `:ms`, etc.) and resolve that instead.
   defp formatting_plan(time, options) when has_time_field(time) and is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     format = Keyword.get(options, :format)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),

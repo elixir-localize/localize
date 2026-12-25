@@ -175,7 +175,7 @@ defmodule Localize.DateTime do
   # The locale's `-u-ca-` names the calendar its dates are written in, so a
   # value is converted into it before a format is resolved for it.
   defp convert_to_locale_calendar(value, options) when is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     Localize.Calendar.convert_to_locale_calendar(value, locale)
   end
 
@@ -211,7 +211,7 @@ defmodule Localize.DateTime do
   end
 
   defp format_datetime(datetime, options, output, shape) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     format = Keyword.get(options, :format, @default_format)
     style = Keyword.get(options, :style, :at)
     options = Keyword.put_new(options, :locale, locale)

@@ -150,7 +150,7 @@ defmodule Localize.Date do
   # and the fields it writes are the calendar's. Options that are no keyword
   # list are reported by `formatting_plan/2`.
   defp convert_to_locale_calendar(date, options) when is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     Localize.Calendar.convert_to_locale_calendar(date, locale)
   end
 
@@ -162,7 +162,7 @@ defmodule Localize.Date do
   # date — the shared front half of `to_string/2` and `to_parts/2`.
   defp formatting_plan(%{year: _, month: _, day: _} = date, options)
        when is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     format = Keyword.get(options, :format, @default_format)
 
     # Validate once here and thread the tag down: every layer below reads
@@ -185,7 +185,7 @@ defmodule Localize.Date do
 
   # Partial date
   defp formatting_plan(date, options) when has_date_field(date) and is_keyword_list(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
+    locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
     format = Keyword.get(options, :format)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale) do
