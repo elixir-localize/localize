@@ -16,6 +16,11 @@ defmodule Localize.Message do
   # with any of them is formatted by the interpreter.
   @icu_functions ["number", "integer", "string", "date", "time", "datetime"]
 
+  # The fraction digits of a number in text, and a number with a negative
+  # exponent, whose fraction digits are not those written.
+  @fraction_pattern ~r/\.(\d+)/
+  @negative_exponent_pattern ~r/\d[eE]-\d/
+
   # Bindings are a map or a list of `{name, value}` pairs, recognised by the
   # first entry as `is_keyword_list/1` recognises options.
   defguardp is_bindings(bindings)
@@ -252,15 +257,53 @@ defmodule Localize.Message do
   # isolation, but not the interpreter's `:isolate` and `:auto` modes,
   # which the interpreter formats.
   defp format_nif(message, bindings, options) do
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options) do
+      format_nif_or_elixir(message, bindings, options)
+    end
+  end
+
+  defp format_nif_or_elixir(message, bindings, options) do
     bindings_map = normalize_bindings(bindings)
     bidi = Keyword.get(options, :bidi, :default)
 
     if bidi in [:default, :none] and Localize.Nif.mf2_arguments?(bindings_map) and
-         icu_functions_only?(message, options) do
+         icu_functions_only?(message, options) and
+         pattern_fractions?(message, bindings_map, options) do
       format_with_nif(message, bindings, bindings_map, bidi, options)
     else
       format_elixir(message, bindings, options)
     end
+  end
+
+  # Whether no number has more fraction digits than the locale's pattern
+  # writes. ICU's MessageFormat writes up to six and takes no other number,
+  # so the interpreter formats a message with such a number, whether it is
+  # bound or written in the message.
+  defp pattern_fractions?(message, bindings_map, options) do
+    case Localize.Backend.max_fraction_digits(Keyword.fetch!(options, :locale)) do
+      {:ok, digits} when is_integer(digits) ->
+        values = [message_source(message) | Map.values(bindings_map)]
+        not Enum.any?(values, &longer_fraction?(&1, digits))
+
+      _no_pattern_or_error ->
+        true
+    end
+  end
+
+  # `Float.round/2` takes up to 15 digits.
+  defp longer_fraction?(value, digits) when is_float(value) do
+    Float.round(value, min(digits, 15)) != value
+  end
+
+  defp longer_fraction?(value, digits) when is_binary(value) do
+    fractions = Regex.scan(@fraction_pattern, value, capture: :all_but_first)
+
+    Enum.any?(fractions, fn [fraction] -> byte_size(fraction) > digits end) or
+      value =~ @negative_exponent_pattern
+  end
+
+  defp longer_fraction?(_integer, _digits) do
+    false
   end
 
   # ICU formats from the source, so a parsed message passes its source,
@@ -272,22 +315,28 @@ defmodule Localize.Message do
          bidi,
          options
        ) do
-    with {:ok, locale_string} <- resolve_locale_string(options),
-         :ok <- check_unbound_ast(ast, bindings_map) do
+    with :ok <- check_unbound_ast(ast, bindings_map) do
       source
-      |> Localize.Nif.mf2_format(locale_string, bindings_map, bidi: bidi)
+      |> Localize.Nif.mf2_format(icu_locale(options), bindings_map, bidi: bidi)
       |> handle_nif_format(message, bindings, options)
     end
   end
 
   defp format_with_nif(message, bindings, bindings_map, bidi, options) do
     with {:ok, message} <- maybe_trim(message, options[:trim]),
-         {:ok, locale_string} <- resolve_locale_string(options),
          :ok <- check_unbound_variables(message, bindings_map) do
       message
-      |> Localize.Nif.mf2_format(locale_string, bindings_map, bidi: bidi)
+      |> Localize.Nif.mf2_format(icu_locale(options), bindings_map, bidi: bidi)
       |> handle_nif_format(message, bindings, options)
     end
+  end
+
+  # The canonical BCP 47 string of the validated locale, so both backends
+  # resolve aliases, likely subtags and `-u-` extensions identically.
+  defp icu_locale(options) do
+    options
+    |> Keyword.fetch!(:locale)
+    |> Localize.LanguageTag.to_string()
   end
 
   # ICU before 79 has no bidi isolation, so the interpreter formats a
@@ -465,18 +514,6 @@ defmodule Localize.Message do
     options
     |> Keyword.get(:locale, Localize.get_locale())
     |> Localize.validate_locale()
-  end
-
-  # The NIF backend validates the locale through the same canonical
-  # path as the Elixir backend (`Localize.validate_locale/1`) and hands
-  # ICU the canonical BCP 47 string, so both backends resolve aliases,
-  # likely subtags and `-u-` extensions identically.
-  defp resolve_locale_string(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
-
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      {:ok, Localize.LanguageTag.to_string(language_tag)}
-    end
   end
 
   # A list element that is not a `{name, value}` pair is skipped, as the

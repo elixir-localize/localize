@@ -50,7 +50,7 @@ The `ur` case is the subtlest: both `٪` and `%` come from CLDR, one from the nu
 
 ### Where ICU4C is used directly
 
-`Localize.Nif.number_format/3` is ICU4C's `NumberFormatter` and therefore produces ICU's answers, not Localize's, for every case in the table above. The NIF is built for cross-validation and for collation sort keys, not as a drop-in for `Localize.Number.to_string/2`; the two are not expected to agree in these locales. See the NIF section of the [number formatting guide](number_formatting.md).
+`Localize.Nif.number_format/3` is ICU4C's `NumberFormatter` and therefore produces ICU's answers, not Localize's, for every case in the table above. The NIF is built for cross-validation and for collation sort keys, not as a drop-in for `Localize.Number.to_string/2`; the two are not expected to agree in these locales. Called directly it also writes ICU's default of up to six fraction digits, while `backend: :nif` gives ICU the digits of the locale's CLDR pattern. See the NIF section of the [number formatting guide](number_formatting.md).
 
 ### Date and time patterns
 

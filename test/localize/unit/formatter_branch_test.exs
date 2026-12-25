@@ -67,6 +67,15 @@ defmodule Localize.Unit.FormatterBranchTest do
       end
     end
 
+    test "writes the fraction digits of the locale's pattern" do
+      unit = unit!(1.23456, "meter")
+
+      assert Unit.to_string(unit, locale: :en, backend: :nif) == {:ok, "1.235 meters"}
+
+      assert Unit.to_string(unit, locale: :de, format: :short, backend: :nif) ==
+               Unit.to_string(unit, locale: :de, format: :short)
+    end
+
     test "an option ICU is not given is formatted in Elixir" do
       unit = unit!(5, "meter")
 

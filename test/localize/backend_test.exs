@@ -41,6 +41,15 @@ defmodule Localize.BackendTest do
     end
   end
 
+  describe "max_fraction_digits/1" do
+    test "is that of the locale's pattern, or nil for a system with rules" do
+      for {locale, digits} <- [{"en", 3}, {"hi", 3}, {"zh-u-nu-hans", nil}] do
+        {:ok, language_tag} = Localize.validate_locale(locale)
+        assert Backend.max_fraction_digits(language_tag) == {:ok, digits}
+      end
+    end
+  end
+
   describe "resolve/1 with a map" do
     test "returns :elixir when no backend is requested" do
       assert Backend.resolve(%{}) == :elixir

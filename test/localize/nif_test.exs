@@ -221,6 +221,23 @@ defmodule Localize.NifTest do
       end
     end
 
+    test "unit_format/4 takes the most fraction digits, and is ICU's own without them" do
+      if Nif.available?() do
+        assert Nif.unit_format(1.23456, "meter", "en") == {:ok, "1.23456 meters"}
+
+        assert Nif.unit_format(1.23456, "meter", "en", max_fraction_digits: 3) ==
+                 {:ok, "1.235 meters"}
+
+        for digits <- [-1, 1000, {1}, "3"],
+            result <- [
+              Nif.unit_format(1, "meter", "en", max_fraction_digits: digits),
+              Nif.number_format(1, "en", max_fraction_digits: digits)
+            ] do
+          assert {:error, %Localize.InvalidValueError{value: ^digits}} = result
+        end
+      end
+    end
+
     test "an invalid option is an error" do
       if Nif.available?() do
         for options <- [

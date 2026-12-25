@@ -1172,23 +1172,27 @@ static ERL_NIF_TERM nif_number_format(ErlNifEnv* env, int argc,
 
 /* ── Unit formatting NIF function ───────────────────────────────── */
 
-// nif_unit_format(number_binary, unit_binary, locale_binary, style_binary)
+// nif_unit_format(number_binary, unit_binary, locale_binary, style_binary,
+//                 max_fraction_int)
 //   number_binary: string representation of the number
 //   unit_binary: ICU MeasureUnit identifier (e.g., "meter", "mile-per-hour")
 //   locale_binary: locale identifier (e.g., "en", "de")
 //   style_binary: "long", "short", or "narrow"
+//   max_fraction_int: the most fraction digits, or -1 for ICU's default
 //
 // Returns: {:ok, formatted_string} | {:error, reason}
 static ERL_NIF_TERM nif_unit_format(ErlNifEnv* env, int argc,
                                      const ERL_NIF_TERM argv[]) {
-    if (argc != 4) {
+    if (argc != 5) {
         return enif_make_badarg(env);
     }
 
     std::string number_str, unit_str, locale_str, style_str;
+    int max_fraction;
 
     if (!get_string_capped(env, argv[2], locale_str, 256) ||
-        !get_string_capped(env, argv[3], style_str, 32)) {
+        !get_string_capped(env, argv[3], style_str, 32) ||
+        !enif_get_int(env, argv[4], &max_fraction)) {
         return enif_make_badarg(env);
     }
     if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES)) {
@@ -1218,6 +1222,11 @@ static ERL_NIF_TERM nif_unit_format(ErlNifEnv* env, int argc,
         formatter = formatter.unitWidth(UNUM_UNIT_WIDTH_NARROW);
     } else {
         formatter = formatter.unitWidth(UNUM_UNIT_WIDTH_FULL_NAME);
+    }
+
+    if (max_fraction >= 0) {
+        formatter = formatter.precision(
+            icu::number::Precision::maxFraction(max_fraction));
     }
 
     auto formatted = formatter.formatDecimal(number_str, status);
@@ -1250,7 +1259,7 @@ static ErlNifFunc nif_funcs[] = {
     {"nif_collation_sort",  9, nif_collation_sort, ERL_NIF_DIRTY_JOB_CPU_BOUND},
     {"nif_plural_rule",     4, nif_plural_rule,   0},
     {"nif_number_format",   4, nif_number_format, ERL_NIF_DIRTY_JOB_CPU_BOUND},
-    {"nif_unit_format",     4, nif_unit_format,   ERL_NIF_DIRTY_JOB_CPU_BOUND}
+    {"nif_unit_format",     5, nif_unit_format,   ERL_NIF_DIRTY_JOB_CPU_BOUND}
 };
 
 ERL_NIF_INIT(Elixir.Localize.Nif, nif_funcs, &on_load,

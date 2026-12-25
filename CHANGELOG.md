@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Number.to_string/2` and `Localize.Unit.to_string/2` with `backend: :nif` no longer ignore the options ICU is not given: a call with one, such as `format: :percent` or `:grammatical_case`, is formatted in Elixir.
 
+* Numbers, units and messages with `backend: :nif` are written with the fraction digits of the locale's CLDR pattern, not ICU's default of six: 1.23456 is "1.235". `Localize.Nif.unit_format/4` takes `:max_fraction_digits`.
+
 * `Localize.List.to_string/2` writes an element that is itself a list as `Localize.List.to_parts/2` does: `[~c"abc", "d"]` is "abc and d", where it was "979899 and d".
 
 ## [1.16.1] — December 25th, 2026

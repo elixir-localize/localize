@@ -78,15 +78,22 @@ defmodule Localize.Unit.Formatter do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, locale_units} <- units_source(language_tag, format) do
       case unit_backend(unit, options) do
-        # ICU is given the canonical BCP 47 string of the validated locale,
-        # and `Localize.Nif.unit_format/4` takes its option name, `:style`.
         :nif ->
-          locale_string = Localize.LanguageTag.to_string(language_tag)
-          Localize.Nif.unit_format(unit.value, unit.name, locale_string, style: format)
+          format_with_nif(unit, language_tag, format)
 
         :elixir ->
           format_unit(unit, locale_units, language_tag, options, number_options)
       end
+    end
+  end
+
+  # ICU is given the canonical BCP 47 string of the validated locale, and
+  # `Localize.Nif.unit_format/4` takes its option name, `:style`.
+  defp format_with_nif(%Localize.Unit{value: value, name: name}, language_tag, format) do
+    with {:ok, digits} <- Localize.Backend.max_fraction_digits(language_tag) do
+      locale_string = Localize.LanguageTag.to_string(language_tag)
+      options = [style: format, max_fraction_digits: digits]
+      Localize.Nif.unit_format(value, name, locale_string, options)
     end
   end
 

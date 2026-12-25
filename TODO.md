@@ -74,6 +74,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **`backend: :nif` wrote up to six fraction digits** — ICU is given the digits of the locale's CLDR pattern, and a message with a longer fraction is formatted in Elixir. 2026-12-26, unreleased.
+
 * [x] **`backend: :nif` ignored most number and unit options** — a call with an option ICU is not given is formatted in Elixir, as messages already were. 2026-12-26, unreleased.
 
 * [x] **`backend: :nif` returned errors as strings** — units, numbers and plural rules return an exception for every ICU error, and read a number's digits exactly, so large integers and infinities are formatted. 2026-12-26, unreleased.

@@ -46,6 +46,41 @@ defmodule Localize.Number.ApiCoverageTest do
       end
     end
 
+    test "writes the fraction digits of the locale's pattern" do
+      for number <- [1.23456, 0.0005, 0.0015, -0.0004, Decimal.new("1.0005")],
+          locale <- [:en, :de, :ar, :hi],
+          options = [locale: locale] do
+        assert Number.to_string(number, [backend: :nif] ++ options) ==
+                 Number.to_string(number, options)
+      end
+
+      assert Number.to_string(1.23456, locale: :en, backend: :nif) == {:ok, "1.235"}
+
+      # A currency has digits of its own.
+      assert Number.to_string(1.23456, locale: :en, currency: :KWD, backend: :nif) ==
+               Number.to_string(1.23456, locale: :en, currency: :KWD)
+    end
+
+    test "a message writes the fraction digits of the locale's pattern" do
+      options = [locale: :en, backend: :nif, bidi: :none]
+
+      for {message, bindings, expected} <- [
+            {"{$n :number}", %{"n" => 1.23456}, "1.235"},
+            {"{$n}", %{"n" => 1.23456}, "1.235"},
+            {"{$n :number}", %{"n" => "1.23456"}, "1.235"},
+            {"{$n :number}", %{"n" => 1.2e-7}, "0"},
+            {"{$n :number}", %{"n" => "1.2e-7"}, "0"},
+            {"{1.23456 :number}", %{}, "1.235"},
+            {"{$n :number maximumFractionDigits=5}", %{"n" => 1.23456}, "1.23456"},
+            {"{$n :number}", %{"n" => 1.5}, "1.5"}
+          ] do
+        assert Localize.Message.format(message, bindings, options) == {:ok, expected}
+      end
+
+      {:ok, parsed} = Localize.Message.parse("{1.23456 :number}")
+      assert Localize.Message.format(parsed, %{}, options) == {:ok, "1.235"}
+    end
+
     test "an option ICU is not given is formatted in Elixir" do
       for {options, expected} <- [
             {[format: :percent], "123,450%"},

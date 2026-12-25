@@ -126,9 +126,9 @@ true
 
 All NIF-capable functions accept a `:backend` option. The default is always `:elixir`. When `:nif` is specified and the NIF is available, the ICU4C implementation is used. If the NIF is not available, it silently falls back to the pure Elixir implementation.
 
-ICU is given the locale, the currency of a number and the format of a unit. A call to `Localize.Number.to_string/2` or `Localize.Unit.to_string/2` with any other option, such as `format: :percent` or `:grammatical_case`, is formatted by the Elixir implementation even when `backend: :nif` is given. ICU writes up to six fraction digits where CLDR's patterns, and so the Elixir implementation, write up to three: 1.23456 is "1.23456" and "1.235".
+ICU is given the locale, the currency of a number and the format of a unit. A call to `Localize.Number.to_string/2` or `Localize.Unit.to_string/2` with any other option, such as `format: :percent` or `:grammatical_case`, is formatted by the Elixir implementation even when `backend: :nif` is given. ICU is also given the fraction digits of the locale's CLDR pattern, so 1.23456 is "1.235" from both.
 
-`Localize.Message.format/3` passes its bindings to ICU as strings, integers within 64 bits and floats, so a message with any other binding — a date, a `Decimal`, a unit, a list — is formatted by the Elixir interpreter even when `backend: :nif` is given.
+`Localize.Message.format/3` passes its bindings to ICU as strings, integers within 64 bits and floats, so a message with any other binding — a date, a `Decimal`, a unit, a list — is formatted by the Elixir interpreter even when `backend: :nif` is given. So is a message with a number of more fraction digits than the locale's pattern writes, since ICU's MessageFormat would write up to six of them.
 
 | Function | `:backend` option | NIF implementation |
 |----------|------------------|--------------------|

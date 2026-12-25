@@ -1,6 +1,9 @@
 defmodule Localize.Backend do
   @moduledoc false
 
+  alias Localize.Number.Format.Options
+  alias Localize.Number.Formatter
+
   # Resolves the `:backend` option to either `:nif` or `:elixir`.
   #
   # Rules:
@@ -60,6 +63,28 @@ defmodule Localize.Backend do
 
   defp icu_option?(option, given_to_icu?) do
     given_to_icu?.(option)
+  end
+
+  # The most fraction digits the locale's CLDR pattern for a plain number
+  # writes, or nil where the locale's number system has rules and no pattern.
+  # ICU writes up to six by default, whatever the pattern, so it is given
+  # these.
+  @spec max_fraction_digits(Localize.LanguageTag.t()) ::
+          {:ok, non_neg_integer() | nil} | {:error, Exception.t()}
+  def max_fraction_digits(%Localize.LanguageTag{} = language_tag) do
+    with {:ok, options} <- Options.validate_options(0, locale: language_tag) do
+      pattern_fraction_digits(options.format)
+    end
+  end
+
+  defp pattern_fraction_digits(pattern) when is_binary(pattern) do
+    with {:ok, metadata} <- Formatter.Decimal.metadata(pattern) do
+      {:ok, metadata.fractional_digits.max}
+    end
+  end
+
+  defp pattern_fraction_digits(_rules) do
+    {:ok, nil}
   end
 
   defp nif_available? do

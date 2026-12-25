@@ -224,11 +224,16 @@ defmodule Localize.Number do
     false
   end
 
+  # ICU is given the canonical BCP 47 string of the validated locale, so
+  # both backends resolve aliases, likely subtags and `-u-` extensions
+  # identically.
   defp format_number(number, options, :nif) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
-    with {:ok, locale_string} <- validated_locale_string(locale) do
-      Localize.Nif.number_format(number, locale_string, options)
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, icu_options} <- icu_options(options[:currency], language_tag) do
+      locale_string = Localize.LanguageTag.to_string(language_tag)
+      Localize.Nif.number_format(number, locale_string, icu_options)
     end
   end
 
@@ -236,6 +241,17 @@ defmodule Localize.Number do
     with {:ok, validated_options} <- Options.validate_options(number, options) do
       dispatch_format(number, validated_options)
     end
+  end
+
+  # A currency has fraction digits of its own.
+  defp icu_options(nil, language_tag) do
+    with {:ok, digits} <- Localize.Backend.max_fraction_digits(language_tag) do
+      {:ok, [max_fraction_digits: digits]}
+    end
+  end
+
+  defp icu_options(currency, _language_tag) do
+    {:ok, [currency: currency]}
   end
 
   # Arguments of the wrong type are answered with an error rather than
@@ -1575,14 +1591,4 @@ defmodule Localize.Number do
   @spec resolve_per(String.t(), Keyword.t()) ::
           list(atom() | String.t()) | {:error, Exception.t()}
   defdelegate resolve_per(string, options \\ []), to: Localize.Number.Parser
-
-  # The NIF backend validates the locale through the same canonical
-  # path as the Elixir backend (`Localize.validate_locale/1`) and hands
-  # ICU the canonical BCP 47 string, so both backends resolve aliases,
-  # likely subtags and `-u-` extensions identically.
-  defp validated_locale_string(locale) do
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      {:ok, Localize.LanguageTag.to_string(language_tag)}
-    end
-  end
 end

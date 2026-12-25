@@ -630,9 +630,11 @@ defmodule Localize.Nif do
 
   * `:currency` is an ISO 4217 currency code string (e.g., `"USD"`).
 
-  * `:min_fraction_digits` is the minimum fractional digits.
+  * `:min_fraction_digits` is the minimum fractional digits, from `0`
+    to `999`.
 
-  * `:max_fraction_digits` is the maximum fractional digits.
+  * `:max_fraction_digits` is the maximum fractional digits, from `0`
+    to `999`. The default is ICU's, six, or the currency's.
 
   * `:notation` is one of `"standard"`, `"scientific"`, `"compact"`.
 
@@ -736,16 +738,19 @@ defmodule Localize.Nif do
     :ignore
   end
 
-  defp encode_digits(name, digits) when is_integer(digits) and digits >= 0 do
+  defp encode_digits(name, digits) when digits in 0..999 do
     {:ok, ~s("#{name}":#{digits})}
   end
 
   defp encode_digits(_name, digits) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: digits,
-       expected: "a non-negative integer number of fraction digits"
-     )}
+    {:error, invalid_fraction_digits(digits)}
+  end
+
+  defp invalid_fraction_digits(digits) do
+    Localize.InvalidValueError.exception(
+      value: digits,
+      expected: "a number of fraction digits from 0 to 999"
+    )
   end
 
   @dialyzer {:no_return, nif_number_format: 4}
@@ -773,6 +778,9 @@ defmodule Localize.Nif do
 
   * `:style` is `"long"`, `"short"`, or `"narrow"`. Default is `"long"`.
 
+  * `:max_fraction_digits` is the maximum fractional digits, from `0` to
+    `999`. The default is ICU's, six.
+
   ### Returns
 
   * `{:ok, formatted_string}` or `{:error, exception}`.
@@ -795,13 +803,14 @@ defmodule Localize.Nif do
 
   def unit_format(number, unit, locale, options)
       when is_number(number) or is_struct(number, Decimal) do
-    with {:ok, style} <- unit_style(Keyword.get(options, :style, "long")) do
+    with {:ok, style} <- unit_style(Keyword.get(options, :style, "long")),
+         {:ok, digits} <- unit_fraction_digits(Keyword.get(options, :max_fraction_digits)) do
       # ICU writes a unit's name with hyphens.
       icu_unit = String.replace(unit, "_", "-")
 
       number
       |> number_string()
-      |> nif_unit_format(icu_unit, locale, style)
+      |> nif_unit_format(icu_unit, locale, style, digits)
       |> unit_result(number, unit)
     end
   end
@@ -835,8 +844,21 @@ defmodule Localize.Nif do
      )}
   end
 
-  @dialyzer {:no_return, nif_unit_format: 4}
-  defp nif_unit_format(_number, _unit, _locale, _style) do
+  # The NIF's argument: -1 leaves ICU's default.
+  defp unit_fraction_digits(nil) do
+    {:ok, -1}
+  end
+
+  defp unit_fraction_digits(digits) when digits in 0..999 do
+    {:ok, digits}
+  end
+
+  defp unit_fraction_digits(digits) do
+    {:error, invalid_fraction_digits(digits)}
+  end
+
+  @dialyzer {:no_return, nif_unit_format: 5}
+  defp nif_unit_format(_number, _unit, _locale, _style, _max_fraction_digits) do
     :erlang.nif_error(:nif_library_not_loaded)
   end
 end
