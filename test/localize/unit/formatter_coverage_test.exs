@@ -160,7 +160,7 @@ defmodule Localize.Unit.FormatterCoverageTest do
 
       assert Unit.to_string(unit, format: :long) == {:ok, "$10.00 per 30 days"}
       assert Unit.to_string(unit, format: :short) == {:ok, "$10.00/30 days"}
-      assert Unit.to_string(unit, format: :narrow) == {:ok, "$10.00/30 d"}
+      assert Unit.to_string(unit, format: :narrow) == {:ok, "$10.00/30d"}
     end
 
     test "denominator constant survives every width in de" do
@@ -179,7 +179,7 @@ defmodule Localize.Unit.FormatterCoverageTest do
     # narrow, and replacing "d" with "30 d" produced "10c30 d/30 d".
     test "a numerator symbol containing the denominator noun is not corrupted" do
       assert Unit.to_string(unit!(10, "candela-per-30-day"), format: :narrow) ==
-               {:ok, "10cd/30 d"}
+               {:ok, "10cd/30d"}
     end
   end
 

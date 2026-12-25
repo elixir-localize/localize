@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* Units with a power CLDR has no name for are written in the locale's own words: `meter-per-cubic-second` is "1 Meter pro Kubiksekunde" in German and "1m/s³" in the narrow format, not "1 Meter pro cubic second" and "1m/cubic second".
+
+* Compounds that were written as identifiers are composed as TR35 describes: `kilogram-meter-per-second` ("1 kilogram-meter per second"), `megajoule-per-second` and `per-second`, with display names for them and for `megajoule`.
+
+* The constant of a denominator is formatted as a number and takes its own plural: "3 liters per 1,000 hours", and "3 litry na 100 godzin" in Polish.
+
 * `Localize.Unit.to_string/2`, `to_iolist/2` and `display_name/2` no longer raise for a compound with a fourth or higher power, such as `meter-per-pow4-second`; it is written "1 meter per pow4 second".
 
 * A unit named with `pow2` or `pow3` is the `square` or `cubic` unit, as TR35 canonicalizes it: `pow2-meter` is written "3 square meters", where it was "3 pow2-meter".

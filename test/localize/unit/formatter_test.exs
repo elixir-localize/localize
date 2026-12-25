@@ -132,6 +132,134 @@ defmodule Localize.Unit.FormatterTest do
     end
   end
 
+  # Composed as TR35 "Compound Units" does, from CLDR's `power2`, `power3`,
+  # prefix, `times` and `per` patterns.
+  describe "a unit with a power CLDR has no name for" do
+    test "is composed from the locale's power pattern, in its plural and gender" do
+      for {locale, value, name, expected} <- [
+            {:en, 1, "cubic-second", "1 cubic second"},
+            {:en, 5, "square-kelvin", "5 square kelvins"},
+            {:de, 5, "cubic-second", "5 Kubiksekunden"},
+            {:fr, 5, "square-newton", "5 newtons carrés"},
+            {:es, 5, "cubic-second", "5 segundos cúbicos"},
+            {:es, 5, "square-hour", "5 horas cuadradas"},
+            {:pl, 1, "cubic-second", "1 sekunda sześcienna"},
+            {:pl, 5, "cubic-second", "5 sekund sześciennych"},
+            {:ja, 5, "cubic-second", "5 立方秒"}
+          ] do
+        assert {:ok, written} = Unit.to_string(Unit.new!(value, name), locale: locale)
+        assert plain_spaces(written) == expected
+      end
+    end
+
+    test "takes the grammatical case" do
+      unit = Unit.new!(5, "cubic-second")
+
+      assert {:ok, "5 sekundom sześciennych"} =
+               Unit.to_string(unit, locale: :pl, grammatical_case: :dative)
+    end
+
+    test "is written with its symbol in the short and narrow formats" do
+      unit = Unit.new!(1, "meter-per-cubic-second")
+
+      assert {:ok, "1 m/sec³"} = Unit.to_string(unit, locale: :en, format: :short)
+      assert {:ok, "1 m/s³"} = Unit.to_string(unit, locale: :es, format: :short)
+      assert {:ok, "1m/s³"} = Unit.to_string(unit, locale: :en, format: :narrow)
+    end
+
+    test "is named below the per, above it, and in a product" do
+      for {name, expected} <- [
+            {"meter-per-cubic-second", "5 Meter pro Kubiksekunde"},
+            {"cubic-hour-per-meter", "5 Kubikstunden pro Meter"},
+            {"watt-per-square-meter-square-kelvin", "5 Watt pro Quadratmeter⋅Quadratkelvin"},
+            {"meter-square-second", "5 Meter⋅Quadratsekunden"},
+            {"kilogram-square-meter-per-cubic-second",
+             "5 Kilogramm⋅Quadratmeter pro Kubiksekunde"},
+            {"curr-usd-per-cubic-second", "5,00 $ pro Kubiksekunde"}
+          ] do
+        assert {:ok, written} = Unit.to_string(Unit.new!(5, name), locale: :de)
+        assert plain_spaces(written) == expected
+      end
+    end
+
+    test "keeps the case of a symbol in a locale without long names" do
+      # Lowercased, a square megameter would read as a square millimeter.
+      assert {:ok, "1 Mm²"} = Unit.to_string(Unit.new!(1, "square-megameter"), locale: :agq)
+    end
+
+    test "has a display name" do
+      assert {:ok, "cubic seconds"} = Unit.display_name("cubic-second", locale: :en)
+      assert {:ok, "segundos cúbicos"} = Unit.display_name("cubic-second", locale: :es)
+      assert {:ok, "sekundy sześcienne"} = Unit.display_name("cubic-second", locale: :pl)
+      assert {:ok, "metric ton-kilometers"} = Unit.display_name("tonne-kilometer", locale: :en)
+    end
+
+    test "agrees with CLDR's own name where CLDR has one" do
+      # `square-meter` is CLDR's and `square-dekameter` is composed.
+      for {name, expected} <- [
+            {"square-meter", "5 mètres carrés"},
+            {"square-dekameter", "5 décamètres carrés"}
+          ] do
+        assert {:ok, written} = Unit.to_string(Unit.new!(5, name), locale: :fr)
+        assert plain_spaces(written) == expected
+      end
+    end
+  end
+
+  describe "a compound with a prefixed unit, or with nothing before the per" do
+    test "names a unit with an SI or a binary prefix" do
+      for {name, expected} <- [
+            {"megajoule-per-second", "5 megajoules per second"},
+            {"cubic-megameter", "5 cubic megameters"},
+            {"meter-per-kibisecond", "5 meters per kibisecond"}
+          ] do
+        assert {:ok, ^expected} = Unit.to_string(Unit.new!(5, name), locale: :en)
+      end
+
+      assert {:ok, "5 Meter pro Kibisekunde"} =
+               Unit.to_string(Unit.new!(5, "meter-per-kibisecond"), locale: :de)
+    end
+
+    test "writes the number alone before the per" do
+      assert {:ok, "5 per second"} = Unit.to_string(Unit.new!(5, "per-second"), locale: :en)
+
+      assert {:ok, "5/s"} =
+               Unit.to_string(Unit.new!(5, "per-second"), locale: :de, format: :short)
+
+      assert {:ok, "5 per cubic second"} =
+               Unit.to_string(Unit.new!(5, "per-cubic-second"), locale: :en)
+    end
+  end
+
+  describe "a denominator with a constant" do
+    test "formats the constant as a number and takes its plural" do
+      for {locale, name, expected} <- [
+            {:en, "liter-per-1000-square-hour", "3 liters per 1,000 square hours"},
+            {:de, "liter-per-1000-square-hour", "3 Liter pro 1.000 Quadratstunden"},
+            {:pl, "liter-per-100-square-hour", "3 litry na 100 godzin kwadratowych"},
+            {:en, "meter-per-1e6-second", "3 meters per 1,000,000 seconds"},
+            {:en, "meter-per-100", "3 meters per 100"},
+            {:en, "curr-usd-per-100", "$3.00 per 100"}
+          ] do
+        assert {:ok, written} = Unit.to_string(Unit.new!(3, name), locale: locale)
+        assert plain_spaces(written) == expected
+      end
+    end
+
+    test "uses the caller's number system" do
+      unit = Unit.new!(5, "meter-per-1000-second")
+
+      assert {:ok, written} = Unit.to_string(unit, locale: :ar, number_system: :arab)
+      assert written =~ "٥"
+      assert written =~ "١٬٠٠٠"
+    end
+
+    test "writes a constant too large for a number as it is named" do
+      assert {:ok, "3 meters per 1e99999 second"} =
+               Unit.to_string(Unit.new!(3, "meter-per-1e99999-second"), locale: :en)
+    end
+  end
+
   describe "a compound with a fourth or higher power" do
     test "is written on either side of the per, and in a product" do
       for {name, expected} <- [
@@ -352,5 +480,9 @@ defmodule Localize.Unit.FormatterTest do
       {:ok, result} = Unit.to_string(unit)
       assert result == "meters"
     end
+  end
+
+  defp plain_spaces(string) do
+    String.replace(string, ["\u00A0", "\u202F"], " ")
   end
 end

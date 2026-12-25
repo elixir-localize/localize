@@ -28,6 +28,15 @@ defmodule Localize.Unit.Formatter do
     :currency
   ]
 
+  # The components CLDR marks as suffixes of a unit's name ("person"), as the
+  # end of a normalized name.
+  @unit_suffixes Enum.map(Localize.Unit.Data.suffix_components(), &("_" <> &1))
+
+  # The plural forms a unit's display name may be, most likely first. Some
+  # Slavic languages write the few and the other form alike and the name is
+  # the few.
+  @display_plurals [:few, :other, :many, :two, :one, :zero]
+
   # Formats a Localize.Unit struct into a localized string.
   #
   # The formatter:
@@ -542,115 +551,130 @@ defmodule Localize.Unit.Formatter do
       |> Keyword.take(@number_format_options)
 
     with {:ok, currency_string} <- Localize.Number.to_string(value, currency_options) do
-      case extract_denominator_parts(denominator_units) do
-        {nil, nil} ->
-          {:ok, currency_string}
-
-        {count, denominator_base} ->
-          format_per_denominator(
-            currency_string,
-            count,
-            denominator_base,
-            locale_units,
-            value,
-            locale
-          )
+      if Enum.empty?(denominator_units) do
+        {:ok, currency_string}
+      else
+        format_per_denominator(currency_string, denominator_units, locale_units, options)
       end
     end
   end
 
-  # Composes a formatted numerator string ("$2.00", "2 feet") with the
-  # denominator's per-unit pattern ("{0} per second"). Shared by the
-  # currency-unit path and pattern-less per-compounds like "foot-per-second".
-  defp format_per_denominator(numerator_string, count, names, locale_units, _value, _locale)
-       when is_list(names) do
-    nouns = product_nouns(names, locale_units)
-    compose_per_compound(numerator_string, count, Enum.join(names, "-"), nouns, locale_units)
-  end
+  # Composes a formatted numerator string ("$2.00", "2 feet") with its
+  # denominator. A single unit CLDR writes a `per_unit_pattern` for ("{0} per
+  # second") takes it. That pattern states "per one X" (TR35), so it cannot
+  # carry a denominator count: "{0}/d" has nowhere to put the "30" of
+  # "per-30-day". A counted denominator, a product and a unit without the
+  # pattern are composed through the locale's `compound.per` pattern
+  # (`{0} per {1}`, `{0} par {1}`, `{0} na {1}`).
+  defp format_per_denominator(numerator_string, denominator, locale_units, options) do
+    {constants, units} = Enum.split_with(denominator, &match?({:constant, _value}, &1))
 
-  defp format_per_denominator(
-         numerator_string,
-         count,
-         denominator_base,
-         locale_units,
-         value,
-         locale
-       ) do
-    denominator_name = normalize_unit_name(denominator_base)
-    pattern = find_per_unit_pattern(locale_units, denominator_name, value, locale)
-    nouns = denominator_nouns(locale_units, denominator_name)
-
-    # A precomposed `per_unit_pattern` states "per one X" (TR35), so it
-    # cannot carry a denominator count: "{0}/d" has nowhere to put the
-    # "30" of "per-30-day". When the denominator has a constant, compose
-    # the counted denominator through the locale's `compound.per`
-    # pattern instead, exactly as a denominator with no per-pattern does.
-    if is_nil(pattern) or not is_nil(count) do
-      compose_per_compound(numerator_string, count, denominator_base, nouns, locale_units)
-    else
-      format_per_unit(numerator_string, pattern)
-    end
-  end
-
-  # Composes a per-compound that has no precomposed `per_unit_pattern`
-  # for its denominator. Combines the formatted numerator with the
-  # localized denominator noun using the locale's `compound.per` pattern
-  # (`{0} per {1}`, `{0} par {1}`, `{0} na {1}`, …). Per the CLDR "per"
-  # derivation the denominator is singular nominative, unless a
-  # denominator constant (as in "liter-per-100-kilometer") makes it a
-  # counted plural. Falls back to a bare "per" only when the locale has
-  # no `compound.per` pattern at all.
-  defp compose_per_compound(numerator_string, count, denominator_base, nouns, locale_units) do
-    denominator = per_denominator_display(count, nouns, denominator_base)
-
-    case per_compound_pattern_tokens(locale_units) do
+    case per_unit_pattern(constants, units, locale_units) do
       nil ->
-        {:ok, "#{numerator_string} per #{denominator}"}
+        with {:ok, denominator_string} <-
+               format_denominator(constants, units, locale_units, options) do
+          {:ok, compose_per_compound(numerator_string, denominator_string, locale_units)}
+        end
 
-      per_tokens ->
-        {:ok, apply_compound_pattern(numerator_string, denominator, per_tokens)}
+      pattern ->
+        format_per_unit(numerator_string, pattern)
     end
   end
 
-  # The singular and plural nouns of a denominator that is a product of
-  # units, each unit's singular noun joined by the locale's
-  # `compound.times` pattern, the last made plural for the plural noun:
-  # "kilogram-kelvin" in English.
-  defp product_nouns(names, locale_units) do
-    nouns = Enum.map(names, &unit_nouns(&1, locale_units))
-    {leading, [{last_singular, last_plural}]} = Enum.split(nouns, -1)
-    singulars = Enum.map(leading, &elem(&1, 0))
+  defp compose_per_compound(numerator_string, denominator_string, locale_units) do
+    per_tokens = per_compound_pattern_tokens(locale_units) || [0, " per ", 1]
 
-    {join_times(singulars ++ [last_singular], locale_units),
-     join_times(singulars ++ [last_plural], locale_units)}
+    numerator_string
+    |> apply_compound_pattern(denominator_string, per_tokens)
+    |> String.trim()
   end
 
-  defp unit_nouns(name, locale_units) do
-    case denominator_nouns(locale_units, normalize_unit_name(name)) do
-      {singular, plural} ->
-        {singular, plural}
+  # The denominator as TR35's `pattern` writes it, in the plural and case the
+  # locale derives for what follows a "per" (German has the accusative): the
+  # name of its units for one of them, or its constant formatted as a number
+  # with the units it counts, "100 kilometers".
+  defp format_denominator([], units, {language_tag, _style} = locale_units, _options) do
+    {plural, unit_case} = denominator_forms(language_tag)
 
-      nil ->
-        noun = String.replace(name, "-", " ")
-        {noun, noun}
+    names =
+      units
+      |> product_specs(plural, unit_case, language_tag)
+      |> Enum.map(&denominator_noun(&1, locale_units))
+
+    {:ok, join_times(names, locale_units)}
+  end
+
+  defp format_denominator([{:constant, digits} | _], units, locale_units, options) do
+    case constant_value(digits) do
+      {:ok, count} -> format_counted(count, units, locale_units, options)
+      :error -> {:ok, String.trim("#{digits} #{identifier_nouns(units, locale_units)}")}
     end
+  end
+
+  defp format_counted(count, units, {language_tag, _style} = locale_units, options) do
+    {_plural, unit_case} = denominator_forms(language_tag)
+    options = [locale: language_tag, grammatical_case: unit_case] ++ number_system(options)
+
+    with {:ok, number_options} <- number_options(options) do
+      case format_numerator(count, units, locale_units, language_tag, number_options, options) do
+        :not_composed ->
+          names = identifier_nouns(units, locale_units)
+          format_fallback({:unwritten, count}, names, number_options)
+
+        formatted ->
+          formatted
+      end
+    end
+  end
+
+  # The units of a counted denominator with one the locale cannot name.
+  defp identifier_nouns(units, locale_units) do
+    units
+    |> Enum.map(fn {:single_unit, keyword} -> identifier_noun(keyword) end)
+    |> join_times(locale_units)
+  end
+
+  defp denominator_forms(language_tag) do
+    {{_numerator_plural, plural}, {_numerator_case, unit_case}} = derivations(language_tag, :per)
+    {resolve_derived_category(plural, :one), resolve_derived_category(unit_case, :nominative)}
+  end
+
+  defp number_system(options) do
+    Keyword.take(options, [:number_system])
+  end
+
+  # A constant is digits, or a power of ten such as `1e6`, whose exponent may
+  # be larger than a `Decimal` holds.
+  defp constant_value(digits) do
+    case Decimal.parse(digits) do
+      {%Decimal{} = value, ""} -> {:ok, value}
+      _too_large -> :error
+    end
+  end
+
+  # The noun of one unit of a denominator, or its identifier where the
+  # locale cannot name it.
+  defp denominator_noun({{:single_unit, keyword}, unit_case, plural}, locale_units) do
+    formats = component_formats(keyword, locale_units, {unit_case, plural}) || %{}
+
+    pattern_noun(pattern_tokens(resolve_pattern(formats, unit_case, plural))) ||
+      identifier_noun(keyword)
+  end
+
+  defp identifier_noun(keyword) do
+    keyword
+    |> single_unit_name()
+    |> String.replace("-", " ")
+  end
+
+  defp join_times([], _locale_units) do
+    ""
   end
 
   defp join_times(nouns, locale_units) do
     case times_pattern_tokens(locale_units) do
       tokens when is_list(tokens) -> combine_times_nouns(nouns, tokens)
       _no_times_pattern -> Enum.join(nouns, " ")
-    end
-  end
-
-  defp per_denominator_display(count, nouns, denominator_base) do
-    fallback_noun = String.replace(denominator_base, "-", " ")
-
-    case {count, nouns} do
-      {nil, {singular, _plural}} -> singular
-      {nil, nil} -> fallback_noun
-      {count, {_singular, plural}} -> "#{count} #{plural}"
-      {count, nil} -> "#{count} #{fallback_noun}"
     end
   end
 
@@ -672,30 +696,6 @@ defmodule Localize.Unit.Formatter do
     {:ok, per_string}
   end
 
-  # Extracts the singular and plural nouns for the denominator unit
-  # from its CLDR nominative plural patterns, e.g. {"kilometer",
-  # "kilometers"} for :kilometer in "en". Locales without a plural
-  # distinction (zh, ja) carry only an `:other` form, which is reused
-  # for the singular. Returns nil when the unit has no nominative
-  # `:other` form in the locale data.
-  defp denominator_nouns(locale_units, denominator_name) do
-    case find_unit_formats(locale_units, denominator_name) do
-      %{nominative: %{other: other_pattern} = nominative} ->
-        nominative_nouns(nominative, pattern_noun(other_pattern))
-
-      _no_nominative_other ->
-        nil
-    end
-  end
-
-  defp nominative_nouns(nominative, plural) when is_binary(plural) do
-    {pattern_noun(Map.get(nominative, :one)) || plural, plural}
-  end
-
-  defp nominative_nouns(_nominative, _no_plural_noun) do
-    nil
-  end
-
   defp pattern_noun(pattern) when is_list(pattern) do
     noun =
       pattern
@@ -714,37 +714,6 @@ defmodule Localize.Unit.Formatter do
     nil
   end
 
-  defp extract_denominator_parts([]) do
-    {nil, nil}
-  end
-
-  # The denominator's constant and its unit: the unit's name when it has
-  # one, or the list of names when it is a product, as `kilogram-kelvin`
-  # is in `joule-per-kilogram-kelvin`.
-  defp extract_denominator_parts(units) do
-    constant =
-      Enum.find_value(units, fn
-        {:constant, value} -> value
-        _ -> nil
-      end)
-
-    names = for {:single_unit, keyword} <- units, do: single_unit_name(keyword)
-
-    {constant, denominator_base(names)}
-  end
-
-  defp denominator_base([]) do
-    nil
-  end
-
-  defp denominator_base([name]) do
-    name
-  end
-
-  defp denominator_base(names) do
-    names
-  end
-
   # The full name of one unit of a compound, on either side of the "per",
   # with its SI prefix (kilo + meter → "kilometer") and its power (square +
   # kilometer → "square-kilometer", the fourth power of second →
@@ -754,23 +723,18 @@ defmodule Localize.Unit.Formatter do
     Localize.Unit.Canonical.format_name([{:single_unit, keyword}], [])
   end
 
-  defp find_per_unit_pattern(locale_units, denominator_name, _value, _locale) do
-    per_unit_pattern =
-      case direct_unit_formats(locale_units, denominator_name) do
-        %{per_unit_pattern: pattern} -> pattern
-        _no_per_unit_pattern -> nil
-      end
+  # CLDR's own pattern for "per" this one unit, or nil.
+  defp per_unit_pattern([], [{:single_unit, keyword}], locale_units) do
+    unit_name = normalize_unit_name(single_unit_name(keyword))
 
-    case per_unit_pattern do
-      [position, pattern_str] when is_integer(position) ->
-        unit_pattern_to_tokens(position, pattern_str)
-
-      tokens when is_list(tokens) ->
-        tokens
-
-      _ ->
-        nil
+    case direct_unit_formats(locale_units, unit_name) do
+      %{per_unit_pattern: pattern} when is_list(pattern) -> pattern_tokens(pattern)
+      _no_per_unit_pattern -> nil
     end
+  end
+
+  defp per_unit_pattern(_constants, _units, _locale_units) do
+    nil
   end
 
   defp format_with_pattern(nil, unit_formats, _locale, _case, _number_options, _options) do
@@ -794,9 +758,26 @@ defmodule Localize.Unit.Formatter do
   # CLDR unit pattern resolution: grammatical-case, plural-form, and
   # pattern-shape fallbacks each contribute a branch.
   defp format_with_pattern(value, unit_formats, locale, grammatical_case, number_options, options) do
-    {written, plural} =
-      written_plural(value, plural_locale(locale), number_options)
+    written_plural = written_plural(value, plural_locale(locale), number_options)
 
+    format_written(
+      written_plural,
+      unit_formats,
+      locale,
+      grammatical_case,
+      number_options,
+      options
+    )
+  end
+
+  defp format_written(
+         {written, plural},
+         unit_formats,
+         locale,
+         grammatical_case,
+         number_options,
+         options
+       ) do
     case select_pattern(unit_formats, grammatical_case, plural, locale, options) do
       {:error, _reason} = error -> error
       {:ok, pattern} -> format_selected_pattern(pattern, written, unit_formats, number_options)
@@ -1090,13 +1071,15 @@ defmodule Localize.Unit.Formatter do
   end
 
   defp strip_suffix_component(unit_name) do
-    Enum.find_value(Localize.Unit.Data.suffix_components(), fn suffix ->
-      suffixed = "_" <> suffix
+    if String.ends_with?(unit_name, @unit_suffixes) do
+      Enum.find_value(@unit_suffixes, &without_suffix(unit_name, &1))
+    end
+  end
 
-      if unit_name != suffixed and String.ends_with?(unit_name, suffixed) do
-        String.replace_suffix(unit_name, suffixed, "")
-      end
-    end)
+  defp without_suffix(unit_name, suffix) do
+    if unit_name != suffix and String.ends_with?(unit_name, suffix) do
+      String.replace_suffix(unit_name, suffix, "")
+    end
   end
 
   defp normalize_unit_name(name) when is_binary(name) do
@@ -1109,13 +1092,15 @@ defmodule Localize.Unit.Formatter do
     Atom.to_string(name)
   end
 
-  # ── Compound per-unit formatting ───────────────────────────
+  # ── Composed units ─────────────────────────────────────────
   #
-  # CLDR has direct patterns only for a small set of per-compounds
-  # (e.g. "meter-per-second"). When a per-compound has no direct
-  # pattern (e.g. "foot-per-second"), compose the formatted numerator
-  # ("2 feet") with the denominator's per-unit pattern ("{0} per
-  # second"), the same composition the currency-unit path uses.
+  # CLDR has patterns of their own only for some units with a prefix or a
+  # power ("kilometer", "square-meter") and for some compounds
+  # ("meter-per-second"). Any other is composed as TR35's "Compound Units"
+  # does: the units above the "per", each named by `component_formats/3` and
+  # joined by the locale's `compound.times` pattern, then the units below it.
+  # A unit the locale cannot name leaves nothing to compose, and is written
+  # as a custom unit or by its identifier.
 
   defp format_compound_or_fallback(
          value,
@@ -1126,171 +1111,301 @@ defmodule Localize.Unit.Formatter do
          number_options,
          options
        ) do
-    case compound_per_formats(parsed, locale_units) do
-      {:ok, numerator_formats, denominator_units} ->
-        format_compound_per_unit(
-          value,
-          numerator_formats,
-          denominator_units,
-          locale_units,
-          locale,
-          number_options,
-          options
-        )
-
-      _not_a_per_compound ->
-        format_times_or_fallback(
-          value,
-          name,
-          parsed,
-          locale_units,
-          locale,
-          number_options,
-          options
-        )
+    case composed_unit(value, parsed, locale_units, locale, number_options, options) do
+      :not_composed -> format_custom_or_fallback(value, name, locale, number_options, options)
+      formatted -> formatted
     end
   end
 
-  # The locale's pattern for each half of a per-unit compound.
-  defp compound_per_formats(parsed, locale_units) do
-    with {:ok, numerator_name, denominator_units} <- compound_per_parts(parsed),
-         numerator_formats when not is_nil(numerator_formats) <-
-           find_unit_formats(locale_units, normalize_unit_name(numerator_name)),
-         {_count, denominator_base} when not is_nil(denominator_base) <-
-           extract_denominator_parts(denominator_units) do
-      {:ok, numerator_formats, denominator_units}
-    end
-  end
-
-  # A "times" compound is a product of two or more single units with no
-  # denominator (e.g. "tonne-kilometer"). CLDR has direct patterns only
-  # for a subset (e.g. "newton-meter"); the rest are composed at runtime
-  # from the component nouns and the locale's `compound.times` pattern.
-  # When composition is not possible (a component has no locale pattern,
-  # or the times pattern is absent) fall back to the custom-unit / raw
-  # path so nothing regresses to an error.
-  defp format_times_or_fallback(
-         value,
-         name,
-         parsed,
-         locale_units,
-         locale,
-         number_options,
-         options
-       ) do
-    case times_compound(value, parsed, locale_units, locale, number_options, options) do
-      {:ok, string} ->
-        {:ok, string}
-
-      _not_a_times_compound ->
-        format_prefixed_or_fallback(
-          value,
-          name,
-          parsed,
-          locale_units,
-          locale,
-          number_options,
-          options
-        )
-    end
-  end
-
-  defp times_compound(value, parsed, locale_units, locale, number_options, options) do
-    with {:ok, single_units} <- compound_times_parts(parsed) do
-      format_times_compound(value, single_units, locale_units, locale, number_options, options)
-    end
-  end
-
-  # An SI-prefixed unit with no precomposed CLDR pattern of its own
-  # ("megajoule") composes its display from the prefix pattern and the
-  # base unit's noun ("mega" + "joules" → "megajoules", "M" + "J" → "MJ"),
-  # per the CLDR `si_prefix` step of `patternTimes`. Prefixed units that
-  # do have their own pattern ("kilojoule", "milligram") never reach here.
-  defp format_prefixed_or_fallback(
-         value,
-         name,
-         parsed,
-         locale_units,
-         locale,
-         number_options,
-         options
-       ) do
-    case prefixed_unit(value, parsed, locale_units, locale, number_options, options) do
-      {:ok, string} -> {:ok, string}
-      _not_prefixed -> format_custom_or_fallback(value, name, locale, number_options, options)
-    end
-  end
-
-  defp prefixed_unit(value, parsed, locale_units, locale, number_options, options) do
-    with {:ok, prefix, base} <- prefixed_single_unit(parsed) do
-      format_prefixed_unit(value, prefix, base, locale_units, locale, number_options, options)
-    end
-  end
-
-  # Extracts the `{prefix, base}` of a single prefixed unit with no power
-  # and no denominator ("megajoule"); anything else is `:not_prefixed`.
-  defp prefixed_single_unit({:unit, keyword}) do
+  # A constant is composed only below the "per", before the units it counts.
+  defp composed_unit(value, {:unit, keyword}, locale_units, locale, number_options, options) do
     numerator = Keyword.get(keyword, :numerator, [])
     denominator = Keyword.get(keyword, :denominator, [])
 
-    case {numerator, denominator} do
-      {[{:single_unit, single}], []} ->
-        prefix = Keyword.get(single, :prefix)
-        power = Keyword.get(single, :power)
-        base = Keyword.get(single, :base)
-
-        if not is_nil(prefix) and is_nil(power) and is_binary(base) do
-          {:ok, prefix, base}
-        else
-          :not_prefixed
-        end
-
-      _ ->
-        :not_prefixed
+    if Enum.all?(numerator, &match?({:single_unit, _keyword}, &1)) do
+      with {:ok, numerator_string} <-
+             format_numerator(value, numerator, locale_units, locale, number_options, options) do
+        with_denominator(numerator_string, denominator, locale_units, options)
+      end
+    else
+      :not_composed
     end
   end
 
-  defp prefixed_single_unit(_parsed) do
-    :not_prefixed
+  defp composed_unit(_value, _mixed_unit, _locale_units, _locale, _number_options, _options) do
+    :not_composed
   end
 
-  defp format_prefixed_unit(value, prefix, base, locale_units, locale, number_options, options) do
+  # What stands before the "per": the number alone ("1 per second"), one
+  # unit, or a product of units. Without a value it is their display name.
+  defp format_numerator(nil, [], _locale_units, _locale, _number_options, _options) do
+    {:ok, ""}
+  end
+
+  defp format_numerator(value, [], _locale_units, _locale, number_options, _options) do
+    format_number(value, number_options)
+  end
+
+  defp format_numerator(
+         nil,
+         [{:single_unit, keyword}],
+         locale_units,
+         _locale,
+         _number_options,
+         _options
+       ) do
+    case component_formats(keyword, locale_units, :display_name) do
+      %{display_name: name} -> {:ok, name}
+      _no_display_name -> :not_composed
+    end
+  end
+
+  defp format_numerator(
+         value,
+         [{:single_unit, keyword}],
+         locale_units,
+         locale,
+         number_options,
+         options
+       ) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
+    {_written, plural} = written = written_plural(value, plural_locale(locale), number_options)
 
-    {written, count_plural} =
-      written_plural(value, plural_locale(locale), number_options)
+    case component_formats(keyword, locale_units, {grammatical_case, plural}) do
+      nil ->
+        :not_composed
 
-    composed =
-      with prefix_tokens when is_list(prefix_tokens) <-
-             si_prefix_pattern_tokens(locale_units, prefix),
-           base_formats when not is_nil(base_formats) <-
-             find_unit_formats(locale_units, normalize_unit_name(base)),
-           base_pattern when is_list(base_pattern) <-
-             resolve_pattern(base_formats, grammatical_case, count_plural),
-           base_noun when is_binary(base_noun) <- pattern_noun(base_pattern) do
-        style = Keyword.get(options, :format, :long)
-        prefixed_noun = apply_prefix_pattern(prefix_tokens, base_noun, style)
+      formats ->
+        format_written(written, formats, locale, grammatical_case, number_options, options)
+    end
+  end
 
-        final_tokens =
-          splice_combined_noun(pattern_tokens(base_pattern), base_noun, prefixed_noun)
+  defp format_numerator(value, units, locale_units, locale, number_options, options) do
+    format_times_compound(value, units, locale_units, locale, number_options, options)
+  end
 
-        substituted(written, final_tokens, number_options)
+  defp with_denominator(numerator_string, [], _locale_units, _options) do
+    {:ok, numerator_string}
+  end
+
+  defp with_denominator(numerator_string, denominator, locale_units, options) do
+    format_per_denominator(numerator_string, denominator, locale_units, options)
+  end
+
+  # ── One unit of a compound ─────────────────────────────────
+
+  # The formats of one unit with its prefix and power, in the shape of a CLDR
+  # unit's formats: the locale's own where it has them ("square kilometer"),
+  # and otherwise those of the unit without its power, or without its prefix,
+  # with the pattern of the power or prefix applied (TR35 `patternTimes`, 4.3
+  # to 4.10). Composed formats hold only the form asked for, a
+  # `{case, plural}` or the `:display_name`. They are nil for a unit the
+  # locale cannot name.
+  #
+  # TR35 is of two minds about a power: its pseudocode gives the unit the
+  # plural its derivation data gives the power, the singular in most
+  # languages ("5 square kelvin"). Here both take the plural of the compound,
+  # as CLDR's own "5 square meters" and "5 metros cuadrados" do.
+  defp component_formats(keyword, locale_units, form) do
+    unit_name = normalize_unit_name(single_unit_name(keyword))
+    own_formats = find_unit_formats(locale_units, unit_name)
+
+    if formattable_unit_formats?(own_formats) do
+      own_formats
+    else
+      composed_formats(keyword, locale_units, form) || own_formats
+    end
+  end
+
+  defp composed_formats(keyword, locale_units, form) do
+    {part, base_keyword} = outer_part(keyword)
+
+    case part_patterns(part, locale_units) do
+      nil ->
+        nil
+
+      patterns ->
+        base_formats = component_formats(base_keyword, locale_units, form)
+        apply_part(patterns, base_formats, form, locale_units)
+    end
+  end
+
+  # The part of a unit applied last, its power or else its prefix, and the
+  # unit without it.
+  defp outer_part(keyword) do
+    power = Keyword.get(keyword, :power)
+    prefix = Keyword.get(keyword, :prefix)
+
+    cond do
+      not is_nil(power) -> {{:power, power}, Keyword.put(keyword, :power, nil)}
+      not is_nil(prefix) -> {{:prefix, prefix}, Keyword.put(keyword, :prefix, nil)}
+      true -> {nil, keyword}
+    end
+  end
+
+  # The locale's pattern for a prefix, or its patterns for a power by gender,
+  # plural and case. CLDR has none for a power above the third.
+  defp part_patterns({:power, :square}, locale_units) do
+    power_patterns(locale_units, :power2)
+  end
+
+  defp part_patterns({:power, :cubic}, locale_units) do
+    power_patterns(locale_units, :power3)
+  end
+
+  defp part_patterns({:prefix, prefix}, locale_units) do
+    si_prefix_pattern_tokens(locale_units, prefix)
+  end
+
+  defp part_patterns(_no_pattern, _locale_units) do
+    nil
+  end
+
+  defp power_patterns(locale_units, key) do
+    case units_item(locale_units, [:compound, key]) do
+      %{compound_unit_pattern: %{} = patterns} -> patterns
+      _no_patterns -> nil
+    end
+  end
+
+  defp apply_part(patterns, %{nominative: %{} = nominative} = base, :display_name, locale_units) do
+    gender = unit_gender(base)
+
+    plurals =
+      Map.new(nominative, fn {plural, _pattern} ->
+        {plural, applied_pattern(patterns, nominative, gender, :nominative, plural, locale_units)}
+      end)
+
+    base
+    |> Map.take([:gender])
+    |> Map.put(:nominative, plurals)
+    |> put_display_name(patterns, base, gender, locale_units)
+  end
+
+  defp apply_part(patterns, %{nominative: %{}} = base, {grammatical_case, plural}, locale_units) do
+    gender = unit_gender(base)
+
+    for unit_case <- Enum.uniq([:nominative, grammatical_case]),
+        %{} = plurals <- [Map.get(base, unit_case)],
+        into: Map.take(base, [:gender]) do
+      pattern = applied_pattern(patterns, plurals, gender, unit_case, plural, locale_units)
+      {unit_case, %{plural => pattern}}
+    end
+  end
+
+  defp apply_part(_patterns, _unnamed_base, _form, _locale_units) do
+    nil
+  end
+
+  defp applied_pattern(patterns, plurals, gender, unit_case, plural, locale_units) do
+    base_pattern = Map.get(plurals, plural) || Map.get(plurals, :other)
+
+    patterns
+    |> part_pattern(gender, plural, unit_case)
+    |> apply_to_pattern(pattern_tokens(base_pattern), locale_units)
+  end
+
+  # The noun of a unit pattern is replaced by the noun with its prefix or
+  # power, so the number keeps its place and spacing: "{0} Sekunden" becomes
+  # "{0} Kubiksekunden". A pattern with text on both sides of the number has
+  # no one noun, and TR35 has it fail.
+  defp apply_to_pattern(tokens, base_tokens, locale_units) when is_list(base_tokens) do
+    case one_noun(base_tokens) do
+      nil ->
+        nil
+
+      noun ->
+        applied = apply_noun_pattern(tokens, noun, locale_units)
+        splice_combined_noun(base_tokens, noun, applied)
+    end
+  end
+
+  defp apply_to_pattern(_tokens, _no_pattern, _locale_units) do
+    nil
+  end
+
+  # The noun of a pattern with text on one side of its number, or nil.
+  defp one_noun(tokens) do
+    case Enum.filter(tokens, &noun_token?/1) do
+      [token] -> String.trim(token)
+      _no_one_noun -> nil
+    end
+  end
+
+  defp noun_token?(token) do
+    is_binary(token) and String.trim(token) != ""
+  end
+
+  # A display name is written as one of the unit's plural forms in most
+  # locales ("segundos" is the `:other` form in Spanish, "sekundy" the `:few`
+  # form in Polish), and the power agrees with that form: "segundos
+  # cúbicos". Where it is none of them the power's pattern with no plural is
+  # taken.
+  defp put_display_name(formats, patterns, %{display_name: name} = base, gender, locale_units)
+       when is_binary(name) do
+    tokens =
+      case Enum.find(@display_plurals, &(plural_noun(base.nominative, &1) == name)) do
+        nil -> countless_pattern(patterns)
+        plural -> part_pattern(patterns, gender, plural, :nominative)
       end
 
-    composed_or_error(composed)
+    Map.put(formats, :display_name, apply_noun_pattern(tokens, name, locale_units))
   end
 
-  # A component the locale names no pattern for leaves nothing to compose.
-  defp composed_or_error({:ok, _string} = ok) do
-    ok
+  defp put_display_name(formats, _patterns, _base, _gender, _locale_units) do
+    formats
   end
 
-  defp composed_or_error({:error, _exception} = error) do
-    error
+  defp plural_noun(nominative, plural) do
+    pattern_noun(pattern_tokens(Map.get(nominative, plural)))
   end
 
-  defp composed_or_error(_uncomposable) do
-    :error
+  defp countless_pattern(%{nominative: tokens}) do
+    tokens
+  end
+
+  defp countless_pattern(tokens) do
+    tokens
+  end
+
+  defp unit_gender(%{gender: gender}) when is_binary(gender) do
+    Helpers.existing_atom(gender)
+  end
+
+  defp unit_gender(_no_gender) do
+    nil
+  end
+
+  # A prefix has one pattern. A power has one for each plural, and in some
+  # locales for each case, of each gender that differs from the locale's
+  # default; its pattern with no plural, stored as `:nominative`, is the last
+  # resort (TR35 lateral inheritance).
+  defp part_pattern(tokens, _gender, _plural, _unit_case) when is_list(tokens) do
+    tokens
+  end
+
+  defp part_pattern(%{} = patterns, gender, plural, unit_case) do
+    gender_patterns = Map.get(patterns, gender)
+
+    plural_pattern(gender_patterns, plural, unit_case) ||
+      plural_pattern(patterns, plural, unit_case) ||
+      Map.get(patterns, :nominative)
+  end
+
+  defp plural_pattern(%{} = patterns, plural, unit_case) do
+    case_pattern(Map.get(patterns, plural) || Map.get(patterns, :other), unit_case)
+  end
+
+  defp plural_pattern(_no_patterns, _plural, _unit_case) do
+    nil
+  end
+
+  defp case_pattern(%{} = cases, unit_case) do
+    Map.get(cases, unit_case) || Map.get(cases, :nominative)
+  end
+
+  defp case_pattern(tokens, _unit_case) do
+    tokens
   end
 
   defp substituted(written, final_tokens, number_options) do
@@ -1300,25 +1415,38 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  # Prepends the SI prefix to the base noun using the prefix's
-  # single-placeholder pattern (`["M", 0]` → "M" <> noun). Applies CLDR
-  # `combineLowercasing`: for the long form with a space-free prefix, the
-  # base noun is lowercased so a capitalising language composes correctly
-  # ("Mega" + "Joule" → "Megajoule", not "MegaJoule").
-  defp apply_prefix_pattern(prefix_tokens, noun, style) do
-    prefix_literal = prefix_tokens |> Enum.filter(&is_binary/1) |> Enum.join()
+  # Writes a noun in the pattern of a prefix or a power (`["M", 0]`,
+  # `[0, " cuadrado"]`). TR35's `combineLowercasing`: in the long form a
+  # noun joined to its prefix without a space is lowercased by the locale's
+  # rules, so a capitalising language composes correctly ("Mega" + "Joule" →
+  # "Megajoule", not "MegaJoule"). A noun the pattern puts first keeps its
+  # case: lowercased, the "Mm²" of a locale without long names, a square
+  # megameter, would be "mm²", a square millimeter.
+  defp apply_noun_pattern([prefix | _noun_and_rest] = tokens, noun, {language_tag, :long})
+       when is_binary(prefix) do
+    if String.contains?(prefix, " ") do
+      substitute_noun(tokens, noun)
+    else
+      substitute_noun(tokens, String.downcase(noun, casing_mode(language_tag)))
+    end
+  end
 
-    noun =
-      if style == :long and prefix_literal != "" and not String.contains?(prefix_literal, " ") do
-        String.downcase(noun)
-      else
-        noun
-      end
+  defp apply_noun_pattern(tokens, noun, _locale_units) do
+    substitute_noun(tokens, noun)
+  end
 
-    Enum.map_join(prefix_tokens, "", fn
+  defp casing_mode(%Localize.LanguageTag{language: language}) when language in [:tr, :az] do
+    :turkic
+  end
+
+  defp casing_mode(_language_tag) do
+    :default
+  end
+
+  defp substitute_noun(tokens, noun) do
+    Enum.map_join(tokens, fn
       0 -> noun
-      literal when is_binary(literal) -> literal
-      _other -> ""
+      literal -> literal
     end)
   end
 
@@ -1333,74 +1461,29 @@ defmodule Localize.Unit.Formatter do
     compound_item(locale_units, safe_to_atom(key), :unit_prefix_pattern)
   end
 
-  # Maps an SI prefix atom (`:mega`, `:nano`) to the CLDR `compound` key
-  # that holds its `unit_prefix_pattern` — the power of ten with a leading
-  # `_` for negative exponents (`10p6` for mega, `10p_9` for nano). Binary
-  # prefixes (kibi, mebi) have no `power10` and are left uncomposed.
+  # Maps a prefix atom (`:mega`, `:nano`, `:kibi`) to the CLDR `compound` key
+  # that holds its `unit_prefix_pattern`: the power of ten, with a leading
+  # `_` for a negative exponent (`10p6` for mega, `10p_9` for nano), or the
+  # power of 1024 for a binary prefix (`1024p1` for kibi, 2^10).
   defp si_prefix_compound_key(prefix) do
     prefix_string = Atom.to_string(prefix)
 
     Enum.find_value(Localize.Unit.Data.si_prefix_data(), fn
       %{type: ^prefix_string, power10: "-" <> magnitude} -> "10p_" <> magnitude
-      %{type: ^prefix_string, power10: power10} when power10 != "" -> "10p" <> power10
+      %{type: ^prefix_string, power10: ""} = binary -> "1024p" <> power_of_1024(binary)
+      %{type: ^prefix_string, power10: power10} -> "10p" <> power10
       _other -> nil
     end)
   end
 
-  defp format_compound_per_unit(
-         value,
-         numerator_formats,
-         denominator_units,
-         locale_units,
-         locale,
-         number_options,
-         options
-       ) do
-    grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
-
-    with {:ok, numerator_string} <-
-           format_with_pattern(
-             value,
-             numerator_formats,
-             locale,
-             grammatical_case,
-             number_options,
-             options
-           ) do
-      {count, denominator_base} = extract_denominator_parts(denominator_units)
-
-      format_per_denominator(
-        numerator_string,
-        count,
-        denominator_base,
-        locale_units,
-        value,
-        locale
-      )
-    end
+  defp power_of_1024(%{power2: power2}) do
+    power2
+    |> String.to_integer()
+    |> div(10)
+    |> Integer.to_string()
   end
 
-  # Extracts the single numerator unit name and the denominator units
-  # from a parsed per-compound. Returns `:not_compound` for anything
-  # other than a single-unit numerator with a non-empty denominator.
-  defp compound_per_parts({:unit, keyword}) do
-    numerator = Keyword.get(keyword, :numerator, [])
-    denominator = Keyword.get(keyword, :denominator, [])
-
-    case {numerator, denominator} do
-      {[{:single_unit, kw}], [_ | _]} ->
-        {:ok, single_unit_name(kw), denominator}
-
-      _ ->
-        :not_compound
-    end
-  end
-
-  defp compound_per_parts(_parsed) do
-    :not_compound
-  end
-
-  # ── Compound times-unit formatting ─────────────────────────
+  # ── Products of units ──────────────────────────────────────
   #
   # Composes the localized name of a product unit ("tonne-kilometer")
   # per the CLDR algorithm (TR35 "Compound Units", `patternTimes`):
@@ -1411,99 +1494,87 @@ defmodule Localize.Unit.Formatter do
   # placed using the leading component's own pattern so its position and
   # spacing match a simple unit in that locale.
 
-  # Extracts the product's single units, or `:not_compound` for anything
-  # that is not a two-or-more single-unit numerator with an empty
-  # denominator (a `:constant` factor, or a per-compound, is excluded).
-  defp compound_times_parts({:unit, keyword}) do
-    numerator = Keyword.get(keyword, :numerator, [])
-    denominator = Keyword.get(keyword, :denominator, [])
-
-    case {numerator, denominator} do
-      {[_, _ | _] = single_units, []} ->
-        if Enum.all?(single_units, &match?({:single_unit, _keyword}, &1)) do
-          {:ok, single_units}
-        else
-          :not_compound
-        end
-
-      _ ->
-        :not_compound
-    end
-  end
-
-  defp compound_times_parts(_parsed) do
-    :not_compound
-  end
-
   defp format_times_compound(value, single_units, locale_units, locale, number_options, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
 
     {written, count_plural} =
       written_plural(value, plural_locale(locale), number_options)
 
-    # CLDR derives each component's plural and case from the compound as a
-    # whole (grammaticalFeatures.xml `deriveComponent structure="times"`):
-    # value0 governs every component but the last, value1 the last, and a
-    # `:compound` derivation means "carry the compound's own category". The
-    # root default renders leading components singular so the trailing one
-    # carries the count ("5 newton-meters"); French pluralizes every
-    # component ("5 tonnes-kilomètres"). The table is loaded from CLDR data.
-    {{plural0, plural1}, {case0, case1}} = times_derivations(locale)
+    specs = product_specs(single_units, count_plural, grammatical_case, locale)
 
-    leading_plural = resolve_derived_category(plural0, count_plural)
-    leading_case = resolve_derived_category(case0, grammatical_case)
-    trailing_plural = resolve_derived_category(plural1, count_plural)
-    trailing_case = resolve_derived_category(case1, grammatical_case)
-
-    {leading_units, [trailing_unit]} = Enum.split(single_units, -1)
-
-    specs =
-      Enum.map(leading_units, &{&1, leading_case, leading_plural}) ++
-        [{trailing_unit, trailing_case, trailing_plural}]
-
-    composed =
-      with times_tokens when is_list(times_tokens) <- times_pattern_tokens(locale_units),
-           {:ok, [leading_pattern | _] = patterns} <-
-             resolve_times_components(specs, locale_units),
-           nouns when is_list(nouns) <- every_noun(patterns) do
-        combined_noun = combine_times_nouns(nouns, times_tokens)
-
-        final_tokens =
-          splice_combined_noun(pattern_tokens(leading_pattern), hd(nouns), combined_noun)
-
+    with {:ok, [leading_pattern | _] = patterns} <- times_components(specs, locale_units),
+         {:ok, nouns} <- every_noun(patterns) do
+      if is_nil(value) do
+        {:ok, product_display_name(nouns, List.last(single_units), locale_units)}
+      else
+        combined_noun = join_times(nouns, locale_units)
+        final_tokens = splice_combined_noun(leading_pattern, hd(nouns), combined_noun)
         substituted(written, final_tokens, number_options)
       end
-
-    composed_or_error(composed)
-  end
-
-  # `nil` unless every component's pattern names a noun.
-  defp every_noun(patterns) do
-    nouns = Enum.map(patterns, &pattern_noun/1)
-
-    if Enum.all?(nouns, &is_binary/1) do
-      nouns
     end
   end
 
-  # Resolves each `{single_unit, case, plural}` spec to its CLDR pattern,
-  # or `:error` if any component has no pattern in the locale (an exotic
-  # component the composed path cannot name).
-  defp resolve_times_components(specs, locale_units) do
+  # Each unit of a product with the case and plural it is written in.
+  #
+  # CLDR derives each component's plural and case from the compound as a
+  # whole (grammaticalFeatures.xml `deriveComponent structure="times"`):
+  # value0 governs every component but the last, value1 the last, and a
+  # `:compound` derivation means "carry the compound's own category". The
+  # root default renders leading components singular so the trailing one
+  # carries the count ("5 newton-meters"); French pluralizes every
+  # component ("5 tonnes-kilomètres"). The table is loaded from CLDR data.
+  defp product_specs([single_unit], plural, unit_case, _locale) do
+    [{single_unit, unit_case, plural}]
+  end
+
+  defp product_specs(single_units, plural, unit_case, locale) do
+    {{plural0, plural1}, {case0, case1}} = derivations(locale, :times)
+    {leading_units, [trailing_unit]} = Enum.split(single_units, -1)
+
+    leading_case = resolve_derived_category(case0, unit_case)
+    leading_plural = resolve_derived_category(plural0, plural)
+    trailing_case = resolve_derived_category(case1, unit_case)
+    trailing_plural = resolve_derived_category(plural1, plural)
+
+    Enum.map(leading_units, &{&1, leading_case, leading_plural}) ++
+      [{trailing_unit, trailing_case, trailing_plural}]
+  end
+
+  # The name of a product without a value: the last unit, which carries the
+  # count, takes its display name.
+  defp product_display_name(nouns, {:single_unit, keyword}, locale_units) do
+    {leading, [trailing]} = Enum.split(nouns, -1)
+    formats = component_formats(keyword, locale_units, :display_name)
+    join_times(leading ++ [Map.get(formats, :display_name, trailing)], locale_units)
+  end
+
+  # The noun of each component's pattern, or `:not_composed` when one has
+  # none, or has text on both sides of its number.
+  defp every_noun(patterns) do
+    nouns = Enum.map(patterns, &one_noun/1)
+
+    if Enum.all?(nouns, &is_binary/1) do
+      {:ok, nouns}
+    else
+      :not_composed
+    end
+  end
+
+  # Resolves each `{single_unit, case, plural}` spec to the tokens of its
+  # pattern, or `:not_composed` if the locale cannot name a component.
+  defp times_components(specs, locale_units) do
     patterns =
       Enum.map(specs, fn {{:single_unit, keyword}, grammatical_case, plural} ->
-        unit_name = normalize_unit_name(single_unit_name(keyword))
-
-        case find_unit_formats(locale_units, unit_name) do
+        case component_formats(keyword, locale_units, {grammatical_case, plural}) do
           nil -> nil
-          formats -> resolve_pattern(formats, grammatical_case, plural)
+          formats -> pattern_tokens(resolve_pattern(formats, grammatical_case, plural))
         end
       end)
 
     if Enum.all?(patterns, &is_list/1) do
       {:ok, patterns}
     else
-      :error
+      :not_composed
     end
   end
 
@@ -1542,18 +1613,14 @@ defmodule Localize.Unit.Formatter do
     compound_item(locale_units, :times, :compound_unit_pattern)
   end
 
-  # The `{plural, case}` derivations for a "times" compound in the given
-  # locale, each a `{value0, value1}` tuple. Looks up the locale's base
-  # language in the CLDR derivation table, falling back to `"root"` and
-  # then to the hard-coded root defaults if the table is unavailable.
-  defp times_derivations(locale) do
+  # The `{plural, case}` derivations of a compound's structure, `:times` or
+  # `:per`, in the given locale, each a `{value0, value1}` tuple. Looks up
+  # the locale's language in the CLDR derivation table, then `"root"`.
+  defp derivations(locale, structure) do
     table = Localize.SupplementalData.unit_grammatical_derivations()
-    language_table = Map.get(table, times_language(locale)) || Map.get(table, "root") || %{}
+    language = Map.get(table, derivation_language(locale)) || Map.fetch!(table, "root")
 
-    {
-      get_in(language_table, [:plural, :times]) || {:one, :compound},
-      get_in(language_table, [:case, :times]) || {:nominative, :compound}
-    }
+    {get_in(language, [:plural, structure]), get_in(language, [:case, structure])}
   end
 
   # A `:compound` derivation resolves to the compound's own category (the
@@ -1567,7 +1634,7 @@ defmodule Localize.Unit.Formatter do
     category
   end
 
-  defp times_language(locale) do
+  defp derivation_language(locale) do
     locale
     |> Localize.Locale.data_locale_id()
     |> Atom.to_string()
