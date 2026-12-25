@@ -291,6 +291,24 @@ defmodule Localize.IntervalCalendarTest do
       end
     end
 
+    # The leap second month is written with the second month's number, so the
+    # two are told apart by what is written and not by the number alone.
+    test "between a month of the Chinese calendar and the leap month that repeats it" do
+      month_2 = date(Chinese, 4660, 2, 11)
+      leap_2 = date(Chinese, 4660, 3, 11)
+      month_3 = date(Chinese, 4660, 4, 11)
+
+      for {from, to, format, expected} <- [
+            {month_2, leap_2, :Md, "2/11\u2009–\u20092bis/11"},
+            {leap_2, month_3, :Md, "2bis/11\u2009–\u20093/11"},
+            {month_2, leap_2, :MMMd, "Mo2 11\u2009–\u2009Mo2bis 11"},
+            {month_2, leap_2, :M, "2\u2009–\u20092bis"}
+          ] do
+        assert Localize.Interval.to_string(from, to, locale: :en, format: format) ==
+                 {:ok, expected}
+      end
+    end
+
     # `en`'s Chinese medium date, "MMM d, r", has the skeleton `rMMMd`. TR35
     # matches it to the `yMMMd` interval item, the year symbols being one
     # field type, and en.xml's pattern there for a day's difference is "MMM

@@ -119,7 +119,8 @@ defmodule Localize.Time do
   """
   @spec to_string(map(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_string(time, options \\ []) do
-    with :ok <- Localize.Calendar.validate_value(time),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+         :ok <- Localize.Calendar.validate_value(time),
          {:ok, pattern, locale_id, formatter_options} <- formatting_plan(time, options) do
       Localize.DateTime.Formatter.format(time, pattern, locale_id, formatter_options)
     end
@@ -247,7 +248,8 @@ defmodule Localize.Time do
   @spec to_parts(map(), Keyword.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
   def to_parts(time, options \\ []) do
-    with :ok <- Localize.Calendar.validate_value(time),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+         :ok <- Localize.Calendar.validate_value(time),
          {:ok, pattern, locale_id, formatter_options} <- formatting_plan(time, options) do
       Localize.DateTime.Formatter.format_to_parts(time, pattern, locale_id, formatter_options)
     end

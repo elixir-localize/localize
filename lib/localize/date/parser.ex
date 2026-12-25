@@ -858,6 +858,8 @@ defmodule Localize.Date.Parser do
   @spec cache_locale(term()) :: {:ok, {atom(), atom() | nil, atom() | nil}} | :error
   def cache_locale(%Localize.LanguageTag{matched_locale_id: locale_id, locale: extension})
       when not is_nil(locale_id) do
+    # A cache key.
+    # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
     {:ok, {locale_id, Map.get(extension, :hc), Map.get(extension, :nu)}}
   end
 

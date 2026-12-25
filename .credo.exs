@@ -81,6 +81,14 @@
 #   of a function below, and the same in `iex>` examples): a calendar is a
 #   module, never a CLDR calendar type (rule 10 of the system `CLAUDE.md`).
 #   Tests are not read, since they pass CLDR types to show them refused.
+#
+# Policy decision (December 25th, 2026):
+#
+# * `Localize.Credo.LocaleIdPassedOn` (`credo/checks/locale_id_passed_on.ex`)
+#   reports a matched locale id passed on as a locale argument in `lib/`. A
+#   locale is validated once at the public API and the `%Localize.LanguageTag{}`
+#   is the argument of every function below it; the id is matched out only
+#   where it is a key.
 %{
   configs: [
     %{
@@ -96,6 +104,7 @@
         "credo/checks/error_tuple.ex",
         "credo/checks/existing_atom.ex",
         "credo/checks/locale_as_text.ex",
+        "credo/checks/locale_id_passed_on.ex",
         "credo/checks/struct_literal.ex",
         "credo/checks/cldr_calendar_type.ex"
       ],
@@ -109,6 +118,7 @@
             {Localize.Credo.ErrorTuple, files: %{included: ["lib/"]}},
             {Localize.Credo.ExistingAtom, files: %{included: ["lib/"]}},
             {Localize.Credo.LocaleAsText, files: %{included: ["lib/"]}},
+            {Localize.Credo.LocaleIdPassedOn, files: %{included: ["lib/"]}},
             {Localize.Credo.StructLiteral, []},
             {Localize.Credo.CldrCalendarType,
              files: %{included: ["lib/"]},

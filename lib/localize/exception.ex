@@ -155,6 +155,8 @@ defmodule Localize.Exception do
     Enum.map(bindings, fn
       {key, %Localize.LanguageTag{matched_locale_id: locale_id}}
       when key in [:locale, :locale_id] and not is_nil(locale_id) ->
+        # An exception's locale binding is the id, which callers match on.
+        # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
         {key, locale_id}
 
       binding ->
@@ -196,6 +198,8 @@ defmodule Localize.Exception do
   @spec locale_name(Localize.locale() | String.t()) :: String.t()
   def locale_name(%Localize.LanguageTag{matched_locale_id: locale_id})
       when not is_nil(locale_id) do
+    # The id is the text an exception message names the locale by.
+    # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
     inspect(locale_id)
   end
 

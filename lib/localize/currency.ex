@@ -1047,14 +1047,15 @@ defmodule Localize.Currency do
         ) ::
           {:ok, map()} | {:error, Exception.t()}
   def currencies_for_locale(locale, options \\ []) do
-    with {:ok, only, except} <- filter_options(options) do
-      do_currencies_for_locale(locale, only, except)
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, only, except} <- filter_options(options) do
+      do_currencies_for_locale(language_tag, only, except)
     end
   end
 
-  defp do_currencies_for_locale(locale, only, except) do
-    with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, currencies} <- Localize.Locale.get(language_tag, [:currencies]),
+  # The currencies of a validated locale, which its public caller validated.
+  defp do_currencies_for_locale(language_tag, only, except) do
+    with {:ok, currencies} <- Localize.Locale.get(language_tag, [:currencies]),
          %{} = filtered <- currency_filter(currencies, only, except) do
       {:ok, filtered}
     end
@@ -1119,8 +1120,9 @@ defmodule Localize.Currency do
         ) ::
           {:ok, map()} | {:error, Exception.t()}
   def currency_strings(locale, options \\ []) do
-    with {:ok, only, except} <- filter_options(options) do
-      currency_strings_for(locale, only, except)
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, only, except} <- filter_options(options) do
+      currency_strings_for(language_tag, only, except)
     end
   end
 
@@ -1128,16 +1130,16 @@ defmodule Localize.Currency do
   # is a read rather than the 1.2 ms walk that builds it. The number parser
   # spells the unfiltered filter as `only: [:all], except: []`, which selects
   # every currency and so names the same index.
-  defp currency_strings_for(locale, only, except)
+  defp currency_strings_for(language_tag, only, except)
        when only in [:all, [:all]] and except in [nil, []] do
-    Localize.Locale.get(locale, [:currency_strings])
+    Localize.Locale.get(language_tag, [:currency_strings])
   end
 
   # A filter changes which strings are unambiguous — "kr" names no single
   # currency among all of them but names the krone alone among `only: [:NOK]`
   # — so a filtered index is built from the currencies the filter leaves.
-  defp currency_strings_for(locale, only, except) do
-    with {:ok, currencies} <- do_currencies_for_locale(locale, only, except) do
+  defp currency_strings_for(language_tag, only, except) do
+    with {:ok, currencies} <- do_currencies_for_locale(language_tag, only, except) do
       {:ok, build_currency_strings(currencies)}
     end
   end
@@ -1152,8 +1154,9 @@ defmodule Localize.Currency do
           Keyword.t() | filter()
         ) :: {:ok, %{String.t() => [currency_code()]}} | {:error, Exception.t()}
   def ambiguous_currency_strings(locale, options \\ []) do
-    with {:ok, only, except} <- filter_options(options),
-         {:ok, currencies} <- do_currencies_for_locale(locale, only, except) do
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, only, except} <- filter_options(options),
+         {:ok, currencies} <- do_currencies_for_locale(language_tag, only, except) do
       resolved = build_currency_strings(currencies)
 
       ambiguous =
@@ -1178,9 +1181,10 @@ defmodule Localize.Currency do
           Keyword.t() | filter()
         ) :: {:ok, %{String.t() => currency_code()}} | {:error, Exception.t()}
   def narrow_symbol_strings(locale, options \\ []) do
-    with {:ok, only, except} <- filter_options(options),
-         {:ok, currencies} <- do_currencies_for_locale(locale, only, except),
-         {:ok, strings} <- currency_strings_for(locale, only, except) do
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, only, except} <- filter_options(options),
+         {:ok, currencies} <- do_currencies_for_locale(language_tag, only, except),
+         {:ok, strings} <- currency_strings_for(language_tag, only, except) do
       {:ok, Map.new(Enum.flat_map(currencies, &narrow_symbol_string(&1, strings)))}
     end
   end
@@ -1195,9 +1199,10 @@ defmodule Localize.Currency do
           Keyword.t() | filter()
         ) :: {:ok, %{String.t() => currency_code()}} | {:error, Exception.t()}
   def historic_symbol_strings(locale, options \\ []) do
-    with {:ok, only, except} <- filter_options(options),
-         {:ok, currencies} <- do_currencies_for_locale(locale, only, except),
-         {:ok, strings} <- currency_strings_for(locale, only, except) do
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, only, except} <- filter_options(options),
+         {:ok, currencies} <- do_currencies_for_locale(language_tag, only, except),
+         {:ok, strings} <- currency_strings_for(language_tag, only, except) do
       historic = for {code, currency} <- currencies, historic?(currency), do: {code, currency}
       {:ok, Map.new(Enum.flat_map(historic, &historic_symbol_string(&1, strings)))}
     end
@@ -1234,7 +1239,8 @@ defmodule Localize.Currency do
           Keyword.t() | filter()
         ) :: {:ok, %{String.t() => currency_code()}} | {:error, Exception.t()}
   def currency_sign_strings(locale, options \\ []) do
-    with {:ok, narrow} <- narrow_symbol_strings(locale, options),
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, narrow} <- narrow_symbol_strings(language_tag, options),
          {:ok, root} <- root_sign_claimants() do
       signs =
         for {string, code} <- narrow,
@@ -1260,10 +1266,11 @@ defmodule Localize.Currency do
           Keyword.t() | filter()
         ) :: {:ok, %{String.t() => currency_code()}} | {:error, Exception.t()}
   def unclaimed_sign_strings(locale, options \\ []) do
-    with {:ok, only, except} <- filter_options(options),
-         {:ok, currencies} <- do_currencies_for_locale(locale, only, except),
-         {:ok, strings} <- currency_strings_for(locale, :all, nil),
-         {:ok, ambiguous} <- ambiguous_currency_strings(locale),
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, only, except} <- filter_options(options),
+         {:ok, currencies} <- do_currencies_for_locale(language_tag, only, except),
+         {:ok, strings} <- currency_strings_for(language_tag, :all, nil),
+         {:ok, ambiguous} <- ambiguous_currency_strings(language_tag),
          {:ok, root} <- root_sign_claimants(),
          {:ok, root_currencies} <- currencies_for_locale(:und) do
       named =

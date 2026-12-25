@@ -782,6 +782,50 @@ defmodule Localize.CalendarTest do
     end
   end
 
+  describe "displayed_year/1 of Calendar.ISO" do
+    test "is the year of the era, for whole and partial dates" do
+      for {year, displayed} <- [{2025, 2025}, {1, 1}, {0, 1}, {-1, 2}, {-44, 45}] do
+        assert Localize.Calendar.displayed_year(%{year: year}) == {:ok, displayed}
+        assert Localize.Calendar.displayed_year(%{year: year, month: 6}) == {:ok, displayed}
+
+        assert Localize.Calendar.displayed_year(%{
+                 year: year,
+                 month: 6,
+                 day: 15,
+                 calendar: Calendar.ISO
+               }) == {:ok, displayed}
+      end
+    end
+  end
+
+  describe "written_day/1" do
+    # Its months begin on the 25th of the month that names them.
+    defmodule MonthsFromThe25th do
+      @moduledoc false
+      use Localize.Test.StandInCalendar
+
+      def written_date(year, month, day) do
+        {year, month, day + 24}
+      end
+    end
+
+    test "is the day the calendar writes a whole date with" do
+      assert Localize.Calendar.written_day(~D[2025-06-15]) == 15
+
+      assert Localize.Calendar.written_day(%{
+               year: 2025,
+               month: 3,
+               day: 1,
+               calendar: MonthsFromThe25th
+             }) == 25
+    end
+
+    test "is the day held by a date without its year or month, or nil" do
+      assert Localize.Calendar.written_day(%{day: 1, calendar: MonthsFromThe25th}) == 1
+      assert is_nil(Localize.Calendar.written_day(%{year: 2025, month: 3}))
+    end
+  end
+
   describe "a calendar is a calendar module, never a CLDR calendar type" do
     # One test per function, so a function that lets a CLDR type through is
     # named by its own failure. `:gregorian` and `:hebrew` are CLDR types, not

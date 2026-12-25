@@ -160,6 +160,8 @@ defmodule Localize.Collation.Tailoring do
   end
 
   defp chain_key(inheritance, %Localize.LanguageTag{matched_locale_id: locale_id} = language_tag) do
+    # The variant chains are keyed by the id and the variant.
+    # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
     variant_key = {locale_id, locale_variant(language_tag)}
 
     if Map.has_key?(inheritance.variant_chains, variant_key) do

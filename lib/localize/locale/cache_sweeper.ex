@@ -138,6 +138,8 @@ defmodule Localize.Locale.CacheSweeper do
   defp pinned_locale(key, kept) do
     case :ets.lookup(@table, key) do
       [{^key, {:ok, %Localize.LanguageTag{matched_locale_id: locale_id}}}] ->
+        # The pinned set is keyed by the id.
+        # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
         pin_once(locale_id, kept)
 
       _other ->

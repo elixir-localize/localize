@@ -286,16 +286,8 @@ defmodule Localize.DateTime.Formatter do
   @spec format(map(), String.t(), Localize.locale(), map()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def format(datetime, format_string, locale_id, options \\ %{}) do
-    with {:ok, options} <- with_number_system(options, locale_id),
-         {:ok, tokens, _} <- tokenize_cached(format_string),
-         tokens = ordinal_day_in_context(tokens),
-         tokens = substitute_numeric_separators(tokens, datetime, locale_id, options),
-         valid_tokens = Enum.filter(tokens, &valid_length?/1),
-         :ok <- validate_fields(datetime, valid_tokens, format_string),
-         options = with_week_data(options, valid_tokens, locale_id),
-         {:ok, week_month_day} <- week_month_day(datetime, valid_tokens, locale_id, options) do
-      options = with_displayed_precision(options, valid_tokens)
-
+    with {:ok, {tokens, week_month_day, options}} <-
+           prepared(datetime, format_string, locale_id, options) do
       results =
         Enum.map(tokens, fn
           {:literal, _line, string} ->
@@ -338,16 +330,8 @@ defmodule Localize.DateTime.Formatter do
   @spec format_to_parts(map(), String.t(), Localize.locale(), map()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
   def format_to_parts(datetime, format_string, locale_id, options \\ %{}) do
-    with {:ok, options} <- with_number_system(options, locale_id),
-         {:ok, tokens, _} <- tokenize_cached(format_string),
-         tokens = ordinal_day_in_context(tokens),
-         tokens = substitute_numeric_separators(tokens, datetime, locale_id, options),
-         valid_tokens = Enum.filter(tokens, &valid_length?/1),
-         :ok <- validate_fields(datetime, valid_tokens, format_string),
-         options = with_week_data(options, valid_tokens, locale_id),
-         {:ok, week_month_day} <- week_month_day(datetime, valid_tokens, locale_id, options) do
-      options = with_displayed_precision(options, valid_tokens)
-
+    with {:ok, {tokens, week_month_day, options}} <-
+           prepared(datetime, format_string, locale_id, options) do
       results =
         Enum.map(tokens, fn
           {:literal, _line, string} ->
@@ -738,12 +722,12 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp week_month_day(datetime, tokens, locale_id, options) do
-    if Enum.any?(tokens, &match?({:week_of_month, _line, _count}, &1)) do
-      Localize.Calendar.week_month_day(datetime, week_data(locale_id, options))
-    else
-      {:ok, datetime}
-    end
+  defp week_month_day(datetime, %{week_of_month?: true}, locale_id, options) do
+    Localize.Calendar.week_month_day(datetime, week_data(locale_id, options))
+  end
+
+  defp week_month_day(datetime, _plan, _locale_id, _options) do
+    {:ok, datetime}
   end
 
   defp field_value({handler, _line, _count}, _datetime, week_month_day)
@@ -942,6 +926,44 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
+  # The fields a value must hold depend on the pattern alone, except for a
+  # value holding a day of the week or a quarter of its own, and a partial
+  # date asked for an era, a year or a week, which its calendar may not
+  # settle. Those, and a value that lacks a field, are checked token by
+  # token.
+  defp validate_planned(value, plan, format_string)
+       when is_map_key(value, :day_of_week) or is_map_key(value, :quarter) do
+    validate_fields(value, valid_tokens(plan), format_string)
+  end
+
+  defp validate_planned(value, plan, format_string) do
+    if Enum.all?(plan.fields, &holds_field?(value, &1)) and settled?(value, plan) do
+      :ok
+    else
+      validate_fields(value, valid_tokens(plan), format_string)
+    end
+  end
+
+  defp holds_field?(value, field) do
+    case value do
+      %{^field => held} -> valid_field?(field, held)
+      _without_field -> false
+    end
+  end
+
+  defp settled?(%{year: year, month: month, day: day}, _plan)
+       when is_integer(year) and is_integer(month) and is_integer(day) do
+    true
+  end
+
+  defp settled?(_value, plan) do
+    not plan.asks_calendar?
+  end
+
+  defp valid_tokens(plan) do
+    Enum.filter(plan.tokens, &valid_length?/1)
+  end
+
   defp validate_fields(value, tokens, format_string) do
     fields =
       tokens
@@ -1066,6 +1088,58 @@ defmodule Localize.DateTime.Formatter do
 
   defp valid_field?(_field, value) do
     is_integer(value)
+  end
+
+  # What formatting a value needs before its fields are written: the
+  # pattern's tokens, the value a week of the month is written from, and
+  # the options with the numbering, week data and precision the pattern
+  # reads.
+  defp prepared(datetime, format_string, locale_id, options) do
+    with {:ok, options} <- with_number_system(options, locale_id),
+         {:ok, plan} <- pattern_plan(format_string),
+         :ok <- validate_planned(datetime, plan, format_string),
+         options = with_week_data(options, plan, locale_id),
+         {:ok, week_month_day} <- week_month_day(datetime, plan, locale_id, options) do
+      tokens = substitute_numeric_separators(plan.tokens, datetime, locale_id, options)
+      {:ok, {tokens, week_month_day, Map.put(options, :displayed_precision, plan.precision)}}
+    end
+  end
+
+  # What a pattern's text alone says about formatting it, kept with its
+  # tokens so that no call works it out again: the fields a value must hold,
+  # whether the week data is read, whether a week of the month is written,
+  # whether a partial date's calendar is asked to settle a field, and the
+  # precision day periods are judged at. An error is not kept.
+  defp pattern_plan(format_string) do
+    key = {:localize, :datetime_format_plan, format_string}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, plan} ->
+        {:ok, plan}
+
+      :miss ->
+        with {:ok, tokens, _end_line} <- Compiler.tokenize(format_string) do
+          plan = tokens |> ordinal_day_in_context() |> plan()
+          Localize.FormatCache.store(key, plan)
+          {:ok, plan}
+        end
+    end
+  end
+
+  # A token of a length its field does not have is never handed to its
+  # handler, so it asks nothing of the value.
+  defp plan(tokens) do
+    valid_tokens = Enum.filter(tokens, &valid_length?/1)
+    handlers = valid_tokens |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+    %{
+      tokens: tokens,
+      fields: handlers |> Enum.flat_map(&Map.get(@required_fields, &1, [])) |> Enum.uniq(),
+      week_data?: Enum.any?(valid_tokens, &reads_week_data?/1),
+      week_of_month?: :week_of_month in handlers,
+      asks_calendar?: Enum.any?(handlers, &(&1 in @era_handlers or &1 in @week_handlers)),
+      precision: displayed_precision(handlers)
+    }
   end
 
   @doc false
@@ -1680,11 +1754,11 @@ defmodule Localize.DateTime.Formatter do
 
   @doc false
   def day_of_month(%{day: _} = date, 1, locale_id, options) do
-    date |> cardinal_day() |> apply_ns(locale_id, options, "d")
+    date |> Localize.Calendar.written_day() |> apply_ns(locale_id, options, "d")
   end
 
   def day_of_month(%{day: _} = date, 2, locale_id, options) do
-    date |> cardinal_day() |> pad(2) |> apply_ns(locale_id, options, "d")
+    date |> Localize.Calendar.written_day() |> pad(2) |> apply_ns(locale_id, options, "d")
   end
 
   # CLDR 49 ordinal dates: `ddd` is the day as a date ordinal ("3rd"), from
@@ -1692,7 +1766,7 @@ defmodule Localize.DateTime.Formatter do
   # A locale without that data formats the plain day, as CLDR asks of
   # locales that never use ordinals in dates.
   def day_of_month(%{day: _} = date, 3, locale_id, options) do
-    day = cardinal_day(date)
+    day = Localize.Calendar.written_day(date)
     number = apply_ns(day, locale_id, options, "d")
 
     case ordinal_day_pattern(date, day, locale_id) do
@@ -1703,24 +1777,6 @@ defmodule Localize.DateTime.Formatter do
 
   def day_of_month(_date, _count, _locale_id, _options) do
     ""
-  end
-
-  # The day a date is written with, as its calendar's `written_date/3`
-  # writes it: a calendar whose months are counted from the year's first
-  # day, as Calendrical's Julian year-start variants are, can begin a
-  # month within the month that names it, so its day 1 is written 25.
-  # Any other calendar's day is its own.
-  defp cardinal_day(%{day: day} = date) do
-    answers = date |> Map.get(:calendar, Calendar.ISO) |> Localize.Calendar.answering()
-    year = Map.get(date, :year)
-    month = Map.get(date, :month)
-
-    if is_integer(year) and is_integer(month) and is_integer(day) do
-      {_written_year, _written_month, written_day} = answers.written_date(year, month, day)
-      written_day
-    else
-      day
-    end
   end
 
   # `:error` rather than an error tuple, because the caller writes the plain
@@ -1989,17 +2045,12 @@ defmodule Localize.DateTime.Formatter do
 
   # The finest time field a pattern shows, the precision `b` and `B` judge
   # noon and midnight at.
-  defp with_displayed_precision(options, tokens) do
-    handlers = for {handler, _line, _count} <- tokens, do: handler
-
-    precision =
-      cond do
-        Enum.any?(handlers, &(&1 in [:second, :fractional_second, :millisecond])) -> :second
-        :minute in handlers -> :minute
-        true -> :hour
-      end
-
-    Map.put(options, :displayed_precision, precision)
+  defp displayed_precision(handlers) do
+    cond do
+      Enum.any?(handlers, &(&1 in [:second, :fractional_second, :millisecond])) -> :second
+      :minute in handlers -> :minute
+      true -> :hour
+    end
   end
 
   defp day_period_rules(locale_id) do
@@ -2632,12 +2683,12 @@ defmodule Localize.DateTime.Formatter do
     end
   end
 
-  defp with_week_data(options, tokens, locale_id) do
-    if Enum.any?(tokens, &reads_week_data?/1) do
-      Map.put(options, :week_data, Localize.DateTime.Week.config(options[:locale] || locale_id))
-    else
-      Map.delete(options, :week_data)
-    end
+  defp with_week_data(options, %{week_data?: true}, locale_id) do
+    Map.put(options, :week_data, Localize.DateTime.Week.config(options[:locale] || locale_id))
+  end
+
+  defp with_week_data(options, _plan, _locale_id) do
+    Map.delete(options, :week_data)
   end
 
   # The fields that read the locale's week data: the week-based year and the

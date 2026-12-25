@@ -178,6 +178,8 @@ defmodule Localize.Locale.Provider.PersistentTerm do
   @spec loaded?(atom() | Localize.LanguageTag.t()) :: boolean()
   def loaded?(%Localize.LanguageTag{matched_locale_id: locale_id})
       when not is_nil(locale_id) do
+    # The store is keyed by the id.
+    # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
     !!:persistent_term.get(locale_key(locale_id), nil)
   end
 
@@ -252,6 +254,8 @@ defmodule Localize.Locale.Provider.PersistentTerm do
   # `loaded?/1` and in the loader — and a date format makes 20 of those.
   def get(%Localize.LanguageTag{matched_locale_id: locale_id}, keys, _options)
       when not is_nil(locale_id) and is_list(keys) do
+    # The store is keyed by the id.
+    # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
     read_item(locale_id, keys)
   end
 

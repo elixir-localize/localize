@@ -142,7 +142,9 @@ defmodule Localize.DateTime do
   """
   @spec to_string(map(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_string(datetime, options \\ []) do
-    do_format(datetime, options, :string)
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options) do
+      do_format(datetime, options, :string)
+    end
   end
 
   # Every map takes one of four routes, chosen by the fields it holds. The
@@ -354,7 +356,9 @@ defmodule Localize.DateTime do
   @spec to_parts(map(), Keyword.t()) ::
           {:ok, [%{type: atom(), value: String.t()}]} | {:error, Exception.t()}
   def to_parts(datetime, options \\ []) do
-    do_format(datetime, options, :parts)
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options) do
+      do_format(datetime, options, :parts)
+    end
   end
 
   @doc """

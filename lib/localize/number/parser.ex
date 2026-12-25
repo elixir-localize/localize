@@ -1003,7 +1003,7 @@ defmodule Localize.Number.Parser do
   end
 
   defp reading_strings(language_tag, filters, :nearest) do
-    Localize.Currency.currency_strings(locale_id(language_tag), filters)
+    Localize.Currency.currency_strings(language_tag, filters)
   end
 
   defp reading_strings(language_tag, filters, :amount) do
@@ -1109,7 +1109,7 @@ defmodule Localize.Number.Parser do
   # The error stands where the string is not one the locale's currencies
   # share, or where its claimants cannot be told apart.
   defp resolved_claimants(string, fuzzy, language_tag, filters, error) do
-    case Localize.Currency.ambiguous_currency_strings(locale_id(language_tag), filters) do
+    case Localize.Currency.ambiguous_currency_strings(language_tag, filters) do
       {:ok, ambiguous} -> claimants_in(ambiguous, string, fuzzy, language_tag, error)
       {:error, _no_shared_strings} -> error
     end
@@ -1443,10 +1443,8 @@ defmodule Localize.Number.Parser do
   # matcher takes a period after them as part of the currency. After any
   # other string a period is left alone: "100 USD." ends a sentence.
   defp period_strings(language_tag) do
-    locale = locale_id(language_tag)
-
-    cached({:currency_period_strings, locale}, fn ->
-      locale
+    cached({:currency_period_strings, locale_id(language_tag)}, fn ->
+      language_tag
       |> Localize.Currency.currencies_for_locale()
       |> period_strings_of()
     end)

@@ -1846,7 +1846,7 @@ defmodule Localize.Unit do
   # part a unit with the options that write it. The locale is validated here,
   # once, and every function the options reach takes the tag as it stands.
   defp written_units(unit_or_units, options) do
-    with {:ok, options} <- with_validated_locale(options) do
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options) do
       units_written(unit_or_units, options)
     end
   end
@@ -2269,16 +2269,6 @@ defmodule Localize.Unit do
     end
   end
 
-  # The options with their locale, or the current locale, validated once into
-  # the tag that every function they reach takes as it stands.
-  defp with_validated_locale(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
-
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      {:ok, Keyword.put(options, :locale, language_tag)}
-    end
-  end
-
   @doc """
   Same as `to_string/2` but raises on error.
 
@@ -2365,7 +2355,7 @@ defmodule Localize.Unit do
 
   def to_range_string(%__MODULE__{} = unit_start, %__MODULE__{} = unit_end, options)
       when is_keyword_list(options) do
-    with {:ok, options} <- with_validated_locale(options) do
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options) do
       Localize.Unit.Formatter.to_range_string(unit_start, unit_end, options)
     end
   end
@@ -2470,7 +2460,7 @@ defmodule Localize.Unit do
 
   def to_range_parts(%__MODULE__{} = unit_start, %__MODULE__{} = unit_end, options)
       when is_keyword_list(options) do
-    with {:ok, options} <- with_validated_locale(options) do
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options) do
       Localize.Unit.Formatter.to_range_parts(unit_start, unit_end, options)
     end
   end

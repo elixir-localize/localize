@@ -2037,6 +2037,17 @@ defmodule Localize.Calendar do
   # calendar writes the year of its era, from the `year_of_era/3` that names
   # the date's era: the Japanese calendar writes 7 for 2025, and a Gregorian
   # year before 1 is counted back from the era.
+  # `Calendar.ISO` writes its own year, and its era turns only between the
+  # years 0 and 1, so the year of the era is the answer for any day of a
+  # year, partial dates included: year 0 is 1 BC.
+  defp displayed_year_on(Calendar.ISO, {year, _month, _day}) when is_integer(year) do
+    if year >= 1 do
+      {:ok, year}
+    else
+      {:ok, 1 - year}
+    end
+  end
+
   defp displayed_year_on(calendar, {year, month, day} = date)
        when is_integer(month) and is_integer(day) do
     with {:ok, {written_year, _month, _day}} <-
@@ -2927,6 +2938,25 @@ defmodule Localize.Calendar do
        expected: "a month",
        context: inspect(calendar)
      )}
+  end
+
+  @doc false
+  # The day a date is written with, as its calendar's `written_date/3`
+  # writes it: a calendar whose months are counted from the year's first
+  # day, as Calendrical's Julian year-start variants are, can begin a
+  # month within the month that names it, so its day 1 is written 25.
+  # Any other calendar's day is its own, as is the day of a date without
+  # its year or month. `nil` when the date has no day.
+  @spec written_day(map()) :: Calendar.day() | nil
+  def written_day(%{year: year, month: month, day: day} = date)
+      when is_integer(year) and is_integer(month) and is_integer(day) do
+    answers = date |> Map.get(:calendar, Calendar.ISO) |> answering()
+    {_written_year, _written_month, written_day} = answers.written_date(year, month, day)
+    written_day
+  end
+
+  def written_day(date) do
+    Map.get(date, :day)
   end
 
   @doc false

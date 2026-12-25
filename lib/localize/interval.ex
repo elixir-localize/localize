@@ -71,16 +71,16 @@ defmodule Localize.Interval do
     second: ~w(s S A)
   ]
 
+  # The comparison field that writes each unit of a date as a number: the
+  # day and the month its calendar writes it with, and its extended year.
+  @numbered_fields %{day: "d", month: "M", year: "u"}
+
   # Each date field a pattern writes, at the width that tells its every
   # value apart: a number for a month, a quarter or a weekday, whose narrow
   # names are shared ("J" is January, June and July), and an era's full
   # name. A year's place in the sixty-year cycle, which `y` and `U` write in
   # a calendar of cyclic years, is shared by years sixty apart, so a year
   # is compared by its number through every cycle as well, `u`.
-  # The comparison field that writes each unit of a whole `Calendar.ISO`
-  # date as the number it holds.
-  @numbered_fields %{day: "d", month: "M", year: "u"}
-
   @comparison_fields %{
     "G" => "GGGG",
     "y" => ~w(y u),
@@ -299,7 +299,8 @@ defmodule Localize.Interval do
          detail: "#{inspect(calendar_of(from))} and #{inspect(calendar_of(to))}"
        )}
     else
-      with :ok <- Localize.Calendar.validate_value(from),
+      with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+           :ok <- Localize.Calendar.validate_value(from),
            :ok <- Localize.Calendar.validate_value(to),
            :ok <- validate_string_skeletons(options),
            {:ok, from} <- convert_to_locale_calendar(from, options),
@@ -519,6 +520,7 @@ defmodule Localize.Interval do
   # since a key that held the whole tag would cost more to look up than the
   # step it keeps.
   defp plan_locale(%Localize.LanguageTag{} = language_tag) do
+    # credo:disable-for-next-line Localize.Credo.LocaleIdPassedOn
     {language_tag.matched_locale_id, language_tag.canonical_locale_id}
   end
 
@@ -601,17 +603,12 @@ defmodule Localize.Interval do
   # `Localize.Date.to_string/2` writes it alone: two months are "Jun – Aug",
   # CLDR's `MMM` interval, and two days of one month "Jun 15 – 20", its
   # `MMMd`. One format writes both ends, so they must hold the same fields.
-  defp resolve_standard_format(
-         format,
-         %{matched_locale_id: locale_id} = language_tag,
-         {from, to},
-         options
-       ) do
+  defp resolve_standard_format(format, language_tag, {from, to}, options) do
     calendar = cldr_calendar_for(from)
 
     cond do
       date_fields(from) == @date_fields ->
-        standard_date_fields(format, language_tag, {locale_id, calendar}, options)
+        standard_date_fields(format, language_tag, {language_tag, calendar}, options)
 
       date_fields(from) == date_fields(to) ->
         resolve_fields(
@@ -771,10 +768,10 @@ defmodule Localize.Interval do
     {format_key, requested_skeleton} = skeletons
     skeleton = requested_skeleton || format_key
 
-    with {:ok, %{matched_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
+    with {:ok, language_tag} <- resolve_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, from) do
       options_map = options |> Map.new() |> Map.put_new(:locale, locale)
-      lookup = {locale_id, cldr_calendar_for(from)}
+      lookup = {language_tag, cldr_calendar_for(from)}
 
       plan_options = Keyword.put_new(options, :locale, locale)
 
@@ -784,7 +781,7 @@ defmodule Localize.Interval do
 
         {:split, left, right} ->
           numbered = with_format_numbering(options_map, whole_format, {from, to}, lookup)
-          format_split(output, from, to, left, right, locale_id, numbered)
+          format_split(output, from, to, left, right, language_tag, numbered)
 
         {:fallback, ^skeleton} ->
           format_in_full(output, Localize.Date, {from, to}, whole_format, formats, options)
@@ -812,12 +809,12 @@ defmodule Localize.Interval do
   # over the format's, as it does for a date alone. A date without one of
   # its fields is written with no standard format, and neither is its
   # interval.
-  defp with_format_numbering(options_map, format, {from, to}, {locale_id, calendar})
+  defp with_format_numbering(options_map, format, {from, to}, {language_tag, calendar})
        when format in [:short, :medium, :long, :full] do
     if date_fields(from) == @date_fields and date_fields(to) == @date_fields do
-      # The options map carries the locale, whose tag form the lookup reads
-      # directly; the id is the fallback for a map that has none.
-      locale = Map.get(options_map, :locale, locale_id)
+      # The options map carries the locale the caller gave, validated where
+      # the interval began; the tag is the fallback for a map that has none.
+      locale = Map.get(options_map, :locale, language_tag)
 
       numbers =
         planned({:localize, :interval_numbering, format, plan_locale(locale), calendar}, fn ->
@@ -859,13 +856,13 @@ defmodule Localize.Interval do
   defp date_interval_plan(formats, {format_key, requested_skeleton}, {from, to}, lookup, options) do
     skeleton = requested_skeleton || format_key
     difference = calendar_difference(from, to)
-    {locale_id, _calendar} = lookup
+    {language_tag, _calendar} = lookup
 
     cond do
-      not date_difference_visible?(skeleton, difference, {from, to}, locale_id, options) ->
+      not date_difference_visible?(skeleton, difference, {from, to}, language_tag, options) ->
         :single
 
-      across_cycles?(from, to, locale_id) ->
+      across_cycles?(from, to, language_tag) ->
         {:fallback, skeleton}
 
       true ->
@@ -898,12 +895,12 @@ defmodule Localize.Interval do
   # A format with no interval of its own: both dates in full around the
   # fallback pattern, or one where they differ in no field it writes.
   defp format_date_interval_fallback(from, to, format, locale, options, output) do
-    with {:ok, %{matched_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
+    with {:ok, language_tag} <- resolve_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, from) do
       field_options = Keyword.put_new(options, :locale, locale)
       difference = calendar_difference(from, to)
 
-      if date_difference_visible?(format, difference, {from, to}, locale_id, field_options) do
+      if date_difference_visible?(format, difference, {from, to}, language_tag, field_options) do
         format_in_full(output, Localize.Date, {from, to}, format, formats, options)
       else
         format_single(output, Localize.Date, from, Keyword.put(options, :format, format))
@@ -963,13 +960,13 @@ defmodule Localize.Interval do
   # asked for, as `Localize.Time.to_string/2` writes it, and else with the
   # skeleton.
   defp format_time_interval_styled(from, to, {format_key, standard}, locale, options, output) do
-    with {:ok, %{matched_locale_id: locale_id} = language_tag} <- resolve_locale(locale),
+    with {:ok, language_tag} <- resolve_locale(locale),
          {:ok, formats} <- interval_formats(language_tag, from) do
       difference = calendar_difference(from, to)
       formats_asked = {format_key, standard}
 
       if time_fields_differ?(format_key, {from, to}) do
-        locale_data = {locale, locale_id, cldr_calendar_for(from), formats}
+        locale_data = {locale, language_tag, cldr_calendar_for(from), formats}
 
         format_time_difference(
           output,
@@ -1630,26 +1627,26 @@ defmodule Localize.Interval do
   # differ in: the same month and day of two years is one date to a format
   # of a month and a day. A standard format writes every unit of a date,
   # and a format whose fields cannot be compared is judged by its units.
-  defp date_difference_visible?(_format, nil, _dates, _locale_id, _options) do
+  defp date_difference_visible?(_format, nil, _dates, _language_tag, _options) do
     false
   end
 
-  defp date_difference_visible?(format, difference, _dates, _locale_id, _options)
+  defp date_difference_visible?(format, difference, _dates, _language_tag, _options)
        when is_nil(format) or format in [:short, :medium, :long, :full] do
     difference_visible?(format, difference)
   end
 
-  defp date_difference_visible?(format, difference, {from, to}, locale_id, options) do
-    case written_difference(format, difference, {from, to}, locale_id, options) do
+  defp date_difference_visible?(format, difference, {from, to}, language_tag, options) do
+    case written_difference(format, difference, {from, to}, language_tag, options) do
       {:ok, differ?} -> differ?
       :error -> difference_visible?(format, difference)
     end
   end
 
-  defp written_difference(format, difference, {from, to}, locale_id, options) do
-    case Localize.Date.resolve_pattern(from, format, locale_id, options) do
+  defp written_difference(format, difference, {from, to}, language_tag, options) do
+    case Localize.Date.resolve_pattern(from, format, language_tag, options) do
       {:ok, pattern} ->
-        written_fields_differ?(pattern, difference, {from, to}, locale_id, options)
+        written_fields_differ?(pattern, difference, {from, to}, language_tag, options)
 
       {:error, _no_pattern} ->
         :error
@@ -1657,7 +1654,7 @@ defmodule Localize.Interval do
   end
 
   # A pattern writing none of the comparison fields compares nothing.
-  defp written_fields_differ?(pattern, difference, {from, to}, locale_id, options) do
+  defp written_fields_differ?(pattern, difference, {from, to}, language_tag, options) do
     case comparison_pattern(pattern) do
       {"", _fields} ->
         :error
@@ -1666,48 +1663,58 @@ defmodule Localize.Interval do
         if written_apart?(fields, difference, from, to) do
           {:ok, true}
         else
-          compared_fields(comparison, from, to, locale_id, Map.new(options))
+          compared_fields(comparison, from, to, language_tag, Map.new(options))
         end
     end
   end
 
-  # Two whole dates of `Calendar.ISO` that differ in a day, a month or a
-  # year the comparison writes as a number differ as written, so neither
-  # need be formatted to find it: the day `d` and the month `M` are the
-  # numbers the dates hold, and the extended year `u`, which the comparison
-  # writes beside every year, is the year itself, years before 1 included.
-  # Any other two dates are compared as they are written.
-  defp written_apart?(
-         fields,
-         difference,
-         %{calendar: Calendar.ISO} = from,
-         %{calendar: Calendar.ISO} = to
-       )
-       when difference in [:day, :month, :year] do
-    whole_date?(from) and whole_date?(to) and Map.fetch!(@numbered_fields, difference) in fields
+  # Two dates, whole or partial, that are written with different numbers for
+  # a day, a month or a year the comparison writes as a number differ as
+  # written, so neither need be formatted to find it. The numbers are the
+  # ones the formatter writes for `d`, `M` and `u`, the extended year the
+  # comparison writes beside every year. Dates written with the same number,
+  # as a leap month and the month it repeats are, or with none, are compared
+  # as they are written.
+  defp written_apart?(fields, difference, from, to) when difference in [:day, :month, :year] do
+    Map.fetch!(@numbered_fields, difference) in fields and
+      numbers_differ?(written_number(from, difference), written_number(to, difference))
   end
 
   defp written_apart?(_fields, _difference, _from, _to) do
     false
   end
 
-  defp whole_date?(%{year: year, month: month, day: day}) do
-    is_integer(year) and is_integer(month) and is_integer(day)
+  defp numbers_differ?(from, to) do
+    is_integer(from) and is_integer(to) and from != to
   end
 
-  defp whole_date?(_partial) do
-    false
+  defp written_number(date, :day) do
+    Localize.Calendar.written_day(date)
   end
 
-  defp compared_fields(comparison, from, to, locale_id, options_map) do
-    case Localize.DateTime.Formatter.format(from, comparison, locale_id, options_map) do
-      {:ok, from_fields} -> compared_to(from_fields, comparison, to, locale_id, options_map)
+  defp written_number(date, :month) do
+    case Localize.Calendar.written_month(date) do
+      {month, :leap} -> month
+      month -> month
+    end
+  end
+
+  defp written_number(date, :year) do
+    case Localize.Calendar.extended_year(date) do
+      {:ok, year} -> year
+      {:error, _unsettled} -> nil
+    end
+  end
+
+  defp compared_fields(comparison, from, to, language_tag, options_map) do
+    case Localize.DateTime.Formatter.format(from, comparison, language_tag, options_map) do
+      {:ok, from_fields} -> compared_to(from_fields, comparison, to, language_tag, options_map)
       {:error, _unwritable} -> :error
     end
   end
 
-  defp compared_to(from_fields, comparison, to, locale_id, options_map) do
-    case Localize.DateTime.Formatter.format(to, comparison, locale_id, options_map) do
+  defp compared_to(from_fields, comparison, to, language_tag, options_map) do
+    case Localize.DateTime.Formatter.format(to, comparison, language_tag, options_map) do
       {:ok, to_fields} -> {:ok, from_fields != to_fields}
       {:error, _unwritable} -> :error
     end
@@ -1747,10 +1754,10 @@ defmodule Localize.Interval do
   # one value to a format of the month and the time, "Jun 2026, 10:00",
   # where both were written. A format that writes a zone tells two zones
   # apart.
-  defp datetime_fields_differ?({date_skeleton, time_skeleton}, {from, to}, locale_id, options) do
+  defp datetime_fields_differ?({date_skeleton, time_skeleton}, {from, to}, language_tag, options) do
     date_difference = Enum.find(@date_units, &differs?(from, to, &1))
 
-    date_difference_visible?(date_skeleton, date_difference, {from, to}, locale_id, options) or
+    date_difference_visible?(date_skeleton, date_difference, {from, to}, language_tag, options) or
       time_fields_differ?(time_skeleton, {from, to})
   end
 
@@ -2045,11 +2052,10 @@ defmodule Localize.Interval do
   # goes into slot 1 and we trim the leading separator. For
   # `:open_end`, it goes into slot 0 and we trim the trailing separator.
   defp format_open_interval(value, side, options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
-
-    with :ok <- Localize.Calendar.validate_value(value),
+    with {:ok, options} <- Localize.Utils.Helpers.validate_locale_option(options),
+         :ok <- Localize.Calendar.validate_value(value),
          :ok <- validate_string_skeletons(options),
-         {:ok, language_tag} <- Localize.validate_locale(locale),
+         language_tag = Keyword.get(options, :locale),
          {:ok, formats} <- interval_formats(language_tag, value),
          {:ok, pattern} <- get_fallback_pattern(formats),
          {:ok, formatted} <- format_single_value(value, options) do

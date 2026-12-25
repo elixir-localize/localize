@@ -2246,5 +2246,15 @@ defmodule Localize.IntervalTest do
              ) ==
                {:ok, "Jun 2\u2009–\u20099, 2025"}
     end
+
+    test "a partial date is a range where it holds the unit that differs" do
+      assert Localize.Interval.to_string(%{year: 2025, month: 6}, %{year: 2025, month: 8},
+               format: :yMMM
+             ) == {:ok, "Jun\u2009–\u2009Aug 2025"}
+
+      assert Localize.Interval.to_string(%{year: 2025, month: 6}, %{year: 2025, month: 8},
+               format: :y
+             ) == {:ok, "2025"}
+    end
   end
 end

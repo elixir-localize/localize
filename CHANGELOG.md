@@ -8,9 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-* A date, time or interval format whose pattern is adjusted to the requested field widths is about 40% faster: the adjusted pattern is cached and a skeleton is read without splitting it into graphemes, so `Localize.Date.to_string(date, format: :yMMMMEEEEd)` takes 6.7 µs, down from 12.3 µs.
+* Formatting a date, a time or a date-time is faster (`Localize.DateTime.to_string/2` with `locale: :en` 14 µs to 8 µs): what a pattern asks of a value is worked out once and cached with its tokens. A format adjusted to the requested field widths, such as `:yMMMMEEEEd`, takes 6 µs, down from 12 µs.
 
-* `Localize.Interval.to_string/3` is about 2.5 times faster for two dates (21 µs to 8.5 µs in `en`): the parts of an interval that do not depend on its dates are cached, and two `Calendar.ISO` dates that differ in a field the format writes are no longer written twice to compare them.
+* Intervals are two to seven times faster (two dates in `en` 26 µs to 8 µs, in `ja` at `:medium` 82 µs to 11 µs, two date-times 47 µs to 25 µs): the parts that do not depend on the values are cached. Two dates of any calendar, whole or partial, that are written with different numbers are no longer formatted a second time to compare them.
+
+* `Localize.Date`, `Localize.Time`, `Localize.DateTime`, `Localize.Interval` and the `Localize.Currency` string functions validate the locale once, where they are called, and pass the tag on. An invalid locale is now reported before any other error, and a locale given as an atom or a string formats as fast as a tag.
 
 ## [1.16.0] — December 25th, 2026
 

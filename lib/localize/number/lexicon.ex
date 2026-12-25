@@ -217,6 +217,8 @@ defmodule Localize.Number.Lexicon do
     options = Keyword.put(options, :separators, separators)
 
     if is_nil(currency) or is_atom(currency) do
+      # A cache key.
+      # credo:disable-for-lines:3 Localize.Credo.LocaleIdPassedOn
       key =
         {language_tag.matched_locale_id, number_system, currency, separators, root?,
          any_digit?(options), pattern(options)}
@@ -573,13 +575,11 @@ defmodule Localize.Number.Lexicon do
   end
 
   defp amount_strings(language_tag, own, filters) do
-    locale_id = language_tag.matched_locale_id
-
-    with {:ok, strings} <- Localize.Currency.currency_strings(locale_id, filters),
-         {:ok, narrow} <- Localize.Currency.narrow_symbol_strings(locale_id, filters),
-         {:ok, signs} <- Localize.Currency.currency_sign_strings(locale_id, filters),
-         {:ok, unclaimed} <- Localize.Currency.unclaimed_sign_strings(locale_id, filters),
-         {:ok, historic} <- Localize.Currency.historic_symbol_strings(locale_id, filters) do
+    with {:ok, strings} <- Localize.Currency.currency_strings(language_tag, filters),
+         {:ok, narrow} <- Localize.Currency.narrow_symbol_strings(language_tag, filters),
+         {:ok, signs} <- Localize.Currency.currency_sign_strings(language_tag, filters),
+         {:ok, unclaimed} <- Localize.Currency.unclaimed_sign_strings(language_tag, filters),
+         {:ok, historic} <- Localize.Currency.historic_symbol_strings(language_tag, filters) do
       foreign =
         for {string, code} <- narrow,
             code != own,
@@ -633,9 +633,7 @@ defmodule Localize.Number.Lexicon do
   end
 
   defp unlisted(code, string, language_tag, filters) do
-    locale_id = language_tag.matched_locale_id
-
-    with {:ok, listed} <- Localize.Currency.currencies_for_locale(locale_id, filters),
+    with {:ok, listed} <- Localize.Currency.currencies_for_locale(language_tag, filters),
          {:ok, fallback} <-
            Localize.Currency.currencies_for_locale(Localize.default_locale(), filters) do
       readable? = Map.has_key?(fallback, code) and not Map.has_key?(listed, code)

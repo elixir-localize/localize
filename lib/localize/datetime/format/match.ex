@@ -733,8 +733,25 @@ defmodule Localize.DateTime.Format.Match do
   # pattern writes it, in the order CLDR writes a skeleton's. Quoted text is
   # no field, and is taken out by code point: `nnh`'s long date closes a
   # quote before a combining mark, which makes one grapheme of the two.
+  #
+  # The skeleton depends on nothing but the pattern, and reading it takes two
+  # regexes and a sort, so it is kept in `Localize.FormatCache`.
   @spec pattern_skeleton(String.t()) :: String.t()
   def pattern_skeleton(pattern) when is_binary(pattern) do
+    key = {:localize, :pattern_skeleton, pattern}
+
+    case Localize.FormatCache.lookup(key) do
+      {:ok, skeleton} ->
+        skeleton
+
+      :miss ->
+        skeleton = read_pattern_skeleton(pattern)
+        Localize.FormatCache.store(key, skeleton)
+        skeleton
+    end
+  end
+
+  defp read_pattern_skeleton(pattern) do
     pattern
     |> then(&Regex.replace(~r/'(?:[^']|'')*'/u, &1, ""))
     |> then(&Regex.scan(~r/([a-zA-Z])\1*/, &1))
