@@ -38,6 +38,20 @@ defmodule Localize.Number.ApiCoverageTest do
                  Number.to_string(1, backend: :nif, locale: "zz-bogus")
       end
     end
+
+    test "formats a number of any size, and an infinity" do
+      for number <- [Integer.pow(10, 40), Decimal.new("Infinity"), Decimal.new("NaN")] do
+        assert Number.to_string(number, locale: :en, backend: :nif) ==
+                 Number.to_string(number, locale: :en, backend: :elixir)
+      end
+    end
+
+    test "returns an exception for an invalid currency" do
+      for currency <- [{1}, "TOOLONG"], backend <- [:nif, :elixir] do
+        assert {:error, %Localize.UnknownCurrencyError{}} =
+                 Number.to_string(1, locale: :en, currency: currency, backend: backend)
+      end
+    end
   end
 
   describe "range and approximation wrappers" do

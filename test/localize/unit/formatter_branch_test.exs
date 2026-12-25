@@ -47,5 +47,29 @@ defmodule Localize.Unit.FormatterBranchTest do
                  )
       end
     end
+
+    test "returns an exception for a number ICU cannot take" do
+      if Localize.Nif.available?() do
+        unit = unit!(Integer.pow(10, 1100), "meter")
+        options = [backend: :nif, locale: :en]
+
+        assert {:error, %Localize.InvalidValueError{}} = Unit.to_string(unit, options)
+        assert {:error, %Localize.InvalidValueError{}} = Unit.to_iolist(unit, options)
+        assert {:error, %Localize.InvalidValueError{}} = Unit.to_string([unit, unit], options)
+        assert_raise Localize.InvalidValueError, fn -> Unit.to_string!(unit, options) end
+      end
+    end
+
+    test "returns an error for an invalid format, as the Elixir backend does" do
+      for format <- [:bogus, {1}], backend <- [:nif, :elixir] do
+        assert {:error, %Localize.InvalidValueError{value: ^format}} =
+                 Unit.to_string(unit!(1, "meter"), format: format, backend: backend)
+      end
+    end
+
+    test "writes the display name of a unit without a value" do
+      assert Unit.to_string(Unit.new!("meter"), locale: :en, backend: :nif) == {:ok, "meters"}
+      assert Unit.display_name("meter", locale: :en, backend: :nif) == {:ok, "meters"}
+    end
   end
 end

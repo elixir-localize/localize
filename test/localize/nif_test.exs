@@ -172,6 +172,77 @@ defmodule Localize.NifTest do
           assert Nif.unit_format(5, "mile_per_hour", "en", style: :short) == {:ok, "5 mph"}
       end
     end
+
+    test "a number of any size keeps its digits" do
+      if Nif.available?() do
+        # Read as a 32-bit integer, 2^32 + 1 is 1.
+        assert Nif.plural_rule(4_294_967_297, "en") == {:ok, :other}
+        assert Nif.plural_rule(9_007_199_254_740_993, "ru") == {:ok, :few}
+        assert Nif.plural_rule(Decimal.new("Infinity"), "en") == {:ok, :other}
+        assert Nif.number_format(Decimal.new("Infinity"), "en") == {:ok, "∞"}
+        assert Nif.unit_format(Decimal.new("Infinity"), "meter", "en") == {:ok, "∞ meters"}
+
+        assert Nif.number_format(Integer.pow(10, 21) + 1, "en") ==
+                 {:ok, "1,000,000,000,000,000,000,001"}
+      end
+    end
+
+    test "an ICU error is returned as an exception" do
+      if Nif.available?() do
+        assert {:error, %Localize.UnknownUnitError{unit: "no-such-unit"}} =
+                 Nif.unit_format(1, "no-such-unit", "en")
+
+        # ICU 79 cannot format a fourth power. A later one may.
+        case Nif.unit_format(1, "pow4-meter", "en") do
+          {:error, exception} ->
+            assert %Localize.FormatError{value: "pow4-meter", function: :unit} = exception
+
+          {:ok, formatted} ->
+            assert is_binary(formatted)
+        end
+
+        assert {:error, %Localize.FormatError{value: 1.5, function: :number}} =
+                 Nif.number_format(1.5, "en", min_fraction_digits: 3, max_fraction_digits: 1)
+      end
+    end
+
+    test "a number ICU cannot take is an error" do
+      if Nif.available?() do
+        for number <- [Integer.pow(10, 1100), nil, "1", :one, {1}],
+            result <- [
+              Nif.plural_rule(number, "en"),
+              Nif.number_format(number, "en"),
+              Nif.unit_format(number, "meter", "en")
+            ] do
+          assert {:error, %Localize.InvalidValueError{value: ^number}} = result
+          assert {:error, exception} = result
+          assert Exception.message(exception) =~ "a number that ICU can format"
+        end
+      end
+    end
+
+    test "an invalid option is an error" do
+      if Nif.available?() do
+        for options <- [
+              [min_fraction_digits: {1}],
+              [max_fraction_digits: -1],
+              [notation: {1}]
+            ] do
+          assert {:error, %Localize.InvalidValueError{}} = Nif.number_format(1, "en", options)
+        end
+
+        for currency <- [{1}, "TOOLONG", ~s(U"D)] do
+          assert {:error, %Localize.UnknownCurrencyError{currency: ^currency}} =
+                   Nif.number_format(1, "en", currency: currency)
+        end
+
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Nif.unit_format(1, "meter", "en", style: {1})
+
+        assert {:error, %Localize.InvalidValueError{}} = Nif.plural_rule(1, "en", :bogus)
+        assert Nif.number_format(1, "en", currency: nil) == {:ok, "1"}
+      end
+    end
   end
 
   # Runs an ICU-backed call when the shared library is loaded, and returns a

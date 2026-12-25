@@ -4,7 +4,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Open
 
-* [ ] **`backend: :nif` returns a unit error as a string** (found 2026-12-26) — `Localize.Unit.to_string/2` passes on `{:error, "format error"}` from ICU, for `pow4-meter` for example, where its `@spec` promises an exception.
+* [ ] **`backend: :nif` ignores most number and unit options** (found 2026-12-26) — `Localize.Number.to_string/2` with `format: :percent`, `:min_fractional_digits`, `:number_system` or `use_grouping: :never` writes "1,234.5" as if none were given, and `Localize.Unit.to_string/2` ignores `:grammatical_case`. `Localize.Message.format/3` leaves what ICU cannot do to the Elixir formatter, which would suit here.
 
 * [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
 
@@ -75,6 +75,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **`backend: :nif` returned errors as strings** — units, numbers and plural rules return an exception for every ICU error, and read a number's digits exactly, so large integers and infinities are formatted. 2026-12-26, unreleased.
 
 * [x] **Units with a power CLDR has no name for were written in English** — composed from CLDR's `power2` and `power3` patterns as TR35 describes, on both sides of the "per", in products and in display names. A fourth or higher power has no CLDR pattern and is written "pow4 second". 2026-12-26, unreleased.
 

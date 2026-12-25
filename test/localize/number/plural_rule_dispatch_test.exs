@@ -99,6 +99,20 @@ defmodule Localize.Number.PluralRuleDispatchTest do
                  PluralRule.plural_type(1, locale: "zz-bogus", backend: :nif)
       end
     end
+
+    test "a large number, an infinity and an invalid type are as in the Elixir backend" do
+      if Localize.Nif.available?() do
+        for number <- [4_294_967_297, Integer.pow(10, 40), Decimal.new("Infinity")],
+            backend <- [:nif, :elixir] do
+          assert PluralRule.plural_type(number, locale: "en", backend: backend) == :other
+        end
+
+        for type <- [:bogus, {1}], backend <- [:nif, :elixir] do
+          assert {:error, %Localize.InvalidValueError{value: ^type, expected: :plural_type}} =
+                   PluralRule.plural_type(1, locale: "en", type: type, backend: backend)
+        end
+      end
+    end
   end
 
   describe "Compiler.tokenize/1 and Compiler.parse/1" do

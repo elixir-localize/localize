@@ -28,6 +28,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A unit named with `pow2` or `pow3` is the `square` or `cubic` unit, as TR35 canonicalizes it: `pow2-meter` is written "3 square meters", where it was "3 pow2-meter".
 
+* `Localize.Unit.to_string/2`, `Localize.Number.to_string/2` and `Localize.Number.PluralRule.plural_type/2` with `backend: :nif` return an ICU error as `{:error, exception}`, as do the `Localize.Nif` functions they call, where it was a string or a raise.
+
+* With `backend: :nif` a number keeps all its digits: 4,294,967,297 is `:other` in English, where it was `:one`, and integers beyond 64 bits and infinities are formatted, where they were errors.
+
 * `Localize.List.to_string/2` writes an element that is itself a list as `Localize.List.to_parts/2` does: `[~c"abc", "d"]` is "abc and d", where it was "979899 and d".
 
 ## [1.16.1] — December 25th, 2026

@@ -511,7 +511,7 @@ defmodule Localize.Nif do
   * `{:ok, category}` where `category` is one of `:zero`, `:one`,
     `:two`, `:few`, `:many`, or `:other`.
 
-  * `{:error, reason}` if ICU cannot determine the plural category.
+  * `{:error, exception}` if ICU cannot determine the plural category.
 
   ### Examples
 
@@ -525,20 +525,72 @@ defmodule Localize.Nif do
 
   """
   @spec plural_rule(number() | Decimal.t(), String.t(), :cardinal | :ordinal) ::
-          {:ok, atom()} | {:error, String.t()}
+          {:ok, atom()} | {:error, Exception.t()}
   def plural_rule(number, locale, type \\ :cardinal)
 
-  def plural_rule(%Decimal{} = number, locale, type) do
-    number_str = Decimal.to_string(number, :normal)
-    nif_plural_rule(number_str, locale, to_string(type), 0)
+  def plural_rule(number, locale, type)
+      when (is_number(number) or is_struct(number, Decimal)) and type in [:cardinal, :ordinal] do
+    number
+    |> number_string()
+    |> nif_plural_rule(locale, Atom.to_string(type), 0)
+    |> plural_result(number, locale, type)
   end
 
-  def plural_rule(number, locale, type) when is_integer(number) do
-    nif_plural_rule(Integer.to_string(number), locale, to_string(type), 0)
+  def plural_rule(number, _locale, type) when type in [:cardinal, :ordinal] do
+    {:error, invalid_number(number)}
   end
 
-  def plural_rule(number, locale, type) when is_float(number) do
-    nif_plural_rule(Float.to_string(number), locale, to_string(type), 0)
+  def plural_rule(_number, _locale, type) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: type,
+       expected: :plural_type,
+       allowed_values: [:cardinal, :ordinal]
+     )}
+  end
+
+  defp plural_result({:error, "failed to create plural rules"}, _number, locale, type) do
+    {:error, Localize.UnknownPluralRulesError.exception(locale_id: locale, type: type)}
+  end
+
+  defp plural_result(result, number, _locale, _type) do
+    icu_result(result, number, number, :plural)
+  end
+
+  # ICU's answer with its error, a string, as an exception. `formatted` is
+  # what could not be formatted.
+  defp icu_result({:ok, _answer} = result, _number, _formatted, _function) do
+    result
+  end
+
+  defp icu_result({:error, "invalid number"}, number, _formatted, _function) do
+    {:error, invalid_number(number)}
+  end
+
+  defp icu_result({:error, reason}, _number, formatted, function) do
+    {:error,
+     Localize.FormatError.exception(
+       value: formatted,
+       function: function,
+       reason: :downstream_failure,
+       detail: reason
+     )}
+  end
+
+  defp invalid_number(number) do
+    Localize.InvalidValueError.exception(value: number, expected: "a number that ICU can format")
+  end
+
+  defp number_string(number) when is_integer(number) do
+    Integer.to_string(number)
+  end
+
+  defp number_string(number) when is_float(number) do
+    Float.to_string(number)
+  end
+
+  defp number_string(%Decimal{} = number) do
+    Decimal.to_string(number)
   end
 
   # ── NIF stubs ───────────────────────────────────────────────────
@@ -588,7 +640,7 @@ defmodule Localize.Nif do
 
   ### Returns
 
-  * `{:ok, formatted_string}` or `{:error, reason}`.
+  * `{:ok, formatted_string}` or `{:error, exception}`.
 
   ### Example
 
@@ -603,40 +655,97 @@ defmodule Localize.Nif do
 
   """
   @spec number_format(number() | Decimal.t(), String.t(), Keyword.t()) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def number_format(number, locale, options \\ []) do
-    number_str =
-      cond do
-        is_integer(number) -> Integer.to_string(number)
-        is_float(number) -> Float.to_string(number)
-        is_struct(number, Decimal) -> Decimal.to_string(number, :normal)
-        true -> to_string(number)
-      end
+          {:ok, String.t()} | {:error, Exception.t()}
+  def number_format(number, locale, options \\ [])
 
-    options_json = encode_number_options(options)
-    nif_number_format(number_str, "", locale, options_json)
+  def number_format(number, locale, options)
+      when is_number(number) or is_struct(number, Decimal) do
+    with {:ok, options_json} <- encode_number_options(options) do
+      number
+      |> number_string()
+      |> nif_number_format("", locale, options_json)
+      |> icu_result(number, number, :number)
+    end
   end
 
-  defp encode_number_options([]) do
-    "{}"
+  def number_format(number, _locale, _options) do
+    {:error, invalid_number(number)}
   end
 
   defp encode_number_options(options) do
-    pairs =
-      options
-      |> Enum.map(fn
-        {:currency, code} -> "\"currency\":\"#{code}\""
-        {:min_fraction_digits, n} -> "\"minFractionDigits\":#{n}"
-        {:max_fraction_digits, n} -> "\"maxFractionDigits\":#{n}"
-        {:notation, n} -> "\"notation\":\"#{n}\""
-        {:use_grouping, false} -> "\"useGrouping\":false"
-        {:use_grouping, true} -> "\"useGrouping\":true"
-        _ -> nil
+    result =
+      Enum.reduce_while(options, [], fn option, pairs ->
+        case encode_number_option(option) do
+          {:ok, pair} -> {:cont, [pair | pairs]}
+          :ignore -> {:cont, pairs}
+          {:error, exception} -> {:halt, {:error, exception}}
+        end
       end)
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(",")
 
-    "{#{pairs}}"
+    if is_list(result) do
+      {:ok, IO.iodata_to_binary(["{", result |> Enum.reverse() |> Enum.intersperse(","), "}"])}
+    else
+      result
+    end
+  end
+
+  # An option that is nil is one not given.
+  defp encode_number_option({_option, nil}) do
+    :ignore
+  end
+
+  defp encode_number_option({:currency, code}) when is_atom(code) do
+    encode_number_option({:currency, Atom.to_string(code)})
+  end
+
+  defp encode_number_option({:currency, code}) do
+    if is_binary(code) and code =~ ~r/\A[A-Za-z]{3}\z/ do
+      {:ok, ~s("currency":"#{code}")}
+    else
+      {:error, Localize.UnknownCurrencyError.exception(currency: code)}
+    end
+  end
+
+  defp encode_number_option({:min_fraction_digits, digits}) do
+    encode_digits("minFractionDigits", digits)
+  end
+
+  defp encode_number_option({:max_fraction_digits, digits}) do
+    encode_digits("maxFractionDigits", digits)
+  end
+
+  defp encode_number_option({:notation, notation})
+       when notation in [:standard, :scientific, :compact, "standard", "scientific", "compact"] do
+    {:ok, ~s("notation":"#{notation}")}
+  end
+
+  defp encode_number_option({:notation, notation}) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: notation,
+       expected: :notation,
+       allowed_values: ["standard", "scientific", "compact"]
+     )}
+  end
+
+  defp encode_number_option({:use_grouping, grouping}) when is_boolean(grouping) do
+    {:ok, ~s("useGrouping":#{grouping})}
+  end
+
+  defp encode_number_option(_option) do
+    :ignore
+  end
+
+  defp encode_digits(name, digits) when is_integer(digits) and digits >= 0 do
+    {:ok, ~s("#{name}":#{digits})}
+  end
+
+  defp encode_digits(_name, digits) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: digits,
+       expected: "a non-negative integer number of fraction digits"
+     )}
   end
 
   @dialyzer {:no_return, nif_number_format: 4}
@@ -666,7 +775,7 @@ defmodule Localize.Nif do
 
   ### Returns
 
-  * `{:ok, formatted_string}` or `{:error, reason}`.
+  * `{:ok, formatted_string}` or `{:error, exception}`.
 
   ### Example
 
@@ -681,29 +790,49 @@ defmodule Localize.Nif do
 
   """
   @spec unit_format(number() | Decimal.t(), String.t(), String.t(), Keyword.t()) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def unit_format(number, unit, locale, options \\ []) do
-    number_str =
-      cond do
-        is_integer(number) -> Integer.to_string(number)
-        is_float(number) -> Float.to_string(number)
-        is_struct(number, Decimal) -> Decimal.to_string(number, :normal)
-        true -> Kernel.to_string(number)
-      end
+          {:ok, String.t()} | {:error, Exception.t()}
+  def unit_format(number, unit, locale, options \\ [])
 
-    style = Keyword.get(options, :style, "long")
+  def unit_format(number, unit, locale, options)
+      when is_number(number) or is_struct(number, Decimal) do
+    with {:ok, style} <- unit_style(Keyword.get(options, :style, "long")) do
+      # ICU writes a unit's name with hyphens.
+      icu_unit = String.replace(unit, "_", "-")
 
-    style_str =
-      if is_atom(style) do
-        Atom.to_string(style)
-      else
-        style
-      end
+      number
+      |> number_string()
+      |> nif_unit_format(icu_unit, locale, style)
+      |> unit_result(number, unit)
+    end
+  end
 
-    # Convert Localize unit name to ICU format (underscores to hyphens)
-    icu_unit = String.replace(unit, "_", "-")
+  def unit_format(number, _unit, _locale, _options) do
+    {:error, invalid_number(number)}
+  end
 
-    nif_unit_format(number_str, icu_unit, locale, style_str)
+  defp unit_result({:error, "unknown unit"}, _number, unit) do
+    {:error, Localize.UnknownUnitError.exception(unit: unit)}
+  end
+
+  defp unit_result(result, number, unit) do
+    icu_result(result, number, unit, :unit)
+  end
+
+  defp unit_style(style) when style in [:long, :short, :narrow] do
+    {:ok, Atom.to_string(style)}
+  end
+
+  defp unit_style(style) when style in ["long", "short", "narrow"] do
+    {:ok, style}
+  end
+
+  defp unit_style(style) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: style,
+       expected: :style,
+       allowed_values: ["long", "short", "narrow"]
+     )}
   end
 
   @dialyzer {:no_return, nif_unit_format: 4}

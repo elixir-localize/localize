@@ -939,6 +939,20 @@ static ERL_NIF_TERM nif_collation_sort(ErlNifEnv* env, int argc,
 
 /* ── Plural Rules NIF function ──────────────────────────────────── */
 
+// {:error, reason} with the reason as a binary.
+static ERL_NIF_TERM make_error(ErlNifEnv* env, const std::string& reason) {
+    return enif_make_tuple2(env, atom_error, make_binary_from_string(env, reason));
+}
+
+// The error of a failed number format. `Localize.Nif` turns
+// "invalid number" and the ICU error name into exceptions.
+static ERL_NIF_TERM make_format_error(ErlNifEnv* env, UErrorCode status) {
+    if (status == U_DECIMAL_NUMBER_SYNTAX_ERROR) {
+        return make_error(env, "invalid number");
+    }
+    return make_error(env, std::string("format error: ") + u_errorName(status));
+}
+
 // nif_plural_rule(number_binary, locale_binary, type_binary, rounding_int)
 //   number_binary: string representation of the number (e.g. "1", "2.5", "1.00")
 //   locale_binary: locale identifier (e.g. "en", "ar", "fr")
@@ -956,11 +970,13 @@ static ERL_NIF_TERM nif_plural_rule(ErlNifEnv* env, int argc,
     std::string number_str, locale_str, type_str;
     int rounding;
 
-    if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES) ||
-        !get_string_capped(env, argv[1], locale_str, 256) ||
+    if (!get_string_capped(env, argv[1], locale_str, 256) ||
         !get_string_capped(env, argv[2], type_str, 64) ||
         !enif_get_int(env, argv[3], &rounding)) {
         return enif_make_badarg(env);
+    }
+    if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES)) {
+        return make_error(env, "invalid number");
     }
 
     UErrorCode status = U_ZERO_ERROR;
@@ -979,32 +995,20 @@ static ERL_NIF_TERM nif_plural_rule(ErlNifEnv* env, int argc,
                                 make_binary_from_string(env, "failed to create plural rules"));
     }
 
-    // Parse the number string. We need to handle both integers and decimals.
-    // For proper CLDR plural rule evaluation, we use icu::number::FormattedNumber
-    // via the UnicodeString select overload to preserve trailing zeros.
+    // The number is read as a decimal, so an integer of any size keeps all
+    // its digits. Trailing zeros are not visible digits to ICU here.
+    auto formatted = icu::number::NumberFormatter::withLocale(locale)
+                         .precision(icu::number::Precision::unlimited())
+                         .formatDecimal(number_str, status);
     UnicodeString keyword;
-
-    // Check if the number contains a decimal point to decide formatting
-    bool has_decimal = (number_str.find('.') != std::string::npos);
-
-    /* Parse the number with exception guards. `std::stod`/`std::stol`
-     * throw on out-of-range input; an unwinding C++ exception through
-     * the NIF entry point crashes the BEAM. Catch and fall back to
-     * the safe enif_make_badarg path. */
-    try {
-        if (has_decimal) {
-            double number = std::stod(number_str);
-            keyword = rules->select(number);
-        } else {
-            int32_t number = (int32_t)std::stol(number_str);
-            keyword = rules->select(number);
-        }
-    } catch (const std::exception&) {
-        delete rules;
-        return enif_make_badarg(env);
+    if (U_SUCCESS(status)) {
+        keyword = rules->select(formatted, status);
     }
-
     delete rules;
+
+    if (U_FAILURE(status)) {
+        return make_format_error(env, status);
+    }
 
     // Convert ICU keyword to Elixir atom
     std::string keyword_utf8;
@@ -1036,11 +1040,13 @@ static ERL_NIF_TERM nif_number_format(ErlNifEnv* env, int argc,
 
     std::string number_str, pattern_str, locale_str, options_json;
 
-    if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES) ||
-        !get_string_capped(env, argv[1], pattern_str, 1024) ||
+    if (!get_string_capped(env, argv[1], pattern_str, 1024) ||
         !get_string_capped(env, argv[2], locale_str, 256) ||
         !get_string_capped(env, argv[3], options_json, MAX_MF2_BYTES)) {
         return enif_make_badarg(env);
+    }
+    if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES)) {
+        return make_error(env, "invalid number");
     }
 
     UErrorCode status = U_ZERO_ERROR;
@@ -1151,47 +1157,13 @@ static ERL_NIF_TERM nif_number_format(ErlNifEnv* env, int argc,
         // For exact pattern matching we fall back to the pattern-based approach.
     }
 
-    // Parse the number and format it
-    bool has_decimal = (number_str.find('.') != std::string::npos);
-    UnicodeString result;
-
-    if (has_decimal) {
-        double number = 0.0;
-        try {
-            number = std::stod(number_str);
-        } catch (const std::exception&) {
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, "invalid number"));
-        }
-        auto formatted = formatter.formatDouble(number, status);
-        if (U_FAILURE(status)) {
-            std::string err = "format error: ";
-            err += u_errorName(status);
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, err));
-        }
-        result = formatted.toString(status);
-    } else {
-        int64_t number = 0;
-        try {
-            number = std::stoll(number_str);
-        } catch (...) {
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, "invalid number"));
-        }
-        auto formatted = formatter.formatInt(number, status);
-        if (U_FAILURE(status)) {
-            std::string err = "format error: ";
-            err += u_errorName(status);
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, err));
-        }
-        result = formatted.toString(status);
-    }
-
+    auto formatted = formatter.formatDecimal(number_str, status);
     if (U_FAILURE(status)) {
-        return enif_make_tuple2(env, atom_error,
-                                make_binary_from_string(env, "toString failed"));
+        return make_format_error(env, status);
+    }
+    UnicodeString result = formatted.toString(status);
+    if (U_FAILURE(status)) {
+        return make_format_error(env, status);
     }
 
     return enif_make_tuple2(env, atom_ok,
@@ -1215,11 +1187,15 @@ static ERL_NIF_TERM nif_unit_format(ErlNifEnv* env, int argc,
 
     std::string number_str, unit_str, locale_str, style_str;
 
-    if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES) ||
-        !get_string_capped(env, argv[1], unit_str, 256) ||
-        !get_string_capped(env, argv[2], locale_str, 256) ||
+    if (!get_string_capped(env, argv[2], locale_str, 256) ||
         !get_string_capped(env, argv[3], style_str, 32)) {
         return enif_make_badarg(env);
+    }
+    if (!get_string_capped(env, argv[0], number_str, MAX_NUMBER_STR_BYTES)) {
+        return make_error(env, "invalid number");
+    }
+    if (!get_string_capped(env, argv[1], unit_str, 256)) {
+        return make_error(env, "unknown unit");
     }
 
     UErrorCode status = U_ZERO_ERROR;
@@ -1228,10 +1204,7 @@ static ERL_NIF_TERM nif_unit_format(ErlNifEnv* env, int argc,
     // Parse the unit identifier
     icu::MeasureUnit unit = icu::MeasureUnit::forIdentifier(unit_str.c_str(), status);
     if (U_FAILURE(status)) {
-        std::string err = "unknown unit: ";
-        err += unit_str;
-        return enif_make_tuple2(env, atom_error,
-                                make_binary_from_string(env, err));
+        return make_error(env, "unknown unit");
     }
 
     // Set up the formatter with unit and style
@@ -1247,43 +1220,13 @@ static ERL_NIF_TERM nif_unit_format(ErlNifEnv* env, int argc,
         formatter = formatter.unitWidth(UNUM_UNIT_WIDTH_FULL_NAME);
     }
 
-    // Parse and format the number
-    bool has_decimal = (number_str.find('.') != std::string::npos);
-    UnicodeString result;
-
-    if (has_decimal) {
-        double number = 0.0;
-        try {
-            number = std::stod(number_str);
-        } catch (const std::exception&) {
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, "invalid number"));
-        }
-        auto formatted = formatter.formatDouble(number, status);
-        if (U_FAILURE(status)) {
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, "format error"));
-        }
-        result = formatted.toString(status);
-    } else {
-        int64_t number = 0;
-        try {
-            number = std::stoll(number_str);
-        } catch (...) {
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, "invalid number"));
-        }
-        auto formatted = formatter.formatInt(number, status);
-        if (U_FAILURE(status)) {
-            return enif_make_tuple2(env, atom_error,
-                                    make_binary_from_string(env, "format error"));
-        }
-        result = formatted.toString(status);
-    }
-
+    auto formatted = formatter.formatDecimal(number_str, status);
     if (U_FAILURE(status)) {
-        return enif_make_tuple2(env, atom_error,
-                                make_binary_from_string(env, "toString failed"));
+        return make_format_error(env, status);
+    }
+    UnicodeString result = formatted.toString(status);
+    if (U_FAILURE(status)) {
+        return make_format_error(env, status);
     }
 
     return enif_make_tuple2(env, atom_ok,

@@ -75,21 +75,29 @@ defmodule Localize.Unit.Formatter do
     locale = Keyword.get(options, :locale, Localize.get_locale())
     format = Keyword.get(options, :format, :long)
 
-    case Localize.Backend.resolve(options) do
-      :nif ->
-        # `Localize.Nif.unit_format/4` takes the ICU option name
-        # `:style`; translate the public `:format` option so both
-        # backends honour the same width.
-        with {:ok, locale_string} <- validated_locale_string(locale) do
+    with {:ok, language_tag} <- Localize.validate_locale(locale),
+         {:ok, locale_units} <- units_source(language_tag, format) do
+      case unit_backend(unit, options) do
+        # ICU is given the canonical BCP 47 string of the validated locale,
+        # and `Localize.Nif.unit_format/4` takes its option name, `:style`.
+        :nif ->
+          locale_string = Localize.LanguageTag.to_string(language_tag)
           Localize.Nif.unit_format(unit.value, unit.name, locale_string, style: format)
-        end
 
-      :elixir ->
-        with {:ok, language_tag} <- Localize.validate_locale(locale),
-             {:ok, locale_units} <- units_source(language_tag, format) do
+        :elixir ->
           format_unit(unit, locale_units, language_tag, options, number_options)
-        end
+      end
     end
+  end
+
+  # ICU formats a number with a unit, so the display name written for a unit
+  # without a value is always the Elixir formatter's.
+  defp unit_backend(%Localize.Unit{value: nil}, _options) do
+    :elixir
+  end
+
+  defp unit_backend(_unit, options) do
+    Localize.Backend.resolve(options)
   end
 
   # # to_range_string/3
@@ -1752,15 +1760,5 @@ defmodule Localize.Unit.Formatter do
 
   defp safe_to_atom(string) when is_binary(string) do
     Helpers.existing_atom(string) || string
-  end
-
-  # The NIF backend validates the locale through the same canonical
-  # path as the Elixir backend (`Localize.validate_locale/1`) and hands
-  # ICU the canonical BCP 47 string, so both backends resolve aliases,
-  # likely subtags and `-u-` extensions identically.
-  defp validated_locale_string(locale) do
-    with {:ok, language_tag} <- Localize.validate_locale(locale) do
-      {:ok, Localize.LanguageTag.to_string(language_tag)}
-    end
   end
 end
