@@ -463,10 +463,10 @@ defmodule Localize.Unit.Formatter do
         unit_formats -> formats_tokens(unit_formats, form, language_tag, options)
       end
 
-    if tokens == :not_composed do
-      custom_tokens(name, form, language_tag, options)
-    else
-      tokens
+    case tokens do
+      {:ok, tokens} -> {:ok, tokens}
+      {:error, exception} -> {:error, exception}
+      :not_composed -> custom_tokens(name, form, language_tag, options)
     end
   end
 
@@ -1553,10 +1553,13 @@ defmodule Localize.Unit.Formatter do
   # normalized to the CLDR pattern shape so case resolution and the
   # `:inflect` engine fallback work exactly as for CLDR units.
   defp custom_display_tokens(patterns, _name, plural, language_tag, options) do
-    patterns
-    |> custom_unit_formats()
-    |> Map.put(:display_name, Map.get(patterns, :display_name, "unknown"))
-    |> formats_tokens(plural, language_tag, options)
+    unit_formats = custom_unit_formats(patterns)
+    grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
+
+    with {:ok, pattern} <-
+           select_pattern(unit_formats, grammatical_case, plural, language_tag, options) do
+      {:ok, pattern_tokens(pattern) || [0, " ", Map.get(patterns, :display_name, "unknown")]}
+    end
   end
 
   # Splits the custom display map into case-keyed submaps (map

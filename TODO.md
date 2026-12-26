@@ -74,23 +74,23 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
-* [x] **`Localize.Unit.to_parts/2` and the range functions refused composed units** — strings, parts and ranges are written from one template for the unit; in all 657 locales the parts join to the string. 2026-12-26, unreleased.
+* [x] **`Localize.Unit.to_parts/2` and the range functions refused composed units** — strings, parts and ranges are written from one template for the unit; in all 657 locales the parts join to the string. 2026-12-26, v1.16.2.
 
-* [x] **`plural_type/2` with `backend: :nif` dropped a Decimal's trailing zeros** — ICU is given the fraction digits shown, floats are rounded as in Elixir and long numbers take the Elixir rules; both backends agree in every locale. 2026-12-26, unreleased.
+* [x] **`plural_type/2` with `backend: :nif` dropped a Decimal's trailing zeros** — ICU is given the fraction digits shown, floats are rounded as in Elixir and long numbers take the Elixir rules; both backends agree in every locale. 2026-12-26, v1.16.2.
 
-* [x] **`backend: :nif` wrote digits for a number system with rules** — a locale such as `zh-u-nu-hans` is formatted in Elixir; both backends agree in all 97 CLDR number systems. 2026-12-26, unreleased.
+* [x] **`backend: :nif` wrote digits for a number system with rules** — a locale such as `zh-u-nu-hans` is formatted in Elixir; both backends agree in all 97 CLDR number systems. 2026-12-26, v1.16.2.
 
-* [x] **`backend: :nif` wrote up to six fraction digits** — ICU is given the digits of the locale's CLDR pattern, and a message with a longer fraction is formatted in Elixir. 2026-12-26, unreleased.
+* [x] **`backend: :nif` wrote up to six fraction digits** — ICU is given the digits of the locale's CLDR pattern, and a message with a longer fraction is formatted in Elixir. 2026-12-26, v1.16.2.
 
-* [x] **`backend: :nif` ignored most number and unit options** — a call with an option ICU is not given is formatted in Elixir, as messages already were. 2026-12-26, unreleased.
+* [x] **`backend: :nif` ignored most number and unit options** — a call with an option ICU is not given is formatted in Elixir, as messages already were. 2026-12-26, v1.16.2.
 
-* [x] **`backend: :nif` returned errors as strings** — units, numbers and plural rules return an exception for every ICU error, and read a number's digits exactly, so large integers and infinities are formatted. 2026-12-26, unreleased.
+* [x] **`backend: :nif` returned errors as strings** — units, numbers and plural rules return an exception for every ICU error, and read a number's digits exactly, so large integers and infinities are formatted. 2026-12-26, v1.16.2.
 
-* [x] **Units with a power CLDR has no name for were written in English** — composed from CLDR's `power2` and `power3` patterns as TR35 describes, on both sides of the "per", in products and in display names. A fourth or higher power has no CLDR pattern and is written "pow4 second". 2026-12-26, unreleased.
+* [x] **Units with a power CLDR has no name for were written in English** — composed from CLDR's `power2` and `power3` patterns as TR35 describes, on both sides of the "per", in products and in display names. A fourth or higher power has no CLDR pattern and is written "pow4 second". 2026-12-26, v1.16.2.
 
-* [x] **A unit per a fourth or higher power raises** — a compound with a power from the fourth up is written on either side of the "per" and in a product, and `pow2` and `pow3` are read as `square` and `cubic`. 2026-12-26, unreleased.
+* [x] **A unit per a fourth or higher power raises** — a compound with a power from the fourth up is written on either side of the "per" and in a product, and `pow2` and `pow3` are read as `square` and `cubic`. 2026-12-26, v1.16.2.
 
-* [x] **Calls where ex_cldr was faster** — spelled-out numbers up to the hundreds of millions, date intervals and lists are now faster than ex_cldr on the same text. From the trillions up it is still ahead in most locales (999,999,999,999,999 in `de` 16.5 µs against 12). 2026-12-25, unreleased.
+* [x] **Calls where ex_cldr was faster** — spelled-out numbers up to the hundreds of millions, date intervals and lists are now faster than ex_cldr on the same text. From the trillions up it is still ahead in most locales (999,999,999,999,999 in `de` 16.5 µs against 12). 2026-12-25, v1.16.2.
 
 * [x] **The rounding paths with tests and no law** — every path that rounds now has a law: the formatter's entry, validated options, compact and scientific notation, currencies, units and the other callers. Only the digits OTP gives for a float are taken on trust. [plans/formal-verification.md](plans/formal-verification.md). 2026-12-24, v1.15.0.
 
