@@ -263,15 +263,17 @@ defmodule Localize.Unit.FormatterTest do
   describe "a compound with a fourth or higher power" do
     test "is written on either side of the per, and in a product" do
       for {name, expected} <- [
-            {"meter-per-pow4-second", "3 meters per pow4 second"},
-            {"meter-per-pow15-second", "3 meters per pow15 second"},
-            {"meter-per-pow4-millisecond", "3 meters per pow4 millisecond"},
-            {"kilogram-per-pow4-meter", "3 kilograms per pow4 meter"},
-            {"watt-per-square-meter-pow4-kelvin", "3 watts per square meter-pow4 kelvin"},
-            {"liter-per-100-pow4-kilometer", "3 liters per 100 pow4 kilometer"},
-            {"curr-usd-per-pow4-meter", "$3.00 per pow4 meter"},
-            {"pow4-meter-per-second", "3 pow4-meter-per-second"},
-            {"meter-pow4-second", "3 meter-pow4-second"}
+            {"pow4-meter", "3 meters⁴"},
+            {"pow12-kilometer", "3 kilometers¹²"},
+            {"meter-per-pow4-second", "3 meters per second⁴"},
+            {"meter-per-pow15-second", "3 meters per second¹⁵"},
+            {"meter-per-pow4-millisecond", "3 meters per millisecond⁴"},
+            {"kilogram-per-pow4-meter", "3 kilograms per meter⁴"},
+            {"watt-per-square-meter-pow4-kelvin", "3 watts per square meter-kelvin⁴"},
+            {"liter-per-100-pow4-kilometer", "3 liters per 100 kilometers⁴"},
+            {"curr-usd-per-pow4-meter", "$3.00 per meter⁴"},
+            {"pow4-meter-per-second", "3 meters⁴ per second"},
+            {"meter-pow4-second", "3 meter-seconds⁴"}
           ] do
         assert {:ok, ^expected} = Unit.to_string(Unit.new!(3, name), locale: :en)
       end
@@ -280,26 +282,67 @@ defmodule Localize.Unit.FormatterTest do
     test "is written in every format, locale and function that names the unit" do
       unit = Unit.new!(1, "meter-per-pow4-second")
 
-      assert {:ok, "1 m/pow4 second"} = Unit.to_string(unit, locale: :en, format: :short)
-      assert {:ok, "1m/pow4 second"} = Unit.to_string(unit, locale: :en, format: :narrow)
-      assert {:ok, "1 Meter pro pow4 second"} = Unit.to_string(unit, locale: :de)
-      assert {:ok, "meters per pow4 second"} = Unit.display_name(unit, locale: :en)
+      assert {:ok, "1 m/sec⁴"} = Unit.to_string(unit, locale: :en, format: :short)
+      assert {:ok, "1m/s⁴"} = Unit.to_string(unit, locale: :en, format: :narrow)
+      assert {:ok, "1 Meter pro Sekunde⁴"} = Unit.to_string(unit, locale: :de)
+      assert {:ok, "meters per second⁴"} = Unit.display_name(unit, locale: :en)
 
-      assert {:ok, "1 Meter pro pow4 second"} =
+      assert {:ok, "1 Meter pro Sekunde⁴"} =
                Unit.to_string(unit, locale: :de, grammatical_case: :accusative)
 
       assert {:ok, iolist} = Unit.to_iolist(unit, locale: :en)
-      assert IO.iodata_to_binary(iolist) == "1 meter per pow4 second"
+      assert IO.iodata_to_binary(iolist) == "1 meter per second⁴"
+    end
+
+    test "is written as squares and cubes are in the short and narrow formats" do
+      for locale <- [:en, :de, :fr, :ja, :ar, :pl, :he, :hi], format <- [:short, :narrow] do
+        written = fn name ->
+          {:ok, string} = Unit.to_string(Unit.new!(3, name), locale: locale, format: format)
+          string
+        end
+
+        assert written.("pow4-kelvin") ==
+                 String.replace(written.("square-kelvin"), "²", "⁴")
+
+        assert written.("meter-per-pow4-kelvin") ==
+                 String.replace(written.("meter-per-square-kelvin"), "²", "⁴")
+      end
     end
 
     test "is written in parts and in a range" do
       unit = Unit.new!(3, "meter-per-pow4-second")
 
       assert {:ok, parts} = Unit.to_parts(unit, locale: :en)
-      assert List.last(parts) == %{type: :unit, value: "meters per pow4 second"}
+      assert List.last(parts) == %{type: :unit, value: "meters per second⁴"}
 
       assert Unit.to_range_string(unit, Unit.new!(5, "meter-per-pow4-second"), locale: :en) ==
-               {:ok, "3–5 meters per pow4 second"}
+               {:ok, "3–5 meters per second⁴"}
+    end
+  end
+
+  describe "a product whose first unit is written without a number" do
+    # The singular has no number in Arabic and Syriac, and the first unit of a
+    # product is in the singular.
+    test "has the number of the first unit that is written with one" do
+      for {locale, format, name, expected} <- [
+            {:ar, :long, "meter-second", "3 متر⋅ثوان"},
+            {:ar, :short, "meter-second", "3 متر⋅ث"},
+            {:ar, :long, "gram-meter-second", "3 غرام⋅متر⋅ثوان"},
+            {:ar, :long, "ampere-hour", "3 ساعة⋅أمبير"}
+          ] do
+        unit = Unit.new!(3, name)
+        assert Unit.to_string(unit, locale: locale, format: format) == {:ok, expected}
+        assert {:ok, parts} = Unit.to_parts(unit, locale: locale, format: format)
+        assert Enum.map_join(parts, & &1.value) == expected
+      end
+    end
+
+    test "has the number in every language" do
+      for locale <- [:ar, :syr, :he, :sw, :mt, :ga, :cy, :sl, :br, :gd],
+          number <- [3, 5, 11, 100] do
+        {:ok, string} = Unit.to_string(Unit.new!(number, "meter-second"), locale: locale)
+        assert string =~ Integer.to_string(number), "#{locale}: #{string}"
+      end
     end
   end
 

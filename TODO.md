@@ -74,6 +74,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **Units with a fourth or higher power were written as "pow4-meter"** — written in superscript, "3 m⁴", in every format. 2026-12-27, unreleased.
+
+* [x] **Products of units lost their number in Arabic and Syriac** — it is placed by the first unit written with one, as TR35 does. 2026-12-27, unreleased.
+
 * [x] **`Localize.Unit.to_parts/2` and the range functions refused composed units** — strings, parts and ranges are written from one template for the unit; in all 657 locales the parts join to the string. 2026-12-26, v1.16.2.
 
 * [x] **`plural_type/2` with `backend: :nif` dropped a Decimal's trailing zeros** — ICU is given the fraction digits shown, floats are rounded as in Elixir and long numbers take the Elixir rules; both backends agree in every locale. 2026-12-26, v1.16.2.

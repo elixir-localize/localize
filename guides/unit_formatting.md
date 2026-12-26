@@ -110,7 +110,7 @@ iex> {:ok, _} = Localize.Unit.new(1, "megawatt")
 
 ### Powers
 
-Prefix a unit with `square-` or `cubic-` for powers:
+Prefix a unit with `square-` or `cubic-` for powers, and with `pow4-` to `pow15-` for higher ones, which are written in superscript in every format:
 
 ```elixir
 iex> {:ok, area} = Localize.Unit.new(100, "square-meter")
@@ -120,6 +120,12 @@ iex> Localize.Unit.to_string(area, format: :short)
 iex> {:ok, vol} = Localize.Unit.new(5, "cubic-meter")
 iex> Localize.Unit.to_string(vol, format: :short)
 {:ok, "5 m\u00B3"}
+
+iex> {:ok, moment} = Localize.Unit.new(3, "pow4-meter")
+iex> Localize.Unit.to_string(moment, format: :short)
+{:ok, "3 m\u2074"}
+iex> Localize.Unit.to_string(moment)
+{:ok, "3 meters\u2074"}
 ```
 
 ### Compound units (per-expressions)

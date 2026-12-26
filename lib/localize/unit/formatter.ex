@@ -37,6 +37,9 @@ defmodule Localize.Unit.Formatter do
   # the few.
   @display_plurals [:few, :other, :many, :two, :one, :zero]
 
+  # The superscript digits, each at the index of its value.
+  @superscript_digits {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"}
+
   # Formats a Localize.Unit struct into a localized string, or parts.
   #
   # The formatter:
@@ -1120,7 +1123,11 @@ defmodule Localize.Unit.Formatter do
   end
 
   # The locale's pattern for a prefix, or its patterns for a power by gender,
-  # plural and case. CLDR has none for a power above the third.
+  # plural and case. CLDR has none for a power above the third, which is
+  # written in superscript digits after the noun ("m⁴"), as every locale
+  # writes "m²" and "m³" in its short and narrow forms. The long form does the
+  # same ("meters⁴"), as CLDR's root does where a locale has no word for a
+  # power.
   defp part_patterns({:power, :square}, locale_units) do
     power_patterns(locale_units, :power2)
   end
@@ -1129,12 +1136,22 @@ defmodule Localize.Unit.Formatter do
     power_patterns(locale_units, :power3)
   end
 
+  defp part_patterns({:power, {:pow, power}}, _locale_units) do
+    [0, superscript(power)]
+  end
+
   defp part_patterns({:prefix, prefix}, locale_units) do
     si_prefix_pattern_tokens(locale_units, prefix)
   end
 
   defp part_patterns(_no_pattern, _locale_units) do
     nil
+  end
+
+  defp superscript(power) do
+    power
+    |> Integer.digits()
+    |> Enum.map_join(&elem(@superscript_digits, &1))
   end
 
   defp power_patterns(locale_units, key) do
@@ -1360,8 +1377,10 @@ defmodule Localize.Unit.Formatter do
   # plural/case, and the nouns are joined with the locale's
   # `compound.times` pattern. The count is carried by the trailing
   # component (and, in French, by every component); the number is then
-  # placed using the leading component's own pattern so its position and
-  # spacing match a simple unit in that locale.
+  # placed as in the first component whose pattern has a place for it, so its
+  # position and spacing match a simple unit in that locale. The leading
+  # component may have none: the singular is written without a number in
+  # Arabic.
 
   defp product_tokens(single_units, form, locale_units, language_tag, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
@@ -1372,9 +1391,19 @@ defmodule Localize.Unit.Formatter do
       if form == :display_name do
         {:ok, [product_display_name(nouns, List.last(single_units), locale_units)]}
       else
-        {:ok, splice_combined_noun(hd(patterns), hd(nouns), join_times(nouns, locale_units))}
+        {pattern, noun} = number_carrier(patterns, nouns)
+        {:ok, splice_combined_noun(pattern, noun, join_times(nouns, locale_units))}
       end
     end
+  end
+
+  # The pattern, and its noun, that places the number of a product. Where no
+  # pattern has a place for it the forms say the number themselves, as the
+  # singular and the dual do in Arabic.
+  defp number_carrier([first_pattern | _] = patterns, [first_noun | _] = nouns) do
+    patterns
+    |> Enum.zip(nouns)
+    |> Enum.find({first_pattern, first_noun}, fn {pattern, _noun} -> 0 in pattern end)
   end
 
   # The units of a product without a value are named in the plural, `:other`.

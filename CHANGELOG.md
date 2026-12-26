@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.3] — Unreleased
+
+### Changed
+
+* A unit with a fourth or higher power is written in superscript, as squares and cubes are in the short format: `pow4-meter` is "3 m⁴", or "3 meters⁴" in the long format, not "3 pow4-meter".
+
+### Fixed
+
+* A product of units keeps its number in Arabic and Syriac: 3 `meter-second` is "3 متر⋅ثوان", where the 3 was missing.
+
 ## [1.16.2] — December 26th, 2026
 
 ### Changed
