@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Compounds that were written as identifiers are composed as TR35 describes: `kilogram-meter-per-second` ("1 kilogram-meter per second"), `megajoule-per-second` and `per-second`, with display names for them and for `megajoule`.
 
+* `Localize.Unit.to_parts/2`, `to_range_string/3` and `to_range_parts/3` write every unit `to_string/2` does, composed, custom and currency units included: "2–5 megabytes per fortnight", where they returned an error.
+
+* A unit a locale has no word for is written by its identifier, "5 cubic-second" in `ee`, where the number was written alone. A custom unit without a value is written as its display name, where it was an error.
+
 * The constant of a denominator is formatted as a number and takes its own plural: "3 liters per 1,000 hours", and "3 litry na 100 godzin" in Polish.
 
 * `Localize.Unit.to_string/2`, `to_iolist/2` and `display_name/2` no longer raise for a compound with a fourth or higher power, such as `meter-per-pow4-second`; it is written "1 meter per pow4 second".

@@ -104,10 +104,84 @@ defmodule Localize.Unit.RangeAndPartsTest do
       assert Enum.map_join(parts, & &1.value) == string
     end
 
-    test "a compound unit without a direct pattern is an error" do
-      assert {:error, %Localize.InvalidValueError{}} =
-               Localize.Unit.to_parts(Localize.Unit.new!(2, "foot-per-second"), locale: :en)
+    test "the text of a composed unit is one part" do
+      assert Unit.to_parts(Unit.new!(2, "foot-per-second"), locale: :en) ==
+               {:ok,
+                [
+                  %{type: :integer, value: "2"},
+                  %{type: :literal, value: " "},
+                  %{type: :unit, value: "feet per second"}
+                ]}
+
+      assert {:ok, parts} = Unit.to_parts(Unit.new!(5, "curr-usd-per-meter"), locale: :en)
+
+      assert Enum.map(parts, & &1.type) ==
+               [:currency, :integer, :decimal, :fraction, :literal, :unit]
     end
+
+    test "a unit without a value is its name" do
+      assert Unit.to_parts(Unit.new!("megabyte-per-fortnight"), locale: :en) ==
+               {:ok, [%{type: :unit, value: "megabytes per fortnight"}]}
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Unit.to_parts(Unit.new!("curr-usd-per-meter"), locale: :en)
+    end
+  end
+
+  describe "composed units" do
+    @composed ~w(kilogram-meter kilogram-square-meter-per-cubic-second megabyte-per-fortnight
+      per-second per-100-kilometer tonne-kilometer-per-hour square-kelvin megameter pow4-meter
+      meter-per-pow4-second curr-usd curr-usd-per-meter curr-jpy-per-kilogram-meter)
+
+    test "parts join to the string, for one unit and for a range" do
+      for name <- @composed,
+          locale <- [:en, :de, :fr, :pl, :ar, :ja, :he],
+          format <- [:long, :short, :narrow] do
+        options = [locale: locale, format: format]
+        [first, last] = for value <- [2, 5.5], do: Unit.new!(value, name)
+
+        {:ok, string} = Unit.to_string(last, options)
+        {:ok, parts} = Unit.to_parts(last, options)
+        assert {name, options, joined(parts)} == {name, options, string}
+
+        {:ok, range} = Unit.to_range_string(first, last, options)
+        {:ok, range_parts} = Unit.to_range_parts(first, last, options)
+        assert {name, options, joined(range_parts)} == {name, options, range}
+        assert Enum.all?(range_parts, &is_map_key(&1, :source))
+      end
+    end
+
+    test "a range is written once in the composed pattern" do
+      for {name, locale, expected} <- [
+            {"megabyte-per-fortnight", :en, "2–5 megabytes per fortnight"},
+            {"kilogram-meter", :de, "2–5 Kilogramm⋅Meter"},
+            {"per-second", :en, "2–5 per second"},
+            {"curr-usd-per-meter", :en, "$2.00–$5.00 per meter"}
+          ] do
+        assert Unit.to_range_string(Unit.new!(2, name), Unit.new!(5, name), locale: locale) ==
+                 {:ok, expected}
+      end
+    end
+
+    test "a range of a mixed unit is an error" do
+      height = Unit.new!(5, "foot-and-inch")
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Unit.to_range_string(height, height, locale: :en)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Unit.to_range_parts(height, height, locale: :en)
+    end
+
+    test "a unit the locale has no word for is written by its identifier" do
+      unit = Unit.new!(5, "cubic-second")
+      assert Unit.to_string(unit, locale: :ee) == {:ok, "5 cubic-second"}
+      assert Unit.to_string(unit, locale: :en) == {:ok, "5 cubic seconds"}
+    end
+  end
+
+  defp joined(parts) do
+    Enum.map_join(parts, & &1.value)
   end
 
   describe "PluralRule.Range" do

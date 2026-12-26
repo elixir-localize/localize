@@ -2353,7 +2353,7 @@ defmodule Localize.Unit do
 
   * `{:ok, formatted_string}` on success.
 
-  * `{:error, exception}` if the units differ, the unit has no direct CLDR pattern, or the options are invalid.
+  * `{:error, exception}` if the units differ, they are a mixed unit such as `foot-and-inch`, or the options are invalid.
 
   ### Examples
 
@@ -2366,6 +2366,11 @@ defmodule Localize.Unit do
       iex> {:ok, unit_end} = Localize.Unit.new(5, "kilometer")
       iex> Localize.Unit.to_range_string(unit_start, unit_end, locale: :en, format: :short)
       {:ok, "2–5 km"}
+
+      iex> {:ok, unit_start} = Localize.Unit.new(2, "megabyte-per-fortnight")
+      iex> {:ok, unit_end} = Localize.Unit.new(5, "megabyte-per-fortnight")
+      iex> Localize.Unit.to_range_string(unit_start, unit_end, locale: :en)
+      {:ok, "2–5 megabytes per fortnight"}
 
   """
   @spec to_range_string(t(), t(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
@@ -2455,7 +2460,7 @@ defmodule Localize.Unit do
 
   * `{:ok, parts}` where `parts` is a list of `%{type: atom(), value: String.t(), source: atom()}` maps.
 
-  * `{:error, exception}` if the units differ, the unit has no direct CLDR pattern, or the options are invalid.
+  * `{:error, exception}` if the units differ, they are a mixed unit such as `foot-and-inch`, or the options are invalid.
 
   ### Examples
 
@@ -2524,7 +2529,7 @@ defmodule Localize.Unit do
   @doc """
   Formats a unit into a list of typed parts, mirroring ECMA-402's `formatToParts` for unit style.
 
-  The parts concatenate to exactly the string `to_string/2` produces with the same options, `:usage` and `:humanize` included. A list of units, and a single unit that is written as several, such as "6 feet and 1 inch", have the parts of each unit with the text that joins them as `:literal` parts. The number's segments come from `Localize.Number.to_parts/2`; the unit pattern text is tagged `:unit` with its surrounding whitespace as `:literal` parts.
+  The parts concatenate to exactly the string `to_string/2` produces with the same options, `:usage` and `:humanize` included. A list of units, and a single unit that is written as several, such as "6 feet and 1 inch", have the parts of each unit with the text that joins them as `:literal` parts. The number's segments come from `Localize.Number.to_parts/2`; the unit pattern text is tagged `:unit` with its surrounding whitespace as `:literal` parts. A unit without a value is its display name, one `:unit` part.
 
   ### Arguments
 
@@ -2544,7 +2549,7 @@ defmodule Localize.Unit do
 
   * `{:ok, parts}` where `parts` is a list of `%{type: atom(), value: String.t()}` maps.
 
-  * `{:error, exception}` if the unit has no direct CLDR pattern or the options are invalid.
+  * `{:error, exception}` if the options are invalid, or a currency unit has no value.
 
   ### Examples
 

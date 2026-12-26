@@ -292,12 +292,14 @@ defmodule Localize.Unit.FormatterTest do
       assert IO.iodata_to_binary(iolist) == "1 meter per pow4 second"
     end
 
-    test "returns an error from the functions that need a pattern of the unit's own" do
-      unit = Unit.new!(1, "meter-per-pow4-second")
+    test "is written in parts and in a range" do
+      unit = Unit.new!(3, "meter-per-pow4-second")
 
-      assert {:error, %Localize.InvalidValueError{}} = Unit.to_parts(unit, locale: :en)
-      assert {:error, %Localize.InvalidValueError{}} = Unit.to_range_string(unit, unit)
-      assert {:error, %Localize.InvalidValueError{}} = Unit.to_range_parts(unit, unit)
+      assert {:ok, parts} = Unit.to_parts(unit, locale: :en)
+      assert List.last(parts) == %{type: :unit, value: "meters per pow4 second"}
+
+      assert Unit.to_range_string(unit, Unit.new!(5, "meter-per-pow4-second"), locale: :en) ==
+               {:ok, "3–5 meters per pow4 second"}
     end
   end
 
