@@ -518,7 +518,7 @@ theorem reduce_eval (s : Int) (c : Nat) (e : Int) (hc : 0 < c) : ∃ r : Int, �
   obtain ⟨r, j, hs, hr, hz, hp⟩ := strip_eval c hc e
   refine ⟨r, j, ?_, hr, hz, hp⟩
   have hne : c ≠ 0 := by omega
-  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 /-- `digit_count/2` on a positive coefficient counts its digits: `10^m ≤ c < 10^(m+1)`. -/
 theorem digit_count_low (c : Nat) : 0 < c → ∀ n : Int, ∃ m : Nat,
@@ -933,7 +933,7 @@ theorem increment_common (s : Int) (c : Nat) (a sc b w : Int) (mode : String) (h
   simp [hnew, hstep, «round_to_increment/3», «increment_rounded?/7», Term.getMapKeys, Term.mapPut, min_eval,
     Erlang.erlang.«is_integer/1», Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2»,
     Erlang.erlang.«div/2», Erlang.erlang.«rem/2», Erlang.erlang.«==/2», Erlang.erlang.«is_map/1»,
-    Erlang.maps.«update/3», Lynx.Except.andAlso, Term.compare, «at_common_exponent/4», «increment_unit/6»,
+    Erlang.maps.«update/3», Term.mapLookup, Lynx.Except.andAlso, Term.compare, «at_common_exponent/4», «increment_unit/6»,
     Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt, hau, hbv, hpu, hpv, htu, htv, hdiv, hmod, hmm,
     hrq, hdivM, hmodM, hsg, hch, hgt, hD0]
 
@@ -1055,7 +1055,7 @@ theorem increment_below (s : Int) (c : Nat) (a sc b w : Int) (mode : String) (hs
     Erlang.erlang.«is_integer/1», Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2»,
     Erlang.erlang.«+/2», Erlang.erlang.«</2»,
     Erlang.erlang.«div/2», Erlang.erlang.«rem/2», Erlang.erlang.«==/2», Erlang.erlang.«is_map/1»,
-    Erlang.maps.«update/3», Lynx.Except.andAlso, Term.compare, hbv, hpv, htv, ht0, hmm, hw, hlt, haa,
+    Erlang.maps.«update/3», Term.mapLookup, Lynx.Except.andAlso, Term.compare, hbv, hpv, htv, ht0, hmm, hw, hlt, haa,
     hrq, hdivM, hmodM, hsg, hch, hgt, hsc0, hD'']
 
 set_option linter.unusedSimpArgs false in
@@ -1072,7 +1072,7 @@ theorem increment_holds (s : Int) (c : Nat) (a sc b : Int) (mode : String) (hsc 
 
 /-- `reduce/1` gives a zero coefficient the exponent 0. -/
 theorem reduce_zero (s e : Int) : «reduce/1» (dec s 0 e) = .ok (dec s 0 0) := by
-  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup,
     Term.mapPut]
 
 /-- `reduced_within?/2` of a reduced `Decimal` with at most `p` places. -/

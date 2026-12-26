@@ -326,7 +326,7 @@ theorem mantissa_bounds_eval (fraction : Bool) (lo hi : Int) (f g h : Option Int
 
 theorem shift_eval (c e x : Int) : Rounding.«shift/2» (dec 1 c e) (.integer x) = .ok (dec 1 c (e + x)) := by
   simp [Rounding.«shift/2», dec, Term.getMapKeys, Lynx.Except.guard, Term.isMember, Erlang.erlang.«+/2»,
-    Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+    Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 /-- The digits of a rounded number at an exponent, written with no digit left out. -/
 theorem mantissa_core (s : Int) (c : Nat) (e x padding : Int) (fraction strip : Bool) (lo hi : Int) (f g h : Option Int)

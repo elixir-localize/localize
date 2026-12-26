@@ -305,7 +305,7 @@ theorem reduce_positive (sign : Int) (coef : Nat) (exp : Int) (positive : 0 < co
   simp [decimalMap, Term.getMapKeys, hs]
   split
   · rename_i heq; simp at heq; omega
-  · simp [Erlang.maps.«update/3», Term.mapPut]
+  · simp [Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
     done
 
 theorem to_digits_positive (m : Nat) (positive : 0 < m) : ∃ digits : List Int,
@@ -339,7 +339,7 @@ theorem to_digits_decimal_zero (sign exp : Int) :
     rw [«to_digits/1».eq_def]; simp [Erlang.erlang.«==/2»]
   rw [«to_digits/1».eq_def]
   simp [decimalMap, map_ne_float, Term.getMapKeys, Elixir.Localize.Utils.Decimal.«reduce/1»,
-    Erlang.maps.«update/3», Term.mapPut, hz]
+    Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, hz]
   simp [Erlang.erlang.«length/1»]
 
 theorem integer_part_eval (digits : List Int) (place sign : Int) :

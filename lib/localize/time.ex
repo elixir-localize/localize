@@ -1040,6 +1040,11 @@ defmodule Localize.Time do
   without the `T`: an hour by itself is the locale's to read, and
   `"1430"` is no time. A fraction is the second's alone.
 
+  An hour written with a word is read with or without its minutes, and the
+  word in any case: `de`'s "18 Uhr", "18 Uhr 30" and "18:30 Uhr", `ja`'s
+  "18時30分" and "18時半", and `"18h30"` in a locale that writes the hour's
+  unit as "h", as `fr`, `es`, `it` and `pt` do.
+
   ### Arguments
 
   * `string` is a string in any shape the locale accepts, including the
@@ -1069,7 +1074,8 @@ defmodule Localize.Time do
 
   ### Returns
 
-  * `{:ok, value}` where `value` is a `t:Time.t/0`, or
+  * `{:ok, value}` where `value` is a `t:Time.t/0`, or a map of the fields the
+    input carried when `:as` is `:map`, or
 
   * `{:error, exception}` if the string does not parse, a
     `Localize.DateTimeFormatError` or a
@@ -1088,11 +1094,14 @@ defmodule Localize.Time do
       iex> Localize.Time.parse("T1430", locale: :fi)
       {:ok, ~T[14:30:00]}
 
+      iex> Localize.Time.parse("14 Uhr 30", locale: :de)
+      {:ok, ~T[14:30:00]}
+
       iex> Localize.Time.parse("14h30", locale: :en, format: "HH'h'mm")
       {:ok, ~T[14:30:00]}
 
   """
-  @spec parse(String.t(), Keyword.t()) :: {:ok, Time.t()} | {:error, Exception.t()}
+  @spec parse(String.t(), Keyword.t()) :: {:ok, Time.t() | map()} | {:error, Exception.t()}
   def parse(string, options \\ []) do
     with {:ok, string, options} <- Localize.DateTime.ParseOptions.prepare(string, options) do
       Localize.Time.Parser.parse(string, options)

@@ -133,7 +133,7 @@ theorem maybe_positive (sign : Int) (coef : Nat) (exp : Int) (positive : 0 < coe
     simp [decimalMap, Term.getMapKeys, hs]
     split
     · rename_i heq; simp at heq; omega
-    · simp [Erlang.maps.«update/3», Term.mapPut]
+    · simp [Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
   rw [Elixir.Localize.Utils.Math.«maybe_integer/1».eq_def]
   simp only [decimalMap] at hr ⊢
   simp [Term.getMapKeys, hr]
@@ -142,7 +142,7 @@ theorem maybe_positive (sign : Int) (coef : Nat) (exp : Int) (positive : 0 < coe
 theorem maybe_zero (sign exp : Int) :
     Elixir.Localize.Utils.Math.«maybe_integer/1» (decimalMap sign 0 exp) = .ok (.integer 0) := by
   have hr : Elixir.Localize.Utils.Decimal.«reduce/1» (decimalMap sign 0 exp) = .ok (decimalMap sign 0 (0 : Nat)) := by
-    simp [decimalMap, Elixir.Localize.Utils.Decimal.«reduce/1», Term.getMapKeys, Erlang.maps.«update/3», Term.mapPut]
+    simp [decimalMap, Elixir.Localize.Utils.Decimal.«reduce/1», Term.getMapKeys, Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
   have hw := integral_or_whole sign 0 0 (decimalMap sign 0 exp)
   rw [Elixir.Localize.Utils.Math.«maybe_integer/1».eq_def]
   simp only [decimalMap] at hr hw ⊢

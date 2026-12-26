@@ -120,4 +120,34 @@ defmodule Localize.DateTime.ParserTest do
                {:ok, ~U[2023-04-01 10:05:00Z]}
     end
   end
+
+  # CLDR joins a long date and a time with "um" in `de`, "à" in `fr` and
+  # "at" in `en`, and puts "lúc" before the two in `vi`.
+  describe "Localize.DateTime.parse/2 — the words that join a date and a time" do
+    test "are read in any case" do
+      for {locale, text} <- [
+            de: "5. JANUAR 2026 UM 18:30",
+            fr: "5 JANVIER 2026 À 18:30",
+            en: "JANUARY 5, 2026 AT 6:30 PM",
+            vi: "Lúc 18:30 5 tháng 1, 2026"
+          ] do
+        assert Localize.DateTime.parse(text, locale: locale) == {:ok, ~N[2026-01-05 18:30:00]},
+               text
+      end
+    end
+
+    test "join a date to an hour written with a word" do
+      for {locale, text} <- [
+            de: "5. Januar 2026 um 18 Uhr 30",
+            de: "05.01.2026, 18:30 Uhr",
+            fr: "5 janvier 2026 à 18h30",
+            es: "5 de enero de 2026, 18:30 h",
+            ja: "2026年1月5日 午後6時半",
+            ko: "2026년 1월 5일 오후 6시 30분"
+          ] do
+        assert Localize.DateTime.parse(text, locale: locale) == {:ok, ~N[2026-01-05 18:30:00]},
+               text
+      end
+    end
+  end
 end

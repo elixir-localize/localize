@@ -54,7 +54,7 @@ theorem exact_decimal (s c e : Int) :
     simp [Rounding.«exact_increment/1», nz, Lynx.Except.guard]
     simp [dec, Term.getMapKeys, pure, Except.pure]
   · simp [Rounding.«exact_increment/1», nz, Lynx.Except.guard, z]
-    simp [dec, Term.getMapKeys, z, Rounding.«to_decimal/1», Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+    simp [dec, Term.getMapKeys, z, Rounding.«to_decimal/1», Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup,
       Term.mapPut, pure, Except.pure]
 
 theorem exact_integer (z : Int) : Rounding.«exact_increment/1» (.integer z) = .ok (stepT z.natAbs 0) := by
@@ -68,14 +68,14 @@ theorem exact_integer (z : Int) : Rounding.«exact_increment/1» (.integer z) = 
       simp [Rounding.«exact_increment/1», Lynx.Except.guard, stepT, Erlang.erlang.«==/2», Term.compare, h, h',
         Term.getMapKeys, Rounding.«to_decimal/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», lt_decide, neg,
         Lynx.Except.andAlso, Erlang.erlang.«-/1», a, b, Term.true]
-      simp [dec, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+      simp [dec, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
     · have a := new3_eval 1 z 0 (Or.inl rfl) (by omega)
       have b : z = (z.natAbs : Int) := by omega
       simp [Rounding.«exact_increment/1», Lynx.Except.guard, stepT, Erlang.erlang.«==/2», Term.compare, h, h',
         Term.getMapKeys, Rounding.«to_decimal/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», lt_decide, neg,
         Lynx.Except.andAlso, a, Term.true, Term.false]
       rw [← b]
-      simp [dec, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+      simp [dec, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 /-- A place given is a `Decimal`'s, whatever its sign. -/
 theorem increment_decimal (z p : Int) : ∃ I, Increment (.integer z) (.integer p) I z p := by
@@ -182,7 +182,7 @@ theorem written_finish (D V step units place : Term) (s : Int) (r1 r2 : Nat) (e1
       simp only [bind, Except.bind] at t4
       simp only [dec, Term.true] at hstep b2 hround law t2 hk hrounded
       simp [«digits_written?/5», dec, Term.getMapKeys, hstep, b2, hround, law, t2, hk, t3, t4, self, hrounded,
-        Term.mapPut, Lynx.Except.guard, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», Erlang.maps.«update/3»]
+        Term.mapPut, Lynx.Except.guard, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup]
 
 /-- `Rounding.magnitude_mode/2` swaps the directed modes of a negative number. -/
 theorem swapped_eval (m : String) (hm : Seven m) (s : Int) (hs : s = 1 ∨ s = -1) :
@@ -255,9 +255,9 @@ theorem scaled_decimal (s : Int) (c : Nat) (e k : Int) (hk : 1 ≤ k) :
   by_cases one : k = 1
   · subst one
     simp [Rounding.«scaled_magnitude/2», Rounding.«to_decimal/1», Rounding.«multiply/2», dec, Term.getMapKeys,
-      Lynx.Except.guard, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut, pure, Except.pure]
+      Lynx.Except.guard, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, pure, Except.pure]
   · simp [Rounding.«scaled_magnitude/2», Rounding.«to_decimal/1», Rounding.«multiply/2», dec, Term.getMapKeys,
-      Lynx.Except.guard, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut, Erlang.erlang.«*/2», one,
+      Lynx.Except.guard, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Erlang.erlang.«*/2», one,
       pure, Except.pure]
 
 /-- The significant step of a signed number, in the code and in the specification. -/

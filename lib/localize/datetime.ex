@@ -1285,7 +1285,7 @@ defmodule Localize.DateTime do
 
   """
   @spec parse(String.t(), Keyword.t()) ::
-          {:ok, NaiveDateTime.t() | DateTime.t()} | {:error, Exception.t()}
+          {:ok, NaiveDateTime.t() | DateTime.t() | map()} | {:error, Exception.t()}
   def parse(string, options \\ []) do
     with {:ok, string, options} <- Localize.DateTime.ParseOptions.prepare(string, options) do
       Localize.DateTime.Parser.parse_datetime(string, options)

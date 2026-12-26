@@ -229,7 +229,10 @@ theorem binary_of_atom (l a : Term) (h : Erlang.erlang.«binary_to_atom/1» l = 
 theorem lookup_congr (entries : List (Term × Term)) (q q' : Term)
     (h : Term.compareExact (Term.fuel q q') q q' = .eq) :
     Term.mapLookup entries q = Term.mapLookup entries q' := by
-  simp only [Term.mapLookup, Term.equalExact_eq_decide, Term.compareExact_congr_left h]
+  have same : ∀ key, (Term.compareExact (Term.fuel q key) q key = .eq) =
+      (Term.compareExact (Term.fuel q' key) q' key = .eq) := fun _ =>
+    propext ⟨Term.compareExact_eq_trans (Term.compareExact_eq_symm h), Term.compareExact_eq_trans h⟩
+  simp only [Term.mapLookup, Term.equalExact_eq_decide, same]
 
 /-- Triples whose first two elements compare exactly equal, and whose
 third is the same, compare exactly equal. -/

@@ -113,7 +113,7 @@ theorem reduce_any (c e : Int) (hc : 0 < c) : ∃ r : Int, ∃ j : Nat,
   obtain ⟨r, j, hs, hr, hz, hp⟩ := strip_eval k (by omega) e
   refine ⟨r, j, fun s => ?_, hr, hp⟩
   have hne : k ≠ 0 := by omega
-  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup,
     Term.mapPut]
 
 theorem pow_le (a b : Nat) (h : a ≤ b) : (10 : Int) ^ a ≤ 10 ^ b := by
@@ -234,7 +234,7 @@ theorem increment_signed_common (s : Int) (c : Nat) (a sc b w : Int) (m : String
     simp [dec, «round_to_increment/3», «at_common_exponent/4», Term.getMapKeys, Term.mapPut, min_eval,
       Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt,
       Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2», Erlang.erlang.«div/2», Erlang.erlang.«rem/2»,
-      Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Lynx.Except.andAlso, hau, hbv, hpu, hpv, hdiv, hmod, m1, m2,
+      Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Lynx.Except.andAlso, hau, hbv, hpu, hpv, hdiv, hmod, m1, m2,
       q1, q2, hgt, hD0, hr]
 
 /-- The increment step on a signed number and on its magnitude, below a tenth of the increment's place:
@@ -259,7 +259,7 @@ theorem increment_signed_below (s : Int) (c : Nat) (a sc b w : Int) (m : String)
   refine ⟨r, ?_, ?_⟩ <;>
     simp [dec, «round_to_increment/3», «below_step/4», Term.getMapKeys, Term.mapPut,
       Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt,
-      Erlang.erlang.«>/2», Erlang.erlang.«*/2», Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+      Erlang.erlang.«>/2», Erlang.erlang.«*/2», Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup,
       Lynx.Except.andAlso, m1, m2, q1, q2, hgt, hr]
 
 /-- The increment step on a signed number and on its magnitude. -/

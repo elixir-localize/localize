@@ -909,7 +909,7 @@ defmodule Localize.Date.Parser do
 
   defp strip_ordinal_suffixes(input, suffixes) do
     alternation = Enum.map_join(suffixes, "|", &Regex.escape/1)
-    regex = Regex.compile!("(\\d+)\\.?(?:" <> alternation <> ")(?=\\b|\\s|$)", "u")
+    regex = Regex.compile!("(\\d+)\\.?(?:" <> alternation <> ")(?=\\b|\\s|$)", "iu")
     Regex.replace(regex, input, "\\1")
   end
 
@@ -919,7 +919,7 @@ defmodule Localize.Date.Parser do
 
   defp strip_ordinal_prefixes(input, prefixes) do
     alternation = Enum.map_join(prefixes, "|", &Regex.escape/1)
-    regex = Regex.compile!("(?:" <> alternation <> ")(\\d+)", "u")
+    regex = Regex.compile!("(?:" <> alternation <> ")(\\d+)", "iu")
     Regex.replace(regex, input, "\\1")
   end
 
@@ -1213,7 +1213,7 @@ defmodule Localize.Date.Parser do
     inputs
     |> Enum.find_value(:error, fn {input, weekdays} ->
       transliterated = transliterate_digits(input, locale)
-      plain_input = plain_spaces(transliterated)
+      plain_input = plain_text(transliterated)
       ctx = %{ctx | leading_weekdays: weekdays}
 
       (written_first_of(defaults, plain_input) ++ written_first_of(variants, plain_input))
@@ -1339,7 +1339,7 @@ defmodule Localize.Date.Parser do
     # `yMd` is "M/d/y–M/d/y" beside "d/M/y – d/M/y", and the
     # "5/6/2026–7/8/2026" it writes is from 6 May.
     {defaults, variants} = interval_patterns(intervals, years, ctx)
-    plain_input = plain_spaces(transliterated)
+    plain_input = plain_text(transliterated)
 
     (written_first_of(defaults, plain_input) ++ written_first_of(variants, plain_input))
     |> Enum.find_value(:error, &interval_reading(transliterated, &1, ctx, as))
@@ -1473,13 +1473,17 @@ defmodule Localize.Date.Parser do
   # pattern's own text is in an input where each piece is.
   defp pattern_literals(tokens) do
     for {:lit, text} <- tokens,
-        literal = text |> plain_spaces() |> String.trim(),
+        literal = text |> plain_text() |> String.trim(),
         literal != "",
         do: literal
   end
 
-  defp plain_spaces(text) do
-    String.replace(text, ~r/[\s\x{00A0}\x{2009}\x{202F}\x{3000}]+/u, " ")
+  # Text with its spaces and its case made alike, for comparing an input
+  # with a pattern's own text.
+  defp plain_text(text) do
+    text
+    |> String.replace(~r/[\s\x{00A0}\x{2009}\x{202F}\x{3000}]+/u, " ")
+    |> String.downcase()
   end
 
   # CLDR keys a calendar's interval patterns by `y`, and the formatter
@@ -3569,6 +3573,7 @@ defmodule Localize.Date.Parser do
         |> Enum.concat(available_patterns)
         |> Enum.concat(weekday_of_week_patterns(locale, calendar_module))
         |> Enum.uniq_by(fn {_skeleton, pattern} -> pattern end)
+        |> Enum.reject(fn {_skeleton, pattern} -> writes_time?(pattern) end)
 
       {:ok,
        %{
@@ -3579,6 +3584,16 @@ defmodule Localize.Date.Parser do
          mixed_years: mixed_year_fields?(patterns)
        }}
     end
+  end
+
+  # Whether a pattern writes a time, or a part of one. The available formats
+  # hold a locale's times as well as its dates, and a time's fields are no
+  # fields here but text, so "HH:mm" was read as a date of no fields.
+  defp writes_time?(pattern) do
+    pattern
+    |> pattern_text()
+    |> String.replace(~r/'[^']*'/u, "")
+    |> String.match?(~r/[hHkKmsSabBzZvVxXO]/)
   end
 
   # What the passes ask of a pattern, each from its text alone: the pieces
@@ -3657,7 +3672,7 @@ defmodule Localize.Date.Parser do
   # its default "MM-dd"'s third of May, read through a lenient separator,
   # before its variant "d/M"'s fifth of March.
   defp written_first(patterns, input, ctx) do
-    plain_input = plain_spaces(input)
+    plain_input = plain_text(input)
 
     {written, lenient} =
       Enum.split_with(patterns, fn {_kind, pattern} ->
@@ -4921,11 +4936,11 @@ defmodule Localize.Date.Parser do
   end
 
   defp field_regex({:lit, text}, _months, _eras, lenient, _ctx) do
-    {:plain, expand_literal(text, lenient)}
+    {:plain, in_any_case(expand_literal(text, lenient))}
   end
 
   defp field_regex({:join, text}, _months, _eras, lenient, _ctx) do
-    {:plain, expand_join(text, lenient)}
+    {:plain, in_any_case(expand_join(text, lenient))}
   end
 
   # A calendar without a before era writes a year below 1 with its
@@ -5246,7 +5261,7 @@ defmodule Localize.Date.Parser do
   end
 
   defp optional_capture(name, text, lenient) do
-    "(?P<#{name}>" <> expand_literal(text, lenient) <> ")?"
+    "(?P<#{name}>" <> in_any_case(expand_literal(text, lenient)) <> ")?"
   end
 
   # The locale's cyclic year names, by place in the cycle. CLDR gives
@@ -5285,6 +5300,13 @@ defmodule Localize.Date.Parser do
 
   defp indexed_names(_names) do
     []
+  end
+
+  # The words of a pattern's literal text are read in any case, as the
+  # names of its months and weekdays are: `es`'s "d 'de' MMMM 'de' y" reads
+  # "5 DE ENERO DE 2026".
+  defp in_any_case(regex) do
+    "(?i:" <> regex <> ")"
   end
 
   # The text a pattern writes between its fields, as a reader may write it.

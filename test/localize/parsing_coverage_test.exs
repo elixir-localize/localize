@@ -169,6 +169,27 @@ defmodule Localize.ParsingCoverageTest do
                {:ok, ~D[2026-05-23]}
     end
 
+    test "the words between the fields are read in any case" do
+      for {locale, text, date} <- [
+            {:es, "5 DE ENERO DE 2026", ~D[2026-01-05]},
+            {:pt, "5 De Janeiro De 2026", ~D[2026-01-05]},
+            {:ru, "5 ЯНВАРЯ 2026 Г.", ~D[2026-01-05]},
+            {:fr, "1ER JANVIER 2026", ~D[2026-01-01]},
+            {:en, "MAY 5TH, 2026", ~D[2026-05-05]}
+          ] do
+        assert Localize.Date.parse(text, locale: locale) == {:ok, date}, text
+      end
+    end
+
+    # The available formats hold a locale's times beside its dates.
+    test "the text of a time's format is no date" do
+      for {locale, text} <- [en: "HH:mm", en: "h B", es: "H", es: "h", de: "HH Uhr"] do
+        assert {:error, %Localize.DateParseError{}} =
+                 Localize.Date.parse(text, locale: locale, as: :map),
+               text
+      end
+    end
+
     test "case-insensitive month names in :fr" do
       assert Localize.Date.parse("23 Mai", locale: :fr, reference_date: @reference_date) ==
                {:ok, ~D[2026-05-23]}

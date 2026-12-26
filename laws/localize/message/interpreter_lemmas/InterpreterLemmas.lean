@@ -169,7 +169,7 @@ theorem reduce_eval (s : Int) (c : Nat) (e : Int) (hc : 0 < c) : ∃ r : Int, �
   obtain ⟨r, j, hs, hr, hz, hp⟩ := strip_eval c hc e
   refine ⟨r, j, ?_, hr, hz, hp⟩
   have hne : c ≠ 0 := by omega
-  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, hs, hne, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 /-- `reduce_eval` for a coefficient given as a positive integer. -/
 theorem reduce_int (s c e : Int) (hc : 0 < c) : ∃ r : Int, ∃ j : Nat,
@@ -186,7 +186,7 @@ theorem round_past (s c e p : Int) (mode : Term) (h : 6178 < e + p) :
 
 /-- `reduce/1` gives a zero coefficient the exponent 0. -/
 theorem reduce_zero (s e : Int) : «reduce/1» (dec s 0 e) = .ok (dec s 0 0) := by
-  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+  simp [«reduce/1», dec, Term.getMapKeys, Term.isMember, Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup,
     Term.mapPut]
 
 

@@ -251,7 +251,7 @@ theorem reduce_without (sign : Int) (coef : Nat) (exp : Int) (positive : 0 < coe
   simp [decimalMap, Term.getMapKeys, hs]
   split
   · rename_i heq; simp at heq; omega
-  · simp [Erlang.maps.«update/3», Term.mapPut]
+  · simp [Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
     done
 
 /-- `to_digits/1` on a positive `Decimal`: the digits of its coefficient without zeros, as many as that has. -/

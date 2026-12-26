@@ -284,7 +284,7 @@ theorem multiply_number (s c : Int) (x : Option Int) (k : Int) (hs : s = 1 ∨ s
       simp [Rounding.«multiply/2», this]
     · unfold Rounding.«multiply/2»
       simp [one, dec, Term.getMapKeys, Lynx.Except.guard, Erlang.erlang.«is_integer/1», Erlang.erlang.«is_map/1»,
-        Erlang.erlang.«*/2», Erlang.maps.«update/3», Term.mapPut, hj, pure, Except.pure]
+        Erlang.erlang.«*/2», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, hj, pure, Except.pure]
 
 theorem bounded_eq (lo hi : Int) :
     Rounding.«bounded_pair/2» (.integer lo) (.integer hi) = «bounded_integer/2» (.integer lo) (.integer hi) := rfl
@@ -563,7 +563,7 @@ theorem multiply_dec (s : Int) (c : Nat) (e k : Int) :
   · subst one
     simp [Rounding.«multiply/2», dec, pure, Except.pure]
   · simp [Rounding.«multiply/2», dec, Term.getMapKeys, Lynx.Except.guard, Erlang.erlang.«is_map/1»,
-      Erlang.maps.«update/3», Term.mapPut, Erlang.erlang.«*/2», one, pure, Except.pure]
+      Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Erlang.erlang.«*/2», one, pure, Except.pure]
 
 /-- The places significant digits need for a non-zero value are an integer. -/
 theorem places_needed_eval (lo hi s n e : Int) (hn : 0 < n) :
@@ -1626,7 +1626,7 @@ theorem unit_round_eval (a : String) (V : Term) (hV : V ≠ .atom "nil") (p : In
   cases hr : Elixir.Localize.Unit.Math.«round_value/3» V (.integer p) (.atom m) <;>
     simp [unitT, Term.getMapKeys, hne, hmem, hr, Lynx.Except.guard, Lynx.Except.tryWith, Lynx.Except.andAlso,
       Erlang.erlang.«not/1», Erlang.erlang.«is_integer/1», Erlang.erlang.«=:=/2», Erlang.erlang.«is_map/1»,
-      Erlang.maps.«update/3», Term.mapPut, Term.true, Term.false, Term.compare, bind, Except.bind, pure,
+      Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Term.true, Term.false, Term.compare, bind, Except.bind, pure,
       Except.pure]
 
 /-- A `Decimal` that already has fewer places than the most `Localize.Utils.Decimal.round/3` pads to is kept. -/
@@ -1779,7 +1779,7 @@ theorem unit_ceil_holds (a : String) (s : Int) (c : Nat) (e : Int) (hs : s = 1 �
     rw [Elixir.Localize.Unit.Math.«ceil/1»]
     simp only [dec] at hv
     simp [unitT, dec, Term.getMapKeys, hv, Lynx.Except.guard, Erlang.erlang.«/=/2», Erlang.erlang.«is_map/1»,
-      Erlang.maps.«update/3», Term.mapPut, Term.compare, bind, Except.bind, pure, Except.pure]
+      Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Term.compare, bind, Except.bind, pure, Except.pure]
   have huo : «unit_of/2» (.atom a) (dec s c e) = .ok (unitT (.atom a) (dec s c e)) := rfl
   simp only [dec] at hnew huo hu
   simp only [«unit_ceil_whole:ensures/4», hnew, huo, hu, bind, Except.bind]
@@ -1818,7 +1818,7 @@ theorem unit_floor_holds (a : String) (s : Int) (c : Nat) (e : Int) (hs : s = 1 
     rw [Elixir.Localize.Unit.Math.«floor/1»]
     simp only [dec] at hv
     simp [unitT, dec, Term.getMapKeys, hv, Lynx.Except.guard, Erlang.erlang.«/=/2», Erlang.erlang.«is_map/1»,
-      Erlang.maps.«update/3», Term.mapPut, Term.compare, bind, Except.bind, pure, Except.pure]
+      Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Term.compare, bind, Except.bind, pure, Except.pure]
   have huo : «unit_of/2» (.atom a) (dec s c e) = .ok (unitT (.atom a) (dec s c e)) := rfl
   simp only [dec] at hnew huo hu
   simp only [«unit_floor_whole:ensures/4», hnew, huo, hu, bind, Except.bind]
@@ -1857,7 +1857,7 @@ theorem unit_trunc_holds (a : String) (s : Int) (c : Nat) (e : Int) (hs : s = 1 
     rw [Elixir.Localize.Unit.Math.«trunc/1»]
     simp only [dec] at hv
     simp [unitT, dec, Term.getMapKeys, hv, Lynx.Except.guard, Erlang.erlang.«/=/2», Erlang.erlang.«is_map/1»,
-      Erlang.maps.«update/3», Term.mapPut, Term.compare, bind, Except.bind, pure, Except.pure]
+      Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Term.compare, bind, Except.bind, pure, Except.pure]
   have huo : «unit_of/2» (.atom a) (dec s c e) = .ok (unitT (.atom a) (dec s c e)) := rfl
   simp only [dec] at hnew huo hu
   simp only [«unit_trunc_whole:ensures/4», hnew, huo, hu, bind, Except.bind]

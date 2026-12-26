@@ -225,4 +225,127 @@ defmodule Localize.TimeParseTest do
       end
     end
   end
+
+  # CLDR's `H` is "HH 'Uhr'" for `de`, "H時" for `ja` and "HH" for `fr`, and
+  # it has no format with minutes beside an hour's word. The expected times
+  # are the texts' own meaning, not ICU4C's readings.
+  describe "an hour written with a word" do
+    test "is read with the word in any case" do
+      for text <- ["18 Uhr", "18 uhr", "18 UHR"] do
+        assert Localize.Time.parse(text, locale: :de, as: :map) == {:ok, %{hour: 18}}, text
+      end
+    end
+
+    test "is read with its minutes after the word" do
+      for {locale, text} <- [
+            de: "18 Uhr 30",
+            de: "18 uhr 30",
+            de: "6 Uhr 30 abends",
+            ja: "18時30分",
+            ja: "18時 30",
+            ja: "午後6時30分",
+            ko: "18시 30분",
+            ko: "오후 6시 30분",
+            zh: "18时30分",
+            zh: "下午6时30分",
+            bg: "18 ч. 30"
+          ] do
+        assert Localize.Time.parse(text, locale: locale, as: :map) ==
+                 {:ok, %{hour: 18, minute: 30}},
+               text
+      end
+    end
+
+    test "is read with its minutes before the word" do
+      for text <- ["18:30 Uhr", "18.30 Uhr", "18:30 uhr", "6:30 Uhr abends"] do
+        assert Localize.Time.parse(text, locale: :de) == {:ok, ~T[18:30:00]}, text
+      end
+
+      assert Localize.Time.parse("18:30:15 Uhr", locale: :de) == {:ok, ~T[18:30:15]}
+    end
+
+    test "is read with its half hour" do
+      for {locale, text} <- [
+            ja: "18時半",
+            ja: "午後6時半",
+            ko: "오후 6시 반",
+            zh: "下午6时半",
+            yue: "下午6時半"
+          ] do
+        assert Localize.Time.parse(text, locale: locale, as: :map) ==
+                 {:ok, %{hour: 18, minute: 30}},
+               text
+      end
+    end
+
+    test "is read with its seconds after the minutes' word" do
+      assert Localize.Time.parse("18時30分15秒", locale: :ja) == {:ok, ~T[18:30:15]}
+      assert Localize.Time.parse("18 h 30 min 15 s", locale: :fr) == {:ok, ~T[18:30:15]}
+    end
+
+    test "is no time where its fields hold none" do
+      for {locale, text} <- [
+            de: "25 Uhr",
+            de: "25 Uhr 30",
+            de: "18 Uhr 61",
+            de: "18 Uhr 30 15",
+            de: "18 Uhr 30 Uhr",
+            de: "Uhr",
+            de: "Uhr 30",
+            ja: "25時半",
+            ja: "18時半分",
+            fr: "18h60",
+            fr: "h30"
+          ],
+          as <- [:struct, :map] do
+        assert {:error, %Localize.TimeParseError{}} =
+                 Localize.Time.parse(text, locale: locale, as: as),
+               text
+      end
+    end
+
+    test "is not read by a format given for the text" do
+      assert {:error, %Localize.TimeParseError{}} =
+               Localize.Time.parse("18 Uhr 30", locale: :de, format: "HH 'Uhr'")
+
+      assert Localize.Time.parse("18 UHR", locale: :de, format: "HH 'Uhr'") ==
+               {:ok, ~T[18:00:00]}
+    end
+  end
+
+  # CLDR's short unit of the hour is "h" in `fr`, `es`, `it` and `pt`, "Std."
+  # in `de` and "hr" in `en`.
+  describe "an hour written with its symbol" do
+    test "is read in a locale that writes the hour as h" do
+      for locale <- [:fr, :es, :it, :pt, :"fr-CA"] do
+        for text <- ["18h", "18 h", "18H"] do
+          assert Localize.Time.parse(text, locale: locale, as: :map) == {:ok, %{hour: 18}},
+                 "#{locale} #{text}"
+        end
+
+        assert Localize.Time.parse("18h00", locale: locale, as: :map) ==
+                 {:ok, %{hour: 18, minute: 0}}
+
+        for text <- ["18h30", "18 h 30", "18H30", "18:30 h"] do
+          assert Localize.Time.parse(text, locale: locale, as: :map) ==
+                   {:ok, %{hour: 18, minute: 30}},
+                 "#{locale} #{text}"
+        end
+      end
+
+      assert Localize.Time.parse("6 h 30 du soir", locale: :fr) == {:ok, ~T[18:30:00]}
+      assert Localize.Time.parse("6 h du matin", locale: :fr) == {:ok, ~T[06:00:00]}
+    end
+
+    test "is not read in a locale that writes another word" do
+      for locale <- [:de, :en], text <- ["18h", "18h30"] do
+        assert {:error, %Localize.TimeParseError{}} = Localize.Time.parse(text, locale: locale)
+      end
+    end
+  end
+
+  # The available formats hold "E HH:mm", whose `E` is no field of a time.
+  test "the letters of a date's fields are not the text of a time" do
+    assert {:error, %Localize.TimeParseError{}} = Localize.Time.parse("E 14:30", locale: :de)
+  end
 end

@@ -859,7 +859,7 @@ defmodule Localize.DateTime.Parser do
     for {"", separator, "", order} <- separators,
         core = String.trim(separator),
         core != separator and String.match?(core, @holds_a_letter),
-        {position, length} <- latest(:binary.matches(input, core)),
+        {position, length} <- latest(separator_matches(input, core)),
         left = binary_part(input, 0, position),
         right = binary_part(input, position + length, byte_size(input) - position - length),
         set_apart?(
@@ -1061,15 +1061,45 @@ defmodule Localize.DateTime.Parser do
   # half and after its second, as `vi`'s "'lúc' {0} {1}" puts "lúc ", or
   # nothing when the input does not carry it.
   defp strip_glue_affixes(input, prefix, suffix) do
-    if String.starts_with?(input, prefix) and String.ends_with?(input, suffix) do
-      body = binary_part(input, byte_size(prefix), byte_size(input) - byte_size(prefix))
-      body = binary_part(body, 0, byte_size(body) - byte_size(suffix))
+    {written_prefix, rest} = String.split_at(input, String.length(prefix))
+    {body, written_suffix} = String.split_at(rest, String.length(rest) - String.length(suffix))
 
-      if body == "" do
-        []
-      else
-        [body]
-      end
+    if body != "" and same_text?(written_prefix, prefix) and same_text?(written_suffix, suffix) do
+      [body]
+    else
+      []
+    end
+  end
+
+  # A pattern's words are read in any case: `vi`'s "lúc" begins a sentence
+  # as "Lúc".
+  defp same_text?(text, text) do
+    true
+  end
+
+  defp same_text?(written, text) do
+    String.downcase(written) == String.downcase(text)
+  end
+
+  # Where a separator is in the input, its words in any case: `de`'s " um "
+  # joins "5. JANUAR 2026 UM 18:30". The text is looked for as it is
+  # written first, and a regex is compiled only where the input holds it in
+  # another case.
+  defp separator_matches(input, separator) do
+    case :binary.matches(input, separator) do
+      [] -> other_case_matches(input, separator)
+      [_ | _] = matches -> matches
+    end
+  end
+
+  defp other_case_matches(input, separator) do
+    if String.match?(separator, @holds_a_letter) and
+         String.contains?(String.downcase(input), String.downcase(separator)) do
+      separator
+      |> Regex.escape()
+      |> Regex.compile!("iu")
+      |> Regex.scan(input, return: :index)
+      |> Enum.map(&hd/1)
     else
       []
     end
@@ -1288,7 +1318,12 @@ defmodule Localize.DateTime.Parser do
   defp enumerate_splits(input, sep) do
     case String.split(input, sep) do
       [_] ->
-        []
+        for {position, length} <- latest(other_case_matches(input, sep)),
+            left = String.trim(binary_part(input, 0, position)),
+            right = binary_part(input, position + length, byte_size(input) - position - length),
+            right = String.trim(right),
+            left != "" and right != "",
+            do: {left, right}
 
       parts ->
         n = length(parts) - 1

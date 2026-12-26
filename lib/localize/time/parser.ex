@@ -28,6 +28,13 @@ defmodule Localize.Time.Parser do
   # `day_periods` data plus the universal ASCII forms
   # (`am`/`pm`/`a.m.`/`p.m.`/`AM`/`PM`).
   #
+  # * The literal text of a pattern is read in any case: `de`'s "HH 'Uhr'"
+  # reads "18 Uhr", "18 uhr" and "18 UHR".
+  #
+  # * An hour written with a word has its minutes read after it, which
+  # CLDR has no pattern for (`spelled_hour_entries/2`): `de` "18 Uhr 30"
+  # and "18:30 Uhr", `ja` "18時30分", `fr` "18h30".
+  #
   # * Locale's CLDR `lenient-scope-date` data drives separator
   # equivalences for `:`, fractional separator, and surrounding
   # whitespace.
@@ -51,6 +58,21 @@ defmodule Localize.Time.Parser do
   # A letter, a combining mark or a digit: what a word or a number of a
   # pattern's literal text begins and ends with.
   @word_character ~r/\A[\p{L}\p{M}\p{N}]/u
+
+  # The fields a pattern of a time may hold. A pattern with any other letter
+  # writes a part of a date as well.
+  @time_letters ~w(h H K k m s S a b B z Z v V x X O)
+  @hour_fields [:h, :H, :K, :k]
+  @zone_fields [:z, :Z, :v, :V, :x, :X, :O]
+
+  # The words of a clock time that CLDR has no data for, by language: the
+  # half hour, and Chinese's minute, whose unit "分钟" counts minutes where
+  # a clock time writes "分".
+  @half_hour_words %{ja: ["半"], ko: ["반"], yue: ["半"], zh: ["半"]}
+  @minute_words %{yue: ["分"], zh: ["分"]}
+
+  # The international symbol for the hour.
+  @hour_symbol "h"
 
   @iso_time ~r/\A(?<hour>[0-9]{2})(?:(?<separator>:?)(?<minute>[0-9]{2})(?:\k<separator>(?<second>[0-9]{2})(?<fraction>[.,][0-9]+)?)?)?(?<offset>[Zz]|[+\-−][0-9]{2}(?::?[0-9]{2})?)?\z/u
 
@@ -543,10 +565,132 @@ defmodule Localize.Time.Parser do
     standard
     |> Enum.concat(collect_patterns(available))
     |> Enum.uniq_by(fn {_skeleton, pattern} -> pattern end)
+    |> Enum.filter(fn {_skeleton, pattern} -> writes_time_alone?(pattern) end)
     |> Enum.sort_by(fn {_skeleton, pattern} ->
       pattern_specificity(pattern, standard_patterns)
     end)
     |> with_hour_cycle(locale)
+    |> with_spelled_hours(locale)
+  end
+
+  # An hour written with a word, "18 Uhr", "18時" or "18 h", with its
+  # minutes. CLDR writes minutes as digits, "18:30", and has no pattern for
+  # the forms a reader writes beside its hour's: "18 Uhr 30", "18:30 Uhr",
+  # "18時30分", "18時半", "18h30". They are read after every pattern the
+  # locale has, so a text one of those reads is never read by these.
+  defp with_spelled_hours(patterns, locale) do
+    symbol? = hour_symbol?(locale)
+    words = clock_words(locale)
+
+    spelled =
+      for {_skeleton, pattern} <- patterns,
+          hour_alone?(pattern),
+          entry <- spelled_hour_entries(pattern, symbol?, words),
+          uniq: true,
+          do: {:spelled_hour, entry}
+
+    patterns ++ spelled
+  end
+
+  # The available formats hold a locale's dates as well as its times, and
+  # its weekdays beside a time. A date's fields are no fields here but text,
+  # so "E HH:mm" was read as a time after the letter "E".
+  defp writes_time_alone?(pattern) do
+    fields = pattern_fields(pattern)
+    fields != [] and Enum.all?(fields, &(&1 in @time_letters))
+  end
+
+  defp hour_alone?(pattern) do
+    fields = pattern_fields(pattern)
+    Enum.any?(fields, &(&1 in ~w(h H K k))) and not Enum.any?(fields, &(&1 in ~w(m s S)))
+  end
+
+  # The letters of a pattern's fields, those outside its quoted text.
+  defp pattern_fields(pattern) do
+    fields = String.replace(pattern, ~r/'[^']*'/u, "")
+
+    ~r/[a-zA-Z]/
+    |> Regex.scan(fields)
+    |> List.flatten()
+  end
+
+  # The token lists read for a pattern of an hour. Its own word is kept
+  # where it has one, and the hour's symbol is put after the hour where it
+  # has none and the locale writes it.
+  defp spelled_hour_entries(pattern, symbol?, words) do
+    {before, [hour | rest]} =
+      pattern
+      |> tokenize_pattern()
+      |> Enum.split_while(fn {type, _value} -> type not in @hour_fields end)
+
+    {literals, later} = Enum.split_while(rest, fn {type, _value} -> type == :lit end)
+    text = Enum.map_join(literals, fn {:lit, text} -> text end)
+
+    case Regex.run(~r/\A(\s*)(\p{L}.*?)(\s*)\z/su, text) do
+      [_text, leading, word, trailing] ->
+        minutes = [hour, {:lit, leading <> word}, {:minutes_after_word, words}]
+        rest = [{:lit, trailing} | later]
+        after_minutes(before, hour, leading, word, rest) ++ [before ++ minutes ++ rest]
+
+      nil when symbol? ->
+        symbol = {:lit, " " <> @hour_symbol}
+
+        [
+          before ++ [hour, symbol | rest],
+          before ++ [hour, symbol, {:minutes_after_word, words} | rest],
+          before ++ [hour, :minutes_before_word, symbol | rest]
+        ]
+
+      nil ->
+        []
+    end
+  end
+
+  # "18:30 Uhr": a word that a space sets apart from the hour is written
+  # after the minutes as well. One written against its hour, `ja`'s "18時",
+  # is not.
+  defp after_minutes(_before, _hour, "", _word, _rest) do
+    []
+  end
+
+  defp after_minutes(before, hour, leading, word, rest) do
+    [before ++ [hour, :minutes_before_word, {:lit, leading <> word} | rest]]
+  end
+
+  # Whether the locale writes an hour with its international symbol: `fr`'s
+  # "18 h", where `de` writes "Std." and `en` "hr".
+  defp hour_symbol?(locale) do
+    @hour_symbol in unit_words(locale, :short, :hour)
+  end
+
+  defp clock_words(%Localize.LanguageTag{language: language} = locale) do
+    [minutes, seconds] =
+      for unit <- [:minute, :second] do
+        unit_words(locale, :short, unit) ++ unit_words(locale, :long, unit)
+      end
+
+    %{
+      minutes: Enum.uniq(Map.get(@minute_words, language, []) ++ minutes),
+      seconds: Enum.uniq(seconds),
+      half: Map.get(@half_hour_words, language, [])
+    }
+  end
+
+  # The words a locale writes a number of a unit of time with, for each of
+  # its plural forms.
+  defp unit_words(locale, style, unit) do
+    case Localize.Locale.get(locale, [:units, style, :duration, unit, :nominative]) do
+      {:ok, %{} = plurals} ->
+        for {_plural, parts} when is_list(parts) <- plurals,
+            part when is_binary(part) <- parts,
+            word = String.trim(part),
+            word != "",
+            uniq: true,
+            do: word
+
+      _no_unit ->
+        []
+    end
   end
 
   defp pattern_regexes(patterns, locale, cldr_calendars, day_periods, lenient) do
@@ -555,8 +699,15 @@ defmodule Localize.Time.Parser do
     end)
   end
 
+  defp compile_pattern_entry({:spelled_hour, tokens}, day_periods, lenient) do
+    compile_tokens(tokens, tokens, day_periods, lenient)
+  end
+
   defp compile_pattern_entry({_kind, pattern}, day_periods, lenient) do
-    tokens = tokenize_pattern(pattern)
+    compile_tokens(pattern, tokenize_pattern(pattern), day_periods, lenient)
+  end
+
+  defp compile_tokens(pattern, tokens, day_periods, lenient) do
     regex_string = compile_regex(tokens, day_periods, lenient)
 
     regex =
@@ -673,13 +824,22 @@ defmodule Localize.Time.Parser do
   # are both `:error`: the caller tries the locale's next pattern.
   defp named_captures(%Regex{} = regex, input) do
     case Regex.named_captures(regex, input) do
-      %{} = caps -> {:ok, caps}
+      %{} = caps -> {:ok, with_half_hour(caps)}
       _no_match -> :error
     end
   end
 
   defp named_captures(_no_regex, _input) do
     :error
+  end
+
+  # A half hour is its thirty minutes.
+  defp with_half_hour(%{"half" => half} = caps) when half != "" do
+    Map.put(caps, "minute", "30")
+  end
+
+  defp with_half_hour(caps) do
+    caps
   end
 
   # A zone field reads any text, so the pattern matches only where that
@@ -874,7 +1034,7 @@ defmodule Localize.Time.Parser do
     {String.to_atom(char), count}
   end
 
-  defp cldr_letter?(char) when char in ~w(h H K k m s S a b B z Z v V x X O) do
+  defp cldr_letter?(char) when char in @time_letters do
     true
   end
 
@@ -898,6 +1058,16 @@ defmodule Localize.Time.Parser do
 
   defp token_edges({:lit, text}) do
     {edge(String.first(text)), edge(String.last(text))}
+  end
+
+  # The minutes beside an hour's word read the spaces before them, which a
+  # word such as `bg`'s "ч." does not.
+  defp token_edges({:minutes_after_word, _words}) do
+    {:other, :field}
+  end
+
+  defp token_edges(:minutes_before_word) do
+    {:other, :field}
   end
 
   defp token_edges(_field) do
@@ -926,7 +1096,7 @@ defmodule Localize.Time.Parser do
 
   # Numeric hour fields — relaxed to 1-2 digits regardless of
   # `h` vs `hh`, as TR35's lenient parse of a pattern accepts "9, 09".
-  defp field_regex({letter, _count}, _dp, _lenient) when letter in [:h, :H, :K, :k] do
+  defp field_regex({letter, _count}, _dp, _lenient) when letter in @hour_fields do
     "(?P<hour_#{letter}>\\d{1,2})"
   end
 
@@ -968,15 +1138,65 @@ defmodule Localize.Time.Parser do
   # leaves, and `zone_capture/2` keeps the match only where
   # that text is a zone the locale writes, in any of TR35's
   # forms, whichever the pattern's letter asks for.
-  defp field_regex({letter, _count}, _dp, _lenient) when letter in [:z, :Z, :v, :V, :x, :X, :O] do
+  defp field_regex({letter, _count}, _dp, _lenient) when letter in @zone_fields do
     "(?P<zone>.+?)"
   end
 
-  # Literal text — expand each char via lenient equivalence.
+  # The minutes, and seconds, after an hour's word: "30", "30分",
+  # "30 min 15 s" or "半". Seconds need the minutes' word before them, which
+  # is what sets the two numbers apart.
+  defp field_regex({:minutes_after_word, words}, _dp, _lenient) do
+    second = "(?P<second>\\d{1,2})" <> optional_word(words.seconds)
+    minute = "(?P<minute>\\d{1,2})" <> optional_word(words.minutes, @space_class <> second)
+
+    case words.half do
+      [] ->
+        @space_class <> minute
+
+      [_ | _] = half ->
+        @space_class <> "(?:" <> minute <> "|(?P<half>" <> alternatives(half) <> "))"
+    end
+  end
+
+  # The minutes, and seconds, between an hour and its word: "18:30 Uhr". The
+  # word says that this is a time, so a full stop is read as a colon is,
+  # "18.30 Uhr".
+  defp field_regex(:minutes_before_word, _dp, _lenient) do
+    "[:.](?P<minute>\\d{1,2})(?:[:.](?P<second>\\d{1,2}))?"
+  end
+
+  # Literal text — expand each char via lenient equivalence. Its words are
+  # read in any case, as the names of a time's fields are.
   defp field_regex({:lit, text}, _dp, lenient) do
-    text
-    |> String.graphemes()
-    |> Enum.map_join(&expand_char(&1, lenient))
+    expanded =
+      text
+      |> String.graphemes()
+      |> Enum.map_join(&expand_char(&1, lenient))
+
+    "(?i:" <> expanded <> ")"
+  end
+
+  defp optional_word(words, following \\ "")
+
+  defp optional_word([], _following) do
+    ""
+  end
+
+  defp optional_word(words, "") do
+    "(?:" <> @space_class <> alternatives(words) <> ")?"
+  end
+
+  defp optional_word(words, following) do
+    "(?:" <> @space_class <> alternatives(words) <> "(?:" <> following <> ")?)?"
+  end
+
+  defp alternatives(words) do
+    alternation =
+      words
+      |> Enum.sort_by(&(-byte_size(&1)))
+      |> Enum.map_join("|", &Regex.escape/1)
+
+    "(?i:" <> alternation <> ")"
   end
 
   defp expand_char(char, lenient) do

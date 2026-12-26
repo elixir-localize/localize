@@ -82,7 +82,7 @@ theorem exponent_sign (s : Int) (c : Nat) (e : Int) (L : Term) :
 
 theorem shift_signed (s c e x : Int) : Rounding.«shift/2» (dec s c e) (.integer x) = .ok (dec s c (e + x)) := by
   simp [Rounding.«shift/2», dec, Term.getMapKeys, Lynx.Except.guard, Term.isMember, Erlang.erlang.«+/2»,
-    Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+    Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 /-- The number times the multiplier, with its sign. -/
 theorem multiplied_eval (s : Int) (c : Nat) (k : Int) (E X : Term) (e : Int) (hs : s = 1 ∨ s = -1) (hk : 1 ≤ k)
@@ -129,7 +129,7 @@ theorem multiplied_eval (s : Int) (c : Nat) (k : Int) (E X : Term) (e : Int) (hs
     by_cases k1 : k = 1
     · subst k1; simp [Rounding.«multiply/2», Rounding.«to_decimal/1», dec, Term.getMapKeys, pure, Except.pure, bind, Except.bind]
     · simp [Rounding.«multiply/2», Rounding.«to_decimal/1», dec, Term.getMapKeys, k1, Erlang.erlang.«*/2», Erlang.erlang.«is_map/1»,
-        Erlang.maps.«update/3», Term.mapPut, Lynx.Except.guard, pure, Except.pure, bind, Except.bind]
+        Erlang.maps.«update/3», Term.mapLookup, Term.mapPut, Lynx.Except.guard, pure, Except.pure, bind, Except.bind]
 
 /-- The options the two functions are given are the same ones. -/
 theorem prioritised_eval (a b f g h : Option Int) (t : Option (Int × Int)) (c : Bool) (nearest mode priority o : Term)

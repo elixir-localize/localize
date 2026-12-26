@@ -179,7 +179,7 @@ theorem increment_value (whole : Bool) (s : Int) (c : Nat) (a sc b w : Int) (m :
     cases whole <;>
       simp [shaped, dec, dec0, «round_to_increment/3», «below_step/4», Term.getMapKeys, Term.mapPut,
         Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt,
-        Erlang.erlang.«>/2», Erlang.erlang.«*/2», Erlang.erlang.«is_map/1», Erlang.maps.«update/3»,
+        Erlang.erlang.«>/2», Erlang.erlang.«*/2», Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup,
         Lynx.Except.andAlso, m1, q1, hgt]
   · have hX : incExp w a b = min a b := by simp [incExp, deep]
     rw [hX]
@@ -211,7 +211,7 @@ theorem increment_value (whole : Bool) (s : Int) (c : Nat) (a sc b w : Int) (m :
       simp [shaped, dec, dec0, «round_to_increment/3», «at_common_exponent/4», Term.getMapKeys, Term.mapPut,
         min_eval, Erlang.erlang.«is_integer/1», Erlang.erlang.«</2», Erlang.erlang.«+/2», hw, hlt,
         Erlang.erlang.«>/2», Erlang.erlang.«-/2», Erlang.erlang.«*/2», Erlang.erlang.«div/2», Erlang.erlang.«rem/2»,
-        Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Lynx.Except.andAlso, hau, hbv, hpu, hpv, hdiv, hmod, m1,
+        Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Lynx.Except.andAlso, hau, hbv, hpu, hpv, hdiv, hmod, m1,
         q1, hgt, hD0]
 
 /-- The coefficient of an amount rounded to `d` places, in steps of `u` of the last. -/
@@ -310,7 +310,7 @@ theorem currency_round_eval (A currency choice mode : Term) (whole : Bool) (s : 
       cases whole <;>
         simp [shaped, dec, dec0, Elixir.Localize.Currency.«at_exponent/2», Term.getMapKeys, Term.mapPut,
           Lynx.Except.guard, Erlang.erlang.«</2», Erlang.erlang.«-/2», Erlang.erlang.«div/2», Erlang.erlang.«is_map/1»,
-          Erlang.maps.«update/3», lt_decide, below, hp, hq, show (10 : Int) ^ (-d - e).toNat ≠ 0 by omega, Term.true]
+          Erlang.maps.«update/3», Term.mapLookup, lt_decide, below, hp, hq, show (10 : Int) ^ (-d - e).toNat ≠ 0 by omega, Term.true]
     · have h1 : incExp w e (-d) = -d := by have := incExp_le w e (-d); omega
       rw [h1]
       cases whole <;>

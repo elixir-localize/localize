@@ -74,6 +74,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **Times written with a word were read only on the hour** — "18 Uhr 30", "18時半" and "18h30" are read, and the words of dates and times in any case. 2026-12-27, v1.16.4.
+
+* [x] **Parsing as a map lost a weekday that did not fit the current year** — "Monday June 5" keeps its Monday, in dates, dates with times and ranges, and a contradicted weekday is an error. 2026-12-27, v1.16.4.
+
 * [x] **Units with a fourth or higher power were written as "pow4-meter"** — written in superscript, "3 m⁴", in every format. 2026-12-27, v1.16.3.
 
 * [x] **Units lost a minus sign, a fraction or a whole range in some 35 languages** — a plural form with no place for the number is used only for the 0, 1 or 2 it says. 2026-12-27, v1.16.3.

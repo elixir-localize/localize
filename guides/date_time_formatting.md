@@ -547,6 +547,22 @@ iex> Localize.Time.parse("9:05 matin", locale: :fr)
 {:ok, ~T[09:05:00]}
 ```
 
+An hour written with a word is read with or without its minutes. The word is read in any case and its minutes stand on either side of it, where CLDR has a format only for the hour alone. The word is the one the locale's own formats write, or "h" in a locale whose unit of the hour is "h", such as `fr`, `es`, `it` and `pt`, and Japanese, Korean and Chinese read a half hour:
+
+```elixir
+iex> Localize.Time.parse("18 Uhr 30", locale: :de)
+{:ok, ~T[18:30:00]}
+
+iex> Localize.Time.parse("18.30 UHR", locale: :de)
+{:ok, ~T[18:30:00]}
+
+iex> Localize.Time.parse("18h30", locale: :fr)
+{:ok, ~T[18:30:00]}
+
+iex> Localize.Time.parse("午後6時半", locale: :ja)
+{:ok, ~T[18:30:00]}
+```
+
 An ISO 8601 time is read in every locale, whatever the locale's own separator: a time between colons, with its seconds or without them, and after ISO 8601's time designator `T` a time without its minutes or without its separators. Without the `T`, digits alone are not ISO 8601's: an hour by itself is the locale's to read, and "1430" is no time, since it is as much a year.
 
 ```elixir

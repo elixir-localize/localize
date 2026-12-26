@@ -258,7 +258,7 @@ theorem kept_eval (s c maximum imax : Int) (hc : 0 ≤ c) (hm : 0 ≤ maximum) (
     · rename_i heq; simp at heq; omega
     · have hpow : (10 : Int) ^ (imax + maximum).toNat ≠ 0 := Int.ne_of_gt (Int.pow_pos (by decide))
       simp [dec, Term.getMapKeys, ht, Erlang.erlang.«rem/2», hmod, zero, hpow,
-        Erlang.maps.«update/3», Term.mapPut]
+        Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 /-- `digits?/1` accepts digits. -/
 theorem digits_check : ∀ (l : List Int), (∀ d ∈ l, 0 ≤ d ∧ d ≤ 9) →

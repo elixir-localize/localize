@@ -4,9 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.16.4] — Unreleased
+## [1.16.4] — December 27th, 2026
+
+### Added
+
+* `Localize.Time.parse/2` reads minutes beside an hour written with a word: "18 Uhr 30" and "18:30 Uhr" in German, "18時30分" and "18時半" in Japanese, and "18h30" and "18 h" in French, Spanish and other locales that write the hour as "h".
 
 ### Fixed
+
+* The words of a date or time format are read in any case, as names already were: "18 UHR", "5 DE ENERO DE 2026" and "5. JANUAR 2026 UM 18:30" were errors.
+
+* `Localize.Date.parse/2` with `as: :map` no longer reads the text of a time format, such as "HH:mm", as a date without fields, and the typespecs of `parse/2` name the map it returns.
 
 * `parse/2` with `as: :map` keeps the weekday the text names: "Monday June 5" is `%{month: 6, day: 5, day_of_week: 1}`, where the weekday was lost unless it was this year's. Dates, dates with times and ranges are read alike.
 

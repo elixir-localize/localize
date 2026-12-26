@@ -110,7 +110,7 @@ theorem same_rep (s : Int) {R p : Int} {r r' : Nat} {e e' : Int} (h : Rep R p r 
 theorem shift_any (s : Int) (c : Nat) (e x : Int) :
     Rounding.«shift/2» (dec s c e) (.integer x) = .ok (dec s c (e + x)) := by
   simp [Rounding.«shift/2», dec, Term.getMapKeys, Term.isMember, Lynx.Except.guard, Erlang.erlang.«+/2»,
-    Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapPut]
+    Erlang.erlang.«is_map/1», Erlang.maps.«update/3», Term.mapLookup, Term.mapPut]
 
 theorem mantissa_at (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e x : Int) :
     «mantissa/2» (dec s c e) (.integer x) = .ok (dec s c (e - x)) := by

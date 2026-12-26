@@ -838,7 +838,8 @@ defmodule Localize.Date do
 
   ### Returns
 
-  * `{:ok, value}` where `value` is a `t:Date.t/0`, or
+  * `{:ok, value}` where `value` is a `t:Date.t/0`, or a map of the fields the
+    input carried when `:as` is `:map`, or
 
   * `{:error, exception}` if the string does not parse, a
     `Localize.DateTimeFormatError` or a
@@ -864,7 +865,7 @@ defmodule Localize.Date do
       {:ok, ~D[2024-03-04]}
 
   """
-  @spec parse(String.t(), Keyword.t()) :: {:ok, Date.t()} | {:error, Exception.t()}
+  @spec parse(String.t(), Keyword.t()) :: {:ok, Date.t() | map()} | {:error, Exception.t()}
   def parse(string, options \\ []) do
     with {:ok, string, options} <- Localize.DateTime.ParseOptions.prepare(string, options) do
       Localize.Date.Parser.parse(string, options)

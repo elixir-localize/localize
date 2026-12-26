@@ -1,7 +1,7 @@
 defmodule Localize.MixProject do
   use Mix.Project
 
-  @version "1.16.3"
+  @version "1.16.4"
   @cldr_version_path "priv/localize/version"
   @localize_patch_version_path "priv/localize/localize_patch_version"
 
@@ -415,7 +415,7 @@ defmodule Localize.MixProject do
   # rows of the CI matrix have neither.
   defp maybe_lynx do
     if Mix.env() == :laws do
-      [{:lynx, "~> 0.3", only: :laws}]
+      [{:lynx, "~> 0.4", only: :laws}]
     else
       []
     end
