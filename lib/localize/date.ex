@@ -826,7 +826,10 @@ defmodule Localize.Date do
   * `:as` is `:struct` or `:map`. `:map` returns only the fields the input
     actually carried, rather than completing them. They must still be
     fields some date has, so `"June 31"` is an error in both forms while
-    `"February 29"` is a partial date. A date read in another calendar and
+    `"February 29"` is a partial date. A weekday the text names is
+    `:day_of_week`, 1 for Monday, so `"Monday June 5"` is
+    `%{month: 6, day: 5, day_of_week: 1}`, for the caller to choose the
+    year of. A date read in another calendar and
     converted, as a composite calendar reads one of an earlier calendar,
     comes back whole, as a partial date has no fields in the other
     calendar. What names no day to convert is the exception: a year is

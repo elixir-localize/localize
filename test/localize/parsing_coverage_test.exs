@@ -246,6 +246,74 @@ defmodule Localize.ParsingCoverageTest do
                {:ok, %{calendar: Calendar.ISO, year: 2026, month: 3, day: 4, day_of_week: 3}}
     end
 
+    # 5 June 2026 is a Friday. A map holds what the text says, so the
+    # weekday is kept whether or not the reference year's date is on it,
+    # for the caller to choose the year of.
+    test "a map holds the weekday its text names" do
+      date = %{calendar: Calendar.ISO, month: 6, day: 5}
+      options = [as: :map, reference_date: ~D[2026-01-01]]
+
+      for {locale, text, expected} <- [
+            {:en, "Friday June 5", Map.put(date, :day_of_week, 5)},
+            {:en, "Monday June 5", Map.put(date, :day_of_week, 1)},
+            {:en, "Mon, 5 June", Map.put(date, :day_of_week, 1)},
+            {:en, "Monday 5th June", Map.put(date, :day_of_week, 1)},
+            {:en, "Monday 6/5", Map.put(date, :day_of_week, 1)},
+            {:de, "Montag, 5. Juni", Map.put(date, :day_of_week, 1)},
+            {:en, "Monday 5", %{calendar: Calendar.ISO, day: 5, day_of_week: 1}},
+            {:en, "Monday June", %{calendar: Calendar.ISO, month: 6, day_of_week: 1}},
+            {:en, "Monday 2026", %{calendar: Calendar.ISO, year: 2026, day_of_week: 1}},
+            {:en, "Fri 2026-06-05", Map.merge(date, %{year: 2026, day_of_week: 5})}
+          ] do
+        assert Localize.Date.parse(text, [locale: locale] ++ options) == {:ok, expected}, text
+      end
+
+      assert Localize.Date.parse("Monday 6/5", [locale: :en, format: "M/d"] ++ options) ==
+               {:ok, Map.put(date, :day_of_week, 1)}
+    end
+
+    test "two weekdays that differ are no date, as a map either" do
+      for text <- ["Monday, Wednesday", "Monday Friday June 5"] do
+        assert {:error, %Localize.DateParseError{}} =
+                 Localize.Date.parse(text, locale: :en, as: :map),
+               text
+      end
+    end
+
+    # Day 45 of 2026 is 14 February, a Saturday, and the second quarter
+    # begins on 1 April, a Wednesday.
+    test "a weekday beside a day of the year or a quarter is checked" do
+      day = [locale: :en, format: "EEE D y"]
+      quarter = [locale: :en, format: "EEE QQQ y"]
+
+      assert Localize.Date.parse("Sat 45 2026", day) == {:ok, ~D[2026-02-14]}
+      assert Localize.Date.parse("Wed Q2 2026", quarter) == {:ok, ~D[2026-04-01]}
+
+      for {text, options} <- [
+            {"Mon 45 2026", day},
+            {"Mon 45 2026", [as: :map] ++ day},
+            {"Mon 45 2026", [locale: :en, format: "D y", as: :map]},
+            {"Mon Q2 2026", quarter}
+          ] do
+        assert {:error, %Localize.DateParseError{}} = Localize.Date.parse(text, options), text
+      end
+    end
+
+    # The first word is the month where the text reads whole with it, and
+    # the weekday where it does not.
+    test "a map holds no weekday for a word read as the month in :es" do
+      options = [locale: :es, as: :map, reference_date: ~D[2026-01-01]]
+
+      assert Localize.Date.parse("mar 3", options) ==
+               {:ok, %{calendar: Calendar.ISO, month: 3, day: 3}}
+
+      assert Localize.Date.parse("mar 2024", options) ==
+               {:ok, %{calendar: Calendar.ISO, year: 2024, month: 3}}
+
+      assert Localize.Date.parse("mar 15 mar", options) ==
+               {:ok, %{calendar: Calendar.ISO, month: 3, day: 15, day_of_week: 2}}
+    end
+
     # `es` abbreviates both March and Tuesday "mar". Read as a weekday it
     # must be the date's; read as the month it need not be.
     test "a weekday name that is also a month name is read either way in :es" do
@@ -464,6 +532,32 @@ defmodule Localize.ParsingCoverageTest do
           ] do
         assert {:error, %Localize.DateRangeParseError{}} =
                  Localize.Interval.parse(text, locale: :en),
+               inspect(text)
+      end
+    end
+
+    # 1 June 2026 is a Monday and 5 June a Friday. A date given the year of
+    # the other must fall on its weekday in it.
+    test "the maps of a range hold the weekdays its text names" do
+      first = %{calendar: Calendar.ISO, month: 6, day: 1}
+      last = %{calendar: Calendar.ISO, month: 6, day: 5}
+      options = [locale: :en, as: :map]
+
+      for {text, expected} <- [
+            {"Mon, Jun 1 – Fri, Jun 5",
+             {Map.put(first, :day_of_week, 1), Map.put(last, :day_of_week, 5)}},
+            {"Tuesday June 1 to Friday June 5",
+             {Map.put(first, :day_of_week, 2), Map.put(last, :day_of_week, 5)}},
+            {"Monday June 1 – June 5", {Map.put(first, :day_of_week, 1), last}},
+            {"Mon, Jun 1 – Fri, Jun 5, 2026",
+             {Map.merge(first, %{year: 2026, day_of_week: 1}),
+              Map.merge(last, %{year: 2026, day_of_week: 5})}}
+          ] do
+        assert Localize.Interval.parse(text, options) == {:ok, expected}, text
+      end
+
+      for text <- ["Tue, Jun 1 – Fri, Jun 5, 2026", {"Tue, Jun 1", "Fri, Jun 5, 2026"}] do
+        assert {:error, %Localize.DateRangeParseError{}} = Localize.Interval.parse(text, options),
                inspect(text)
       end
     end
@@ -922,6 +1016,19 @@ defmodule Localize.ParsingCoverageTest do
 
       assert Localize.DateTime.parse("Wed, 04 Mar 2026 14:30:00 GMT", locale: :en) ==
                {:ok, ~U[2026-03-04 14:30:00Z]}
+    end
+
+    test "a map of a date and time holds the weekday its text names" do
+      options = [locale: :en, as: :map]
+
+      assert Localize.DateTime.parse("Monday June 5 3 PM", options) ==
+               {:ok, %{calendar: Calendar.ISO, month: 6, day: 5, day_of_week: 1, hour: 15}}
+
+      assert {:ok, %{year: 2026, month: 6, day: 5, day_of_week: 5, hour: 10}} =
+               Localize.DateTime.parse("Fri 2026-06-05T10:00:00", options)
+
+      assert {:error, %Localize.DateTimeParseError{}} =
+               Localize.DateTime.parse("Monday, Wednesday 3 PM", options)
     end
 
     # A named zone resolves through the time zone database this suite

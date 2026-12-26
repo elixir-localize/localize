@@ -584,6 +584,13 @@ iex> Localize.Date.parse("March 2026", locale: :en, as: :map)
 {:ok, %{calendar: Calendar.ISO, month: 3, year: 2026}}
 ```
 
+A weekday the text names is one of those fields, whatever year it fits, so the caller can choose a year whose date falls on it:
+
+```elixir
+iex> Localize.Date.parse("Monday June 5", locale: :en, as: :map)
+{:ok, %{calendar: Calendar.ISO, month: 6, day: 5, day_of_week: 1}}
+```
+
 `as: :map` is the option to reach for when a form field genuinely means "March 2026" and completing it to a day would be a lie. It works the same way on `Localize.Time.parse/2`, `Localize.DateTime.parse/2` and `Localize.Interval.parse/2`.
 
 ### Text written with a known format

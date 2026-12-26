@@ -264,7 +264,9 @@ defmodule Localize.Date.Parser do
     leading
     |> spellings(normalised)
     |> read_spellings(attempt, locale)
-    |> weekday_checked(leading, fn -> read_spellings([normalised], attempt, locale) end)
+    |> weekday_checked(leading, options, fn ->
+      read_spellings([normalised], attempt, locale)
+    end)
   end
 
   # The spellings of the text to read, in order: as given, then with its
@@ -660,7 +662,8 @@ defmodule Localize.Date.Parser do
   #   name off the input, which is safe because CLDR patterns spell
   #   weekdays as `E`/`c` tokens, never as inline literal text. The
   #   weekday is not dropped: a date read from the input without it
-  #   must fall on it (`weekday_checked/3`).
+  #   must fall on it, and a map read from it holds it
+  #   (`weekday_checked/4`).
   #
   # * `strip_ordinal_affixes/2` runs only as a fallback, after
   #   the first parse attempt fails. Necessary because CLDR DOES
@@ -791,34 +794,81 @@ defmodule Localize.Date.Parser do
   # `leading_weekday/3` took off falls on that weekday, or the text is
   # read as it was given, by `read_as_given`. Read as given, a weekday
   # is a pattern's field, checked against the date there, or a word of
-  # another meaning (`es` "mar" is March as well as Tuesday). A value
-  # without a whole date, such as a month and a day read as a map, has
-  # no weekday to check.
-  @spec weekday_checked(term(), {String.t(), [1..7]} | nil, (-> term())) :: term()
-  def weekday_checked(result, nil, _read_as_given) do
+  # another meaning (`es` "mar" is March as well as Tuesday).
+  #
+  # A map holds the fields the text gave, so the weekday taken off is one
+  # of them, unless the text read as given is the same map: its first word
+  # is then the month and names no weekday. `options` are the parse's own,
+  # whose reference date a map without a year is checked beside.
+  @spec weekday_checked(term(), {String.t(), [1..7]} | nil, Keyword.t(), (-> term())) :: term()
+  def weekday_checked(result, nil, _options, _read_as_given) do
     result
   end
 
-  def weekday_checked({:ok, value} = result, {_rest, weekdays}, read_as_given) do
-    if on_weekday?(value, weekdays) do
-      result
-    else
-      read_as_given.()
+  def weekday_checked({:ok, value} = result, {_rest, weekdays}, options, read_as_given) do
+    cond do
+      not on_weekday?(value, weekdays) ->
+        read_as_given.()
+
+      is_struct(value) or is_map_key(value, :day_of_week) ->
+        result
+
+      true ->
+        holding_weekday(result, weekdays, options, read_as_given.())
     end
   end
 
-  def weekday_checked(error, _leading, _read_as_given) do
+  def weekday_checked(error, _leading, _options, _read_as_given) do
     error
+  end
+
+  defp holding_weekday(result, _weekdays, _options, result) do
+    result
+  end
+
+  defp holding_weekday({:ok, value}, weekdays, options, as_given) do
+    reference = reference_date(options, value.calendar)
+
+    case put_weekday(value, weekdays, reference.year) do
+      {:ok, _value} = ok -> ok
+      :error -> as_given
+    end
+  end
+
+  # The map with the weekday its text names, where some date has its fields
+  # and falls on that weekday. A name is one weekday's in every locale; a
+  # name of several would leave the map without one.
+  defp put_weekday(value, [weekday], reference_year) do
+    fields =
+      value
+      |> Map.get(:year)
+      |> date_fields(Map.get(value, :month), Map.get(value, :day), value.calendar)
+      |> Map.merge(%{day_of_year: Map.get(value, :day_of_year), day_of_week: weekday})
+
+    if possible?(fields, reference_year) do
+      {:ok, Map.put(value, :day_of_week, weekday)}
+    else
+      :error
+    end
+  end
+
+  defp put_weekday(value, _weekdays, _reference_year) do
+    {:ok, value}
   end
 
   # Whether a date, or a date and time, falls on one of `weekdays`. The
   # ISO number of the weekday, 1 for Monday, is CLDR's index of its
-  # name. A value that is not a whole date, or no weekdays to check it
-  # against, passes.
+  # name. A map without a whole date is on the weekday it holds, and one
+  # that holds none, or no weekdays to check it against, passes.
   defp on_weekday?(%{calendar: calendar, year: year, month: month, day: day} = value, weekdays)
        when is_atom(calendar) and is_integer(year) and is_integer(month) and is_integer(day) and
               is_list(weekdays) do
     Date.day_of_week(value, :monday) in weekdays
+  end
+
+  defp on_weekday?(%{day_of_week: weekday}, weekdays)
+       when is_integer(weekday) and is_list(weekdays) do
+    weekday in weekdays
   end
 
   defp on_weekday?(_value, _weekdays) do
@@ -1559,7 +1609,7 @@ defmodule Localize.Date.Parser do
     case interval_partials(input, regex, numbers, ctx) do
       {:read, left_partial, right_partial, weekdays} ->
         endpoints = interval_endpoints_for(as, left_partial, right_partial, ctx)
-        on_written_weekdays(endpoints, weekdays)
+        on_written_weekdays(endpoints, weekdays, ctx.reference_year)
 
       _unread ->
         :error
@@ -1593,18 +1643,33 @@ defmodule Localize.Date.Parser do
   end
 
   # Two dates read in the order they are written, each on the weekdays
-  # written with it, or no reading.
-  defp on_written_weekdays({:ok, left, right} = endpoints, {left_weekdays, right_weekdays}) do
-    if Enum.all?(left_weekdays, &on_weekday?(left, &1)) and
-         Enum.all?(right_weekdays, &on_weekday?(right, &1)) do
-      endpoints
-    else
-      :error
+  # written with it, which its map holds, or no reading.
+  defp on_written_weekdays({:ok, left, right}, {left_weekdays, right_weekdays}, reference_year) do
+    with {:ok, left} <- on_each_weekday(left, left_weekdays, reference_year),
+         {:ok, right} <- on_each_weekday(right, right_weekdays, reference_year) do
+      {:ok, left, right}
     end
   end
 
-  defp on_written_weekdays(unread, _weekdays) do
+  defp on_written_weekdays(unread, _weekdays, _reference_year) do
     unread
+  end
+
+  defp on_each_weekday(value, written, reference_year) do
+    Enum.reduce_while(written, {:ok, value}, fn weekdays, {:ok, value} ->
+      case on_written_weekday(value, weekdays, reference_year) do
+        {:ok, _value} = ok -> {:cont, ok}
+        :error -> {:halt, :error}
+      end
+    end)
+  end
+
+  defp on_written_weekday(value, weekdays, reference_year) do
+    cond do
+      not on_weekday?(value, weekdays) -> :error
+      is_struct(value) -> {:ok, value}
+      true -> put_weekday(value, weekdays, reference_year)
+    end
   end
 
   # The regex of an interval pattern, its two dates' captures told apart by
@@ -2904,11 +2969,29 @@ defmodule Localize.Date.Parser do
       {:ok, %Date{} = from_date, %Date{} = to_date} ->
         {:ok, put_year(from, from_date.year), put_year(to, to_date.year)}
 
-      _no_dates ->
+      no_dates ->
         ctx = %{interval_order: :earliest_first, calendar_module: Map.get(from, :calendar)}
         {earlier, later} = sharing_a_written_year(written_partial(from), written_partial(to), ctx)
-        {:ok, put_year(from, earlier.year), put_year(to, later.year)}
+        on_their_weekdays(put_year(from, earlier.year), put_year(to, later.year), no_dates)
     end
+  end
+
+  # A map given the year of the other is a whole date, which must fall on
+  # the weekday it was written with.
+  defp on_their_weekdays(from, to, no_dates) do
+    if Enum.all?([from, to], &on_its_weekday?/1) do
+      {:ok, from, to}
+    else
+      no_dates
+    end
+  end
+
+  defp on_its_weekday?(%{day_of_week: weekday} = fields) do
+    on_weekday?(fields, [weekday])
+  end
+
+  defp on_its_weekday?(_fields) do
+    true
   end
 
   defp written_partial(fields) do
@@ -6612,7 +6695,9 @@ defmodule Localize.Date.Parser do
   end
 
   defp build_from_day_of_year(fields, calendar_module) do
-    day_of_year(fields.year, fields.day_of_year, calendar_module)
+    with {:ok, date} <- day_of_year(fields.year, fields.day_of_year, calendar_module) do
+      validate_weekday(date, fields)
+    end
   end
 
   defp build_from_week_date(fields, calendar_module) do
@@ -6650,7 +6735,7 @@ defmodule Localize.Date.Parser do
   # calendar the input is read in.
   defp build_from_quarter(fields, calendar_module) do
     case first_of_quarter(fields, calendar_module) do
-      {:ok, _date} = ok -> ok
+      {:ok, date} -> validate_weekday(date, fields)
       _no_such_quarter -> :error
     end
   end
@@ -6812,7 +6897,10 @@ defmodule Localize.Date.Parser do
   end
 
   defp possible_day_of_year?(fields, year) do
-    match?({:ok, _date}, day_of_year(year, fields.day_of_year, fields.calendar_module))
+    case day_of_year(year, fields.day_of_year, fields.calendar_module) do
+      {:ok, date} -> match?({:ok, _date}, validate_weekday(date, fields))
+      :error -> false
+    end
   end
 
   defp possible_week?(%{week_of_year: nil}, _year) do

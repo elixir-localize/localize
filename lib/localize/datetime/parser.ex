@@ -354,7 +354,7 @@ defmodule Localize.DateTime.Parser do
     #
     # A date and time read from the input with its leading weekday taken
     # off must fall on that weekday, or the input is read as given alone
-    # (`Localize.Date.Parser.weekday_checked/3`).
+    # (`Localize.Date.Parser.weekday_checked/4`).
     normalised = Localize.Date.Parser.normalise_input(input)
     leading = Localize.Date.Parser.leading_weekday(normalised, locale, calendar_module)
 
@@ -365,7 +365,7 @@ defmodule Localize.DateTime.Parser do
         leading
         |> datetime_spellings(normalised)
         |> read.()
-        |> Localize.Date.Parser.weekday_checked(leading, fn -> read.([normalised]) end)
+        |> Localize.Date.Parser.weekday_checked(leading, options, fn -> read.([normalised]) end)
 
       {:error, _exception} = error ->
         error

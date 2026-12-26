@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.4] — Unreleased
+
+### Fixed
+
+* `parse/2` with `as: :map` keeps the weekday the text names: "Monday June 5" is `%{month: 6, day: 5, day_of_week: 1}`, where the weekday was lost unless it was this year's. Dates, dates with times and ranges are read alike.
+
+* A weekday that contradicts the rest of the text is an error where it was ignored: "Monday, Wednesday" and "Tue, Jun 1 – Fri, Jun 5, 2026" read as maps, and a weekday beside a day of the year or a quarter.
+
 ## [1.16.3] — December 27th, 2026
 
 ### Changed
