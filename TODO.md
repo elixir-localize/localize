@@ -74,9 +74,11 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
-* [x] **Units with a fourth or higher power were written as "pow4-meter"** — written in superscript, "3 m⁴", in every format. 2026-12-27, unreleased.
+* [x] **Units with a fourth or higher power were written as "pow4-meter"** — written in superscript, "3 m⁴", in every format. 2026-12-27, v1.16.3.
 
-* [x] **Products of units lost their number in Arabic and Syriac** — it is placed by the first unit written with one, as TR35 does. 2026-12-27, unreleased.
+* [x] **Units lost a minus sign, a fraction or a whole range in some 35 languages** — a plural form with no place for the number is used only for the 0, 1 or 2 it says. 2026-12-27, v1.16.3.
+
+* [x] **Products of units lost their number where the first is written without one, as in Arabic and Slovak** — it is placed by the first unit written with one, as TR35 does. 2026-12-27, v1.16.3.
 
 * [x] **`Localize.Unit.to_parts/2` and the range functions refused composed units** — strings, parts and ranges are written from one template for the unit; in all 657 locales the parts join to the string. 2026-12-26, v1.16.2.
 

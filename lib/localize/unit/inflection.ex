@@ -88,7 +88,8 @@ defmodule Localize.Unit.Inflection do
         :no_inflection
 
       mode when mode in @modes ->
-        inflect_pattern(unit_formats, grammatical_case, plural, locale, mode)
+        style = Keyword.get(options, :format, :long)
+        inflect_pattern(unit_formats, grammatical_case, plural, locale, mode, style)
 
       invalid ->
         {:error,
@@ -101,19 +102,20 @@ defmodule Localize.Unit.Inflection do
     end
   end
 
-  defp inflect_pattern(unit_formats, grammatical_case, plural, locale, mode) do
+  defp inflect_pattern(unit_formats, grammatical_case, plural, locale, mode, style) do
     if grammatical_case == :nominative or Map.has_key?(unit_formats, grammatical_case) do
       :no_inflection
     else
-      inflected_pattern(unit_formats, plural, locale, grammatical_case, mode)
+      inflected_pattern(unit_formats, plural, locale, grammatical_case, mode, style)
     end
   end
 
   # `:no_inflection` for a pattern with no literal to inflect, a literal that
   # is nothing but space, text the confidence gate refuses, and text the
   # lexicon has no attested form for; the caller keeps CLDR's own pattern.
-  defp inflected_pattern(unit_formats, plural, locale, grammatical_case, mode) do
+  defp inflected_pattern(unit_formats, plural, locale, grammatical_case, mode, style) do
     with {:ok, position, literal} <- pattern_literal(unit_formats, plural),
+         :ok <- inflectable(literal, style),
          {:ok, leading, text, trailing} <- literal_parts(literal),
          :ok <- gate(mode, text, locale) do
       inflected_literal(position, leading, text, trailing, locale, grammatical_case, plural, mode)
@@ -127,6 +129,16 @@ defmodule Localize.Unit.Inflection do
 
       _no_literal ->
         :no_inflection
+    end
+  end
+
+  # A symbol with an exponent has no case ending: "m²" is not "m²in" in the
+  # Turkish genitive, and "min²" would be square minutes.
+  defp inflectable(literal, style) do
+    if style != :long and String.trim(literal) =~ exponent() do
+      :no_inflection
+    else
+      :ok
     end
   end
 
@@ -254,15 +266,25 @@ defmodule Localize.Unit.Inflection do
     end
   end
 
+  # The noun of a literal, with what stands before and after it. An exponent
+  # is not part of the noun, whose ending comes before it: "metre⁴" is
+  # "metrenin⁴" in the Turkish genitive.
   defp split_literal(literal) do
-    text = String.trim(literal)
+    noun =
+      literal
+      |> String.trim()
+      |> String.replace(exponent(), "")
 
-    if text == "" do
+    if noun == "" do
       nil
     else
-      [leading, trailing] = String.split(literal, text, parts: 2)
-      {leading, text, trailing}
+      [leading, trailing] = String.split(literal, noun, parts: 2)
+      {leading, noun, trailing}
     end
+  end
+
+  defp exponent do
+    ~r/[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/u
   end
 
   # Under :safe, rendering runs with guessing disabled (see

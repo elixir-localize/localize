@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.16.3] — Unreleased
+## [1.16.3] — December 27th, 2026
 
 ### Changed
 
@@ -12,7 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-* A product of units keeps its number in Arabic and Syriac: 3 `meter-second` is "3 متر⋅ثوان", where the 3 was missing.
+* A product of units keeps its number where its first unit is written without one, as in Arabic and Slovak: 3 `pascal-second` is "3 pascal⋅sekundy" in Slovak, where the 3 was missing.
+
+* The number of a unit is written wherever its plural form does not say it: -1 `second` in Arabic is "‎-1 ثانية", not "ثانية", and 0–1 `joule` in Slovak "0 – 1 joulov", not "joule". 1 and 2 are written as before.
+
+* `:inflect` adds no case ending to a symbol with an exponent: `square-meter` in the short format is "3 m²" in the Turkish genitive, not "3 m²in".
 
 ## [1.16.2] — December 26th, 2026
 

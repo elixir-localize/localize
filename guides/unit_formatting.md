@@ -110,7 +110,7 @@ iex> {:ok, _} = Localize.Unit.new(1, "megawatt")
 
 ### Powers
 
-Prefix a unit with `square-` or `cubic-` for powers, and with `pow4-` to `pow15-` for higher ones, which are written in superscript in every format:
+Prefix a unit with `square-` or `cubic-` for powers, and with `pow4-` to `pow15-` for higher ones, which are written in superscript where the locale has a name for the unit:
 
 ```elixir
 iex> {:ok, area} = Localize.Unit.new(100, "square-meter")

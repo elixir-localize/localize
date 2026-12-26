@@ -37,6 +37,10 @@ defmodule Localize.Unit.Formatter do
   # the few.
   @display_plurals [:few, :other, :many, :two, :one, :zero]
 
+  # The number a plural form stands for where its pattern has no place for one,
+  # as "ثانيتان" is two seconds.
+  @form_numbers %{zero: 0, one: 1, two: 2}
+
   # The superscript digits, each at the index of its value.
   @superscript_digits {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"}
 
@@ -190,7 +194,7 @@ defmodule Localize.Unit.Formatter do
              written_number(unit_2.value, number_options),
              plural_locale(language_tag)
            ) do
-      unit_tokens(unit_1, range_category, locale_units, language_tag, options)
+      number_tokens(unit_1, range_category, :range, locale_units, language_tag, options)
     end
   end
 
@@ -316,8 +320,10 @@ defmodule Localize.Unit.Formatter do
          {:ok, locale_units} <- units_source(language_tag, format),
          {:ok, number_options} <-
            unit_number_options(unit, given_number_options, language_tag, options),
-         {:ok, number_parts, form} <- written_parts(unit, language_tag, number_options),
-         {:ok, tokens} <- unit_tokens(unit, form, locale_units, language_tag, options) do
+         {:ok, number_parts, form, source} <- written_parts(unit, language_tag, number_options),
+         written = {source, number_options},
+         {:ok, tokens} <-
+           number_tokens(unit, form, written, locale_units, language_tag, options) do
       {:ok, substituted_parts(number_parts, tokens)}
     end
   end
@@ -429,9 +435,75 @@ defmodule Localize.Unit.Formatter do
   defp format_unit(unit, locale_units, language_tag, options, given_number_options) do
     with {:ok, number_options} <-
            unit_number_options(unit, given_number_options, language_tag, options),
-         {:ok, number_string, form} <- written_string(unit, language_tag, number_options),
-         {:ok, tokens} <- unit_tokens(unit, form, locale_units, language_tag, options) do
+         {:ok, number_string, form, source} <- written_string(unit, language_tag, number_options),
+         written = {source, number_options},
+         {:ok, tokens} <-
+           number_tokens(unit, form, written, locale_units, language_tag, options) do
       {:ok, substituted(number_string, tokens)}
+    end
+  end
+
+  # The tokens of a unit, with a place for its number unless its form says the
+  # number itself. CLDR's patterns for one and two have no place for it in some
+  # languages, "ثانية" and "ثانيتان" for seconds in Arabic, and are chosen for
+  # numbers they do not say: -1, and in Hebrew 0.5. TR35 and ICU write those
+  # without their number. Here they are written in the `:other` form, which
+  # has a place for it.
+  #
+  # `written` is the number as it is displayed, with its options, or `:range`.
+  defp number_tokens(unit, form, written, locale_units, language_tag, options) do
+    with {:ok, tokens} <- unit_tokens(unit, form, locale_units, language_tag, options) do
+      if 0 in tokens or form_says_number?(form, written, unit) do
+        {:ok, tokens}
+      else
+        other_tokens(unit, locale_units, language_tag, options)
+      end
+    end
+  end
+
+  # A unit with no place for a number in any of its forms, such as light in
+  # Welsh, is written after it.
+  defp other_tokens(unit, locale_units, language_tag, options) do
+    with {:ok, tokens} <- unit_tokens(unit, :other, locale_units, language_tag, options) do
+      if 0 in tokens do
+        {:ok, tokens}
+      else
+        {:ok, [0, " " | tokens]}
+      end
+    end
+  end
+
+  # Whether a form without a place for its number leaves nothing unsaid: the
+  # number is written as the 0, 1 or 2 the form stands for, with no sign. No
+  # form says a range, and a unit without a value has no number to say.
+  defp form_says_number?(:display_name, _written, _unit) do
+    true
+  end
+
+  defp form_says_number?(_form, :range, _unit) do
+    false
+  end
+
+  defp form_says_number?(form, {source, number_options}, %Localize.Unit{value: value}) do
+    same_number?(source, Map.get(@form_numbers, form)) and not signed?(value, number_options)
+  end
+
+  defp same_number?(_source, nil) do
+    false
+  end
+
+  defp same_number?(%Decimal{} = source, number) do
+    Decimal.equal?(source, number)
+  end
+
+  defp same_number?(source, number) do
+    source == number
+  end
+
+  defp signed?(value, number_options) do
+    case Localize.Number.to_parts(value, number_options) do
+      {:ok, parts} -> Enum.any?(parts, &(&1.type in [:minus_sign, :plus_sign]))
+      {:error, _exception} -> false
     end
   end
 
@@ -585,7 +657,8 @@ defmodule Localize.Unit.Formatter do
     options = [locale: language_tag, grammatical_case: unit_case] ++ number_system(options)
 
     with {:ok, number_options} <- number_options(options),
-         {:ok, count_string, plural} <- written_count(count, language_tag, number_options) do
+         {:ok, count_string, plural, _source} <-
+           written_count(count, language_tag, number_options) do
       case numerator_tokens(units, plural, locale_units, language_tag, options) do
         :not_composed -> {:ok, "#{count_string} #{identifier_nouns(units, locale_units)}"}
         {:ok, tokens} -> {:ok, substituted(count_string, tokens)}
@@ -819,8 +892,9 @@ defmodule Localize.Unit.Formatter do
   # any rounding, significant digits or `:round_nearest` increment: under
   # `hr`, 0.0045 displays as "0,004" (`:few`), not 0.005 (`:other`).
   # A unit's number is written once with its options, and its digits choose
-  # its plural category, so the two share one rounding. A unit without a
-  # value writes no number, and its form is its `:display_name`.
+  # its plural category, so the two share one rounding, and are returned with
+  # them. A unit without a value writes no number, and its form is its
+  # `:display_name`.
   defp written_string(%Localize.Unit{value: value} = unit, language_tag, number_options) do
     case number_role(unit) do
       :count ->
@@ -828,17 +902,17 @@ defmodule Localize.Unit.Formatter do
 
       :amount ->
         with {:ok, string} <- Localize.Number.to_string(value, number_options) do
-          {:ok, string, :other}
+          {:ok, string, :other, value}
         end
 
       :none ->
-        {:ok, "", :display_name}
+        {:ok, "", :display_name, nil}
     end
   end
 
   defp written_count(count, language_tag, %Options{} = number_options) do
     with {:ok, string, source} <- Localize.Number.to_string_with_source(count, number_options) do
-      {:ok, string, plural_category(source, plural_locale(language_tag))}
+      {:ok, string, plural_category(source, plural_locale(language_tag)), source}
     end
   end
 
@@ -847,16 +921,16 @@ defmodule Localize.Unit.Formatter do
     case number_role(unit) do
       :count ->
         with {:ok, parts, source} <- Localize.Number.to_parts_with_source(value, number_options) do
-          {:ok, parts, plural_category(source, plural_locale(language_tag))}
+          {:ok, parts, plural_category(source, plural_locale(language_tag)), source}
         end
 
       :amount ->
         with {:ok, parts} <- Localize.Number.to_parts(value, number_options) do
-          {:ok, parts, :other}
+          {:ok, parts, :other, value}
         end
 
       :none ->
-        {:ok, [], :display_name}
+        {:ok, [], :display_name, nil}
     end
   end
 
@@ -1380,7 +1454,7 @@ defmodule Localize.Unit.Formatter do
   # placed as in the first component whose pattern has a place for it, so its
   # position and spacing match a simple unit in that locale. The leading
   # component may have none: the singular is written without a number in
-  # Arabic.
+  # Arabic, and for some units in Slovak and Hebrew.
 
   defp product_tokens(single_units, form, locale_units, language_tag, options) do
     grammatical_case = Keyword.get(options, :grammatical_case, :nominative)
@@ -1399,7 +1473,9 @@ defmodule Localize.Unit.Formatter do
 
   # The pattern, and its noun, that places the number of a product. Where no
   # pattern has a place for it the forms say the number themselves, as the
-  # singular and the dual do in Arabic.
+  # singular and the dual do in Arabic. A dual after a unit that has a place
+  # is written with the number as well ("2 מטר⋅שתי שניות"), as TR35's
+  # `patternTimes` (step 8) and ICU write it.
   defp number_carrier([first_pattern | _] = patterns, [first_noun | _] = nouns) do
     patterns
     |> Enum.zip(nouns)

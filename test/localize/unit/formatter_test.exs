@@ -309,6 +309,23 @@ defmodule Localize.Unit.FormatterTest do
       end
     end
 
+    test "is inflected before its exponent, and not at all where it is a symbol" do
+      for {locale, unit_case, name, format, expected} <- [
+            {:tr, :genitive, "pow4-meter", :long, "3 metrenin⁴"},
+            {:tr, :genitive, "pow4-meter", :short, "3 m⁴"},
+            {:tr, :genitive, "square-meter", :short, "3 m²"},
+            {:tr, :genitive, "square-meter", :long, "3 metrekarenin"},
+            {:fi, :genitive, "square-meter", :short, "3 m²"},
+            {:he, :genitive, "pow4-meter", :long, "3 מטרים⁴"},
+            {:fr, :accusative, "pow4-meter", :long, "3\u00A0mètres⁴"},
+            {:fi, :genitive, "pow4-meter", :long, "3 metrin⁴"}
+          ],
+          inflect <- [:safe, :always] do
+        options = [locale: locale, grammatical_case: unit_case, format: format, inflect: inflect]
+        assert Unit.to_string(Unit.new!(3, name), options) == {:ok, expected}
+      end
+    end
+
     test "is written in parts and in a range" do
       unit = Unit.new!(3, "meter-per-pow4-second")
 
@@ -321,19 +338,31 @@ defmodule Localize.Unit.FormatterTest do
   end
 
   describe "a product whose first unit is written without a number" do
-    # The singular has no number in Arabic and Syriac, and the first unit of a
-    # product is in the singular.
+    # The singular has no number in Arabic and Syriac, nor for some units in
+    # Slovak, and the first unit of a product is in the singular.
     test "has the number of the first unit that is written with one" do
       for {locale, format, name, expected} <- [
             {:ar, :long, "meter-second", "3 متر⋅ثوان"},
             {:ar, :short, "meter-second", "3 متر⋅ث"},
             {:ar, :long, "gram-meter-second", "3 غرام⋅متر⋅ثوان"},
-            {:ar, :long, "ampere-hour", "3 ساعة⋅أمبير"}
+            {:ar, :long, "ampere-hour", "3 ساعة⋅أمبير"},
+            {:sk, :long, "pascal-second", "3 pascal⋅sekundy"}
           ] do
         unit = Unit.new!(3, name)
         assert Unit.to_string(unit, locale: locale, format: format) == {:ok, expected}
         assert {:ok, parts} = Unit.to_parts(unit, locale: locale, format: format)
         assert Enum.map_join(parts, & &1.value) == expected
+      end
+    end
+
+    test "says one and two as the forms of its units do" do
+      for {locale, number, name, expected} <- [
+            {:ar, 1, "meter-second", "متر⋅ثانية"},
+            {:ar, 2, "meter-second", "متر⋅ثانيتان"},
+            {:ar, 2, "gram-volt-hour", "2 غرام⋅فولت⋅ساعتان"},
+            {:he, 2, "meter-second", "2 מטר⋅שתי שניות"}
+          ] do
+        assert Unit.to_string(Unit.new!(number, name), locale: locale) == {:ok, expected}
       end
     end
 
@@ -343,6 +372,60 @@ defmodule Localize.Unit.FormatterTest do
         {:ok, string} = Unit.to_string(Unit.new!(number, "meter-second"), locale: locale)
         assert string =~ Integer.to_string(number), "#{locale}: #{string}"
       end
+    end
+  end
+
+  describe "a plural form with no place for a number" do
+    test "is written for the number it says" do
+      for {locale, number, name, expected} <- [
+            {:ar, 1, "second", "ثانية"},
+            {:ar, 2, "second", "ثانيتان"},
+            {:ar, Decimal.new("1.0"), "second", "ثانية"},
+            {:he, 2, "degree", "שתי מעלות"},
+            {:sk, 1, "joule", "joule"}
+          ] do
+        assert Unit.to_string(Unit.new!(number, name), locale: locale) == {:ok, expected}
+      end
+
+      assert Unit.to_string(Unit.new!(-1, "second"), locale: :ar, sign_display: :never) ==
+               {:ok, "ثانية"}
+    end
+
+    test "is not written for a number with a sign, another number, or a range" do
+      for {locale, number, name, options, expected} <- [
+            {:ar, -1, "second", [], "\u200E-1 ثانية"},
+            {:ar, -2, "second", [], "\u200E-2 ثانية"},
+            {:ar, 1, "second", [sign_display: :always], "\u200E+1 ثانية"},
+            {:ar, -2, "meter-second", [], "\u200E-2 متر⋅ثانية"},
+            {:he, -2, "second", [], "\u200E-2 שניות"},
+            {:he, 0.5, "degree", [], "0.5 מעלות"},
+            {:da, 1.5, "mile-per-gallon", [], "1,5 mil pr. gallon"},
+            {:cy, 5, "light-speed", [], "5 golau"}
+          ] do
+        unit = Unit.new!(number, name)
+        options = [locale: locale] ++ options
+        assert Unit.to_string(unit, options) == {:ok, expected}
+        assert {:ok, parts} = Unit.to_parts(unit, options)
+        assert Enum.map_join(parts, & &1.value) == expected
+      end
+
+      zero = Unit.new!(0, "joule")
+      one = Unit.new!(1, "joule")
+      assert {:ok, "0 – 1 joulov"} = Unit.to_range_string(zero, one, locale: :sk)
+      assert {:ok, parts} = Unit.to_range_parts(zero, one, locale: :sk)
+      assert Enum.map_join(parts, & &1.value) == "0 – 1 joulov"
+    end
+
+    test "is not written for a unit of a custom definition either" do
+      Unit.define_unit("one-word-test", %{
+        base_unit: "meter",
+        factor: 2.0,
+        category: "length",
+        display: %{en: %{long: %{one: "a word", other: "{0} words", display_name: "words"}}}
+      })
+
+      assert {:ok, "a word"} = Unit.to_string(Unit.new!(1, "one-word-test"), locale: :en)
+      assert {:ok, "-1 words"} = Unit.to_string(Unit.new!(-1, "one-word-test"), locale: :en)
     end
   end
 
