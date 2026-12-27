@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* A failed download no longer logs the query or the user info of its URL, which can hold an API key: Money's exchange rate retrieval logged the Open Exchange Rates app id.
+
 * `Localize.Unit.Math.cbrt/1` of 64 `cubic-meter` is 4.0 `meter`, where it was 3.9999999999999996, and so for most whole cubes.
 
 * `sin/1`, `exp/1` and the like return an error for NaN, an infinity or a number beyond the float range, where `exp` of NaN was 1.0 and `ln` of 1E+400 was 709.78.

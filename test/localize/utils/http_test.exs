@@ -130,6 +130,78 @@ defmodule Localize.Utils.HttpTest do
     end
   end
 
+  # The query of an exchange rate URL holds the user's app id.
+  describe "a secret in the URL" do
+    alias Localize.Test.ScriptedHttpServer, as: Server
+
+    @secret_path "/latest.json?app_id=s3cret#s3cret"
+
+    defp log_of(url, options) do
+      options = Keyword.merge([retries: 0, retry_delay: 0, ip_family: :inet], options)
+      url = String.replace(url, "://", "://user:s3cret@")
+
+      {result, log} = with_log(fn -> Localize.Utils.Http.get(url, options) end)
+
+      assert {:error, _reason} = result
+      refute log =~ "s3cret"
+      refute log =~ "app_id"
+      assert log =~ "/latest.json"
+      log
+    end
+
+    test "is not logged for an HTTP error, nor for its retries" do
+      server = Server.start([{503, [], ""}, {401, [], ""}], @secret_path)
+      log = log_of(server.url, retries: 1)
+
+      assert log =~ "HTTP Error: (503)"
+      assert log =~ "Retrying in"
+      assert log =~ "HTTP Error: (401)"
+      assert [request, _] = Server.requests(server)
+      assert request =~ "app_id=s3cret"
+    end
+
+    test "is not logged for an oversized body" do
+      server = Server.start([{200, [], String.duplicate("x", 100)}], @secret_path)
+      assert log_of(server.url, max_body_bytes: 10) =~ "Refusing oversized HTTP response"
+    end
+
+    test "is not logged for a dropped connection" do
+      server = Server.start([{:truncated, 200, "partial"}], @secret_path)
+      assert log_of(server.url, []) =~ "server_closed"
+    end
+
+    test "is not logged for a refused connection" do
+      assert log_of("https://127.0.0.1:9" <> @secret_path, []) =~ "econnrefused"
+    end
+
+    # The socket listens and never answers.
+    test "is not logged for a timeout" do
+      {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
+      {:ok, port} = :inet.port(listen)
+
+      assert log_of("http://127.0.0.1:#{port}" <> @secret_path, timeout: 100) =~
+               "Timeout downloading"
+
+      :gen_tcp.close(listen)
+    end
+
+    test "is not logged for a host that does not resolve" do
+      assert log_of("http://no..such..host" <> @secret_path, []) =~ "no..such..host"
+    end
+
+    test "is not logged for an invalid proxy" do
+      for proxy <- ["user:s3cret@proxy:8080", "http://user:s3cret@", "://user:s3c@s3cret@proxy"] do
+        {_result, log} =
+          with_log(fn ->
+            Localize.Utils.Http.get("https://127.0.0.1:9/x", https_proxy: proxy, retries: 0)
+          end)
+
+        assert log =~ "https_proxy was set to an invalid value"
+        refute log =~ "s3c"
+      end
+    end
+  end
+
   # A local server answers with scripted responses, so these exercise the
   # transport end to end without leaving the machine.
   describe "retries" do

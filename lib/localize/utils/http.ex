@@ -55,6 +55,10 @@ defmodule Localize.Utils.Http do
 
   @max_retry_delay 8_000
 
+  # What the log shows in place of a query or a password.
+  @redacted "[redacted]"
+  @proxy_credentials ~r{^([a-z][a-z0-9+.-]*://)?.*@}is
+
   # `:inet6fb4` tries IPv6 and falls back to IPv4, but a host that
   # advertises IPv6 without a working route only falls back after the
   # connection timeout. `:inet` and `:inet6` pin one family.
@@ -143,7 +147,8 @@ defmodule Localize.Utils.Http do
     the same results as one matching an etag.
 
   * `{:error, error}` if the download is unsuccessful after any retries.
-    Each retried failure is logged as a warning and the last as an error.
+    Each retried failure is logged as a warning and the last as an error,
+    with the URL but not its query or user info.
 
   ### Unsafe HTTPS
 
@@ -274,7 +279,8 @@ defmodule Localize.Utils.Http do
     the same results as one matching an etag.
 
   * `{:error, error}` if the download is unsuccessful after any retries.
-    Each retried failure is logged as a warning and the last as an error.
+    Each retried failure is logged as a warning and the last as an error,
+    with the URL but not its query or user info.
 
   ### HTTPS Proxy
 
@@ -310,7 +316,8 @@ defmodule Localize.Utils.Http do
     case proxy_configuration(https_proxy(options)) do
       {:invalid, invalid_proxy} ->
         Logger.warning(
-          "https_proxy was set to an invalid value. Found #{inspect(invalid_proxy)}."
+          "https_proxy was set to an invalid value. " <>
+            "Found #{inspect(without_credentials(invalid_proxy))}."
         )
 
         :ok = configure_proxy(:no_proxy, ip_family)
@@ -354,6 +361,8 @@ defmodule Localize.Utils.Http do
   # with the reason the caller sees and a description for the log.
   # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp request_once({url, _headers} = request, http_options, options) do
+    log_url = loggable_url(url)
+
     case :httpc.request(:get, request, http_options, [body_format: :binary], @httpc_profile) do
       {:ok, {{_version, 200, _}, headers, body}} ->
         case enforce_body_cap(body, options) do
@@ -362,7 +371,7 @@ defmodule Localize.Utils.Http do
 
           {:too_large, cap} ->
             {:failed, :response_too_large,
-             "Refusing oversized HTTP response from #{url}: " <>
+             "Refusing oversized HTTP response from #{log_url}: " <>
                "#{byte_size(body)} bytes exceeds the cap of #{cap} bytes."}
         end
 
@@ -370,36 +379,67 @@ defmodule Localize.Utils.Http do
         {:not_modified, headers}
 
       {_, {{_version, code, message}, _headers, _body}} ->
-        {:failed, code, "Failed to download #{url}. HTTP Error: (#{code}) #{inspect(message)}"}
+        {:failed, code,
+         "Failed to download #{log_url}. HTTP Error: (#{code}) #{inspect(message)}"}
 
       {:error, {:failed_connect, [{:to_address, {host, _port}} | attempts]} = reason} ->
-        failed_connect(reason, host, List.last(attempts), url, http_options)
+        failed_connect(reason, host, List.last(attempts), log_url, http_options)
 
       {:error, :timeout} ->
         {:failed, :timeout,
-         "Timeout downloading from #{inspect(url)}. " <>
+         "Timeout downloading from #{inspect(log_url)}. " <>
            "Request exceeded #{http_options[:timeout]}ms."}
 
       {:error, other} ->
-        {:failed, other, "Failed to download #{inspect(url)}. Error #{inspect(other)}"}
+        {:failed, other,
+         "Failed to download #{inspect(log_url)}. Error #{loggable_reason(other, url)}"}
     end
+  end
+
+  # A URL as the log may show it. A query can hold an API key, as the app
+  # id of Open Exchange Rates does, and the user info a password.
+  defp loggable_url(url) do
+    uri = parse_url(url)
+    URI.to_string(%{uri | userinfo: nil, authority: nil, query: nil, fragment: nil})
+  end
+
+  # `:httpc` can put the URL, or a part of it, in the reason of an
+  # unexpected failure.
+  defp loggable_reason(reason, url) do
+    %URI{query: query, userinfo: userinfo} = parse_url(url)
+    secrets = Enum.reject([query, userinfo], &(&1 in [nil, ""]))
+
+    Enum.reduce(secrets, inspect(reason), &String.replace(&2, &1, @redacted))
+  end
+
+  defp parse_url(url) do
+    url
+    |> List.to_string()
+    |> URI.parse()
+  end
+
+  # An invalid proxy may not parse as a URL, so what comes before the host
+  # is found by the "@" that ends it.
+  defp without_credentials(proxy) do
+    String.replace(proxy, @proxy_credentials, "\\1#{@redacted}@")
   end
 
   # `:httpc` lists the address and then each attempt: one under `:inet` or
   # `:inet6`, two under `:inet6fb4`, the IPv4 fallback last. The last
   # attempt says how the connection finally failed.
-  defp failed_connect(_reason, host, {_family, _options, :timeout}, url, http_options) do
+  defp failed_connect(_reason, host, {_family, _options, :timeout}, log_url, http_options) do
     {:failed, :connection_timeout,
-     "Timeout connecting to #{inspect(host)} to download #{inspect(url)}. " <>
+     "Timeout connecting to #{inspect(host)} to download #{inspect(log_url)}. " <>
        "Connection time exceeded #{http_options[:connect_timeout]}ms."}
   end
 
-  defp failed_connect(_reason, host, {_family, _options, :nxdomain}, url, _http_options) do
-    {:failed, :nxdomain, "Failed to resolve host #{inspect(host)} to download #{inspect(url)}"}
+  defp failed_connect(_reason, host, {_family, _options, :nxdomain}, log_url, _http_options) do
+    {:failed, :nxdomain,
+     "Failed to resolve host #{inspect(host)} to download #{inspect(log_url)}"}
   end
 
-  defp failed_connect(reason, _host, _last_attempt, url, _http_options) do
-    {:failed, reason, "Failed to download #{inspect(url)}. Error #{inspect(reason)}"}
+  defp failed_connect(reason, _host, _last_attempt, log_url, _http_options) do
+    {:failed, reason, "Failed to download #{inspect(log_url)}. Error #{inspect(reason)}"}
   end
 
   defp retryable?(status) when is_integer(status) do
