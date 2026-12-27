@@ -1,5 +1,7 @@
 # The Japanese length units are computed from an area
 
+**Status:** filed as [CLDR-19991](https://unicode-org.atlassian.net/browse/CLDR-19991), 2026-12-27
+
 **Component:** supplemental data (`unitConstants`, `convertUnits`).
 
 ## Summary

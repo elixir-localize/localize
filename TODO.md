@@ -68,7 +68,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Report interval patterns that write a field three times to CLDR** — ten patterns in eight locales (`sv`, `qu`, `pap`, `tr`, `frr`, `yo`, `yo_BJ`, `en_JP`) write a field a third time, so `sv`'s Buddhist medium interval across a year is "28 dec. 2569 BE – 3 jan. 3 2570", which no reader can take for two dates, and four more in `syr`, `hi_Latn` and `tk` write their second date's day and month in the other order than their first's (`syr`'s generic `MEd` is "E، d/M – E، M/d"); found by batch 18's sweep. Blocked on the user filing `cldr_issues/interval-patterns-with-a-field-three-times.md`.
 
-* [ ] **Report the Japanese length units and the Japanese cup to CLDR** — `shaku_to_m` is 4/121, an area, where a shaku is 10/33 of a meter, so seven lengths are 9.17 times too small, and `cup-jp` is 100 mL, not 200; Localize follows CLDR, whose test data expects both. Blocked on the user filing `cldr_issues/japanese-length-units-from-an-area-constant.md` and `cldr_issues/japanese-cup-is-half-its-size.md`.
+* [ ] **Report the Japanese cup to CLDR** — `cup-jp` is 100 mL where a Japanese measuring cup is 200 mL; Localize follows CLDR, whose test data expects it. The length units, 9.17 times too small, are filed as CLDR-19991. Blocked on the user filing `cldr_issues/japanese-cup-is-half-its-size.md`.
 
 ## Deferred
 

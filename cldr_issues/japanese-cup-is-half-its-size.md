@@ -18,7 +18,13 @@ Checked at `release-49-1` and at `main` 3d06507974.
 <convertUnit source='cup-jp' baseUnit='cubic-meter' factor='1*100*0.000001' systems="jpsystem"/>
 ```
 
-The three are the measures of a Japanese recipe. The two spoons are right: a kosaji is 5 mL and an osaji 15 mL. The cup is 200 mL, as [Cup (unit)](https://en.wikipedia.org/wiki/Cup_(unit)#Japanese_cup) gives it.
+The three are the measures of a Japanese recipe. The two spoons are right: a kosaji is 5 mL and an osaji 15 mL. The cup is 200 mL:
+
+* **[Kagawa Nutrition University, 味のものさし](https://www.eiyo.ac.jp/resources/ajinomonosashi.pdf)** — the university whose founder, Aya Kagawa (香川綾), devised the standard cup and spoons. Page 2 says that in 1948 she had a 200 cc cup made, with spoons of 30, 15 and 5 cc; page 5 gives the three sizes together: 計量カップ200ml, 大さじ15ml, 小さじ5ml.
+
+* **[Hiroshima City, a sheet on measures](https://www.city.hiroshima.lg.jp/_res/projects/default_project/_page_/001/007/300/122404.pdf)** — one cup is 200 cc, a tablespoon 15 cc and a teaspoon 5 cc, with the cup for rice apart at 180 cc.
+
+* **[National Institute of Health and Nutrition, 重量目安表 (2009)](https://www.nibn.go.jp/eiken/chosa/pdf/jyuryomeyasuhyo2009_2013ver.pdf)** — the table of weights for Japan's National Health and Nutrition Survey. Its measuring cups, MC1 and MC2, are 200 mL (page 4 of the PDF).
 
 The other cup in use in Japan, the one sold with rice cookers, is a gō of about 180 mL, so 100 mL is neither.
 
