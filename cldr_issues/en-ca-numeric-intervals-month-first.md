@@ -4,7 +4,7 @@
 
 ## Data
 
-At CLDR `6198cae999ceb4847b25ddc0815835f07fced411`, `common/main/en_CA.xml`, Gregorian calendar.
+In CLDR 49.1, and at `main` 3d06507974, `common/main/en_CA.xml`, Gregorian calendar.
 
 The date formats:
 
@@ -29,13 +29,15 @@ The interval formats:
 
 The variants agree, day first in both. The defaults do not: a date is `y-MM-dd` and an interval `M/d/y–M/d/y`. The same items in `en_CA`'s Chinese calendar are consistent, `MM-dd – MM-dd` and `y-MM-dd – y-MM-dd`. The data is the same in CLDR 48.
 
+The dates are year first by the decision on [CLDR-16399](https://unicode-org.atlassian.net/browse/CLDR-16399) of 2023-02-27, which returned `en_CA` to `y-MM-dd` for CLDR 43 and asked that its numeric available formats agree with the short date. The interval formats are not mentioned there.
+
 ## What goes wrong
 
 16 to 20 June 2026 at the skeleton `yMd`:
 
 * **The date alone** — "2026-06-16".
 
-* **The interval** — "6/16/2026–6/20/2026", in ICU4C 78.3 as well.
+* **The interval** — "6/16/2026–6/20/2026", from ICU4C 79.1.
 
 6 May to 8 July 2026 is "5/6/2026–7/8/2026", which read day first, as the variant writes a date, is 5 June to 7 August. The default interval also has no space beside its dash where the variant and `en`'s have a thin space.
 

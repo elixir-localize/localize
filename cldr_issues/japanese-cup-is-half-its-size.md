@@ -1,5 +1,7 @@
 # The Japanese cup is half its size
 
+**Status:** filed as [CLDR-19992](https://unicode-org.atlassian.net/browse/CLDR-19992), 2026-12-27
+
 **Component:** supplemental data (`convertUnits`).
 
 ## Summary

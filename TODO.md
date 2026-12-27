@@ -68,8 +68,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Report interval patterns that write a field three times to CLDR** — ten patterns in eight locales (`sv`, `qu`, `pap`, `tr`, `frr`, `yo`, `yo_BJ`, `en_JP`) write a field a third time, so `sv`'s Buddhist medium interval across a year is "28 dec. 2569 BE – 3 jan. 3 2570", which no reader can take for two dates, and four more in `syr`, `hi_Latn` and `tk` write their second date's day and month in the other order than their first's (`syr`'s generic `MEd` is "E، d/M – E، M/d"); found by batch 18's sweep. Blocked on the user filing `cldr_issues/interval-patterns-with-a-field-three-times.md`.
 
-* [ ] **Report the Japanese cup to CLDR** — `cup-jp` is 100 mL where a Japanese measuring cup is 200 mL; Localize follows CLDR, whose test data expects it. The length units, 9.17 times too small, are filed as CLDR-19991. Blocked on the user filing `cldr_issues/japanese-cup-is-half-its-size.md`.
-
 ## Deferred
 
 * [ ] **A day an astronomical calendar cannot hold raises** — for `Calendrical.Islamic.Rgsa`, `Localize.Date.parse/2` of "1500-01-01", the same text as an interval and with a time, and "Muharram 1" with `reference_date: ~D[1500-01-01]` all raise `Calendrical.UnsupportedDateRangeError` out of `Date.convert/2`, the day being outside the ephemeris, where a year typed out of range in the calendar's own fields is an error (the same before batch 17; the default reference date, today, is in range). It is a raise on text a caller typed, Localize may not rescue, and `Date.convert/2` has no error a calendar's conversion can answer. Recommended: an optional callback by which a calendar says which days it holds, asked before every conversion into a calendar, a day it does not hold being an error; Calendrical's session to shape it. Held by the user (2026-10-06: "hold 3 for now"); the callback is Calendrical's session's to shape, and the user's word revives it.
@@ -81,6 +79,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **The Japanese length units and the Japanese cup reported to CLDR** — filed as CLDR-19991 and CLDR-19992. 2026-12-28.
 
 * [x] **A full format cache kept evicting the same formats** — it evicts its oldest entry, so a format is compiled once and kept. 2026-12-27, v1.17.0.
 
