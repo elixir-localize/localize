@@ -198,6 +198,11 @@ km = Localize.Unit.new!(10, "kilometer")
 m = Localize.Unit.new!(2, "meter")
 {:ok, ratio} = Localize.Unit.Math.div(km, m)
 ratio  #=> 5000.0
+
+# A number divided by a unit is of the inverse unit
+{:ok, inverse} = Localize.Unit.Math.div(12, Localize.Unit.new!(6, "meter"))
+inverse.name   #=> "per-meter"
+inverse.value  #=> 2.0
 ```
 
 ### Negation and inversion
@@ -230,6 +235,7 @@ defmodule MyApp.Example do
     km * 3       #=> %Unit{value: 3, name: "kilometer"}
     3 * km       #=> %Unit{value: 3, name: "kilometer"}
     km / 2       #=> %Unit{value: 0.5, name: "kilometer"}
+    2 / km       #=> %Unit{value: 2.0, name: "per-kilometer"}
 
     dist = Localize.Unit.new!(100, "meter")
     time = Localize.Unit.new!(10, "second")

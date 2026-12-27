@@ -106,6 +106,22 @@ defmodule Localize.Unit.OperatorsTest do
       assert result.value == 2.5
     end
 
+    test "number / unit produces the inverse unit" do
+      result = 12 / unit!(6, "meter")
+      assert result.name == "per-meter"
+      assert result.value == 2.0
+
+      result = Decimal.new(12) / unit!(6, "meter-per-second")
+      assert result.name == "second-per-meter"
+      assert Decimal.equal?(result.value, Decimal.new(2))
+    end
+
+    test "number / unit raises for a value of zero" do
+      assert_raise Localize.InvalidValueError, fn ->
+        12 / unit!(0, "meter")
+      end
+    end
+
     test "falls through to Kernel.//2 for plain numbers" do
       assert 7 / 2 == 3.5
     end

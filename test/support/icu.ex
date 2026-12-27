@@ -70,7 +70,9 @@ defmodule Localize.Test.Icu do
   """
   @spec answers([[String.t()]]) :: [{:ok, String.t()} | {:error, String.t()}]
   def answers(requests) do
-    name = "icu-#{System.unique_integer([:positive])}"
+    # A unique integer is unique only in its own VM, and the partitions of a
+    # test run share the build path.
+    name = "icu-#{System.pid()}-#{System.unique_integer([:positive])}"
     questions = Path.join(Mix.Project.build_path(), name <> ".in")
     replies = Path.join(Mix.Project.build_path(), name <> ".out")
 

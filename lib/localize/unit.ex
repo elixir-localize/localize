@@ -2837,20 +2837,24 @@ defmodule Localize.Unit do
   defdelegate sub(unit_1, unit_2), to: Localize.Unit.Math
 
   @doc """
-  Multiplies a unit by a scalar or another unit.
+  Multiplies a unit by a scalar or another unit, or a scalar by a
+  unit.
 
-  When multiplied by a number, the value is scaled. When multiplied
-  by another unit, a compound unit is produced (e.g., meter × second).
+  A unit and a number, in either order, scale the unit's value. Two
+  units produce a compound unit (e.g., meter × second).
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct.
-
-  * `multiplier` is a number or a `%Localize.Unit{}` struct.
+  * `multiplicand` and `multiplier` are each a `%Localize.Unit{}`
+    struct, a number or a `Decimal`. At least one of them is a unit.
 
   ### Returns
 
-  * `{:ok, unit}` or `{:error, exception}`.
+  * `{:ok, unit}`, or
+
+  * `{:ok, number}` where every unit cancels, or
+
+  * `{:error, exception}`.
 
   ### Examples
 
@@ -2858,26 +2862,33 @@ defmodule Localize.Unit do
       iex> {:ok, result} = Localize.Unit.mult(m, 3)
       iex> result.value
       15
+      iex> Localize.Unit.mult(3, m) == {:ok, result}
+      true
 
   """
-  @spec mult(t(), number() | t()) :: {:ok, t()} | {:error, Exception.t()}
-  defdelegate mult(unit, multiplier), to: Localize.Unit.Math
+  @spec mult(t() | number() | Decimal.t(), t() | number() | Decimal.t()) ::
+          {:ok, t() | number() | Decimal.t()} | {:error, Exception.t()}
+  defdelegate mult(multiplicand, multiplier), to: Localize.Unit.Math
 
   @doc """
-  Divides a unit by a scalar or another unit.
+  Divides a unit by a scalar or another unit, or a scalar by a unit.
 
   When divided by a number, the value is scaled. When divided by
   another unit, a per-unit compound is produced (e.g., meter ÷ second).
+  A number divided by a unit is of the inverse unit.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct.
-
-  * `divisor` is a number or a `%Localize.Unit{}` struct.
+  * `dividend` and `divisor` are each a `%Localize.Unit{}` struct, a
+    number or a `Decimal`. At least one of them is a unit.
 
   ### Returns
 
-  * `{:ok, unit}` or `{:error, exception}`.
+  * `{:ok, unit}`, or
+
+  * `{:ok, number}` where every unit cancels, or
+
+  * `{:error, exception}`.
 
   ### Examples
 
@@ -2885,10 +2896,14 @@ defmodule Localize.Unit do
       iex> {:ok, result} = Localize.Unit.div(m, 2)
       iex> result.value
       5.0
+      iex> {:ok, result} = Localize.Unit.div(5, m)
+      iex> {result.value, result.name}
+      {0.5, "per-meter"}
 
   """
-  @spec div(t(), number() | t()) :: {:ok, t()} | {:error, Exception.t()}
-  defdelegate div(unit, divisor), to: Localize.Unit.Math
+  @spec div(t() | number() | Decimal.t(), t() | number() | Decimal.t()) ::
+          {:ok, t() | number() | Decimal.t()} | {:error, Exception.t()}
+  defdelegate div(dividend, divisor), to: Localize.Unit.Math
 
   @doc """
   Negates a unit's value.

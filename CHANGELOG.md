@@ -10,9 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.Math.pow/2` raises a unit and its value to a whole power: 10 `meter-per-second` squared is 100 `square-meter-per-square-second`. A negative exponent gives the inverse.
 
+* `Localize.Unit.mult/2` and `div/2`, and `*` and `/` of `Localize.Unit.Operators`, take a number on the left: 12 divided by 6 `meter` is 2 `per-meter`.
+
 ### Fixed
 
 * `Localize.Unit.Math.sqrt/1` and `cbrt/1` no longer raise for a unit with a constant: the root of 4 `square-meter-per-100-square-kilometer` is 0.2 `meter-per-kilometer`.
+
+* The specs of `Localize.Unit.mult/2` and `div/2` include the number they return where every unit cancels, so Dialyzer accepts code that matches one.
 
 ## [1.17.0] — December 27th, 2026
 

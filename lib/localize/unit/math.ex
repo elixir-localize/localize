@@ -11,7 +11,8 @@ defmodule Localize.Unit.Math do
   combining their dimensions. For example, `meter * second` produces
   `meter-second`, and `meter / second` produces `meter-per-second`.
   Units of one kind cancel across a rate: 60 `mile-per-hour` for
-  30 `minute` is 30 `mile`.
+  30 `minute` is 30 `mile`. Either operand can be a number, so that
+  12 divided by 6 `meter` is 2 `per-meter`.
 
   `pow` raises a unit and its value to a whole power, and `sqrt` and
   `cbrt` take the root of both.
@@ -245,10 +246,11 @@ defmodule Localize.Unit.Math do
   end
 
   @doc """
-  Multiplies a unit by a scalar number or another unit.
+  Multiplies a unit by a scalar number or another unit, or a scalar
+  number by a unit.
 
-  When the second argument is a number, the unit's value is scaled.
-  When it is a unit, the values are multiplied and a new compound
+  When either argument is a number, the unit's value is scaled.
+  When both are units, the values are multiplied and a new compound
   unit is produced by combining the dimensions. For example,
   `meter * second` produces `meter-second`.
 
@@ -265,19 +267,20 @@ defmodule Localize.Unit.Math do
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
-
-  * `multiplier` is a numeric scalar (integer, float, or Decimal)
-    or a `%Localize.Unit{}` struct.
+  * `multiplicand` and `multiplier` are each a `%Localize.Unit{}`
+    struct with a value or a numeric scalar (integer, float, or
+    Decimal). At least one of them is a unit.
 
   ### Returns
 
-  * `{:ok, unit}` with the product value and combined unit type, a
-    `Decimal` when the product lies past the float range, or
+  * `{:ok, unit}` with the product value and combined unit type, the
+    value a `Decimal` when the product lies past the float range, or
 
-  * `{:error, reason}` if the resulting unit name cannot be parsed, or
-    the product is infinity times zero or lies past Decimal's exponent
-    range.
+  * `{:ok, number}` where every unit cancels, or
+
+  * `{:error, exception}` if neither argument is a unit, a unit has no
+    value or is a mixed unit, or the product is infinity times zero or
+    lies past Decimal's exponent range.
 
   ### Examples
 
@@ -285,6 +288,8 @@ defmodule Localize.Unit.Math do
       iex> {:ok, result} = Localize.Unit.Math.mult(u, 3)
       iex> result.value
       15
+      iex> Localize.Unit.Math.mult(3, u) == {:ok, result}
+      true
 
       iex> {:ok, a} = Localize.Unit.new(10, "meter")
       iex> {:ok, b} = Localize.Unit.new(5, "second")
@@ -301,9 +306,13 @@ defmodule Localize.Unit.Math do
       {30.0, "mile"}
 
   """
-  @spec mult(Unit.t(), number() | Decimal.t() | Unit.t()) ::
-          {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t() | String.t()}
-  def mult(unit, multiplier)
+  @spec mult(Unit.t() | number() | Decimal.t(), Unit.t() | number() | Decimal.t()) ::
+          {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t()}
+  def mult(multiplicand, multiplier)
+
+  def mult(number, %Unit{} = unit) when is_number(number) or is_struct(number, Decimal) do
+    mult(unit, number)
+  end
 
   def mult(%Unit{parsed: {:mixed_unit, _units}} = unit, _multiplier) do
     {:error, mixed_unit_error(unit)}
@@ -349,6 +358,10 @@ defmodule Localize.Unit.Math do
     {:error, invalid_operand(multiplier)}
   end
 
+  def mult(multiplicand, %Unit{}) do
+    {:error, invalid_operand(multiplicand)}
+  end
+
   def mult(unit, _multiplier) do
     {:error, invalid_unit(unit)}
   end
@@ -377,12 +390,17 @@ defmodule Localize.Unit.Math do
   end
 
   @doc """
-  Divides a unit by a scalar number or another unit.
+  Divides a unit by a scalar number or another unit, or a scalar
+  number by a unit.
 
   When the second argument is a number, the unit's value is divided
-  by that number. When it is a unit, the values are divided and a
+  by that number. When both are units, the values are divided and a
   new compound unit is produced by combining the dimensions. For
   example, `meter / second` produces `meter-per-second`.
+
+  A number divided by a unit is of the inverse unit: `12 / meter`
+  produces `per-meter`, and `12 / meter-per-second` produces
+  `second-per-meter`.
 
   When both operands share the same base dimension, the second
   operand is first converted to the first operand's unit, then the
@@ -395,19 +413,20 @@ defmodule Localize.Unit.Math do
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
-
-  * `divisor` is a numeric scalar (integer, float, or Decimal)
-    or a `%Localize.Unit{}` struct.
+  * `dividend` and `divisor` are each a `%Localize.Unit{}` struct
+    with a value or a numeric scalar (integer, float, or Decimal).
+    At least one of them is a unit.
 
   ### Returns
 
-  * `{:ok, unit}` with the quotient value and combined unit type, a
-    `Decimal` when the quotient lies past the float range, or
+  * `{:ok, unit}` with the quotient value and combined unit type, the
+    value a `Decimal` when the quotient lies past the float range, or
 
-  * `{:error, reason}` if the resulting unit name cannot be parsed, the
-    divisor is zero, both values are infinite, or the quotient lies
-    past Decimal's exponent range.
+  * `{:ok, number}` where every unit cancels, or
+
+  * `{:error, exception}` if neither argument is a unit, a unit has no
+    value or is a mixed unit, the divisor is zero, both values are
+    infinite, or the quotient lies past Decimal's exponent range.
 
   ### Examples
 
@@ -424,13 +443,30 @@ defmodule Localize.Unit.Math do
       iex> result.name
       "meter-per-second"
 
+      iex> {:ok, spacing} = Localize.Unit.new(6, "meter")
+      iex> {:ok, result} = Localize.Unit.Math.div(12, spacing)
+      iex> {result.value, result.name}
+      {2.0, "per-meter"}
+
   """
-  @spec div(Unit.t(), number() | Decimal.t() | Unit.t()) ::
-          {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t() | String.t()}
-  def div(unit, divisor)
+  @spec div(Unit.t() | number() | Decimal.t(), Unit.t() | number() | Decimal.t()) ::
+          {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t()}
+  def div(dividend, divisor)
 
   def div(%Unit{parsed: {:mixed_unit, _units}} = unit, _divisor) do
     {:error, mixed_unit_error(unit)}
+  end
+
+  # The number is divided by the value, and not multiplied by its inverse,
+  # so that the quotient is rounded once.
+  def div(number, %Unit{value: value, parsed: {:unit, keyword}})
+      when not is_nil(value) and (is_number(number) or is_struct(number, Decimal)) do
+    with {:ok, quotient} <- Arithmetic.divide(number, value) do
+      numerator = Keyword.get(keyword, :numerator, [])
+      denominator = Keyword.get(keyword, :denominator, [])
+
+      build_compound_result(quotient, denominator, numerator)
+    end
   end
 
   def div(%Unit{value: value} = unit, number)
@@ -471,6 +507,19 @@ defmodule Localize.Unit.Math do
 
   def div(%Unit{}, divisor) do
     {:error, invalid_operand(divisor)}
+  end
+
+  def div(number, %Unit{parsed: {:mixed_unit, _units}} = unit)
+      when is_number(number) or is_struct(number, Decimal) do
+    {:error, mixed_unit_error(unit)}
+  end
+
+  def div(number, %Unit{}) when is_number(number) or is_struct(number, Decimal) do
+    {:error, Localize.UnitNoValueError.exception(operation: :divide)}
+  end
+
+  def div(dividend, %Unit{}) do
+    {:error, invalid_operand(dividend)}
   end
 
   def div(unit, _divisor) do

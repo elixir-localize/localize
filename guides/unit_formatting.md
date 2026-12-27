@@ -498,6 +498,8 @@ iex> u = Localize.Unit.new!(5, "meter")
 iex> {:ok, result} = Localize.Unit.Math.mult(u, 3)
 iex> result.value
 15
+iex> Localize.Unit.Math.mult(3, u) == {:ok, result}
+true
 ```
 
 When multiplying two units of **different** dimensions, a compound unit is produced:
@@ -541,7 +543,7 @@ iex> {fuel.value, fuel.name}
 
 ### Division
 
-Divide by a scalar or by another unit.
+Divide a unit by a scalar or by another unit, or a scalar by a unit.
 
 Scalar division:
 
@@ -550,6 +552,15 @@ iex> u = Localize.Unit.new!(10, "meter")
 iex> {:ok, result} = Localize.Unit.Math.div(u, 2)
 iex> result.value
 5.0
+```
+
+A number divided by a unit is of the inverse unit:
+
+```elixir
+iex> spacing = Localize.Unit.new!(6, "meter")
+iex> {:ok, result} = Localize.Unit.Math.div(12, spacing)
+iex> {result.value, result.name}
+{2.0, "per-meter"}
 ```
 
 When dividing two units of **different** dimensions, a per-expression is produced:
@@ -628,6 +639,7 @@ km - m          #=> %Localize.Unit{value: 0.5, name: "kilometer"}
 km * 3          #=> %Localize.Unit{value: 3, name: "kilometer"}
 3 * km          #=> %Localize.Unit{value: 3, name: "kilometer"}
 km / 2          #=> %Localize.Unit{value: 0.5, name: "kilometer"}
+2 / km          #=> %Localize.Unit{value: 2.0, name: "per-kilometer"}
 
 dist = Localize.Unit.new!(100, "meter")
 time = Localize.Unit.new!(10, "second")

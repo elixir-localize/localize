@@ -146,7 +146,7 @@ mixed.value
 
 ## Arithmetic
 
-`Localize.Unit.Math` does dimensional arithmetic. Add/subtract converts the second operand to the first's unit; multiplying different dimensions builds a product unit; dividing different dimensions builds a `-per-` unit; dividing same dimensions cancels to a bare scalar; multiplying same dimensions consolidates to a square.
+`Localize.Unit.Math` does dimensional arithmetic. Add/subtract converts the second operand to the first's unit; multiplying different dimensions builds a product unit; dividing different dimensions builds a `-per-` unit; dividing same dimensions cancels to a bare scalar; a number divided by a unit is of the inverse unit (`12 / meter` is `per-meter`); multiplying same dimensions consolidates to a square.
 
 ```elixir
 {:ok, sum} = Localize.Unit.Math.add(Localize.Unit.new!(1, "kilometer"), Localize.Unit.new!(500, "meter"))

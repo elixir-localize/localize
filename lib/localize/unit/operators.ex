@@ -34,6 +34,7 @@ defmodule Localize.Unit.Operators do
   | `number * unit` | `Localize.Unit.Math.mult/2` | Commutative. |
   | `unit * unit` | `Localize.Unit.Math.mult/2` | Produces compound unit. |
   | `unit / number` | `Localize.Unit.Math.div/2` | Scalar division. |
+  | `number / unit` | `Localize.Unit.Math.div/2` | Produces the inverse unit. |
   | `unit / unit` | `Localize.Unit.Math.div/2` | Produces compound unit. |
   | any other types | `Kernel.+/2`, `Kernel.-/2`, `Kernel.*/2`, `Kernel.//2` | Standard Elixir. |
 
@@ -202,7 +203,8 @@ defmodule Localize.Unit.Operators do
   ```
 
   """
-  @spec unquote(:*)(Unit.t() | number(), Unit.t() | number()) :: Unit.t() | number()
+  @spec unquote(:*)(Unit.t() | number() | Decimal.t(), Unit.t() | number() | Decimal.t()) ::
+          Unit.t() | number() | Decimal.t()
   def unquote(:*)(%Unit{} = left, %Unit{} = right) do
     unwrap!(Unit.Math.mult(left, right))
   end
@@ -214,7 +216,7 @@ defmodule Localize.Unit.Operators do
 
   def unquote(:*)(left, %Unit{} = right)
       when is_number(left) or is_struct(left, Decimal) do
-    unwrap!(Unit.Math.mult(right, left))
+    unwrap!(Unit.Math.mult(left, right))
   end
 
   def unquote(:*)(left, right) do
@@ -224,7 +226,7 @@ defmodule Localize.Unit.Operators do
   # ── Division ─────────────────────────────────────────────────
 
   @doc """
-  Divides two values. When the left operand is a
+  Divides two values. When either operand is a
   `%Localize.Unit{}` struct, delegates to
   `Localize.Unit.Math.div/2`. Otherwise falls through to
   `Kernel.//2`.
@@ -254,16 +256,25 @@ defmodule Localize.Unit.Operators do
 
   a / 2
   #=> a Localize.Unit that formats as "1.5 meters"
+
+  12 / b
+  #=> a Localize.Unit of 3.0 per-meter
   ```
 
   """
-  @spec unquote(:/)(Unit.t() | number(), Unit.t() | number()) :: Unit.t() | number()
+  @spec unquote(:/)(Unit.t() | number() | Decimal.t(), Unit.t() | number() | Decimal.t()) ::
+          Unit.t() | number() | Decimal.t()
   def unquote(:/)(%Unit{} = left, %Unit{} = right) do
     unwrap!(Unit.Math.div(left, right))
   end
 
   def unquote(:/)(%Unit{} = left, right)
       when is_number(right) or is_struct(right, Decimal) do
+    unwrap!(Unit.Math.div(left, right))
+  end
+
+  def unquote(:/)(left, %Unit{} = right)
+      when is_number(left) or is_struct(left, Decimal) do
     unwrap!(Unit.Math.div(left, right))
   end
 

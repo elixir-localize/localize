@@ -187,6 +187,33 @@ defmodule Localize.Unit.MathTest do
 
   # ── mult/2 with unit ───────────────────────────────────────────────
 
+  describe "mult/2 with a number first" do
+    test "is the unit multiplied by the number" do
+      for number <- [3, 0, -2, 0.5, Decimal.new("2.5")],
+          value <- [4, 1.5, Decimal.new("3")],
+          name <- ["meter", "meter-per-second", "liter-per-100-kilometer", "celsius"] do
+        unit = unit!(value, name)
+
+        assert {:ok, %Unit{name: ^name}} = Math.mult(number, unit)
+        assert Math.mult(number, unit) == Math.mult(unit, number)
+        assert Unit.mult(number, unit) == Math.mult(unit, number)
+      end
+    end
+
+    test "is an error for what cannot be multiplied" do
+      {:ok, no_value} = Unit.new("meter")
+      assert {:error, %Localize.UnitNoValueError{}} = Math.mult(12, no_value)
+
+      assert {:error, %Localize.InvalidValueError{}} = Math.mult(12, unit!(5.5, "foot-and-inch"))
+
+      assert {:error, %Localize.InvalidValueError{value: "12"} = error} =
+               Math.mult("12", unit!(6, "meter"))
+
+      assert Exception.message(error) =~ "a number, a Decimal or a Localize.Unit"
+      assert {:error, %Localize.InvalidValueError{}} = Math.mult(3, 4)
+    end
+  end
+
   describe "mult/2 with unit" do
     test "multiplies different-dimension units to create compound unit" do
       assert {:ok, result} = Math.mult(unit!(10, "meter"), unit!(5, "second"))
@@ -243,6 +270,88 @@ defmodule Localize.Unit.MathTest do
   end
 
   # ── div/2 with unit ────────────────────────────────────────────────
+
+  describe "div/2 with a number first" do
+    test "is of the inverse unit" do
+      for {name, inverse} <- [
+            {"meter", "per-meter"},
+            {"square-meter", "per-square-meter"},
+            {"per-meter", "meter"},
+            {"meter-per-second", "second-per-meter"},
+            {"mile-per-gallon", "gallon-per-mile"},
+            {"kilowatt-hour", "per-kilowatt-hour"},
+            {"percent", "per-percent"}
+          ] do
+        assert {:ok, %Unit{value: 2.0, name: ^inverse}} = Math.div(12, unit!(6, name))
+        assert {:ok, %Unit{value: 2.0, name: ^inverse}} = Unit.div(12, unit!(6, name))
+      end
+    end
+
+    test "takes an integer, a float or a Decimal on either side" do
+      assert {:ok, %Unit{value: 2.4}} = Math.div(12.0, unit!(5, "meter"))
+      assert {:ok, %Unit{value: 2.4}} = Math.div(12, unit!(5.0, "meter"))
+      assert {:ok, %Unit{value: +0.0}} = Math.div(0, unit!(5, "meter"))
+
+      for {number, value} <- [{Decimal.new(12), 5}, {12, Decimal.new(5)}, {12.0, Decimal.new(5)}] do
+        assert {:ok, %Unit{value: quotient}} = Math.div(number, unit!(value, "meter"))
+        assert Decimal.equal?(quotient, Decimal.new("2.4"))
+      end
+    end
+
+    # 49 times the float nearest 1/49 is 0.9999999999999999.
+    test "is rounded once, not inverted and then multiplied" do
+      assert {:ok, %Unit{value: 1.0}} = Math.div(49, unit!(49, "meter"))
+    end
+
+    test "writes a unit twice as its square and takes a constant into the value" do
+      assert {:ok, %Unit{value: 2.0, name: "per-square-meter"}} =
+               Math.div(12, unit!(6, "meter-meter"))
+
+      assert {:ok, %Unit{value: 200.0, name: "kilometer-per-liter"}} =
+               Math.div(12, unit!(6, "liter-per-100-kilometer"))
+    end
+
+    test "is undone by multiplying by the unit" do
+      for name <- ["meter", "meter-per-second", "liter-per-100-kilometer", "square-foot"] do
+        unit = unit!(6, name)
+        {:ok, quotient} = Math.div(12, unit)
+
+        assert {:ok, 12.0} = Math.mult(quotient, unit)
+      end
+    end
+
+    test "past the float range is a Decimal" do
+      assert {:ok, %Unit{value: %Decimal{} = value, name: "per-meter"}} =
+               Math.div(1.0e308, unit!(0.01, "meter"))
+
+      assert Decimal.equal?(value, Decimal.new("1E+310"))
+    end
+
+    test "is an error for what cannot be divided" do
+      for zero <- [0, 0.0, Decimal.new(0)] do
+        assert {:error, %Localize.InvalidValueError{}} = Math.div(12, unit!(zero, "meter"))
+      end
+
+      {:ok, no_value} = Unit.new("meter")
+      assert {:error, %Localize.UnitNoValueError{}} = Math.div(12, no_value)
+
+      assert {:error, %Localize.InvalidValueError{}} = Math.div(12, unit!(5.5, "foot-and-inch"))
+
+      infinity = Decimal.new("Infinity")
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Math.div(infinity, unit!(infinity, "meter"))
+
+      for not_a_number <- [nil, "12", :twelve, %{}, [12]] do
+        assert {:error, %Localize.InvalidValueError{} = error} =
+                 Math.div(not_a_number, unit!(6, "meter"))
+
+        assert Exception.message(error) =~ "a number, a Decimal or a Localize.Unit"
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} = Math.div(12, 6)
+    end
+  end
 
   describe "div/2 with unit" do
     test "divides different-dimension units to create per-unit" do
