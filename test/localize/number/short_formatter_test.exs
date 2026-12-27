@@ -297,4 +297,55 @@ defmodule Localize.Number.ShortFormatterTest do
       assert {:ok, "0"} = Localize.Number.to_string(deep, format: :short, round_nearest: 5)
     end
   end
+
+  # TR35 "Compact Number Formats", step 3. Venetian has "0" for one thousand
+  # beside "0 mila" for more.
+  describe "a plural form of \"0\"" do
+    test "writes the whole number in its normal format" do
+      for {number, expected} <- [
+            {1000, "1000"},
+            {-1000, "-1000"},
+            {1040, "1040"},
+            {999.6, "1000"},
+            {1100, "1,1\u00A0mila"},
+            {2000, "2\u00A0mila"}
+          ] do
+        assert Localize.Number.to_string(number, locale: :vec, format: :decimal_short) ==
+                 {:ok, expected}
+      end
+
+      assert Localize.Number.to_string(1000,
+               locale: :vec,
+               format: :currency_short,
+               currency: :USD
+             ) ==
+               {:ok, "1000\u202FUSD"}
+    end
+  end
+
+  describe "a compact pattern with four digits or more" do
+    test "groups them as the locale's decimal pattern does" do
+      # Galician writes ten thousand million with the pattern "00000 millóns".
+      for {number, expected} <- [
+            {1_234_567_890, "1235 millóns"},
+            {12_345_678_901, "12\u00A0346 millóns"},
+            {-123_456_789_012, "-123\u00A0457 millóns"}
+          ] do
+        assert Localize.Number.to_string(number, locale: :gl, format: :decimal_long) ==
+                 {:ok, expected}
+      end
+
+      assert Localize.Number.to_string(12_345_678_901,
+               locale: :eu,
+               format: :currency_short,
+               currency: :USD
+             ) == {:ok, "12.346\u00A0M\u00A0US$"}
+
+      assert Localize.Number.to_string(1_234_567_890,
+               locale: :gl,
+               format: :decimal_long,
+               use_grouping: :always
+             ) == {:ok, "1\u00A0235 millóns"}
+    end
+  end
 end

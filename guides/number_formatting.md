@@ -201,11 +201,27 @@ iex> Localize.Number.to_range_string(3, 5, locale: :ja)
 {:ok, "3～5"}
 ```
 
-Related functions for approximate and bounded values:
+A currency, percent or other unit that both numbers end or begin with is written once where the locale's pattern lets it be read for both, as TR35 describes, and `collapse: :none` writes it with each. A compact form is always written with each, since "1–1.5K" could be read as from one:
+
+```elixir
+iex> Localize.Number.to_range_string(3, 5, currency: :EUR, locale: :de)
+{:ok, "3,00–5,00\u00A0€"}
+
+iex> Localize.Number.to_range_string(3, 5, currency: :EUR, locale: :de, collapse: :none)
+{:ok, "3,00\u00A0€\u00A0–\u00A05,00\u00A0€"}
+
+iex> Localize.Number.to_range_string(1000, 1500, format: :decimal_short)
+{:ok, "1K\u00A0–\u00A01.5K"}
+```
+
+Related functions for approximate and bounded values. The approximately sign stands where the locale's minus sign would, before "$" in English:
 
 ```elixir
 iex> Localize.Number.to_approximately_string(42)
 {:ok, "~42"}
+
+iex> Localize.Number.to_approximately_string(42, currency: :USD)
+{:ok, "~$42.00"}
 
 iex> Localize.Number.to_at_least_string(100)
 {:ok, "100+"}

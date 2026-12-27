@@ -20,7 +20,7 @@ defmodule Localize.Number.RbnfConformanceTest do
 
   @data_dir Path.join([__DIR__, "..", "..", "support", "data", "rbnf_conformance"])
 
-  # All 52,691 cases match ICU exactly. Any mismatch is a regression, so the
+  # All 52,936 cases match ICU exactly. Any mismatch is a regression, so the
   # test asserts zero rather than carrying a ratchet.
   defp locales do
     @data_dir
@@ -50,16 +50,15 @@ defmodule Localize.Number.RbnfConformanceTest do
     rule |> String.trim_leading("%") |> String.replace("-", "_")
   end
 
-  defp number(string) do
-    case Integer.parse(string) do
-      {integer, ""} ->
-        integer
+  defp number(special) when special in ["Infinity", "NaN"] do
+    Decimal.new(special)
+  end
 
-      _ ->
-        case Float.parse(string) do
-          {float, ""} -> float
-          _ -> :skip
-        end
+  defp number(string) do
+    if String.contains?(string, ".") do
+      String.to_float(string)
+    else
+      String.to_integer(string)
     end
   end
 
@@ -67,15 +66,9 @@ defmodule Localize.Number.RbnfConformanceTest do
     failures =
       Enum.reduce(locales(), [], fn {locale, file}, acc ->
         Enum.reduce(cases(file), acc, fn [_type, rule, num, expected], failures ->
-          case number(num) do
-            :skip ->
-              failures
-
-            value ->
-              case Localize.Number.Rbnf.to_string(value, rule_name(rule), locale: locale) do
-                {:ok, ^expected} -> failures
-                other -> [{locale, rule, num, expected, other} | failures]
-              end
+          case Localize.Number.Rbnf.to_string(number(num), rule_name(rule), locale: locale) do
+            {:ok, ^expected} -> failures
+            other -> [{locale, rule, num, expected, other} | failures]
           end
         end)
       end)

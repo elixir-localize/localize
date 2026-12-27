@@ -32,7 +32,8 @@ defmodule Localize.Number.Parser.Amount do
 
   * **Currency text** names a currency only where one alone takes it,
     after NFKC normalization, with a trailing period tried off as well
-    as on (`text_currency/2`).
+    as on, and without the word the locale's long pattern joins a number
+    to a name with (`text_currency/2`).
 
   * **A caller's currencies** (`:caller_currency`) take text the locale
     does not name; text naming both a CLDR currency and a different one
@@ -54,7 +55,7 @@ defmodule Localize.Number.Parser.Amount do
 
   """
 
-  alias Localize.Number.{Grammar, Lexer, Lexicon, Parser}
+  alias Localize.Number.{Format, Grammar, Lexer, Lexicon, Parser, System}
 
   # A sign or parenthesis that opens or closes text with no digits: "(USD)"
   # and "-" are a number's decorations with no number, not currency text.
@@ -415,9 +416,52 @@ defmodule Localize.Number.Parser.Amount do
   defp text_currency(text, options) do
     filters = Keyword.take(options, [:only, :except, :fuzzy])
 
-    [text, String.trim_trailing(text, ".")]
+    [text, String.trim_trailing(text, "."), &without_joining_word/2]
     |> Enum.uniq()
     |> first_text_currency(text, filters, options)
+  end
+
+  # Romanian joins a number of twenty or more to the currency's name with a
+  # word, "1.234.567 de yeni japonezi", which its long pattern "{0} de {1}"
+  # has and the name does not.
+  defp without_joining_word(text, options) do
+    options
+    |> Keyword.fetch!(:locale)
+    |> joining_words()
+    |> Enum.find_value(text, fn word ->
+      if String.starts_with?(text, word) do
+        String.replace_prefix(text, word, "")
+      end
+    end)
+  end
+
+  defp joining_words(language_tag) do
+    case long_patterns(language_tag) do
+      {:ok, patterns} ->
+        for {_category, [0, separator, 1]} <- patterns,
+            word = String.trim_leading(separator),
+            word != "",
+            uniq: true,
+            do: word
+
+      {:error, _no_patterns} ->
+        []
+    end
+  end
+
+  defp long_patterns(language_tag) do
+    with {:ok, number_system} <- System.number_system_from_locale(language_tag),
+         {:ok, formats} <- Format.formats_for(language_tag, number_system) do
+      {:ok, Map.get(formats, :currency_long) || %{}}
+    end
+  end
+
+  defp first_text_currency([other_form | rest], text, filters, options)
+       when is_function(other_form) do
+    case other_form.(text, options) do
+      ^text -> first_text_currency(rest, text, filters, options)
+      candidate -> first_text_currency([candidate | rest], text, filters, options)
+    end
   end
 
   defp first_text_currency([candidate | rest], text, filters, options) do

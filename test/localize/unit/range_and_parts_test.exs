@@ -156,7 +156,7 @@ defmodule Localize.Unit.RangeAndPartsTest do
             {"megabyte-per-fortnight", :en, "2–5 megabytes per fortnight"},
             {"kilogram-meter", :de, "2–5 Kilogramm⋅Meter"},
             {"per-second", :en, "2–5 per second"},
-            {"curr-usd-per-meter", :en, "$2.00–$5.00 per meter"}
+            {"curr-usd-per-meter", :en, "$2.00\u00A0–\u00A0$5.00 per meter"}
           ] do
         assert Unit.to_range_string(Unit.new!(2, name), Unit.new!(5, name), locale: locale) ==
                  {:ok, expected}

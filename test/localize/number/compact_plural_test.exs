@@ -60,6 +60,11 @@ defmodule Localize.Number.CompactPluralTest do
       assert {:ok, "1,1 millier"} =
                Localize.Number.to_string(1_100, format: :decimal_long, locale: :fr)
     end
+
+    test "is for the value one, not minus one" do
+      assert Localize.Number.to_string(-1_000, format: :decimal_long, locale: :fr) ==
+               {:ok, "-1 millier"}
+    end
   end
 
   # TR35 Plural Operand Examples table: the n, i, f, t, v and w

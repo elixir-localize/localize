@@ -135,6 +135,45 @@ defmodule Localize.Number.Formatter.Currency do
     end
   end
 
+  # # number_options/1
+  #
+  # The options that write only the number of a long format, which a range of
+  # numbers is written with before it is named.
+  @spec number_options(Options.t()) :: {:ok, Options.t()} | {:error, Exception.t()}
+  def number_options(%{format: :currency_long} = options) do
+    with {:ok, format} <- standard_format(options) do
+      {:ok, %{options | format: format}}
+    end
+  end
+
+  def number_options(%{format: :currency_long_with_symbol} = options) do
+    with {:ok, number_system} <- System.system_name_from(options.number_system, options.locale),
+         {:ok, formats} <- Format.formats_for(options.locale, number_system) do
+      {:ok, %{options | format: currency_format(formats)}}
+    end
+  end
+
+  # # named_parts/3
+  #
+  # The parts of a number, or of a range of them, with the currency's name
+  # for a plural category.
+  @spec named_parts([map()], atom(), Options.t()) :: {:ok, [map()]} | {:error, Exception.t()}
+  def named_parts(number_parts, category, %{format: style} = options) do
+    with {:ok, number_system} <- System.system_name_from(options.number_system, options.locale),
+         {:ok, formats} <- Format.formats_for(options.locale, number_system),
+         {:ok, currency_long_formats} <- fetch_currency_long_formats(formats, style) do
+      name = currency_display_name(category, options)
+      plural_format = select_plural(category, currency_long_formats)
+
+      parts =
+        [number_parts, currency_part(name)]
+        |> substitute_as_parts(plural_format)
+        |> Enum.map(&Map.put_new(&1, :source, :shared))
+
+      {:ok, parts}
+    end
+  end
+
   defp currency_part("") do
     []
   end

@@ -95,10 +95,19 @@ defmodule Localize.Number.Formatter.Short do
   # ECMA-402 write it. The plural form is chosen last, once the rounding has
   # settled which rule applies.
   defp abbreviate(number, rules, options) do
-    {mantissa, patterns, digits} =
-      number
-      |> nearest(options)
-      |> Rounding.compact(rules.compact, options)
+    nearest = nearest(number, options)
+
+    case written(nearest, rules, options) do
+      {:ok, _mantissa, "0", _options} -> written(nearest, %{rules | compact: []}, options)
+      written -> written
+    end
+  end
+
+  # A plural form of "0" is no compact form, whatever the others of its rule
+  # are, and leaves the number undivided: Venetian has "0" for one thousand
+  # and "0 mila" for two.
+  defp written(number, rules, options) do
+    {mantissa, patterns, digits} = Rounding.compact(number, rules.compact, options)
 
     options =
       %{options | round_nearest: 0}
@@ -107,8 +116,26 @@ defmodule Localize.Number.Formatter.Short do
 
     with :ok <- Rounding.places_writable(digits, mantissa, number),
          {:ok, format} <- pluralize_format(mantissa, patterns || rules.standard, options) do
+      format = with_grouping(format, rules.standard)
       {:ok, mantissa, format, %{options | format: format}}
     end
+  end
+
+  # TR35 formats what is left of the number "according to the normal decimal
+  # pattern", with its grouping separators. A compact pattern shows only its
+  # digits, and in some locales has enough of them to group: Galician writes
+  # 12,345,678,901 with "00000 millóns", as "12 346 millóns".
+  defp with_grouping(format, standard) when is_binary(format) and is_binary(standard) do
+    if String.contains?(format, "0000") do
+      [digits] = Regex.run(~r/[#0,]+/, standard)
+      String.replace(format, ~r/0{4,}/, digits)
+    else
+      format
+    end
+  end
+
+  defp with_grouping(format, _standard) do
+    format
   end
 
   # The number as a `Decimal`, a float as its shortest decimal, rounded to its
@@ -158,7 +185,7 @@ defmodule Localize.Number.Formatter.Short do
   defp pluralize_format(mantissa, %{other: [format, _zeros]} = plural_selectors, options)
        when map_size(plural_selectors) > 1 do
     with {:ok, displayed} <- Formatter.Decimal.displayed_number(mantissa, format, options) do
-      [format, _number_of_zeros] = plural_form(displayed, plural_selectors, options)
+      [format, _number_of_zeros] = plural_form(displayed, mantissa, plural_selectors, options)
       {:ok, format}
     end
   end
@@ -172,15 +199,20 @@ defmodule Localize.Number.Formatter.Short do
   end
 
   # An exact value's own form, such as `fr`'s "mille" for 1, comes before the
-  # form for its plural category.
-  defp plural_form(displayed, plural_selectors, options) do
+  # form for its plural category. TR35 has it for "the exact numeric values 0
+  # and 1", so it is not the form for -1, "-1 millier".
+  defp plural_form(displayed, mantissa, plural_selectors, options) do
     category = Formatter.Decimal.plural_category(displayed, options)
 
-    exact_form(displayed, plural_selectors) || Map.get(plural_selectors, category) ||
+    exact_form(displayed, mantissa, plural_selectors) || Map.get(plural_selectors, category) ||
       plural_selectors.other
   end
 
-  defp exact_form(displayed, plural_selectors) do
+  defp exact_form(_displayed, %Decimal{sign: -1}, _plural_selectors) do
+    nil
+  end
+
+  defp exact_form(displayed, _mantissa, plural_selectors) do
     if Decimal.integer?(displayed) do
       Map.get(plural_selectors, Decimal.to_integer(displayed))
     end

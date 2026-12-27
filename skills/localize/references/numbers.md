@@ -186,7 +186,7 @@ This is why formatted output must never be assembled by hand — the separators,
 Localize.Number.to_range_string(3, 5)                                        # en dash (U+2013), also accepts a Range
 #=> {:ok, "3–5"}
 Localize.Number.to_range_string(10, 20, currency: :USD)
-#=> {:ok, "$10.00–$20.00"}
+#=> {:ok, "$10.00\u00A0–\u00A0$20.00"}
 Localize.Number.to_at_least_string(100)
 #=> {:ok, "100+"}
 Localize.Number.to_at_most_string(50)                                        # ≤ is U+2264

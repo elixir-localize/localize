@@ -570,6 +570,27 @@ defmodule Localize.Number.CurrencyAmountTest do
     end
   end
 
+  # Romanian writes "20 de yeni japonezi": the word that joins the number and
+  # the name is in CLDR's pattern for the long form, and is no part of the name.
+  describe "a word between the amount and the currency's name" do
+    test "is read where the locale writes one" do
+      assert {:JPY, "1234567"} = amount("1.234.567 de yeni japonezi", locale: :ro)
+      assert {:JPY, "2"} = amount("2 yeni japonezi", locale: :ro)
+    end
+
+    test "reads back what to_string/2 writes" do
+      {:ok, text} =
+        Localize.Number.to_string(1_234_567, currency: :JPY, format: :currency_long, locale: :ro)
+
+      assert {:JPY, "1234567"} = amount(text, locale: :ro)
+    end
+
+    test "is no part of another name, nor of another locale's" do
+      assert %Localize.UnknownCurrencyError{} = amount("20 de xyz", locale: :ro)
+      assert %Localize.UnknownCurrencyError{} = amount("20 de US dollars", locale: :en)
+    end
+  end
+
   describe "a currency the locale does not list" do
     # CLDR's ady lists no KWD and az-Cyrl no BHD, and es lists no VED, so
     # `Localize.Number.to_string/2` writes them with their ISO 4217 codes.

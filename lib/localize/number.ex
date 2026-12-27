@@ -18,6 +18,10 @@ defmodule Localize.Number do
   alias Localize.Number.Rbnf
   alias Localize.Number.System
 
+  # What a range takes from a validated options struct, which has neither
+  # option.
+  @range_options %{approximate: false, collapse: :auto}
+
   @doc """
   Formats a number as a localized string.
 
@@ -646,9 +650,16 @@ defmodule Localize.Number do
 
   Uses the locale's range pattern (e.g., `"3–5"` in English,
   `"3～5"` in Japanese) to combine two formatted numbers. When the
-  start and end are written the same, the locale's approximately
-  pattern is used instead (e.g., `"~5"`): 2.9999 to 3.0001 is
-  `"~3"`, as both ends round to `"3"`.
+  start and end are written the same, they are one approximate number
+  instead (e.g., `"~5"`): 2.9999 to 3.0001 is `"~3"`, as both ends
+  round to `"3"`. See `to_approximately_string/2`.
+
+  A currency, percent sign or other unit both ends have is written
+  once, as TR35 recommends: `"€3.00 – €5.00"` keeps both of a symbol
+  that is a single character, but `"3,00–5,00 €"` and `"US$3–5"` share
+  theirs. A sign or a compact form (`"3K – 5K"`) is never shared. The
+  range pattern has a no-break space on each side where either number
+  meets it with anything but a digit.
 
   ### Arguments
 
@@ -670,9 +681,11 @@ defmodule Localize.Number do
   * `:approximate` is a boolean. When `true` and the start and end
     are written differently, the formatted range is wrapped in the
     locale's approximately pattern (e.g. `"~3–5"`). When they are
-    written the same, the approximately pattern is applied to the
-    single number (which also happens by default). The default is
-    `false`.
+    written the same, they are one approximate number, as they are
+    by default. The default is `false`.
+
+  * `:collapse` is `:auto` or `:none`. With `:none` both ends are
+    written in full, `"3,00 € – 5,00 €"`. The default is `:auto`.
 
   ### Returns
 
@@ -691,6 +704,12 @@ defmodule Localize.Number do
       iex> Localize.Number.to_range_string(2.999, 3.001, locale: :en, currency: :USD)
       {:ok, "~$3.00"}
 
+      iex> Localize.Number.to_range_string(3, 5, locale: :de, currency: :EUR)
+      {:ok, "3,00–5,00\u00A0€"}
+
+      iex> Localize.Number.to_range_string(3, 5, locale: :en, currency: :USD, format: :long)
+      {:ok, "3.00–5.00 US dollars"}
+
       iex> Localize.Number.to_range_string(3, 5, locale: :en, approximate: true)
       {:ok, "~3–5"}
 
@@ -701,71 +720,35 @@ defmodule Localize.Number do
 
   def to_range_string(number_start, number_end, %Options{} = validated_options) do
     with :ok <- validate_numbers([number_start, number_end]) do
-      validated_range_string(number_start, number_end, false, validated_options)
+      Formatter.Range.to_string(number_start, number_end, @range_options, validated_options)
     end
   end
 
   def to_range_string(number_start, number_end, options) do
     with :ok <- validate_arguments([number_start, number_end], options),
-         {approximate, format_options} = Keyword.pop(options, :approximate, false),
+         {:ok, range_options, format_options} <- range_options(options),
          {:ok, validated_options} <- Options.validate_options(number_start, format_options) do
-      validated_range_string(number_start, number_end, approximate, validated_options)
+      Formatter.Range.to_string(number_start, number_end, range_options, validated_options)
     end
   end
 
-  # Both ends are written with the one validated struct: validation does
-  # not depend on the number, since each format chooses its sign pattern
-  # from the number it writes.
-  defp validated_range_string(number_start, number_end, approximate, validated_options) do
-    with {:ok, patterns} <- range_patterns(validated_options),
-         {:ok, formatted_start} <- to_string(number_start, validated_options),
-         {:ok, formatted_end} <-
-           format_range_end(number_start, number_end, formatted_start, validated_options) do
-      {:ok, range_string(formatted_start, formatted_end, approximate, patterns)}
-    end
-  end
+  # The rest of the options are validated once for both ends: validation does
+  # not depend on the number, since each format chooses its sign pattern from
+  # the number it writes.
+  defp range_options(options) do
+    {approximate, options} = Keyword.pop(options, :approximate, false)
+    {collapse, options} = Keyword.pop(options, :collapse, :auto)
 
-  # The range and approximately patterns of the locale's own number system,
-  # whatever system the numbers are written in.
-  defp range_patterns(%Options{locale: language_tag}) do
-    with {:ok, number_system} <- System.number_system_from_locale(language_tag) do
-      Format.misc_patterns_for(language_tag, number_system)
-    end
-  end
-
-  # The same number is written the same, so it is formatted once. Not so a
-  # float: before OTP 27, 0.0 matches -0.0, which is written "-0".
-  defp format_range_end(number, number, formatted, _validated_options)
-       when not is_float(number) do
-    {:ok, formatted}
-  end
-
-  defp format_range_end(_number_start, number_end, _formatted_start, validated_options) do
-    to_string(number_end, validated_options)
-  end
-
-  # TR35 formats both ends before it compares them, so whether a range is
-  # one approximate number depends on how its ends are written, never on
-  # their values: 2.9999 and 3.0001 are both "3". `:approximate` puts the
-  # whole range in the approximately pattern ("~3–5").
-  defp range_string(formatted, formatted, _approximate, patterns) do
-    substitute_pattern([formatted], patterns.approximately)
-  end
-
-  defp range_string(formatted_start, formatted_end, approximate, patterns) do
-    range = substitute_pattern([formatted_start, formatted_end], patterns.range)
-
-    if approximate do
-      substitute_pattern([range], patterns.approximately)
+    if collapse in [:auto, :none] do
+      {:ok, %{approximate: approximate not in [nil, false], collapse: collapse}, options}
     else
-      range
+      {:error,
+       Localize.InvalidValueError.exception(
+         value: collapse,
+         expected: ":auto or :none",
+         context: "the :collapse option of a range"
+       )}
     end
-  end
-
-  defp substitute_pattern(values, pattern) do
-    values
-    |> Localize.Substitution.substitute(pattern)
-    |> IO.iodata_to_binary()
   end
 
   @doc """
@@ -854,7 +837,7 @@ defmodule Localize.Number do
 
   ### Options
 
-  All options accepted by `to_parts/2` are supported and applied to both numbers, plus the `:approximate` option of `to_range_string/3`. When the start and end are written the same the locale's approximately pattern applies and the approximately sign is tagged `:approximately_sign`, matching ECMA-402.
+  All options accepted by `to_parts/2` are supported and applied to both numbers, plus the `:approximate` and `:collapse` options of `to_range_string/3`. When the start and end are written the same they are one approximate number and the approximately sign is tagged `:approximately_sign`, matching ECMA-402.
 
   ### Returns
 
@@ -886,24 +869,15 @@ defmodule Localize.Number do
 
   def to_range_parts(number_start, number_end, %Options{} = validated_options) do
     with :ok <- validate_numbers([number_start, number_end]) do
-      validated_range_parts(number_start, number_end, false, validated_options)
+      Formatter.Range.to_parts(number_start, number_end, @range_options, validated_options)
     end
   end
 
   def to_range_parts(number_start, number_end, options) do
     with :ok <- validate_arguments([number_start, number_end], options),
-         {approximate, format_options} = Keyword.pop(options, :approximate, false),
+         {:ok, range_options, format_options} <- range_options(options),
          {:ok, validated_options} <- Options.validate_options(number_start, format_options) do
-      validated_range_parts(number_start, number_end, approximate, validated_options)
-    end
-  end
-
-  defp validated_range_parts(number_start, number_end, approximate, validated_options) do
-    with {:ok, patterns} <- range_patterns(validated_options),
-         {:ok, start_parts} <- to_parts(number_start, validated_options),
-         {:ok, end_parts} <-
-           range_end_parts(number_start, number_end, start_parts, validated_options) do
-      {:ok, range_parts(start_parts, end_parts, approximate, patterns)}
+      Formatter.Range.to_parts(number_start, number_end, range_options, validated_options)
     end
   end
 
@@ -944,46 +918,6 @@ defmodule Localize.Number do
       {:ok, parts} -> parts
       {:error, exception} -> raise exception
     end
-  end
-
-  defp range_end_parts(number, number, parts, _validated_options) when not is_float(number) do
-    {:ok, parts}
-  end
-
-  defp range_end_parts(_number_start, number_end, _start_parts, validated_options) do
-    to_parts(number_end, validated_options)
-  end
-
-  # The parts of `range_string/4`: the two ends are the same number when
-  # their parts are the same, as those concatenate to the formatted number.
-  defp range_parts(parts, parts, _approximate, patterns) do
-    [parts]
-    |> Localize.Substitution.substitute_parts(patterns.approximately, :approximately_sign)
-    |> put_source(:shared)
-  end
-
-  defp range_parts(start_parts, end_parts, approximate, patterns) do
-    parts =
-      Localize.Substitution.substitute_parts(
-        [put_source(start_parts, :start_range), put_source(end_parts, :end_range)],
-        patterns.range
-      )
-
-    if approximate do
-      [parts]
-      |> Localize.Substitution.substitute_parts(patterns.approximately, :approximately_sign)
-      |> put_default_source(:shared)
-    else
-      put_default_source(parts, :shared)
-    end
-  end
-
-  defp put_source(parts, source) do
-    Enum.map(parts, &Map.put(&1, :source, source))
-  end
-
-  defp put_default_source(parts, source) do
-    Enum.map(parts, &Map.put_new(&1, :source, source))
   end
 
   @doc """
@@ -1115,9 +1049,14 @@ defmodule Localize.Number do
   end
 
   @doc """
-  Formats a number with the locale's approximately pattern.
+  Formats a number as an approximate one.
 
-  Produces strings like `"~5"` (English) or `"約 5"` (Japanese).
+  Produces strings like `"~5"` (English) or `"約5"` (Japanese). As TR35's
+  approximate number formatting says, the locale's approximately sign is
+  written where a minus sign would be, and before a sign the number has:
+  `"~-5"`, and `"US$ ~3,00"` in Dutch, which writes `"US$ -3,00"`. A format
+  with no such place, such as a number spelled out, is written into the
+  locale's approximately pattern.
 
   ### Arguments
 
@@ -1144,7 +1083,10 @@ defmodule Localize.Number do
   @spec to_approximately_string(number() | Decimal.t(), Keyword.t()) ::
           {:ok, String.t()} | {:error, Exception.t()}
   def to_approximately_string(number, options \\ []) do
-    format_misc_pattern(number, :approximately, options)
+    with :ok <- validate_arguments([number], options),
+         {:ok, validated_options} <- Options.validate_options(number, options) do
+      Formatter.Range.approximate_string(number, validated_options)
+    end
   end
 
   @doc """

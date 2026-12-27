@@ -29,9 +29,11 @@ defmodule Localize.Number.DecimalConformanceTest do
   #     ignores the locale pattern and builds the notation itself. An ICU API
   #     behaviour rather than a data disagreement, which is why it outlived
   #     the others.
-  #   * `bn` compact long — the pattern is `00000 কোটি`, which carries no
-  #     grouping; ICU applies the locale's standard grouping to the mantissa.
-  #     Only the extended-numbers fixture reaches the magnitudes that show it.
+  #
+  # `bn` compact long was recorded here until 2026-12-27 as ICU grouping a
+  # mantissa whose pattern, `00000 কোটি`, carries no grouping. TR35 has "the
+  # result … formatted according to the normal decimal pattern", so the
+  # grouping was missing from Localize and the fixture was right.
   #
   # CLDR 49 beta4 regenerated this suite against ICU4J 79.1 (CLDR-19820),
   # and ICU came to CLDR's reading on eight dimensions recorded here: `af`
@@ -47,8 +49,8 @@ defmodule Localize.Number.DecimalConformanceTest do
   # would miss a divergence that changes size; counts alone would miss one
   # that disappears, because the old assertion iterated the divergences it
   # observed and so never looked at a recorded key that stopped appearing.
-  # Keying by file matters for the same reason: `bn` diverges only in the
-  # fixture that carries it, and a single flat map cannot say that.
+  # Keying by file matters for the same reason: a locale may diverge only in
+  # the fixture that carries it, and a single flat map cannot say that.
   @divergences %{
     "decimal_test_data.tsv" => %{},
     "decimal_modern_locales_test_data.tsv" => %{
@@ -60,9 +62,7 @@ defmodule Localize.Number.DecimalConformanceTest do
       {"pa", "scientific", ""} => 5,
       {"si", "scientific", ""} => 5
     },
-    "decimal_extended_numbers_test_data.tsv" => %{
-      {"bn", "decimal", "long"} => 6
-    }
+    "decimal_extended_numbers_test_data.tsv" => %{}
   }
 
   @files Map.keys(@divergences)
