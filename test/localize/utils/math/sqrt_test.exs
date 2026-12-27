@@ -47,6 +47,19 @@ defmodule Localize.Utils.Math.SqrtTest do
     end)
   end
 
+  test "zero, and numbers beyond the float range, have a root" do
+    assert Math.sqrt(Decimal.new(0)) == Decimal.new(0)
+    assert Math.sqrt(Decimal.new("1E+400")) == Decimal.new("1E+200")
+    assert Math.sqrt(Decimal.new("4E-400")) == Decimal.new("2E-200")
+  end
+
+  test "agrees with Decimal.sqrt/1" do
+    for coefficient <- 1..300, exponent <- [-401, -3, 0, 2, 401] do
+      number = Decimal.new(1, coefficient, exponent)
+      assert Decimal.equal?(Math.sqrt(number), Decimal.sqrt(number))
+    end
+  end
+
   test "sqrt of a negative number raises" do
     assert_raise ArgumentError, ~r/bad argument in arithmetic expression/, fn ->
       Math.sqrt(Decimal.new(-5))

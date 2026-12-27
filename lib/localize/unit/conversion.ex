@@ -492,6 +492,30 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
+  # Two values of convertible units as exact numbers of the first's unit,
+  # which is not a mixed unit.
+  @doc false
+  @spec exact_numbers(value(), tuple(), value() | [value()], tuple()) ::
+          {:ok, {Exact.ratio() | Exact.non_finite(), Exact.ratio() | Exact.non_finite()}}
+          | {:error, Exception.t()}
+  def exact_numbers(value_1, ast_1, value_2, ast_2) do
+    with {:ok, number_1} <- Exact.from_number(value_1),
+         {:ok, number_2} <- exact_number(value_2, ast_2, ast_1) do
+      {:ok, {number_1, number_2}}
+    end
+  end
+
+  defp exact_number(value, ast, target_ast) do
+    if ast == target_ast or not is_nil(special_unit(target_ast)) do
+      on_scale(value, ast, target_ast)
+    else
+      with {:ok, quantity} <- quantity(value, ast),
+           {:ok, %{factor: factor, offset: offset}} <- Exact.linear(target_ast) do
+        {:ok, scaled(quantity, factor, offset)}
+      end
+    end
+  end
+
   # Orders two values of convertible units by their exact quantities.
   #
   # A special conversion such as Beaufort's gives each number of its scale

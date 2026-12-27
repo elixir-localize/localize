@@ -243,6 +243,195 @@ defmodule Localize.Unit.MathCoverageTest do
     end
   end
 
+  describe "min/2 and max/2" do
+    test "the quantities are compared and a unit is returned as it was given" do
+      mile = unit!(1, "mile")
+      kilometer = unit!(1, "kilometer")
+
+      assert Math.min(mile, kilometer) == {:ok, kilometer}
+      assert Math.min(kilometer, mile) == {:ok, kilometer}
+      assert Math.max(mile, kilometer) == {:ok, mile}
+      assert Math.max(kilometer, mile) == {:ok, mile}
+    end
+
+    test "the first of two equal units is returned" do
+      foot = unit!(1, "foot")
+      inches = unit!(12, "inch")
+
+      assert Math.min(foot, inches) == {:ok, foot}
+      assert Math.max(foot, inches) == {:ok, foot}
+      assert Math.max(inches, foot) == {:ok, inches}
+    end
+
+    test "temperatures are compared by how hot they are" do
+      celsius = unit!(25, "celsius")
+      fahrenheit = unit!(50, "fahrenheit")
+
+      assert Math.min(celsius, fahrenheit) == {:ok, fahrenheit}
+      assert Math.max(celsius, fahrenheit) == {:ok, celsius}
+    end
+
+    test "a mixed unit is compared as a whole" do
+      {:ok, mixed} = Unit.convert(unit!(70, "inch"), "foot-and-inch")
+      five_feet = unit!(5, "foot")
+
+      assert Math.min(mixed, five_feet) == {:ok, five_feet}
+      assert Math.max(mixed, five_feet) == {:ok, mixed}
+    end
+
+    test "units of other quantities and NaN have no order" do
+      for function <- [&Math.min/2, &Math.max/2] do
+        assert {:error, %Localize.UnitConversionError{}} =
+                 function.(unit!(1, "meter"), unit!(1, "kilogram"))
+
+        assert {:error, %Localize.InvalidValueError{}} =
+                 function.(unit!(Decimal.new("NaN"), "meter"), unit!(1, "meter"))
+      end
+    end
+  end
+
+  describe "mod/2" do
+    test "has the sign of the divisor, as Integer.mod/2 has" do
+      for dividend <- -12..12, divisor <- [-7, -3, -1, 1, 3, 7] do
+        assert {:ok, %Unit{value: value, name: "meter"}} =
+                 Math.mod(unit!(dividend, "meter"), unit!(divisor, "meter"))
+
+        assert value == Integer.mod(dividend, divisor)
+      end
+    end
+
+    test "is exact where a division of floats is not" do
+      assert {:ok, %Unit{value: +0.0}} = Math.mod(unit!(1, "meter"), unit!(10, "centimeter"))
+      assert {:ok, %Unit{value: +0.0}} = Math.mod(unit!(1, "foot"), unit!(1, "inch"))
+      assert {:ok, %Unit{value: +0.0}} = Math.mod(unit!(0.3, "meter"), unit!(0.1, "meter"))
+
+      assert {:ok, %Unit{value: 4.0}} =
+               Math.mod(unit!(Integer.pow(10, 400), "meter"), unit!(7, "meter"))
+    end
+
+    test "a Decimal gives a Decimal" do
+      assert {:ok, %Unit{value: value}} =
+               Math.mod(unit!(Decimal.new("7.5"), "meter"), unit!(2, "meter"))
+
+      assert value == Decimal.new("1.5")
+    end
+
+    test "scales are taken by their numbers in the first unit" do
+      assert {:ok, %Unit{value: 5.0, name: "celsius"}} =
+               Math.mod(unit!(25, "celsius"), unit!(50, "fahrenheit"))
+
+      assert {:ok, %Unit{value: 1.0, name: "beaufort"}} =
+               Math.mod(unit!(7, "beaufort"), unit!(3, "beaufort"))
+    end
+
+    test "zero, an infinity, another quantity and a mixed unit are errors" do
+      meter = unit!(1, "meter")
+      infinity = unit!(Decimal.new("Infinity"), "meter")
+      {:ok, mixed} = Unit.convert(unit!(70, "inch"), "foot-and-inch")
+
+      assert {:error, %Localize.InvalidValueError{}} = Math.mod(meter, unit!(0, "meter"))
+      assert {:error, %Localize.InvalidValueError{}} = Math.mod(meter, infinity)
+      assert {:error, %Localize.InvalidValueError{}} = Math.mod(infinity, meter)
+      assert {:error, %Localize.InvalidValueError{}} = Math.mod(mixed, meter)
+
+      assert {:error, %Localize.UnitConversionError{}} =
+               Math.mod(meter, unit!(1, "kilogram"))
+    end
+
+    test "NaN stays NaN" do
+      assert {:ok, %Unit{value: value}} =
+               Math.mod(unit!(Decimal.new("NaN"), "meter"), unit!(1, "meter"))
+
+      assert Decimal.nan?(value)
+    end
+  end
+
+  describe "hypot/2" do
+    test "is the root of the sum of the squares in the first unit" do
+      assert {:ok, %Unit{value: 5.0, name: "kilometer"}} =
+               Math.hypot(unit!(3, "kilometer"), unit!(4000, "meter"))
+
+      assert {:ok, %Unit{value: 5.0}} = Math.hypot(unit!(-3, "meter"), unit!(4, "meter"))
+      assert {:ok, %Unit{value: +0.0}} = Math.hypot(unit!(0, "meter"), unit!(0, "meter"))
+    end
+
+    test "the squares do not leave the float range" do
+      assert {:ok, %Unit{value: 5.0e200}} =
+               Math.hypot(unit!(3.0e200, "meter"), unit!(4.0e200, "meter"))
+
+      assert {:ok, %Unit{value: 5.0e-200}} =
+               Math.hypot(unit!(3.0e-200, "meter"), unit!(4.0e-200, "meter"))
+    end
+
+    test "a Decimal gives a Decimal" do
+      assert {:ok, %Unit{value: value}} =
+               Math.hypot(unit!(Decimal.new(1), "meter"), unit!(1, "meter"))
+
+      assert value == Decimal.new("1.414213562373095048801688724209698")
+    end
+
+    test "NaN stays NaN and an infinite side has an infinite hypotenuse" do
+      meter = unit!(1, "meter")
+
+      assert {:ok, %Unit{value: nan}} = Math.hypot(meter, unit!(Decimal.new("NaN"), "meter"))
+      assert Decimal.nan?(nan)
+
+      assert {:ok, %Unit{value: infinity}} =
+               Math.hypot(meter, unit!(Decimal.new("-Infinity"), "meter"))
+
+      assert infinity == Decimal.new("Infinity")
+    end
+  end
+
+  describe "atan2/2" do
+    test "the signs of both decide the quadrant" do
+      for y <- [-2, 0, 2, 0.5], x <- [-2, 2, 0, 0.5] do
+        assert {:ok, angle} = Math.atan2(unit!(y, "meter"), unit!(x, "meter"))
+        assert_in_delta angle, :math.atan2(y, x), 1.0e-15
+        assert Math.atan2(y, x) == {:ok, angle}
+      end
+    end
+
+    test "the units need not be the same" do
+      assert {:ok, angle} = Math.atan2(unit!(1, "kilometer"), unit!(1000, "meter"))
+      assert_in_delta angle, :math.pi() / 4, 1.0e-15
+    end
+
+    test "numbers beyond the float range have an angle" do
+      huge = Decimal.new("1E+400")
+      assert {:ok, angle} = Math.atan2(huge, huge)
+      assert_in_delta angle, :math.pi() / 4, 1.0e-15
+    end
+
+    test "a number with a unit, NaN and an infinity are errors" do
+      assert {:error, %Localize.InvalidValueError{}} = Math.atan2(unit!(1, "meter"), 1)
+      assert {:error, %Localize.InvalidValueError{}} = Math.atan2(1, unit!(1, "meter"))
+
+      for value <- ["NaN", "Infinity", "-Infinity"] do
+        assert {:error, %Localize.InvalidValueError{}} = Math.atan2(Decimal.new(value), 1)
+        assert {:error, %Localize.InvalidValueError{}} = Math.atan2(1, Decimal.new(value))
+      end
+    end
+  end
+
+  describe "the digits of a root" do
+    test "the root of a whole square or cube is whole" do
+      for side <- 1..200 do
+        assert {:ok, %Unit{value: square_root}} = Math.sqrt(unit!(side ** 2, "square-meter"))
+        assert {:ok, %Unit{value: cube_root}} = Math.cbrt(unit!(side ** 3, "cubic-meter"))
+        assert {square_root, cube_root} == {side / 1, side / 1}
+      end
+    end
+
+    test "the root of a Decimal is a Decimal" do
+      assert {:ok, %Unit{value: root}} = Math.sqrt(unit!(Decimal.new(2), "square-meter"))
+      assert root == Decimal.new("1.414213562373095048801688724209698")
+
+      assert {:ok, %Unit{value: root}} = Math.cbrt(unit!(Decimal.new(-8), "cubic-meter"))
+      assert root == Decimal.new(-2)
+    end
+  end
+
   describe "mixed numeric type arithmetic" do
     test "adding a Decimal unit to an integer unit promotes to Decimal" do
       {:ok, result} = Unit.add(unit!(1, "meter"), unit!(Decimal.new("0.5"), "meter"))

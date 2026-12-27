@@ -48,11 +48,13 @@ defmodule Localize.Utils.Math do
   # which does not overflow.
   @float_safe_limit Integer.pow(10, 300)
 
-  @initial_old_estimate Decimal.from_float(0.0001)
+  # The digits of a root taken from a float logarithm that are surely
+  # correct, and ten to that power.
+  @estimate_digits 14
+  @estimate_scale 1.0e14
 
-  @root_precision 0.0001
-
-  @decimal_root_precision Decimal.from_float(@root_precision)
+  # Above this the float power gives a root to its last digit or the next.
+  @max_refined_root 1000
 
   @rounding_modes [:down, :up, :ceiling, :floor, :half_even, :half_up, :half_down]
 
@@ -1268,13 +1270,13 @@ defmodule Localize.Utils.Math do
   end
 
   @doc """
-  Calculates the square root of a number using Newton's method.
+  Calculates the square root of a number.
 
-  For `Decimal` input the result is rounded to the precision of the current
-  process' `Decimal.Context` (see `Decimal.Context.get/0`). The Decimal 2.x
-  default is 28 digits; the IEEE 754 decimal128 default in Decimal 3.0 is 34.
-  Set a different precision with `Decimal.Context.set/1` or
-  `Decimal.Context.with/2` to change the result's precision.
+  For `Decimal` input the result is the nearest number of the precision of
+  the current process' `Decimal.Context` (see `Decimal.Context.get/0`). The
+  Decimal 2.x default is 28 digits; the IEEE 754 decimal128 default in
+  Decimal 3.0 is 34. Set a different precision with `Decimal.Context.set/1`
+  or `Decimal.Context.with/2` to change the result's precision.
 
   Integer and float inputs are delegated to `:math.sqrt/1`.
 
@@ -1283,23 +1285,23 @@ defmodule Localize.Utils.Math do
   * `number` is the number whose square root is to be calculated. May be an
     integer, a float, or a `t:Decimal.t/0`.
 
-  * `precision` is the absolute convergence threshold used by Newton's method
-    when `number` is a `t:Decimal.t/0`. When `nil` (the default), the threshold
-    is `10^-precision` where `precision` is the current `Decimal.Context`
-    precision. May also be passed as an integer, a float, or a
-    `t:Decimal.t/0`. Ignored for integer and float input.
+  * `precision` was the convergence threshold of an earlier method and has
+    no effect: the result always has the precision of the context.
 
   ### Returns
 
   * A `t:Decimal.t/0` rounded to the current `Decimal.Context` precision when
-    `number` is a `t:Decimal.t/0`.
+    `number` is a `t:Decimal.t/0`. The root of NaN is NaN and of infinity is
+    infinity.
 
   * A float when `number` is an integer or float.
+
+  A negative number raises an exception.
 
   ### Examples
 
       iex> Localize.Utils.Math.sqrt(Decimal.new(9))
-      Decimal.new("3.0")
+      Decimal.new("3")
 
       iex> Decimal.Context.with(%{Decimal.Context.get() | precision: 28}, fn ->
       ...>   Localize.Utils.Math.sqrt(Decimal.new("9.869"))
@@ -1307,82 +1309,15 @@ defmodule Localize.Utils.Math do
       Decimal.new("3.141496458696078173887197038")
 
   """
+  @spec sqrt(number_or_decimal(), number_or_decimal() | nil) :: float() | Decimal.t()
   def sqrt(number, precision \\ nil)
 
-  def sqrt(%Decimal{sign: sign} = number, _precision)
-      when sign == -1 do
-    raise ArgumentError, "bad argument in arithmetic expression #{inspect(number)}"
-  end
-
-  def sqrt(%Decimal{} = number, precision) do
-    initial_estimate =
-      number
-      |> to_float
-      |> :math.sqrt()
-      |> Localize.Utils.Float.to_decimal()
-
-    threshold = sqrt_threshold(precision)
-
-    number
-    |> do_sqrt(initial_estimate, @initial_old_estimate, threshold)
-    |> Decimal.apply_context()
+  def sqrt(%Decimal{} = number, _precision) do
+    root(number, 2)
   end
 
   def sqrt(number, _precision) do
     :math.sqrt(number)
-  end
-
-  defp sqrt_threshold(nil) do
-    Decimal.new(1, 1, -Decimal.Context.get().precision)
-  end
-
-  defp sqrt_threshold(precision) when is_integer(precision) do
-    Decimal.new(precision)
-  end
-
-  defp sqrt_threshold(precision) when is_float(precision) do
-    Localize.Utils.Float.to_decimal(precision)
-  end
-
-  defp sqrt_threshold(%Decimal{} = precision) do
-    precision
-  end
-
-  defp do_sqrt(
-         %Decimal{} = number,
-         %Decimal{} = estimate,
-         %Decimal{} = old_estimate,
-         %Decimal{} = threshold
-       ) do
-    diff =
-      estimate
-      |> Decimal.sub(old_estimate)
-      |> Decimal.abs()
-
-    if Localize.Utils.Decimal.compare(diff, threshold) in [:lt, :eq] do
-      estimate
-    else
-      new_estimate =
-        Decimal.add(
-          Decimal.div(estimate, @two),
-          Decimal.div(number, Decimal.mult(@two, estimate))
-        )
-
-      new_diff =
-        new_estimate
-        |> Decimal.sub(estimate)
-        |> Decimal.abs()
-
-      # Once Newton's method stops reducing the delta we've reached the
-      # precision floor of the active Decimal context — any further iteration
-      # would oscillate in the least significant digit. Return the best
-      # available estimate.
-      if Localize.Utils.Decimal.compare(new_diff, diff) in [:gt, :eq] do
-        new_estimate
-      else
-        do_sqrt(number, new_estimate, estimate, threshold)
-      end
-    end
   end
 
   @doc """
@@ -1390,59 +1325,184 @@ defmodule Localize.Utils.Math do
 
   ### Arguments
 
-  * `number` is an integer or a Decimal.
+  * `number` is an integer, a float or a `t:Decimal.t/0`.
 
   * `nth` is a positive integer.
 
   ### Returns
 
-  * The nth root of the number.
+  * A `t:Decimal.t/0` rounded to the current `Decimal.Context` precision when
+    `number` is a `t:Decimal.t/0`. The root of NaN is NaN and of infinity is
+    infinity.
+
+  * A float when `number` is an integer or float.
+
+  An odd root has the sign of the number, and an even root of a negative
+  number raises an exception.
 
   ### Examples
 
       iex> Localize.Utils.Math.root(Decimal.new(8), 3)
-      Decimal.new("2.0")
+      Decimal.new("2")
 
-      iex> Localize.Utils.Math.root(Decimal.new(27), 3)
-      Decimal.new("3.0")
+      iex> Localize.Utils.Math.root(64, 3)
+      4.0
 
   """
-  def root(%Decimal{} = number, nth) when is_integer(nth) and nth > 0 do
-    guess =
-      number
-      |> to_float()
-      |> :math.pow(1 / nth)
-      |> Localize.Utils.Float.to_decimal()
+  @spec root(number_or_decimal(), pos_integer()) :: float() | Decimal.t()
+  def root(%Decimal{coef: :NaN} = number, nth) when is_integer(nth) and nth > 0 do
+    number
+  end
 
-    do_root(number, Decimal.new(nth), guess)
+  def root(%Decimal{coef: 0}, nth) when is_integer(nth) and nth > 0 do
+    Decimal.new(0)
+  end
+
+  def root(%Decimal{sign: -1} = number, nth)
+      when is_integer(nth) and nth > 0 and rem(nth, 2) == 0 do
+    raise ArgumentError, "bad argument in arithmetic expression #{inspect(number)}"
+  end
+
+  def root(%Decimal{coef: :inf} = number, nth) when is_integer(nth) and nth > 0 do
+    number
+  end
+
+  def root(%Decimal{sign: sign, coef: coef, exp: exp}, nth) when is_integer(nth) and nth > 0 do
+    {root_coef, root_exp} = decimal_root(coef, exp, nth, Decimal.Context.get().precision)
+    Decimal.new(sign, root_coef, root_exp)
+  end
+
+  def root(number, 2) when is_number(number) do
+    :math.sqrt(number)
+  end
+
+  def root(number, nth)
+      when is_number(number) and number < 0 and is_integer(nth) and rem(nth, 2) == 1 do
+    -root(-number, nth)
   end
 
   def root(number, nth) when is_number(number) and is_integer(nth) and nth > 0 do
-    guess = :math.pow(number, 1 / nth)
-    do_root(number, nth, guess)
+    number
+    |> :math.pow(1 / nth)
+    |> refine_root(number, nth)
   end
 
-  defp do_root(number, nth, root) when is_number(number) do
-    delta = 1 / nth * (number / :math.pow(root, nth - 1)) - root
+  # `1 / nth` is not a float, so the power gives 3.9999999999999996 for the
+  # cube root of 64, and a step of Newton's method corrects its last digit.
+  # The error grows smaller with `nth`, and a high root needs no step.
+  defp refine_root(root, number, nth) when number > 0 and nth <= @max_refined_root do
+    root - (root - number / :math.pow(root, nth - 1)) / nth
+  end
 
-    if delta > @root_precision do
-      do_root(number, nth, root + delta)
+  defp refine_root(root, _number, _nth) do
+    root
+  end
+
+  # The root of `coef * 10^exp`, by Newton's method on integers of a few
+  # digits more than the precision, so that neither the float range nor the
+  # exponent range of the context limits it. The digits lost in the power
+  # grow with `nth`, and so do the digits added.
+  defp decimal_root(coef, exp, nth, precision) do
+    lost_digits = Digits.number_of_digits(nth)
+    working_digits = precision + lost_digits + 6
+    number = leading_digits({coef, exp}, working_digits)
+
+    number
+    |> estimated_root(nth)
+    |> newton_root(number, nth, @estimate_digits, lost_digits, working_digits)
+    |> nearest_digits(precision)
+    |> strip_zeros(Integer.floor_div(exp, nth))
+  end
+
+  # The root to about the 15 digits of a float, from the logarithm.
+  defp estimated_root({coef, exp} = number, nth) do
+    {significand, _exp} = leading_digits(number, @estimate_digits + 1)
+    leading_exponent = exp + Digits.number_of_digits(coef) - 1
+    root_exponent = Integer.floor_div(leading_exponent, nth)
+    remainder = leading_exponent - root_exponent * nth
+
+    fraction = :math.log10(significand) - Digits.number_of_digits(significand) + 1
+    root = :math.pow(10.0, (remainder + fraction) / nth)
+
+    {Kernel.round(root * @estimate_scale), root_exponent - @estimate_digits}
+  end
+
+  # Each step gives twice the correct digits, less those lost in the power.
+  defp newton_root(root, _number, _nth, correct_digits, _lost_digits, working_digits)
+       when correct_digits >= working_digits do
+    root
+  end
+
+  defp newton_root({coef, exp} = root, number, nth, correct_digits, lost_digits, working_digits) do
+    scale = Integer.pow(10, working_digits)
+    ratio = scaled_ratio(number, digits_power(root, nth, working_digits), working_digits)
+    correction = Kernel.div(coef * scale * (ratio - scale), nth * scale)
+    next_root = leading_digits({coef * scale + correction, exp - working_digits}, working_digits)
+    next_digits = Kernel.max(2 * correct_digits - lost_digits, correct_digits + 1)
+
+    newton_root(next_root, number, nth, next_digits, lost_digits, working_digits)
+  end
+
+  # number_1 / number_2, which is close to one, times 10^digits.
+  defp scaled_ratio({coef_1, exp_1}, {coef_2, exp_2}, digits) do
+    shift = exp_1 - exp_2 + digits
+
+    if shift < 0 do
+      Kernel.div(coef_1, coef_2 * Integer.pow(10, -shift))
     else
-      root
+      Kernel.div(coef_1 * Integer.pow(10, shift), coef_2)
     end
   end
 
-  defp do_root(%Decimal{} = number, %Decimal{} = nth, %Decimal{} = root) do
-    d1 = Decimal.div(@one, nth)
-    d2 = Decimal.div(number, power(root, Decimal.sub(nth, @one)))
-    d3 = Decimal.sub(d2, root)
-    delta = Decimal.mult(d1, d3)
+  defp digits_power(number, 1, _digits) do
+    number
+  end
 
-    if Localize.Utils.Decimal.compare(delta, @decimal_root_precision) == :gt do
-      do_root(number, nth, Decimal.add(root, delta))
+  defp digits_power(number, n, digits) when rem(n, 2) == 0 do
+    number
+    |> digits_product(number, digits)
+    |> digits_power(Kernel.div(n, 2), digits)
+  end
+
+  defp digits_power(number, n, digits) do
+    number
+    |> digits_power(n - 1, digits)
+    |> digits_product(number, digits)
+  end
+
+  defp digits_product({coef_1, exp_1}, {coef_2, exp_2}, digits) do
+    leading_digits({coef_1 * coef_2, exp_1 + exp_2}, digits)
+  end
+
+  defp leading_digits({coef, exp} = number, digits) do
+    surplus = Digits.number_of_digits(coef) - digits
+
+    if surplus > 0 do
+      {Kernel.div(coef, Integer.pow(10, surplus)), exp + surplus}
     else
-      root
+      number
     end
+  end
+
+  defp nearest_digits({coef, exp} = number, digits) do
+    surplus = Digits.number_of_digits(coef) - digits
+
+    if surplus > 0 do
+      divisor = Integer.pow(10, surplus)
+      {Kernel.div(coef + Kernel.div(divisor, 2), divisor), exp + surplus}
+    else
+      number
+    end
+  end
+
+  # A root that ends in zeros is written without them, down to the exponent
+  # of the number divided by `nth`: 3 for 9, 10 for 100 and 1E+2 for 1E+4.
+  defp strip_zeros({coef, exp}, exponent) when exp < exponent and rem(coef, 10) == 0 do
+    strip_zeros({Kernel.div(coef, 10), exp + 1}, exponent)
+  end
+
+  defp strip_zeros(number, _exponent) do
+    number
   end
 
   @doc """

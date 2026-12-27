@@ -41,15 +41,15 @@ defmodule Localize.Utils.MathCoverageTest do
     end
 
     test "of a decimal with an integer precision" do
-      assert Math.sqrt(Decimal.new(16), 4) == Decimal.new("4.0")
+      assert Math.sqrt(Decimal.new(16), 4) == Decimal.new("4")
     end
 
     test "of a decimal with a float precision" do
-      assert Math.sqrt(Decimal.new(16), 1.0e-10) == Decimal.new("4.0")
+      assert Math.sqrt(Decimal.new(16), 1.0e-10) == Decimal.new("4")
     end
 
     test "of a decimal with a decimal precision" do
-      assert Math.sqrt(Decimal.new(16), Decimal.new("0.0000000001")) == Decimal.new("4.0")
+      assert Math.sqrt(Decimal.new(16), Decimal.new("0.0000000001")) == Decimal.new("4")
     end
   end
 
@@ -57,6 +57,40 @@ defmodule Localize.Utils.MathCoverageTest do
     test "of a number" do
       assert Math.root(8, 3) == 2.0
       assert Math.root(27, 3) == 3.0
+    end
+
+    test "of a whole power is whole" do
+      for nth <- 2..9, root <- 1..50 do
+        power = Integer.pow(root, nth)
+
+        assert Math.root(power, nth) == root / 1
+        assert Math.root(Decimal.new(power), nth) == Decimal.new(root)
+      end
+    end
+
+    test "of a decimal is the nearest of its precision" do
+      assert Math.root(Decimal.new(2), 3) ==
+               Decimal.new("1.259921049894873164767210607278228")
+
+      assert Math.root(Decimal.new("1E+400"), 3) ==
+               Decimal.new("2.15443469003188372175929356651935E+133")
+
+      assert Math.root(Decimal.new("8E-6000"), 3) == Decimal.new("2E-2000")
+    end
+
+    test "of a negative number is negative where nth is odd and raises where it is even" do
+      assert Math.root(-8, 3) == -2.0
+      assert Math.root(Decimal.new(-8), 3) == Decimal.new(-2)
+      assert_raise ArithmeticError, fn -> Math.root(-8, 4) end
+      assert_raise ArgumentError, fn -> Math.root(Decimal.new(-8), 4) end
+    end
+
+    test "of zero, NaN and infinity" do
+      assert Math.root(0, 3) == 0.0
+      assert Math.root(Decimal.new(0), 3) == Decimal.new(0)
+      assert Decimal.nan?(Math.root(Decimal.new("NaN"), 3))
+      assert Math.root(Decimal.new("Infinity"), 2) == Decimal.new("Infinity")
+      assert Math.root(Decimal.new("-Infinity"), 3) == Decimal.new("-Infinity")
     end
 
     test "of a large decimal iterates towards the root" do

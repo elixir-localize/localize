@@ -24,7 +24,6 @@ defmodule Localize.Unit.Arithmetic do
   @max_float 1.797_693_134_862_315_7e308
   @max_float_integer trunc(@max_float)
   @max_float_decimal Decimal.from_float(@max_float)
-  @min_float_decimal Decimal.from_float(2.225_073_858_507_201_4e-308)
 
   @type value :: integer() | float() | Decimal.t()
 
@@ -144,10 +143,9 @@ defmodule Localize.Unit.Arithmetic do
   end
 
   # The root of NaN is NaN and of infinity is infinity; an odd root keeps
-  # the sign, and an even root of a negative number has no value. A number
-  # a float holds takes its root as a float. One past the float range, or
-  # too small for a normal float, takes it from its digits and exponent,
-  # and the root is a float where it fits and a Decimal otherwise.
+  # the sign, and an even root of a negative number has no value. The root
+  # of a `Decimal` is a `Decimal`, and that of any other number a float
+  # unless it lies outside the float range.
   @spec root(value(), pos_integer()) :: {:ok, value()} | {:error, Exception.t()}
   def root(%Decimal{coef: :NaN} = nan, _degree) do
     {:ok, nan}
@@ -165,7 +163,7 @@ defmodule Localize.Unit.Arithmetic do
     if rem(degree, 2) == 0 and negative?(number) do
       {:error, Localize.Utils.Helpers.invalid_value(number, "a number that is not negative")}
     else
-      {:ok, signed_root(number, degree)}
+      {:ok, number_root(number, degree)}
     end
   end
 
@@ -177,80 +175,33 @@ defmodule Localize.Unit.Arithmetic do
     number < 0
   end
 
-  defp signed_root(number, degree) do
-    magnitude = magnitude_root(number, degree)
+  defp number_root(%Decimal{} = number, degree) do
+    Localize.Utils.Math.root(number, degree)
+  end
 
-    if negative?(number) do
-      negate(magnitude)
+  defp number_root(number, degree) do
+    if float_range?(number) do
+      Localize.Utils.Math.root(number, degree)
     else
-      magnitude
+      number
+      |> to_decimal()
+      |> Localize.Utils.Math.root(degree)
+      |> float_if_in_range()
     end
   end
 
-  defp magnitude_root(number, degree) do
-    if float_root?(number) do
-      :math.pow(abs(to_float(number)), 1.0 / degree)
+  defp float_if_in_range(%Decimal{} = decimal) do
+    if Decimal.compare(magnitude(decimal), @max_float_decimal) == :gt do
+      decimal
     else
-      decimal_root(magnitude(to_decimal(number)), degree)
+      Decimal.to_float(decimal)
     end
-  end
-
-  defp float_root?(%Decimal{coef: 0}) do
-    true
-  end
-
-  defp float_root?(%Decimal{} = decimal) do
-    magnitude = magnitude(decimal)
-
-    Decimal.compare(magnitude, @max_float_decimal) != :gt and
-      Decimal.compare(magnitude, @min_float_decimal) != :lt
-  end
-
-  defp float_root?(number) do
-    float_range?(number)
   end
 
   # `Decimal.abs/1` rounds to the context, which turns a value past its
   # exponent range into infinity, so the sign is cleared on the struct.
   defp magnitude(%Decimal{} = decimal) do
     %{decimal | sign: 1}
-  end
-
-  # `decimal` is m × 10^(k × degree) with 1 ≤ m < 10^degree, so its root is
-  # the float root of m times 10^k.
-  defp decimal_root(%Decimal{coef: coef, exp: exp}, degree) do
-    leading_exponent = exp + Localize.Utils.Digits.number_of_digits(coef) - 1
-    k = Integer.floor_div(leading_exponent, degree)
-    mantissa = Decimal.to_float(Decimal.new(1, coef, exp - k * degree))
-
-    # The root's digits times 10^k, built on the struct, since
-    # `Decimal.mult/2` would round a k past the context's range to infinity.
-    %Decimal{coef: root_coef, exp: root_exp} =
-      Localize.Utils.Float.to_decimal(:math.pow(mantissa, 1.0 / degree))
-
-    root = Decimal.new(1, root_coef, root_exp + k)
-
-    if float_root?(root) do
-      Decimal.to_float(root)
-    else
-      root
-    end
-  end
-
-  defp negate(%Decimal{} = decimal) do
-    Decimal.negate(decimal)
-  end
-
-  defp negate(number) do
-    -number
-  end
-
-  defp to_float(%Decimal{} = decimal) do
-    Decimal.to_float(decimal)
-  end
-
-  defp to_float(number) do
-    number / 1
   end
 
   # Numbers of opposite sign never sum past the float range.

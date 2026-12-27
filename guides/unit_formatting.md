@@ -602,6 +602,33 @@ iex> {inverse.value, inverse.name}
 {0.01, "square-second-per-square-meter"}
 ```
 
+### Comparing and combining two units
+
+`Localize.Unit.Math.min/2` and `max/2` return the smaller and the larger of two units of one quantity, as it was given:
+
+```elixir
+iex> mile = Localize.Unit.new!(1, "mile")
+iex> kilometer = Localize.Unit.new!(1, "kilometer")
+iex> {:ok, longer} = Localize.Unit.Math.max(mile, kilometer)
+iex> longer.name
+"mile"
+```
+
+`mod/2` is what is left after taking the second unit from the first a whole number of times, and `hypot/2` the hypotenuse of a right triangle with the two sides. Both answer in the unit of the first. `atan2/2` is the angle in radians to the point with the second as its x and the first as its y:
+
+```elixir
+iex> {:ok, left} = Localize.Unit.Math.mod(Localize.Unit.new!(135, "minute"), Localize.Unit.new!(1, "hour"))
+iex> {left.value, left.name}
+{15.0, "minute"}
+iex> east = Localize.Unit.new!(3, "kilometer")
+iex> north = Localize.Unit.new!(4000, "meter")
+iex> {:ok, distance} = Localize.Unit.Math.hypot(east, north)
+iex> {distance.value, distance.name}
+{5.0, "kilometer"}
+iex> Localize.Unit.Math.atan2(north, east)
+{:ok, 0.9272952180016122}
+```
+
 ### Trigonometry, exponentials and logarithms
 
 `Localize.Unit.Math` has `sin/1`, `cos/1`, `tan/1` and their inverses, the hyperbolic functions, `exp/1`, `ln/1`, `log/1` and `log2/1`. Each takes a unit without a physical dimension, or a number, and returns a number. An angle is taken in radians whatever unit it is in, and a ratio as the plain ratio:

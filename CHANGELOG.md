@@ -16,7 +16,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `sin/1`, `exp/1`, `log/1` and the other functions of `Localize.Unit.Math` for dimensionless units take a plain number: `log` of 1000 is 3.0.
 
+* `Localize.Unit.Math.min/2`, `max/2`, `mod/2`, `hypot/2` and `atan2/2` take two units of one quantity: `mod` of 135 `minute` and 1 `hour` is 15 `minute`. `mod/2` is exact and has the sign of the divisor.
+
+### Changed
+
+* `Localize.Unit.Math.sqrt/1` and `cbrt/1` of a `Decimal` give a `Decimal` with the precision of its context, where they gave a float.
+
 ### Fixed
+
+* `Localize.Unit.Math.cbrt/1` of 64 `cubic-meter` is 4.0 `meter`, where it was 3.9999999999999996, and so for most whole cubes.
 
 * `sin/1`, `exp/1` and the like return an error for NaN, an infinity or a number beyond the float range, where `exp` of NaN was 1.0 and `ln` of 1E+400 was 709.78.
 

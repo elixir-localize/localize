@@ -17,6 +17,9 @@ defmodule Localize.Unit.Math do
   `pow` raises a unit and its value to a whole power, and `sqrt` and
   `cbrt` take the root of both.
 
+  `min`, `max`, `mod`, `hypot` and `atan2` take two units of one
+  quantity, which need not be the same unit.
+
   """
 
   alias Localize.Unit
@@ -24,6 +27,7 @@ defmodule Localize.Unit.Math do
   alias Localize.Unit.BaseUnit
   alias Localize.Unit.Canonical
   alias Localize.Unit.Conversion
+  alias Localize.Unit.Conversion.Exact
 
   # What is left where every unit cancels.
   @no_units {:unit, type: nil, numerator: [], denominator: []}
@@ -1008,6 +1012,211 @@ defmodule Localize.Unit.Math do
     {:error, invalid_unit(unit)}
   end
 
+  # ── Functions of two units ─────────────────────────────────────────
+
+  @doc """
+  Returns the smaller of two units.
+
+  The quantities are compared as `Localize.Unit.compare/2` compares them,
+  and the smaller is returned as it was given, in its own unit.
+
+  ### Arguments
+
+  * `unit_1` is a `%Localize.Unit{}` struct with a value.
+
+  * `unit_2` is a `%Localize.Unit{}` struct with a value, of the same
+    quantity as `unit_1`.
+
+  ### Returns
+
+  * `{:ok, unit}` with the smaller unit, or `unit_1` if the two are
+    equal, or
+
+  * `{:error, reason}` if the units are not of the same quantity, either
+    has no value, or either value is NaN.
+
+  ### Examples
+
+      iex> mile = Localize.Unit.new!(1, "mile")
+      iex> kilometer = Localize.Unit.new!(1, "kilometer")
+      iex> {:ok, shorter} = Localize.Unit.Math.min(mile, kilometer)
+      iex> shorter.name
+      "kilometer"
+
+  """
+  @spec min(Unit.t(), Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+  def min(unit_1, unit_2) do
+    case Unit.compare(unit_1, unit_2) do
+      {:error, _exception} = error -> error
+      :gt -> {:ok, unit_2}
+      _less_or_equal -> {:ok, unit_1}
+    end
+  end
+
+  @doc """
+  Returns the larger of two units.
+
+  The quantities are compared as `Localize.Unit.compare/2` compares them,
+  and the larger is returned as it was given, in its own unit.
+
+  ### Arguments
+
+  * `unit_1` is a `%Localize.Unit{}` struct with a value.
+
+  * `unit_2` is a `%Localize.Unit{}` struct with a value, of the same
+    quantity as `unit_1`.
+
+  ### Returns
+
+  * `{:ok, unit}` with the larger unit, or `unit_1` if the two are
+    equal, or
+
+  * `{:error, reason}` if the units are not of the same quantity, either
+    has no value, or either value is NaN.
+
+  ### Examples
+
+      iex> mile = Localize.Unit.new!(1, "mile")
+      iex> kilometer = Localize.Unit.new!(1, "kilometer")
+      iex> {:ok, longer} = Localize.Unit.Math.max(mile, kilometer)
+      iex> longer.name
+      "mile"
+
+  """
+  @spec max(Unit.t(), Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+  def max(unit_1, unit_2) do
+    case Unit.compare(unit_1, unit_2) do
+      {:error, _exception} = error -> error
+      :lt -> {:ok, unit_2}
+      _greater_or_equal -> {:ok, unit_1}
+    end
+  end
+
+  @doc """
+  Computes what is left of a unit after taking another from it a whole
+  number of times.
+
+  The remainder is exact until it is written as a number, so 1 `meter`
+  is a whole number of 10 `centimeter`. It has the sign of `unit_2`, as
+  that of `Integer.mod/2` has the sign of the divisor.
+
+  ### Arguments
+
+  * `unit_1` is a `%Localize.Unit{}` struct with a value.
+
+  * `unit_2` is a `%Localize.Unit{}` struct with a value, of the same
+    quantity as `unit_1`.
+
+  ### Returns
+
+  * `{:ok, unit}` with the remainder in the unit of `unit_1`, or
+
+  * `{:error, reason}` if the units are not of the same quantity, either
+    has no value, `unit_1` is a mixed unit, `unit_2` is zero, or either
+    value is infinite.
+
+  ### Examples
+
+      iex> film = Localize.Unit.new!(135, "minute")
+      iex> hour = Localize.Unit.new!(1, "hour")
+      iex> {:ok, left} = Localize.Unit.Math.mod(film, hour)
+      iex> {left.value, left.name}
+      {15.0, "minute"}
+
+  """
+  @spec mod(Unit.t(), Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+  def mod(unit_1, unit_2) do
+    with {:ok, numbers} <- exact_operands("mod", unit_1, unit_2),
+         {:ok, remainder} <- remainder(numbers, unit_1, unit_2),
+         {:ok, value} <- Conversion.to_number(remainder, result_type(unit_1, unit_2)) do
+      {:ok, %{unit_1 | value: value}}
+    end
+  end
+
+  @doc """
+  Computes the length of the hypotenuse of a right triangle from its
+  other two sides: the square root of the sum of the squares.
+
+  ### Arguments
+
+  * `unit_1` is a `%Localize.Unit{}` struct with a value.
+
+  * `unit_2` is a `%Localize.Unit{}` struct with a value, of the same
+    quantity as `unit_1`.
+
+  ### Returns
+
+  * `{:ok, unit}` with the result in the unit of `unit_1`, a `Decimal`
+    where either value is one or no float holds the result, or
+
+  * `{:error, reason}` if the units are not of the same quantity, either
+    has no value, or `unit_1` is a mixed unit.
+
+  ### Examples
+
+      iex> east = Localize.Unit.new!(3, "kilometer")
+      iex> north = Localize.Unit.new!(4000, "meter")
+      iex> {:ok, distance} = Localize.Unit.Math.hypot(east, north)
+      iex> {distance.value, distance.name}
+      {5.0, "kilometer"}
+
+  """
+  @spec hypot(Unit.t(), Unit.t()) :: {:ok, Unit.t()} | {:error, Exception.t()}
+  def hypot(unit_1, unit_2) do
+    with {:ok, numbers} <- exact_operands("hypot", unit_1, unit_2),
+         {:ok, value} <- hypotenuse(numbers, result_type(unit_1, unit_2)) do
+      {:ok, %{unit_1 | value: value}}
+    end
+  end
+
+  @doc """
+  Computes the angle to the point `x`, `y` from the positive x axis.
+
+  The signs of both decide the quadrant, which the arc tangent of their
+  quotient does not tell.
+
+  ### Arguments
+
+  * `y` is a `%Localize.Unit{}` struct with a value, or a number.
+
+  * `x` is a `%Localize.Unit{}` struct with a value, of the same quantity
+    as `y`, or a number where `y` is one.
+
+  ### Returns
+
+  * `{:ok, number}` with the angle in radians, above -π and up to π, and
+    0.0 where both are zero, or
+
+  * `{:error, reason}` if the units are not of the same quantity, either
+    has no value, `y` is a mixed unit, or either value is NaN or
+    infinite.
+
+  ### Examples
+
+      iex> north = Localize.Unit.new!(1, "kilometer")
+      iex> west = Localize.Unit.new!(-1000, "meter")
+      iex> Localize.Unit.Math.atan2(north, west)
+      {:ok, 2.356194490192345}
+
+      iex> Localize.Unit.Math.atan2(1, 0)
+      {:ok, 1.5707963267948966}
+
+  """
+  @spec atan2(Unit.t() | number() | Decimal.t(), Unit.t() | number() | Decimal.t()) ::
+          {:ok, float()} | {:error, Exception.t()}
+  def atan2(y, x)
+      when (is_number(y) or is_struct(y, Decimal)) and (is_number(x) or is_struct(x, Decimal)) do
+    with {:ok, numbers} <- Conversion.exact_numbers(y, @no_units, x, @no_units) do
+      angle(numbers, y, x)
+    end
+  end
+
+  def atan2(y, x) do
+    with {:ok, numbers} <- exact_operands("atan2", y, x) do
+      angle(numbers, y.value, x.value)
+    end
+  end
+
   # ── Root functions ─────────────────────────────────────────────────
   #
   # sqrt and cbrt reduce the powers of each dimension component.
@@ -1028,7 +1237,8 @@ defmodule Localize.Unit.Math do
   ### Returns
 
   * `{:ok, unit}` with the square root of the value and halved unit
-    powers, or
+    powers. The root of a `Decimal` is a `Decimal`, and that of any
+    other number a float where one holds it, or
 
   * `{:error, reason}` if any dimension has an odd power, or the value
     is negative.
@@ -1074,7 +1284,9 @@ defmodule Localize.Unit.Math do
   ### Returns
 
   * `{:ok, unit}` with the cube root of the value, negative for a
-    negative value, and divided unit powers, or
+    negative value, and divided unit powers. The root of a `Decimal` is
+    a `Decimal`, and that of any other number a float where one holds
+    it, or
 
   * `{:error, reason}` if any dimension has a power not divisible by 3.
 
@@ -1872,6 +2084,110 @@ defmodule Localize.Unit.Math do
 
   defp to_float(value) when is_float(value) do
     value
+  end
+
+  # ── Helpers of two units ───────────────────────────────────────────
+
+  # The values of two units as exact numbers of the first's unit.
+  defp exact_operands(name, %Unit{value: value_1}, %Unit{value: value_2})
+       when is_nil(value_1) or is_nil(value_2) do
+    {:error, no_value_error(name)}
+  end
+
+  defp exact_operands(_name, %Unit{parsed: {:mixed_unit, _units}} = unit_1, %Unit{}) do
+    {:error, mixed_unit_error(unit_1)}
+  end
+
+  defp exact_operands(_name, %Unit{} = unit_1, %Unit{} = unit_2) do
+    with :ok <- same_quantity(unit_2, unit_1) do
+      Conversion.exact_numbers(unit_1.value, unit_1.parsed, unit_2.value, unit_2.parsed)
+    end
+  end
+
+  defp exact_operands(_name, %Unit{}, unit_2) do
+    {:error, invalid_unit(unit_2)}
+  end
+
+  defp exact_operands(_name, unit_1, _unit_2) do
+    {:error, invalid_unit(unit_1)}
+  end
+
+  defp result_type(%Unit{value: value_1}, %Unit{value: value_2}) do
+    Conversion.result_type([value_1 | List.wrap(value_2)])
+  end
+
+  defp remainder({number_1, number_2}, _unit_1, _unit_2)
+       when number_1 == :nan or number_2 == :nan do
+    {:ok, :nan}
+  end
+
+  defp remainder({number_1, _number_2}, unit_1, _unit_2) when is_atom(number_1) do
+    {:error, not_finite(unit_1.value)}
+  end
+
+  defp remainder({_number_1, number_2}, _unit_1, unit_2) when is_atom(number_2) do
+    {:error, not_finite(unit_2.value)}
+  end
+
+  defp remainder({_number_1, {0, _denominator}}, _unit_1, unit_2) do
+    {:error, Localize.Utils.Helpers.invalid_value(unit_2.value, "a divisor that is not zero")}
+  end
+
+  defp remainder({number_1, number_2}, _unit_1, _unit_2) do
+    {numerator, denominator} = Exact.divide(number_1, number_2)
+    times = Integer.floor_div(numerator, denominator)
+    {:ok, Exact.subtract(number_1, Exact.multiply(number_2, {times, 1}))}
+  end
+
+  defp not_finite(value) do
+    Localize.Utils.Helpers.invalid_value(value, "a finite number")
+  end
+
+  defp hypotenuse({number_1, number_2}, _type) when number_1 == :nan or number_2 == :nan do
+    {:ok, Decimal.new("NaN")}
+  end
+
+  defp hypotenuse({number_1, number_2}, _type) when is_atom(number_1) or is_atom(number_2) do
+    {:ok, Decimal.new("Infinity")}
+  end
+
+  defp hypotenuse({number_1, number_2}, type) do
+    sum = Exact.add(Exact.multiply(number_1, number_1), Exact.multiply(number_2, number_2))
+
+    with {:ok, root} <- Arithmetic.root(Exact.rounded_decimal(sum), 2),
+         {:ok, exact_root} <- Exact.from_number(root) do
+      Conversion.to_number(exact_root, type)
+    end
+  end
+
+  defp angle({number_y, _number_x}, y, _x) when is_atom(number_y) do
+    {:error, outside_domain(:atan2, y)}
+  end
+
+  defp angle({_number_y, number_x}, _y, x) when is_atom(number_x) do
+    {:error, outside_domain(:atan2, x)}
+  end
+
+  defp angle({{0, _denominator_y}, {0, _denominator_x}}, _y, _x) do
+    {:ok, 0.0}
+  end
+
+  # Only the proportion of the two matters, so each is taken against their
+  # sum, which brings both within the float range.
+  defp angle({number_y, number_x}, _y, _x) do
+    sum = Exact.add(magnitude(number_y), magnitude(number_x))
+    {:ok, :math.atan2(proportion(number_y, sum), proportion(number_x, sum))}
+  end
+
+  defp proportion(number, sum) do
+    number
+    |> Exact.divide(sum)
+    |> Exact.rounded_decimal()
+    |> to_float()
+  end
+
+  defp magnitude({numerator, denominator}) do
+    {Kernel.abs(numerator), denominator}
   end
 
   # ── Power helpers ──────────────────────────────────────────────────
