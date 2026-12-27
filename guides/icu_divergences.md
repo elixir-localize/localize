@@ -39,14 +39,76 @@ Enumerated in `@divergences` in `test/localize/number/decimal_conformance_test.e
 | Locales | Dimension | CLDR ships | ICU renders |
 |---|---|---|---|
 | `gu`, `hi`, `hi-Latn`, `lo`, `mr`, `pa`, `si` | scientific | the pattern `[#E0]`, brackets included | ignores the locale pattern and builds the notation itself |
-| `ur` | percent | `symbols-numberSystem-latn.percentSign` is `٪` (U+066A) | `%`, because the generator formats percent as a measure unit and `ur`'s unit pattern is `{0}%` |
-| `gl` | decimal, percent | group separator U+00A0 | `.` |
-| `bn` | compact long | `00000 কোটি`, carrying no grouping | applies the locale's standard grouping to the mantissa |
-| `af` | compact short | `0 m'.'`, whose quoted literal is a full stop | drops the full stop |
-| `en-IN`, `hi-Latn` | compact long | `0 million` | `12 lakh` |
-| `ig`, `ps`, `ta` | compact | localised patterns `0 nde`, `0 میلیونه`, `0M` | root forms, or no compact form at all |
 
-The `ur` case is the subtlest: both `٪` and `%` come from CLDR, one from the number symbols and one from the unit data. Localize formats percent through the number pattern, so it uses the symbol; the generator formats it as a measure unit, so it uses the unit pattern.
+The rest are each proved, case by case, by `test/localize/number/formatter_icu_test.exs` and, for ranges, `test/localize/number/formatter_range_icu_test.exs`, which compare every locale ICU has data for with ICU 79.1:
+
+| Number | TR35 or CLDR, and Localize | ICU4C 79.1 renders |
+|---|---|---|
+| NaN as a percent or an amount | "NaN" | "NaN%", "$NaN" |
+| 1000 in `vec`, short compact | "1000" | "1" |
+| 1000 to 1500 in `de`, long compact | "1 Tausend – 1,5 Tausend" | "1–1,5 Tausend" |
+| -500% to -300% in `en` | "-500% – -300%" | "-500–300%" |
+
+* **NaN.** TR35 calls it "the only value for which the prefixes and suffixes are not used".
+
+* **A compact pattern of "0".** TR35 has the number written with "the corresponding non-compact number formatting instead". CLDR's Venetian has that pattern for one thousand, and ICU divides by a thousand all the same.
+
+* **A collapsed range.** TR35 says "Never collapse scientific or compact notation", collapses units and not signs, and puts a no-break space (U+00A0) about the dash where a number does not end or begin with a digit. ICU collapses a compact form or a sign with the unit beside it, and inserts a plain space.
+
+* **A range's plural.** TR35: "If there is no value for a <start,end> pair, the default result is end". ICU takes `other`.
+
+* **About, in Wolof.** CLDR's approximately sign for `wo` is a hyphen, which is its minus sign too, so Localize writes CLDR's approximately pattern, "~5".
+
+* **CLDR's data as it is.** Burmese puts a currency's name before its number, `sr-Cyrl-ME` has its own names in Cyrillic, and `ast` inherits a short pattern in its long compact format. ICU writes each otherwise.
+
+### Units
+
+Compared in every locale ICU has unit data for by `test/localize/unit/formatter_icu_test.exs` and `test/localize/unit/grammar_icu_test.exs`.
+
+| Unit | TR35 or CLDR, and Localize | ICU4C 79.1 renders |
+|---|---|---|
+| -1 second in `ar` | "-1 ثانية" | "ثانية", which is one second |
+| 1 foot, in feet and inches | "1 ft" | "1 ft, 0 in" |
+| 3 liters per 1000 hours | "3 liters per 1,000 hours" | "3 liters per 1000-hour" |
+| 3 square kelvins in `vi` | "3 độ K vuông" | "3 độ k vuông" |
+| 1 `tonne-kilometer` in `es` | "1 tonelada-kilómetro" | "1 tonelada-kilometro" |
+| 1 `dot` in `mr` | "१ पिक्सेल" | "१ पि" |
+
+* **A pattern without a number.** TR35 has it "only used for the corresponding exact numeric values, so there is no concern about loss of precision". ICU writes it for -1 too, and the number is lost.
+
+* **Units of zero.** TR35 leaves the units of a mixed unit that are zero to the implementation, and Localize leaves them out.
+
+* **A number in a unit.** TR35 formats it with "the normal number formats for the locale".
+
+* **The place of the number, and capitals.** TR35 takes the number's place and spacing in a compound from its first unit, and ICU from the last pattern it read. A noun a pattern puts before its power keeps its capital (user, 2026-12-26).
+
+* **Units CLDR names within a compound.** TR35 uses a name CLDR has "at each point in the process". ICU puts `kilogram`, `kilometer` and `square-meter` together from their parts.
+
+* **Units CLDR's root has take another's data.** `dot` takes `pixel`'s where the locale does not name it. ICU writes root's symbol.
+
+* **Percent and per mille.** In the short and narrow styles ICU writes these with the locale's percent format, and Localize with the unit's own pattern.
+
+The units a region prefers, with `:usage`, are compared by `test/localize/unit/preference_icu_test.exs`: every unit of a category CLDR has preferences for, for every usage and region.
+
+| Quantity | TR35 or CLDR, and Localize | ICU4C 79.1 renders |
+|---|---|---|
+| 2 liters, `:fluid`, in `en-US-u-ms-uksystem` | "70 Imp. fluid ounces" | "2.1 quarts" |
+| 2 `kilocalorie`, `:food`, in `en-DE-u-ms-ussystem` | "2 Calories" | "2 kilocalories" |
+| -1 gram, `:person`, in `en-US` | "-0.035 ounces" | "0 pounds, 0.035 ounces" |
+
+* **A measurement system.** TR35 takes the units of the system's region where one of the region's own does not match the system, and CLDR's test data has it that "ms-uksystem should behave like GB". ICU leaves the region's units for `uksystem`, and takes a unit CLDR calls `metric_adjacent` as one of every system.
+
+* **Exactness.** Localize converts exactly and ICU in a double, so they part past fifteen digits and at an exact half.
+
+* **The Beaufort scale.** TR35 does not define the conversion. Localize takes a force between two whole ones as between their speeds, and one below 0 as 0. ICU takes the nearest whole force, and -4 as 4.
+
+### Collation
+
+Every tailoring agrees with ICU on the strings its rules name (`test/localize/collation/tailoring_icu_test.exs`), and all 210,155 pairs in both CLDR conformance files pass under both strengths. Two choices are not ICU's:
+
+* **Han characters no rule lists.** TR35 allows their root order to be UCA's implicit one, by block and code point, or the radical-stroke order. Localize has the first and ICU the second. The `unihan` collations are in radical-stroke order in both.
+
+* **Chinese.** Localize sorts by CLDR's full pinyin, stroke and zhuyin rules. ICU's data has their short forms alone, which list fewer characters; `prefer: :short` gives those.
 
 ### Where ICU4C is used directly
 
@@ -95,6 +157,14 @@ A Hebrew year in Hebrew numerals keeps its thousands, as CLDR's `hebr` numbering
 A skeleton is matched against the locale's `availableFormats` alone, as CLDR's own skeleton conformance data (`common/testData/datetime/skeletons.tsv`) is made. TR35 has the list a skeleton is matched against hold "`dateFormatItem` elements as well as the predefined patterns", and ICU4C 78.3 adds the standard date and time formats' patterns to it: `pl`'s Chinese `yMd` is root's `yyyyMd`, "2026-05-02", here and "2.5.43" there, its short date "dd.MM.y" being the nearer. CLDR's reference generator has those patterns behind a `useStock` flag its conformance data is made without, and with them 43 of that data's 279 locales fail (`ru`'s `yMdd` becomes "06.7.2024"), so Localize keeps to the data (user, 2026-10-06); asserted in `test/localize/datetime/skeleton_conformance_test.exs`.
 
 A skeleton for a date of another calendar is matched against that calendar's formats and then against the Gregorian calendar's. TR35 has most calendars "inherit general date format data (in the `<dateFormats>` and `<dateTimeFormats>` elements) from the "generic" calendar format data in the same locale, which in turn inherits from Gregorian", and appends the fields no format carries to "the one with the greatest number of matching fields (but no extra fields)". CLDR's root data has no alias from the generic calendar's formats to the Gregorian ones, and ICU4C 78.3 follows the data: `en`'s Hebrew `yw` is the Gregorian format here, "week 39 of 5786", and the calendar's year with the week appended there, "5786 (week: 39)"; `Yw` is the same format here and "39 5786 AM" there; and `ywE` is "Tue, week 39 of 5786" here, where ICU writes no weekday. Where the calendar has a format of the other fields the two agree: `yMMMdw` is "1 Tamuz 5786 (week: 39)" in both. The Chinese and Dangi calendars, which TR35 excepts, are matched against their own formats alone (user, 2026-10-06), so their `yw` is "2026(bing-wu) (week: 18)" in both; of two formats that lack as many fields TR35 ranks the one with the month before the one with the week, so their `MMMMW` is "Fifth Month (week: 1)" here and "1 (month: Fifth Month)" there. Asserted in `test/localize/datetime/append_items_test.exs`.
+
+Three differences are in single locales, or of a name, asserted in `test/localize/datetime/format_icu_test.exs`:
+
+* **A format CLDR has for the skeleton asked for.** TR35 takes it as it is. ICU adjusts it to the skeleton's widths, so `nb`'s `E`, "cccccc", comes out as "ccc", and it writes am or pm where the Traditional Chinese `hm`, "Bh:mm", has the period of the day.
+
+* **UTC.** CLDR names `Etc/UTC` as it does the GMT metazone, "Greenwich Mean Time", in its conformance data. ICU writes "Coordinated Universal Time" where a locale has that name.
+
+* **`fr-ML`.** CLDR joins its short date and time with "{1}, {0}", and ICU's data has "{1} {0}".
 
 ### Date parsing
 
@@ -273,6 +343,8 @@ Without `:unit`, `Localize.DateTime.Relative` takes the largest unit of which a 
 
 * **A named form.** TR35's `relative` is a name "for the current instance of the field, and one or two past and future instances", an instance being a whole number of the field away, and ECMA-402's `numeric: "auto"` takes the name for that number alone. So only a whole offset is named: 0.9999 days is "in 1 day", the number as it is displayed. ICU4C 78.3 takes an offset within half a hundredth of a whole number for the instance, so 0.996 days is "tomorrow" there and 0.004 days "today" (user, 2026-10-06).
 
+* **Grouping.** CLDR's `minimumGroupingDigits` leaves "1234" ungrouped in `es`, and TR35 gives it to every number. ICU writes "1234" alone and "hace 1.234 minutos" in a relative time.
+
 ### Durations
 
 `Localize.Duration.new/2` measures two date-times in time zones as the same specification does (user, 2026-10-02): the later is moved to the earlier's time zone, whole days are counted on that wall clock, and the hours, minutes and seconds are the time that passes after them. It agrees with a step-by-step implementation of `DifferenceZonedDateTime` on 322,464 of 324,207 pairs about 36 changes of clocks in twelve time zones, and differs in one case, which it keeps. A sample of the pairs is asserted in `test/localize/duration_zoned_matrix_test.exs`.
@@ -285,15 +357,13 @@ Without `:unit`, `Localize.DateTime.Relative` takes the largest unit of which a 
 
 ## Not divergences
 
-These also appear as exclusions in the test suites and should not be read as deliberate differences:
+These are differences the tests allow that are no decision of Localize's:
 
-* **Unimplemented features.** `test/localize/locale/locale_display_test.exs` excludes line 47, the `uu` attribute in the `-u-` extension. That is a gap, not a decision.
+* **Known defects.** `test/localize/locale/display_names_icu_test.exs` and `test/localize/number/formatter_icu_test.exs` each allow one, by its evidence, that is listed in `plans/conformance-testing.md` to be fixed with the next locale data.
 
-* **Calendars that are not enabled.** `test/localize/datetime/conformance_test.exs` keeps a `@wrong_format` list of non-Gregorian cases that never run; they are held for whenever the other calendars are switched on. The timezone-resolution and skeleton-matching exclusions that used to sit here are gone: zone name resolution landed, the date/time split path now adjusts the matched pattern's field widths, and `:tz` is a test dependency so a real offset is available.
+* **An option of a tool.** `test/localize/locale_matching_test.exs` leaves out the cases CLDR's file marks `@DistanceOption=SCRIPT_FIRST`, an option of CLDR's draft Java matcher that TR35 does not describe.
 
-* **Upstream fixture issues.** The same file's `@invalid_test_results` and the locale-display suite's `@invalid_test_results` mark cases where the conformance data disagrees with CLDR's own data.
-
-Collation carries no exclusions at all: all 210,155 pairs in both CLDR conformance files pass under both strengths.
+* **ICU's own bugs.** ICU 79.1 breaks a digit outside the Basic Multilingual Plane in a two-digit exponent, writing half of it.
 
 ## Adding a divergence
 

@@ -4,6 +4,62 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+* `Localize.Number.to_range_string/3` takes `:collapse`, `:auto` or `:none`, for whether a unit both numbers share is written once: "3,00–5,00 €" or "3,00 € – 5,00 €" in German.
+
+* The `emoji`, `eor` and `searchjl` collations, and a type a locale does not have falls back as TR35 describes: `da-u-co-phonebk` sorts as Danish.
+
+* `Localize.Unit.grammatical_gender/2` answers for units with a prefix, a power or several parts, by CLDR's rules for deriving a gender.
+
+* `Localize.Unit.convert/2` converts to a unit of the reciprocal, as TR35 describes: 50 `mile-per-gallon` is 4.70 `liter-per-100-kilometer`.
+
+### Changed
+
+* A `:usage` CLDR gives no rounding for is written to a whole number of at least two significant digits, TR35's default: "1.2 miles", not "1.243 miles". A precision of your own replaces it.
+
+* A mixed unit or a list of units is joined with the locale's list for units: "5 feet, 10 inches", not "5 feet and 10 inches". `list_options: [list_style: :standard]` writes the latter.
+
+* `Localize.Unit.mult/2` and `div/2` cancel units of one kind across a rate: 60 `mile-per-hour` for 30 `minute` is 30 `mile`, and 400 `kilometer` at 7 `liter-per-100-kilometer` 28 `liter`.
+
+* A range of numbers writes a shared currency or percent once, puts no-break spaces about the dash where TR35 asks for them, and never collapses a compact form: "1K – 1.5K".
+
+* The approximately sign stands where the locale writes its sign, and is the locale's own: "約3" in Japanese and "≃5" in French.
+
+### Fixed
+
+* A full format cache (`:format_cache_max_entries`, 10,000) evicts its oldest entry. It evicted by table slot, so some formats were never kept and were compiled again on every call.
+
+* `Localize.Date.parse/2` read "15th" as the 15th and a Thursday, whose short name is "Th", and refused "Friday 15th"; a range such as "June 4th – 6th, 2026" is now read too.
+
+* Lists use a locale's pattern for the middle of a list, and Spanish and Hebrew their conjunctions by the next word: "Padre e hijo", "7 u 8".
+
+* Compact numbers are grouped by the locale's rule ("12 346 millóns" in Galician), -1000 is "-1 millier" in French, and 1000 is not "1" in Venetian.
+
+* A unit in a grammatical case the locale gives no form for takes the nominative of the same plural ("1,5 dnia" in Polish), and `dot` keeps the locale's name for it in every case.
+
+* The `:vehicle_fuel` usage: 7 liters per 100 kilometers is "34 miles per gallon" in the US, where it was "0 square inches", and 30 miles per gallon "7,8 Liter pro 100 Kilometer" in German.
+
+* A locale's `-u-ms-` keyword replaces a region's units only where one is not of that system, as TR35 has it: a Swedish road is still in Scandinavian miles with `ms-metric`.
+
+* Units are composed and placed as TR35 describes in more locales, and a number within a unit is written as the locale writes numbers: "3 liters per 1,000 hours".
+
+* `Localize.Unit.to_string/2` with `backend: :nif` formats in Elixir the units ICU has no answer for, a fourth power or a currency, and those whose number ICU leaves out.
+
+* `Localize.Unit.parse/2` reads a number in Latin digits with a separator where the locale writes its own digits: "1,234 لتر" in Egyptian Arabic is 1234 liters.
+
+* A skeleton is matched by CLDR's distances, preferring a month written as a name where two formats are as near, so Basque dates in the Buddhist and Japanese calendars keep their era.
+
+* An interval of times within a day joins the date to them by the pattern for the date fields asked for, not for those of the format that was found.
+
+* Collation tailorings that import others, and the search collations of Bosnian, Serbian in Latin script, Galician and Korean, sort as CLDR's rules have them.
+
+* The `unihan` collations sort Han characters by radical and strokes; characters sixteen radicals apart were mixed. Stored sort keys of these collations have to be made again.
+
+* Amounts with the Romanian "de" are read: "20 de lei românești".
+
 ## [1.16.4] — December 27th, 2026
 
 ### Added

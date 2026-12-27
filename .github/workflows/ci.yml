@@ -291,8 +291,12 @@ jobs:
   # every NIF test skips there. This job builds it against ICU from the
   # ICU project's own Ubuntu build (Ubuntu's ICU is too old for MF2), on
   # the lint row's toolchain, and runs the whole suite with it loaded.
+  #
+  # The conformance row runs the conformance tests alone, over every locale
+  # rather than those the suite installs: what Localize writes against what
+  # ICU writes, and what must be true in any locale.
   nif:
-    name: "ICU NIF (ICU ${{ matrix.icu }}) / Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}"
+    name: "ICU ${{ matrix.icu }} ${{ matrix.tests }} / Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}"
     runs-on: ubuntu-24.04
     needs: check-locales
     if: ${{ !cancelled() && (needs.check-locales.result == 'success' || needs.check-locales.result == 'skipped') }}
@@ -300,7 +304,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - elixir: "1.20.5-otp-29"
+          - tests: suite
+            elixir: "1.20.5-otp-29"
+            otp: "29.2.1"
+            icu: "79.1"
+            icu_url: "https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-Ubuntu24.04-x64.tgz"
+            icu_sha256: "9ceb5bd2f8f876972ac2a48f6471ab10be45cf98d7d5db6d9fce055f4840e47f"
+          - tests: conformance
+            elixir: "1.20.5-otp-29"
             otp: "29.2.1"
             icu: "79.1"
             icu_url: "https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-Ubuntu24.04-x64.tgz"
@@ -362,4 +373,24 @@ jobs:
           exit 1
 
       - name: Run tests
+        if: matrix.tests == 'suite'
         run: mix test
+
+      # The CDN is read once for each version of the locale data.
+      - name: Restore the data of every locale
+        if: matrix.tests == 'conformance'
+        uses: actions/cache@v6
+        with:
+          path: _build/test/lib/localize/priv/localize/locales
+          key: all-locales-${{ hashFiles('priv/localize/locale_hashes.etf') }}
+
+      - name: Download the data of every locale
+        if: matrix.tests == 'conformance'
+        run: mix localize.download_locales --all
+
+      - name: Run the conformance tests over every locale
+        if: matrix.tests == 'conformance'
+        env:
+          LOCALIZE_CONFORMANCE: all
+          ELIXIR_ERL_OPTIONS: "+MIscs 3072"
+        run: mix test --only conformance
