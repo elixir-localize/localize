@@ -14,41 +14,45 @@ File two or three at a time, and wait for the maintainers to respond before fili
 
 4. **[date-skeletons-not-derived-from-their-patterns.md](date-skeletons-not-derived-from-their-patterns.md)** — in 75 locales a standard date format's `datetimeSkeleton` is not its pattern's; `id` and `te` changed their patterns in CLDR 49 and kept the old skeletons. Data.
 
-5. **[twelve-hour-patterns-without-a-day-period.md](twelve-hour-patterns-without-a-day-period.md)** — `fr_CM`, `bal_Latn` and `es_AR` have 12-hour patterns with no day period, which TR35 forbids, so "12:30" names two times. Data.
+5. **[japanese-length-units-from-an-area-constant.md](japanese-length-units-from-an-area-constant.md)** — `shaku_to_m` is 4/121, the area 勺 in square meters, where the length 尺 is 10/33 of a meter, so all seven Japanese lengths are 9.17 times too small. Data.
 
-6. **[interval-patterns-with-a-field-three-times.md](interval-patterns-with-a-field-three-times.md)** — ten interval patterns in eight locales write a field a third time, so `sv`'s Buddhist interval across a year is "28 dec. 2569 BE – 3 jan. 3 2570". Data.
+6. **[japanese-cup-is-half-its-size.md](japanese-cup-is-half-its-size.md)** — `cup-jp` is 100 mL, where a Japanese measuring cup is 200 mL. Data.
 
-7. **[interval-patterns-with-a-date-missing-or-doubling-a-field.md](interval-patterns-with-a-date-missing-or-doubling-a-field.md)** — interval patterns whose date lacks a field the other has (`en_JP`, `hy`, `pcm`); its doubled fields repeat item 7, so file the three that lack one with it. Data.
+7. **[twelve-hour-patterns-without-a-day-period.md](twelve-hour-patterns-without-a-day-period.md)** — `fr_CM`, `bal_Latn` and `es_AR` have 12-hour patterns with no day period, which TR35 forbids, so "12:30" names two times. Data.
 
-8. **[interval-patterns-whose-two-dates-order-their-fields-differently.md](interval-patterns-whose-two-dates-order-their-fields-differently.md)** — three interval patterns, in `syr`, `hi_Latn` and `tk`, write their second date's day and month in the other order than their first's. Data.
+8. **[interval-patterns-with-a-field-three-times.md](interval-patterns-with-a-field-three-times.md)** — ten interval patterns in eight locales write a field a third time, so `sv`'s Buddhist interval across a year is "28 dec. 2569 BE – 3 jan. 3 2570". Data.
 
-9. **[interval-items-with-two-field-orders.md](interval-items-with-two-field-orders.md)** — in 57 locales an interval item orders its year, month and day one way for some differences and another for the rest. Data.
+9. **[interval-patterns-with-a-date-missing-or-doubling-a-field.md](interval-patterns-with-a-date-missing-or-doubling-a-field.md)** — interval patterns whose date lacks a field the other has (`en_JP`, `hy`, `pcm`); its doubled fields repeat item 8, so file the three that lack one with it. Data.
 
-10. **[gymd-against-the-numeric-date.md](gymd-against-the-numeric-date.md)** — `af`, `am`, `fa` and `ga`'s generic `GyMd` is month-first beside numeric dates in the locale's own order. Data.
+10. **[interval-patterns-whose-two-dates-order-their-fields-differently.md](interval-patterns-whose-two-dates-order-their-fields-differently.md)** — three interval patterns, in `syr`, `hi_Latn` and `tk`, write their second date's day and month in the other order than their first's. Data.
 
-11. **[skeletons-against-the-standard-formats.md](skeletons-against-the-standard-formats.md)** — six locales give a numeric skeleton the opposite field order to their standard date format, and `kk_Arab`'s `yMd` exchanges the day and the month. Data.
+11. **[interval-items-with-two-field-orders.md](interval-items-with-two-field-orders.md)** — in 57 locales an interval item orders its year, month and day one way for some differences and another for the rest. Data.
 
-12. **[kek-interval-fallback-latest-first.md](kek-interval-fallback-latest-first.md)** — `kek`'s interval fallback pattern is "{1} – {0}", the later date first, the only one in any locale. Data.
+12. **[gymd-against-the-numeric-date.md](gymd-against-the-numeric-date.md)** — `af`, `am`, `fa` and `ga`'s generic `GyMd` is month-first beside numeric dates in the locale's own order. Data.
 
-13. **[twenty-four-hour-pattern-with-a-day-period.md](twenty-four-hour-pattern-with-a-day-period.md)** — `ksh`'s `Hmsv` is a 24-hour pattern with a day period, the only one in any locale. Data.
+13. **[skeletons-against-the-standard-formats.md](skeletons-against-the-standard-formats.md)** — six locales give a numeric skeleton the opposite field order to their standard date format, and `kk_Arab`'s `yMd` exchanges the day and the month. Data.
 
-14. **[chinese-intervals-name-no-cycle.md](chinese-intervals-name-no-cycle.md)** — the Chinese and Dangi interval formats write a year that names no sixty-year cycle, so two dates sixty years apart are written alike. Data, with a question for the specification.
+14. **[kek-interval-fallback-latest-first.md](kek-interval-fallback-latest-first.md)** — `kek`'s interval fallback pattern is "{1} – {0}", the later date first, the only one in any locale. Data.
 
-15. **[generic-formats-and-the-gregorian-calendar.md](generic-formats-and-the-gregorian-calendar.md)** — TR35 says the generic calendar's formats inherit the Gregorian calendar's, and `root.xml` does not make it so. Data or specification.
+15. **[twenty-four-hour-pattern-with-a-day-period.md](twenty-four-hour-pattern-with-a-day-period.md)** — `ksh`'s `Hmsv` is a 24-hour pattern with a day period, the only one in any locale. Data.
 
-16. **[subdivision-alias-replacements-not-valid.md](subdivision-alias-replacements-not-valid.md)** — `cn15` and `cz611` are replaced by `cnmn` and `cz663`, which are not subdivisions; `cnnm` and `cz631` are meant. Data.
+16. **[chinese-intervals-name-no-cycle.md](chinese-intervals-name-no-cycle.md)** — the Chinese and Dangi interval formats write a year that names no sixty-year cycle, so two dates sixty years apart are written alike. Data, with a question for the specification.
 
-17. **[person-name-locale-with-a-han-only-name.md](person-name-locale-with-a-han-only-name.md)** — a name written only in Han characters gets the name locale `ja_Hani` or `zh_Hani`, which `nonlikelyScript` parents to root, so Chinese and Japanese names format with root's data. Specification.
+17. **[generic-formats-and-the-gregorian-calendar.md](generic-formats-and-the-gregorian-calendar.md)** — TR35 says the generic calendar's formats inherit the Gregorian calendar's, and `root.xml` does not make it so. Data or specification.
 
-18. **[compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md)** — TR35's compact-number steps give other results than CLDR's test data (generated from ICU): "1000K" where it has "1M". Specification.
+18. **[subdivision-alias-replacements-not-valid.md](subdivision-alias-replacements-not-valid.md)** — `cn15` and `cz611` are replaced by `cnmn` and `cz663`, which are not subdivisions; `cnnm` and `cz631` are meant. Data.
 
-19. **[rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md)** — TR35's rule for RBNF's optional text omits it where CLDR's test data writes it: Afrikaans 1100 is "elf honderd nul". Specification.
+19. **[person-name-locale-with-a-han-only-name.md](person-name-locale-with-a-han-only-name.md)** — a name written only in Han characters gets the name locale `ja_Hani` or `zh_Hani`, which `nonlikelyScript` parents to root, so Chinese and Japanese names format with root's data. Specification.
 
-20. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
+20. **[compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md)** — TR35's compact-number steps give other results than CLDR's test data (generated from ICU): "1000K" where it has "1M". Specification.
 
-21. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
+21. **[rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md)** — TR35's rule for RBNF's optional text omits it where CLDR's test data writes it: Afrikaans 1100 is "elf honderd nul". Specification.
 
-22. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
+22. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
+
+23. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
+
+24. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
 
 ## Filed
 
