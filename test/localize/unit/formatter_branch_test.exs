@@ -48,16 +48,34 @@ defmodule Localize.Unit.FormatterBranchTest do
       end
     end
 
-    test "returns an exception for a number ICU cannot take" do
-      if Localize.Nif.available?() do
-        unit = unit!(Integer.pow(10, 1100), "meter")
-        options = [backend: :nif, locale: :en]
+    test "a unit or number ICU cannot format is written in Elixir" do
+      for {number, unit, locale} <- [
+            {Integer.pow(10, 1100), "meter", :en},
+            {3, "pow4-meter", :en},
+            {2, "curr-usd-per-gallon", :en},
+            {5, "per-100-gram", :de}
+          ] do
+        unit = unit!(number, unit)
 
-        assert {:error, %Localize.InvalidValueError{}} = Unit.to_string(unit, options)
-        assert {:error, %Localize.InvalidValueError{}} = Unit.to_iolist(unit, options)
-        assert {:error, %Localize.InvalidValueError{}} = Unit.to_string([unit, unit], options)
-        assert_raise Localize.InvalidValueError, fn -> Unit.to_string!(unit, options) end
+        assert Unit.to_string(unit, locale: locale, backend: :nif) ==
+                 Unit.to_string(unit, locale: locale)
       end
+    end
+
+    test "never loses the number or its sign" do
+      # ICU writes each of these without its number.
+      for {number, unit, locale, expected} <- [
+            {-1, "horsepower", :"es-MX", "-1 caballo de fuerza"},
+            {-2, "second", :he, "\u200E-2 שניות"},
+            {21, "pascal-second", :sk, "21 pascal⋅sekúnd"},
+            {101, "square-meter-kelvin", :ar, "101 متر مربع⋅درجة كلفن"},
+            {-2, "liter-per-100-kilometer", :ar, "\u200E-2 لتر لكل ١٠٠ كيلومتر"}
+          ] do
+        assert Unit.to_string(unit!(number, unit), locale: locale, backend: :nif) ==
+                 {:ok, expected}
+      end
+
+      assert Unit.to_string(unit!(2, "second"), locale: :he, backend: :nif) == {:ok, "שתי שניות"}
     end
 
     test "returns an error for an invalid format, as the Elixir backend does" do

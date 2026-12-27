@@ -556,35 +556,48 @@ defmodule Localize.Unit.FormatterTest do
     test "writes the value convert/2 gives a mixed unit as TR35 writes a mixed unit" do
       {:ok, height} = Unit.convert(Unit.new!(70, "inch"), "foot-and-inch")
       assert height.value == [5, 10.0]
-      assert {:ok, "5 feet and 10 inches"} = Unit.to_string(height)
-      assert {:ok, "5 Fuß und 10 Zoll"} = Unit.to_string(height, locale: :de)
+      assert {:ok, "5 feet, 10 inches"} = Unit.to_string(height)
+      assert {:ok, "5 Fuß, 10 Zoll"} = Unit.to_string(height, locale: :de)
+    end
+
+    test "is joined with the list for units, in the width of the units" do
+      {:ok, height} = Unit.convert(Unit.new!(70, "inch"), "foot-and-inch")
+
+      for {options, expected} <- [
+            {[locale: :en], "5 feet, 10 inches"},
+            {[locale: :en, format: :short], "5 ft, 10 in"},
+            {[locale: :en, format: :narrow], "5′ 10″"},
+            {[locale: :en, list_options: [list_style: :standard]], "5 feet and 10 inches"}
+          ] do
+        assert {options, Unit.to_string(height, options)} == {options, {:ok, expected}}
+      end
     end
 
     test "writes the minus sign once, carries the last unit and keeps a Decimal's digits" do
       {:ok, negative} = Unit.convert(Unit.new!(-70, "inch"), "foot-and-inch")
-      assert {:ok, "-5 feet and 10 inches"} = Unit.to_string(negative)
+      assert {:ok, "-5 feet, 10 inches"} = Unit.to_string(negative)
 
       {:ok, carried} = Unit.convert(Unit.new!(71.99999, "inch"), "foot-and-inch")
       assert {:ok, "6 feet"} = Unit.to_string(carried)
 
       {:ok, exact} = Unit.convert(Unit.new!(Decimal.new("70.5"), "inch"), "foot-and-inch")
-      assert {:ok, "5 feet and 10.5 inches"} = Unit.to_string(exact)
+      assert {:ok, "5 feet, 10.5 inches"} = Unit.to_string(exact)
     end
 
     test "splits a single number, which is of the first unit, over the units" do
-      assert {:ok, "1 foot and 3 inches"} = Unit.to_string(Unit.new!(1.25, "foot-and-inch"))
+      assert {:ok, "1 foot, 3 inches"} = Unit.to_string(Unit.new!(1.25, "foot-and-inch"))
 
-      assert {:ok, "5 Fuß und 6 Zoll"} =
+      assert {:ok, "5 Fuß, 6 Zoll"} =
                Unit.to_string(Unit.new!(5.5, "foot-and-inch"), locale: :de)
 
       assert {:ok, "6 feet"} = Unit.to_string(Unit.new!(6, "foot-and-inch"))
-      assert {:ok, "-5 feet and 6 inches"} = Unit.to_string(Unit.new!(-5.5, "foot-and-inch"))
+      assert {:ok, "-5 feet, 6 inches"} = Unit.to_string(Unit.new!(-5.5, "foot-and-inch"))
 
-      assert {:ok, "1 hour and 30 minutes"} =
+      assert {:ok, "1 hour, 30 minutes"} =
                Unit.to_string(Unit.new!(Decimal.new("1.5"), "hour-and-minute"))
 
       assert {:ok, parts} = Unit.to_parts(Unit.new!(1.25, "foot-and-inch"))
-      assert Enum.map_join(parts, & &1.value) == "1 foot and 3 inches"
+      assert Enum.map_join(parts, & &1.value) == "1 foot, 3 inches"
     end
 
     test "is an error when the value does not have one number for each unit" do
@@ -612,5 +625,42 @@ defmodule Localize.Unit.FormatterTest do
 
   defp plain_spaces(string) do
     String.replace(string, ["\u00A0", "\u202F"], " ")
+  end
+
+  describe "a product with a unit whose own pattern has the number inside it" do
+    test "is composed from the words of the unit's parts" do
+      # Swahili writes square meters as "mita {0} za mraba", which leaves no
+      # one noun to join: "2 watt-square-meter" was written by its identifier.
+      for {unit, expected} <- [
+            {"watt-square-meter", "wati⋅mita mraba 2"},
+            {"square-meter-kelvin", "mita mraba⋅kelvini 2"},
+            {"kilogram-square-meter-per-cubic-second",
+             "kilogramu⋅mita mraba 2 kwa kila sekunde mchemraba"}
+          ] do
+        assert Unit.to_string(Unit.new!(2, unit), locale: :sw) == {:ok, expected}
+      end
+
+      assert Unit.to_string(Unit.new!(2, "square-meter"), locale: :sw) ==
+               {:ok, "mita 2 za mraba"}
+    end
+  end
+
+  describe "a compound with a unit whose pattern has words around the number" do
+    test "is written in single spaces" do
+      for {unit, locale, expected} <- [
+            {Unit.new!(2, "watt-per-megajoule-second"), :ee, "2 W/Mj⋅sekend wo"},
+            {Unit.new!(2, "watt-per-square-meter-square-kelvin"), :sw,
+             "wati 2 kwa kila mita mraba⋅kelvini mraba"},
+            {Unit.new!("per-second"), :eo, "po en sekundo"},
+            {Unit.new!("per-second"), :as, "প্ৰতি ছেকেণ্ড"}
+          ] do
+        assert Unit.to_string(unit, locale: locale) == {:ok, expected}
+      end
+    end
+
+    test "is composed where only a direction mark stands before the number" do
+      unit = Unit.new!(2, "cubic-kelvin")
+      assert Unit.to_string(unit, locale: :fa, format: :short) == {:ok, "\u200E۲ Kمکعب"}
+    end
   end
 end

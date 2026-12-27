@@ -96,6 +96,67 @@ defmodule Localize.Unit.PreferenceTest do
     end
   end
 
+  # CLDR lists the preferences of `consumption` and none of its inverse, which
+  # is what `mile-per-gallon` measures.
+  describe "a unit whose reciprocal has preferences" do
+    test "takes them, from either side" do
+      for {value, name, locale, expected} <- [
+            {30, "mile-per-gallon", "en-US", "30 miles per gallon"},
+            {30, "mile-per-gallon", "de", "7,8 Liter pro 100 Kilometer"},
+            {30, "mile-per-gallon", "en-GB", "36 miles per gallon"},
+            {7, "liter-per-100-kilometer", "en-US", "34 miles per gallon"},
+            {7, "liter-per-100-kilometer", "de", "7 Liter pro 100 Kilometer"}
+          ] do
+        unit = Localize.Unit.new!(value, name)
+
+        assert {locale, Localize.Unit.to_string(unit, usage: :vehicle_fuel, locale: locale)} ==
+                 {locale, {:ok, expected}}
+      end
+    end
+  end
+
+  # TR35 "Compute the preferred output unit", step 4: the units are those of
+  # the system's region where "any of the ranked units don't match" it.
+  describe "the -u-ms measurement system" do
+    test "leaves a region its own units where all of them are of the system" do
+      for {locale, usage, expected} <- [
+            {"en-SE", :person_height, [:meter, :centimeter]},
+            {"en-SE-u-ms-metric", :person_height, [:meter, :centimeter]},
+            {"en-SE-u-ms-metric", :road, [:mile_scandinavian]},
+            {"en-SE-u-ms-ussystem", :road, [:mile]},
+            {"en-US-u-ms-metric", :road, [:kilometer]},
+            {"en-US-u-ms-uksystem", :road, [:mile]}
+          ] do
+        unit = Localize.Unit.new!(20, "kilometer")
+
+        assert {locale, usage, elem(preferred(unit, usage, locale), 1)} ==
+                 {locale, usage, expected}
+      end
+    end
+
+    test "takes the units of the system's region where one is not" do
+      beer = Localize.Unit.new!(2, "kilocalorie")
+      assert {:ok, [:foodcalorie], []} = preferred(beer, :food, "en-DE-u-ms-ussystem")
+      assert {:ok, [:kilocalorie], []} = preferred(beer, :food, "en-DE-u-ms-metric")
+      assert {:ok, [:kilocalorie], []} = preferred(beer, :food, "en-US-u-ms-metric")
+
+      petrol = Localize.Unit.new!(20, "liter")
+      assert {:ok, [:gallon], []} = preferred(petrol, :fluid, "en-DE-u-ms-ussystem")
+      assert {:ok, [:gallon_imperial], []} = preferred(petrol, :fluid, "en-DE-u-ms-uksystem")
+      assert {:ok, [:gallon_imperial], []} = preferred(petrol, :fluid, "en-US-u-ms-uksystem")
+    end
+
+    test "is not asked where a territory is given" do
+      unit = Localize.Unit.new!(20, "kilometer")
+      options = [usage: :road, locale: "en-US-u-ms-metric", territory: :US]
+      assert {:ok, [:mile], []} = Preference.preferred_units(unit, options)
+    end
+
+    defp preferred(unit, usage, locale) do
+      Preference.preferred_units(unit, usage: usage, locale: locale)
+    end
+  end
+
   describe "the -u-mu measurement unit override" do
     # BCP-47 caps a key's value at eight characters, so CLDR spells the
     # Fahrenheit override `fahrenhe` (`common/bcp47/measure.xml`, key `mu`).

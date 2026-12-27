@@ -77,6 +77,14 @@ defmodule Localize.Unit do
 
   @iec_humanize_bases ~w(bit byte)
 
+  # What a unit preference without a rounding of its own is rounded to: a
+  # whole number, or two significant digits where that is more.
+  @preference_rounding [
+    max_fractional_digits: 0,
+    max_significant_digits: 2,
+    rounding_priority: :more_precision
+  ]
+
   # The number options that say what to round to. Given by a caller, they
   # replace the rounding a unit preference comes with.
   @precision_options [
@@ -529,9 +537,11 @@ defmodule Localize.Unit do
   # digits ("١٠٠" in liters per 100 kilometers) beside a Latin value,
   # and a user may type "١٫٥" with the native decimal mark. So the text
   # is scanned as written and with its digits made Latin, and the scan
-  # that leaves its numbers whole, with fewer number tokens, is read; on
-  # a tie, the text as written. A locale that writes its own digits
-  # reads Latin ones already.
+  # that leaves its numbers whole, with fewer number tokens, is read. On
+  # a tie it is the text as written, unless a number written with Latin
+  # digits has a separator: the native digits are then only the name's, and
+  # the "," of "1,234 لتر/١٠٠ كم" is the Latin one. A locale that writes its
+  # own digits reads Latin ones already.
   defp scan_whole_numbers(unit_string, language_tag) do
     latin = latin_digits_for(unit_string, language_tag)
 
@@ -539,7 +549,7 @@ defmodule Localize.Unit do
       if latin == unit_string do
         {tokens, unit_string}
       else
-        fewer_numbers({tokens, unit_string}, {scan_units(latin, language_tag), latin})
+        whole_numbers({tokens, unit_string}, {scan_units(latin, language_tag), latin})
       end
     end
   end
@@ -551,17 +561,24 @@ defmodule Localize.Unit do
     Localize.Number.Parser.scan(text, locale: language_tag, lenient: false)
   end
 
-  defp fewer_numbers({tokens, _text} = as_written, {latin_tokens, _latin} = latin)
+  defp whole_numbers({tokens, text} = as_written, {latin_tokens, _latin} = latin)
        when is_list(latin_tokens) do
-    if Enum.count(latin_tokens, &is_number/1) < Enum.count(tokens, &is_number/1) do
+    latin_count = Enum.count(latin_tokens, &is_number/1)
+    count = Enum.count(tokens, &is_number/1)
+
+    if latin_count < count or (latin_count == count and latin_separator?(text)) do
       latin
     else
       as_written
     end
   end
 
-  defp fewer_numbers(as_written, _latin) do
+  defp whole_numbers(as_written, _latin) do
     as_written
+  end
+
+  defp latin_separator?(text) do
+    String.match?(text, ~r/[0-9][^0-9][0-9]/u)
   end
 
   defp latin_digits_for(unit_string, language_tag) do
@@ -660,6 +677,13 @@ defmodule Localize.Unit do
 
   defp token_texts(_tokens, _rest, _pairs) do
     :error
+  end
+
+  # The last text ends the string, so a full stop after "1.5" is not taken for
+  # the one inside it.
+  defp number_text([last], rest) when is_binary(last) do
+    size = byte_size(rest) - byte_size(last)
+    {binary_part(rest, 0, size), last}
   end
 
   defp number_text([next | _tokens], rest) when is_binary(next) and next != "" do
@@ -906,9 +930,10 @@ defmodule Localize.Unit do
   @doc """
   Converts a unit to a different target unit.
 
-  The source and target units must be convertible (same dimensional
-  base unit). Returns a new unit struct with the converted value and
-  the target unit type.
+  The source and target units must be convertible: of the same dimensional
+  base unit, or of its reciprocal as `mile-per-gallon` and
+  `liter-per-100-kilometer` are. Returns a new unit struct with the
+  converted value and the target unit type.
 
   ### Arguments
 
@@ -967,6 +992,11 @@ defmodule Localize.Unit do
       iex> result.value
       [5, 6.0]
 
+      iex> {:ok, economy} = Localize.Unit.new(50, "mile-per-gallon")
+      iex> {:ok, result} = Localize.Unit.convert(economy, "liter-per-100-kilometer")
+      iex> result.value
+      4.704291666666666
+
   """
   @spec convert(t(), String.t()) :: {:ok, t()} | {:error, Exception.t()}
 
@@ -993,10 +1023,17 @@ defmodule Localize.Unit do
   end
 
   defp convert_parsed(source, target, target_parsed) do
-    with :ok <- check_convertible(source, target, target_parsed),
+    with {:ok, relation} <- relation(source, target, target_parsed),
          {:ok, converted} <-
-           Conversion.convert_parsed(source.value, source.parsed, target_parsed) do
+           Conversion.convert_parsed(source.value, source.parsed, target_parsed, relation) do
       new(converted, target)
+    end
+  end
+
+  defp relation(source, target, target_parsed) do
+    case Conversion.relation(source.parsed, target_parsed) do
+      :none -> {:error, Conversion.not_convertible(source.name, target)}
+      relation -> {:ok, relation}
     end
   end
 
@@ -1744,8 +1781,10 @@ defmodule Localize.Unit do
     `localize/2` is still triggered using that value.
 
   * `:list_options` is a keyword list passed to `Localize.List.to_string/2`
-    when rendering a unit list. Use it to pick a unit-specific list style
-    (e.g. `list_options: [list_style: :unit_short]`).
+    when rendering a unit list. The default `:list_style` is CLDR's list
+    for units in the width of `:format`: `:unit`, `:unit_short` or
+    `:unit_narrow`. `list_options: [list_style: :standard]` writes
+    "6 feet and 2 inches".
 
   * `:fractional_digits`, `:min_fractional_digits`,
     `:max_fractional_digits`, `:min_significant_digits`,
@@ -1753,10 +1792,11 @@ defmodule Localize.Unit do
     `:rounding_priority`, `:trailing_zero_display`,
     `:minimum_integer_digits`, `:sign_display`, `:use_grouping` and
     `:number_system` write the number as they do in
-    `Localize.Number.to_string/2`. A digit count or `:round_nearest`
-    replaces the rounding CLDR gives a `:usage`: 123.5 meters for
-    `usage: :road` in the US is "400 feet", and "405 feet" with
-    `max_fractional_digits: 0`.
+    `Localize.Number.to_string/2`. A `:usage` is written with the rounding
+    CLDR gives it, or to a whole number of at least two significant digits
+    where CLDR gives none. A digit count or `:round_nearest` replaces that:
+    123.5 meters for `usage: :road` in the US is "400 feet", and
+    "405 feet" with `max_fractional_digits: 0`.
 
   * `:grammatical_case` selects a case-keyed pattern variant for the
     unit (e.g. `:nominative`, `:dative`, `:genitive`). Defaults to
@@ -1796,7 +1836,7 @@ defmodule Localize.Unit do
 
       iex> unit = Localize.Unit.new!(1.83, "meter")
       iex> Localize.Unit.to_string(unit, usage: :person_height, locale: "en-US")
-      {:ok, "6 feet and 0.047 inches"}
+      {:ok, "6 feet, 0.047 inches"}
 
       iex> unit = Localize.Unit.new!(-5.99999, "foot")
       iex> Localize.Unit.to_string(unit, usage: :person_height, locale: "en-US")
@@ -1812,7 +1852,7 @@ defmodule Localize.Unit do
 
       iex> unit = Localize.Unit.new!(5.5, "foot-and-inch")
       iex> Localize.Unit.to_string(unit)
-      {:ok, "5 feet and 6 inches"}
+      {:ok, "5 feet, 6 inches"}
 
       iex> Localize.Unit.new!(1_500_000, "byte")
       ...> |> Localize.Unit.to_string(humanize: true, format: :narrow)
@@ -1899,7 +1939,7 @@ defmodule Localize.Unit do
   end
 
   # A single number of a mixed unit is of its first unit, so 5.5
-  # "foot-and-inch" is split over the units and written as 5 feet and 6 inches.
+  # "foot-and-inch" is split over the units and written as 5 feet, 6 inches.
   defp written_value(
          %__MODULE__{parsed: {:mixed_unit, _units} = parsed, value: value} = unit,
          options
@@ -2094,7 +2134,7 @@ defmodule Localize.Unit do
   defp merge_format_options(format_options, options) do
     if Enum.any?(@precision_options, &(not is_nil(options[&1]))) do
       format_options
-      |> Keyword.drop(@precision_options)
+      |> Keyword.drop([:rounding_priority | @precision_options])
       |> Keyword.merge(options)
     else
       Keyword.merge(format_options, options)
@@ -2108,12 +2148,15 @@ defmodule Localize.Unit do
   end
 
   # The options for joining the units and those for writing each of them.
+  # TR35: "the appropriate width of the unit listPattern can be used to
+  # compose the units in a sequence".
   defp list_options(options) do
     {list_options, element_options} = Keyword.pop(options, :list_options, [])
     locale = Keyword.get(element_options, :locale, Localize.get_locale())
 
     if is_keyword_list(list_options) do
-      {:ok, Keyword.put_new(list_options, :locale, locale), element_options}
+      default_options = [locale: locale, list_style: unit_list_style(element_options[:format])]
+      {:ok, Keyword.merge(default_options, list_options), element_options}
     else
       {:error,
        Localize.InvalidValueError.exception(
@@ -2122,6 +2165,18 @@ defmodule Localize.Unit do
          context: "the :list_options option"
        )}
     end
+  end
+
+  defp unit_list_style(:short) do
+    :unit_short
+  end
+
+  defp unit_list_style(:narrow) do
+    :unit_narrow
+  end
+
+  defp unit_list_style(_long) do
+    :unit
   end
 
   # A list that is one quantity in a mixed unit, as `localize/2` returns, is
@@ -2569,7 +2624,7 @@ defmodule Localize.Unit do
          %{type: :integer, value: "5"},
          %{type: :literal, value: " "},
          %{type: :unit, value: "feet"},
-         %{type: :literal, value: " and "},
+         %{type: :literal, value: ", "},
          %{type: :integer, value: "10"},
          %{type: :literal, value: " "},
          %{type: :unit, value: "inches"}
@@ -2669,10 +2724,13 @@ defmodule Localize.Unit do
   end
 
   @doc """
-  Returns the grammatical gender of a simple unit in a locale.
+  Returns the grammatical gender of a unit in a locale.
 
   The gender recorded in the CLDR unit data is authoritative when
-  present. For units or locales without it, the gender is derived
+  present. A unit without one takes the gender of the part TR35 derives
+  it from: "meter" for "megameter" and "square-meter", the unit above
+  the "per", and in a product the last unit, or in French the first.
+  Without that either, the gender is found
   through `Localize.Inflection.feature/3` from the unit's
   nominative singular pattern text, but only when that text is in
   the locale's inflection dictionary — gender is never guessed.
@@ -2953,7 +3011,9 @@ defmodule Localize.Unit do
   * `{:ok, units}` where `units` is a non-empty list of
     `t:Localize.Unit.t/0` structs, in preference order (largest unit
     first). Units with no value are left out, and a zero quantity is zero
-    of the largest.
+    of the largest. The last carries the rounding of its preference, which
+    `to_string/2` writes it with unless given a precision; its value is not
+    rounded.
 
   * `{:error, exception}` if preferences cannot be resolved or the
     decomposition fails.
@@ -2993,8 +3053,19 @@ defmodule Localize.Unit do
   defp preferred_targets(unit, options) do
     with {:ok, units, format_options} <-
            Localize.Unit.Preference.preferred_units(unit, options) do
-      {:ok, Enum.map(units, &unit_name_string/1), format_options}
+      {:ok, Enum.map(units, &unit_name_string/1), preference_rounding(format_options)}
     end
+  end
+
+  # TR35 on a preference without a skeleton: "the default is
+  # precision-integer/@@* for rounding to the nearest integer while
+  # guaranteeing at least 2 significant digits".
+  defp preference_rounding([]) do
+    @preference_rounding
+  end
+
+  defp preference_rounding([_ | _] = format_options) do
+    format_options
   end
 
   # `Localize.Unit.Preference.preferred_units/2` reports units as atoms with

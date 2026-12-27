@@ -113,6 +113,21 @@ defmodule Localize.Unit.Preference do
     kelvin: :kelvin
   }
 
+  # `-u-ms` names a measurement system, and preferences are keyed by
+  # territory, so each system is represented by a territory that uses it.
+  # `001` is CLDR's own fallback and is metric throughout.
+  @system_territories %{metric: :"001", ussystem: :US, imperial: :GB, uksystem: :GB}
+
+  # The systems of CLDR's unit data that belong to each of `-u-ms`'s. In
+  # TR35's example a meter, `metric`, and a Scandinavian mile,
+  # `metric_adjacent`, "both match the key-value ms-metric".
+  @matching_systems %{
+    metric: ["metric", "metric_adjacent"],
+    ussystem: ["ussystem"],
+    imperial: ["uksystem"],
+    uksystem: ["uksystem"]
+  }
+
   # Intern an atom for every usage the preference data defines. The data is
   # keyed by usage *string*, so nothing else creates these atoms, and
   # `normalize_usage/1` would then fail `String.to_existing_atom/1` for a
@@ -217,12 +232,27 @@ defmodule Localize.Unit.Preference do
   end
 
   defp locale_preference(%Unit{} = unit, options) do
-    with category when not is_nil(category) <- unit_category(unit),
-         {:ok, base_value} <- base_unit_value(unit),
-         {:ok, territory_chain} <-
-           Localize.Territory.territory_chain(resolve_territory(options)) do
-      usage_chain = build_usage_chain(resolve_usage(options, unit))
-      find_preference(category, usage_chain, territory_chain, base_value)
+    with {category, relation} <- unit_category(unit),
+         {:ok, base_value} <- base_unit_value(unit, relation),
+         usage_chain = build_usage_chain(resolve_usage(options, unit)),
+         {:ok, preferences} <- ranked_preferences(category, usage_chain, options) do
+      find_by_geq(preferences, base_value)
+    end
+  end
+
+  # TR35's ranked units: those of the region, unless the locale asks for a
+  # measurement system one of them does not belong to. They are then those of
+  # a region that uses the system.
+  defp ranked_preferences(category, usage_chain, options) do
+    {territory, system} = resolve_territory(options)
+    system_territory = Map.get(@system_territories, system)
+
+    with {:ok, preferences} <- find_preferences(category, usage_chain, territory) do
+      if system_territory in [nil, territory] or Enum.all?(preferences, &of_system?(&1, system)) do
+        {:ok, preferences}
+      else
+        find_preferences(category, usage_chain, system_territory)
+      end
     end
   end
 
@@ -293,7 +323,7 @@ defmodule Localize.Unit.Preference do
   @spec usage_for_unit?(Unit.t(), term()) :: boolean()
   def usage_for_unit?(%Unit{} = unit, usage) do
     usage = normalize_usage(usage)
-    by_usage = Map.get(@unit_preferences, unit_category(unit), %{})
+    by_usage = category_preferences(unit_category(unit))
 
     usage in [:default | @known_usages] and
       Enum.any?(build_usage_chain(usage), &defined_usage?(by_usage, &1, usage))
@@ -379,36 +409,56 @@ defmodule Localize.Unit.Preference do
 
   # ── Category resolution ─────────────────────────────────────
 
-  # The unit's CLDR quantity, or `nil` when it has none. A unit outside
-  # every quantity — `candela-per-byte` — is not an error: it simply has no
-  # preferences, and the caller falls back to base units.
-  defp unit_category(%Unit{name: name}) do
-    case parsed_base_unit(name) do
-      {:ok, base} -> quantity_of(name, base)
-      {:error, _unparseable} -> nil
+  # The unit's CLDR quantity and how the unit measures it, or `nil` when it
+  # has none. `mile-per-gallon` measures consumption by its reciprocal, and
+  # takes the preferences of consumption, `liter-per-100-kilometer` in most
+  # of the world. A unit outside every quantity — `candela-per-byte` — is
+  # not an error: it simply has no preferences, and the caller falls back to
+  # base units.
+  defp unit_category(%Unit{} = unit) do
+    case Unit.unit_category(unit) do
+      {:ok, category} -> measured(category)
+      {:error, _no_category} -> nil
     end
   end
 
-  # The original unit name first, which handles compound units like
-  # `cubic-meter-per-meter` → `consumption`, then the base unit.
-  defp quantity_of(name, base) do
-    btq = Data.base_unit_to_quantity()
-    Map.get(btq, name) || Map.get(btq, base)
+  defp measured(category) do
+    if String.ends_with?(category, "-inverse") do
+      {String.replace_suffix(category, "-inverse", ""), :reciprocal}
+    else
+      {category, :same}
+    end
+  end
+
+  defp category_preferences({category, _relation}) do
+    Map.get(@unit_preferences, category, %{})
+  end
+
+  defp category_preferences(nil) do
+    %{}
   end
 
   # ── Base unit value ─────────────────────────────────────────
 
-  defp base_unit_value(%Unit{value: nil}) do
+  defp base_unit_value(%Unit{value: nil}, _relation) do
     {:ok, {0, 1}}
   end
 
   # The magnitude of the quantity in base units, exactly. TR35: "If the input
   # measure is NaN, let V be infinity", and an infinity is past every
   # threshold.
-  defp base_unit_value(%Unit{value: value, parsed: parsed}) do
+  defp base_unit_value(%Unit{value: value, parsed: parsed}, relation) do
     with {:ok, quantity} <- Conversion.quantity(value, parsed) do
-      {:ok, magnitude(quantity)}
+      {:ok, magnitude(measure(quantity, relation))}
     end
+  end
+
+  defp measure(quantity, :same) do
+    quantity
+  end
+
+  defp measure(quantity, :reciprocal) do
+    Conversion.reciprocal(quantity)
   end
 
   defp magnitude({numerator, denominator}) do
@@ -421,19 +471,18 @@ defmodule Localize.Unit.Preference do
 
   # ── Territory resolution ────────────────────────────────────
 
+  # The territory whose preferences are asked for, and the measurement system
+  # of the locale's `-u-ms-`. TR35 orders the overrides `mu > ms > rg >
+  # (likely) region`: `rg` is already folded into the locale's territory, and
+  # `ms` is applied over the top of it. A `:territory` option is over both.
   defp resolve_territory(options) do
     case Keyword.get(options, :territory) do
       nil ->
         locale = Keyword.get(options, :locale, Localize.get_locale())
-
-        # TR35 orders the overrides `mu > ms > rg > (likely) region`. `rg`
-        # is already folded into the locale's territory, so `ms` is applied
-        # over the top of it: a measurement system stands for the
-        # preferences of a territory that uses it.
-        measurement_system_territory(locale) || territory_from(locale)
+        {territory_from(locale), measurement_system(locale)}
 
       territory ->
-        territory
+        {territory, nil}
     end
   end
 
@@ -441,19 +490,6 @@ defmodule Localize.Unit.Preference do
     case Localize.Territory.territory_from_locale(locale) do
       {:ok, territory} -> territory
       _no_territory -> :US
-    end
-  end
-
-  # `-u-ms` names a measurement system, and preferences are keyed by
-  # territory, so each system is represented by a territory that uses it.
-  # `001` is CLDR's own fallback and is metric throughout.
-  defp measurement_system_territory(locale) do
-    case measurement_system(locale) do
-      :metric -> :"001"
-      :ussystem -> :US
-      :imperial -> :GB
-      :uksystem -> :GB
-      _none_or_unknown -> nil
     end
   end
 
@@ -536,17 +572,17 @@ defmodule Localize.Unit.Preference do
   # ── Preference lookup ───────────────────────────────────────
 
   # `nil` when no usage in the chain has preferences for this category in
-  # any territory in the chain.
-  defp find_preference(category, usage_chain, territory_chain, base_value) do
-    Enum.find_value(usage_chain, fn usage ->
-      find_for_usage(category, usage, territory_chain, base_value)
-    end)
+  # any territory that holds this one.
+  defp find_preferences(category, usage_chain, territory) do
+    with {:ok, territory_chain} <- Localize.Territory.territory_chain(territory) do
+      Enum.find_value(usage_chain, &find_for_usage(category, &1, territory_chain))
+    end
   end
 
-  defp find_for_usage(category, usage, territory_chain, base_value) do
+  defp find_for_usage(category, usage, territory_chain) do
     case get_in(@unit_preferences, [category, usage_string(usage)]) do
       nil -> nil
-      preferences -> find_for_territory(preferences, territory_chain, base_value)
+      preferences -> find_for_territory(preferences, territory_chain)
     end
   end
 
@@ -556,17 +592,60 @@ defmodule Localize.Unit.Preference do
     |> String.replace("_", "-")
   end
 
-  defp find_for_territory(preferences, territory_chain, base_value) do
+  defp find_for_territory(preferences, territory_chain) do
     Enum.find_value(territory_chain, fn territory ->
-      territory_str = Atom.to_string(territory)
-      matching = Enum.filter(preferences, fn p -> territory_str in p.regions end)
+      name = Atom.to_string(territory)
 
-      find_by_geq(matching, base_value)
+      case Enum.filter(preferences, &(name in &1.regions)) do
+        [] -> nil
+        [_ | _] = ranked -> {:ok, ranked}
+      end
     end)
   end
 
-  defp find_by_geq([], _value) do
-    nil
+  # Whether a preference's units belong to the measurement system. A unit
+  # "commonly accepted" beside the metric system is of it, as TR35's example
+  # of the Scandinavian mile has it.
+  defp of_system?(%{unit: unit}, system) do
+    {:ok, parsed} = Parser.parse(unit)
+    systems = systems(parsed)
+
+    Enum.any?(Map.fetch!(@matching_systems, system), &(&1 in systems))
+  end
+
+  # TR35's Derived Unit System: a prefix and a power are ignored, and the
+  # parts of a compound or mixed unit are intersected.
+  defp systems({:mixed_unit, units}) do
+    common_systems(units)
+  end
+
+  defp systems({:unit, parts}) do
+    common_systems(Keyword.get(parts, :numerator, []) ++ Keyword.get(parts, :denominator, []))
+  end
+
+  defp common_systems(units) do
+    units
+    |> Enum.filter(&match?({:single_unit, _parts}, &1))
+    |> Enum.map(fn {:single_unit, parts} -> unit_systems(Keyword.get(parts, :base)) end)
+    |> Enum.reduce(&intersection/2)
+  end
+
+  defp unit_systems(base) do
+    Map.get(Data.unit_systems(), base, [])
+  end
+
+  defp intersection(systems_1, systems_2) do
+    adjacent = adjacent(systems_1, systems_2) ++ adjacent(systems_2, systems_1)
+    Enum.uniq(Enum.filter(systems_1, &(&1 in systems_2)) ++ adjacent)
+  end
+
+  # "The intersection of {… metric …} and {… metric_adjacent … } is
+  # {… metric_adjacent …}", and so of `si` and `si_acceptable`.
+  defp adjacent(systems_1, systems_2) do
+    for {system, adjacent} <- [{"metric", "metric_adjacent"}, {"si", "si_acceptable"}],
+        system in systems_1 and adjacent in systems_2 do
+      adjacent
+    end
   end
 
   defp find_by_geq(preferences, base_value) do

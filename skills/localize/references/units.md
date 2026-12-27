@@ -88,7 +88,7 @@ Localize.Unit.new!(2_500_000, "hertz") |> Localize.Unit.to_string(humanize: true
 Localize.Unit.new!(1_500, "meter") |> Localize.Unit.to_string(humanize: true, locale: :de)
 #=> {:ok, "1,5 Kilometer"}
 Localize.Unit.new!(1_500_000, "gram") |> Localize.Unit.to_string(humanize: true, locale: :en)
-#=> {:ok, "1.653 tons"}
+#=> {:ok, "1.7 tons"}
 ```
 
 `humanize/2` and `humanize!/2` are the struct-level API for the prefix-scaled bases (bit, byte, hertz, watt) — they convert to the prefixed unit that best fits the magnitude and return the scaled `%Localize.Unit{}`. `system: :si` (powers of 1000, default) or `system: :iec` (powers of 1024, bits/bytes only); CLDR has compact narrow patterns (`"MB"`, `"MHz"`) only for SI prefixes, IEC units render with full names. Other bases return `InvalidValueError`.
@@ -107,13 +107,13 @@ Pass `usage:` to `to_string/2` and the value renders in the unit people actually
 
 ```elixir
 Localize.Unit.new!(2000, "meter") |> Localize.Unit.to_string(usage: :road, locale: "en-US", format: :short)
-#=> {:ok, "1.243 mi"}
+#=> {:ok, "1.2 mi"}
 Localize.Unit.new!(2000, "meter") |> Localize.Unit.to_string(usage: :road, locale: "de-DE")
 #=> {:ok, "2 Kilometer"}
 Localize.Unit.new!(1.83, "meter") |> Localize.Unit.to_string(usage: :person_height, locale: "en-US")
-#=> {:ok, "6 feet and 0.047 inches"}
-Localize.Unit.new!(1.83, "meter") |> Localize.Unit.to_string(usage: :person_height, locale: "en-US", list_options: [list_style: :unit])
 #=> {:ok, "6 feet, 0.047 inches"}
+Localize.Unit.new!(1.83, "meter") |> Localize.Unit.to_string(usage: :person_height, locale: "en-US", list_options: [list_style: :standard])
+#=> {:ok, "6 feet and 0.047 inches"}
 ```
 
 Common usages: `:default`, `:person_height`, `:person_weight`, `:road`, `:food`, `:vehicle_fuel` (also accepted as hyphenated strings, and as `usage:` on `new/3`, which sticks to the struct). To see what a usage resolves to, or to pick a territory independent of the locale:
@@ -123,7 +123,7 @@ Localize.Unit.Preference.preferred_units(Localize.Unit.new!(180, "centimeter"), 
 #=> {:ok, [:foot, :inch], []}
 {:ok, parts} = Localize.Unit.localize(Localize.Unit.new!(1.83, "meter"), usage: :person_height, territory: :US)
 Localize.Unit.to_string(parts, locale: :de)                                          # US units, German words
-#=> {:ok, "6 Fuß und 0,047 Zoll"}
+#=> {:ok, "6 Fuß, 0,047 Zoll"}
 ```
 
 ## Mixed units and decompose
@@ -133,7 +133,7 @@ Localize.Unit.to_string(parts, locale: :de)                                     
 ```elixir
 {:ok, parts} = Localize.Unit.new!(1.83, "meter") |> Localize.Unit.decompose(["foot", "inch"])
 Localize.Unit.to_string(parts)
-#=> {:ok, "6 feet and 0.047 inches"}
+#=> {:ok, "6 feet, 0.047 inches"}
 ```
 
 Converting to an `-and-` identifier also works — the value becomes a list — but a list-valued unit cannot be passed to `to_string/2` (it returns `InvalidValueError`). For rendering, prefer `decompose/2`, `usage:`, or `localize/2`:

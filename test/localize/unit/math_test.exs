@@ -481,6 +481,105 @@ defmodule Localize.Unit.MathTest do
 
   # ── round-trip consistency ──────────────────────────────────────────
 
+  describe "units of one kind on opposite sides of a rate" do
+    test "cancel" do
+      for {function, {value_1, name_1}, {value_2, name_2}, expected} <- [
+            {:mult, {60, "mile-per-hour"}, {30, "minute"}, {30.0, "mile"}},
+            {:mult, {30, "minute"}, {60, "mile-per-hour"}, {30.0, "mile"}},
+            {:div, {120, "mile"}, {48, "mile-per-hour"}, {2.5, "hour"}},
+            {:div, {8, "gigabyte"}, {100, "megabit-per-second"}, {640.0, "second"}},
+            {:div, {12, "kilowatt-hour"}, {30, "minute"}, {24.0, "kilowatt"}},
+            {:mult, {5, "gram-per-square-meter"}, {1, "hectare"}, {50_000.0, "gram"}},
+            {:mult, {1000, "kilogram-per-cubic-meter"}, {2, "liter"}, {2.0, "kilogram"}},
+            {:mult, {60_000, "curr-usd-per-year"}, {6, "month"}, {30_000.0, "curr-USD"}}
+          ] do
+        assert {:ok, result} =
+                 apply(Math, function, [unit!(value_1, name_1), unit!(value_2, name_2)])
+
+        assert {name_1, name_2, {result.value, result.name}} == {name_1, name_2, expected}
+      end
+    end
+
+    test "keep the form of a unit where nothing cancels" do
+      for {function, name_1, name_2, expected} <- [
+            {:div, "mile", "gallon", "mile-per-gallon"},
+            {:div, "gallon", "acre", "gallon-per-acre"},
+            {:div, "kilometer-per-hour", "second", "kilometer-per-hour-second"},
+            {:mult, "kilowatt", "hour", "kilowatt-hour"},
+            {:mult, "acre", "foot", "acre-foot"}
+          ] do
+        assert {:ok, result} = apply(Math, function, [unit!(6, name_1), unit!(2, name_2)])
+        assert result.name == expected
+      end
+    end
+
+    # A rate per degree Celsius is one per kelvin, but 3 degrees Celsius is a
+    # reading of a scale and not 3 kelvins.
+    test "are left where one has an offset or no factor" do
+      assert {:ok, %{value: 15, name: "watt-celsius-per-kelvin"}} =
+               Math.mult(unit!(5, "watt-per-kelvin"), unit!(3, "celsius"))
+
+      assert {:ok, %{value: 15, name: "joule"}} =
+               Math.mult(unit!(5, "joule-per-celsius"), unit!(3, "celsius"))
+
+      assert {:ok, %{name: "meter-per-beaufort"}} =
+               Math.div(unit!(1, "meter"), unit!(2, "beaufort"))
+    end
+
+    test "leave a constant in the name only with the units it counts" do
+      consumption = unit!(7, "liter-per-100-kilometer")
+
+      assert {:ok, %{value: 28.0, name: "liter"}} =
+               Math.mult(unit!(400, "kilometer"), consumption)
+
+      assert {:ok, %{value: 28.0, name: "liter"}} =
+               Math.mult(consumption, unit!(400, "kilometer"))
+
+      assert {:ok, %{value: 200.0, name: "kilometer"}} = Math.div(unit!(14, "liter"), consumption)
+      assert {:ok, 1.0} = Math.div(consumption, consumption)
+
+      assert {:ok, %{value: 14, name: "kilogram-liter-per-100-kilometer"}} =
+               Math.mult(consumption, unit!(2, "kilogram"))
+
+      assert {:ok, %{name: "square-liter-per-square-kilometer"}} =
+               Math.mult(consumption, consumption)
+    end
+
+    # Whatever the result is written in, it is the product or the quotient of
+    # the two quantities in their base units.
+    test "never change the quantity" do
+      names =
+        ~w(mile minute liter kilogram foot-per-second mile-per-hour liter-per-100-kilometer
+           mile-per-gallon kilogram-per-cubic-meter per-second square-foot kilowatt-hour watt
+           megabit-per-second gigabyte acre newton-meter meter-per-square-second)
+
+      for name_1 <- names, name_2 <- names, function <- [:mult, :div] do
+        {unit_1, unit_2} = {unit!(3, name_1), unit!(7, name_2)}
+        {:ok, result} = apply(Math, function, [unit_1, unit_2])
+        expected = apply(Kernel, operator(function), [base(unit_1), base(unit_2)])
+
+        assert_in_delta base(result) / expected, 1.0, 1.0e-12, "#{function} #{name_1} #{name_2}"
+      end
+    end
+
+    defp operator(:mult) do
+      :*
+    end
+
+    defp operator(:div) do
+      :/
+    end
+
+    defp base(%Unit{value: value, parsed: parsed}) do
+      {:ok, {numerator, denominator}} = Localize.Unit.Conversion.quantity(value, parsed)
+      numerator / denominator
+    end
+
+    defp base(number) do
+      number
+    end
+  end
+
   describe "round-trip consistency" do
     test "add then sub returns original value" do
       a = unit!(10, "meter")

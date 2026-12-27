@@ -22,7 +22,7 @@ defmodule Localize.Unit.LocalizeTest do
   describe "to_string/2 with a list (cldr_units parity)" do
     test "formatting a list" do
       list = [Unit.new!(23, "foot"), Unit.new!(5, "inch")]
-      assert Unit.to_string(list) == {:ok, "23 feet and 5 inches"}
+      assert Unit.to_string(list) == {:ok, "23 feet, 5 inches"}
     end
   end
 
@@ -30,10 +30,10 @@ defmodule Localize.Unit.LocalizeTest do
     test "localize a unit" do
       unit = Unit.new!(100, "meter")
 
-      assert Unit.localize(unit, usage: :person, territory: :US) ==
+      assert localized(unit, usage: :person, territory: :US) ==
                {:ok, [Unit.new!(3937.0078740157483, "inch", usage: "person")]}
 
-      assert Unit.localize(unit, usage: :person_height, territory: :US) ==
+      assert localized(unit, usage: :person_height, territory: :US) ==
                {:ok,
                 [
                   Unit.new!(328, "foot", usage: "person-height"),
@@ -44,7 +44,7 @@ defmodule Localize.Unit.LocalizeTest do
     test "localize a decimal unit" do
       u = Unit.new!(Decimal.new(20), "meter")
 
-      assert Unit.localize(u, territory: :US) ==
+      assert localized(u, territory: :US) ==
                {:ok, [Unit.new!(Decimal.new("65.61679790026246719160104986876640"), "foot")]}
     end
 
@@ -64,12 +64,31 @@ defmodule Localize.Unit.LocalizeTest do
       assert {:ok, "300 meters"} = Unit.to_string([meter], locale: "en")
     end
 
-    test "preference without a skeleton leaves format_options empty" do
-      # CLDR's person-height preferences carry no skeleton; output is unrounded.
-      unit = Unit.new!(1.83, "meter")
-      {:ok, parts} = Unit.localize(unit, usage: :person_height, territory: :US)
-      assert Enum.all?(parts, &(&1.format_options == []))
-      assert {:ok, "6 feet and 0.047 inches"} = Unit.to_string(parts, locale: "en")
+    # TR35: "If the skeleton is missing, the default is precision-integer/@@*
+    # for rounding to the nearest integer while guaranteeing at least 2
+    # significant digits", and for a mixed unit it "applies to the final
+    # subunit".
+    test "a preference without a skeleton has TR35's default rounding" do
+      for {meters, expected} <- [
+            {1.83, "6 feet, 0.047 inches"},
+            {1.8, "5 feet, 11 inches"},
+            {1.7, "5 feet, 6.9 inches"}
+          ] do
+        unit = Unit.new!(meters, "meter")
+        {:ok, [feet, inches]} = Unit.localize(unit, usage: :person_height, territory: :US)
+
+        assert feet.format_options == []
+        assert Unit.to_string([feet, inches], locale: "en") == {:ok, expected}
+
+        assert Unit.to_string(unit, usage: :person_height, locale: "en-US") == {:ok, expected}
+      end
+    end
+
+    # The units without the rounding `to_string/2` writes them with.
+    defp localized(unit, options) do
+      with {:ok, units} <- Unit.localize(unit, options) do
+        {:ok, Enum.map(units, &%{&1 | format_options: []})}
+      end
     end
 
     # Behavioural divergence from cldr_units: cldr_units validates the usage
@@ -176,7 +195,7 @@ defmodule Localize.Unit.LocalizeTest do
     test "writes a plus sign on the first of several units only" do
       height = Localize.Unit.new!(70, "inch")
       options = [usage: :person_height, locale: "en-US", sign_display: :always]
-      assert Localize.Unit.to_string(height, options) == {:ok, "+5 feet and 10 inches"}
+      assert Localize.Unit.to_string(height, options) == {:ok, "+5 feet, 10 inches"}
     end
   end
 end

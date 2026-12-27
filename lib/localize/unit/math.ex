@@ -10,6 +10,8 @@ defmodule Localize.Unit.Math do
   `mult` and `div` with two units produce a new compound unit by
   combining their dimensions. For example, `meter * second` produces
   `meter-second`, and `meter / second` produces `meter-per-second`.
+  Units of one kind cancel across a rate: 60 `mile-per-hour` for
+  30 `minute` is 30 `mile`.
 
   """
 
@@ -17,6 +19,9 @@ defmodule Localize.Unit.Math do
   alias Localize.Unit.Arithmetic
   alias Localize.Unit.Canonical
   alias Localize.Unit.Conversion
+
+  # What is left where every unit cancels.
+  @no_units {:unit, type: nil, numerator: [], denominator: []}
 
   @rounding_modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
 
@@ -99,7 +104,8 @@ defmodule Localize.Unit.Math do
 
   def add(%Unit{value: value_1} = unit_1, %Unit{value: value_2} = unit_2)
       when not is_nil(value_1) and not is_nil(value_2) do
-    with {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name),
+    with :ok <- same_quantity(unit_2, unit_1),
+         {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name),
          {:ok, sum} <- Arithmetic.add(value_1, converted) do
       {:ok, %{unit_1 | value: sum}}
     end
@@ -157,7 +163,8 @@ defmodule Localize.Unit.Math do
 
   def sub(%Unit{value: value_1} = unit_1, %Unit{value: value_2} = unit_2)
       when not is_nil(value_1) and not is_nil(value_2) do
-    with {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name),
+    with :ok <- same_quantity(unit_2, unit_1),
+         {:ok, converted} <- Conversion.convert(value_2, unit_2.name, unit_1.name),
          {:ok, difference} <- Arithmetic.sub(value_1, converted) do
       {:ok, %{unit_1 | value: difference}}
     end
@@ -245,6 +252,11 @@ defmodule Localize.Unit.Math do
   (or higher-power) form. So `millimeter * meter` produces
   `square-millimeter`, not `millimeter-meter`.
 
+  A unit of one operand cancels a unit of the same kind on the other
+  side of the other's rate, in the first operand's unit where any of it
+  is left. So `mile-per-hour * minute` produces `mile`, and
+  `kilometer * liter-per-100-kilometer` produces `liter`.
+
   ### Arguments
 
   * `unit` is a `%Localize.Unit{}` struct with a value.
@@ -276,6 +288,12 @@ defmodule Localize.Unit.Math do
       iex> result.name
       "meter-second"
 
+      iex> {:ok, speed} = Localize.Unit.new(60, "mile-per-hour")
+      iex> {:ok, time} = Localize.Unit.new(30, "minute")
+      iex> {:ok, distance} = Localize.Unit.Math.mult(speed, time)
+      iex> {distance.value, distance.name}
+      {30.0, "mile"}
+
   """
   @spec mult(Unit.t(), number() | Decimal.t() | Unit.t()) ::
           {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t() | String.t()}
@@ -297,9 +315,10 @@ defmodule Localize.Unit.Math do
         %Unit{value: value_2} = unit_2
       )
       when not is_nil(value_1) and not is_nil(value_2) do
-    with {:ok, %Unit{parsed: {:unit, kw_2}} = aligned_unit_2} <-
+    with {:ok, %Unit{parsed: {:unit, _keyword}} = aligned_unit_2} <-
            single_dimension_list(maybe_align_units(unit_2, unit_1)),
-         {:ok, result_value} <- Arithmetic.mult(value_1, aligned_unit_2.value) do
+         {:ok, value_2, {:unit, kw_2}} <- cancelling(aligned_unit_2, denominator: kw_1),
+         {:ok, result_value} <- Arithmetic.mult(value_1, value_2) do
       # (a/b) * (c/d) = (a*c) / (b*d)
       new_num = Keyword.get(kw_1, :numerator, []) ++ Keyword.get(kw_2, :numerator, [])
       new_den = Keyword.get(kw_1, :denominator, []) ++ Keyword.get(kw_2, :denominator, [])
@@ -365,6 +384,9 @@ defmodule Localize.Unit.Math do
   dimensionless scalar. So `kilometer / meter` yields a number, not
   a compound unit.
 
+  Units of one kind also cancel across a rate, as they do in `mult/2`:
+  `kilometer / mile-per-hour` produces `hour`.
+
   ### Arguments
 
   * `unit` is a `%Localize.Unit{}` struct with a value.
@@ -417,9 +439,10 @@ defmodule Localize.Unit.Math do
         %Unit{value: value_2} = unit_2
       )
       when not is_nil(value_1) and not is_nil(value_2) do
-    with {:ok, %Unit{parsed: {:unit, kw_2}} = aligned_unit_2} <-
+    with {:ok, %Unit{parsed: {:unit, _keyword}} = aligned_unit_2} <-
            single_dimension_list(maybe_align_units(unit_2, unit_1)),
-         {:ok, result_value} <- Arithmetic.divide(value_1, aligned_unit_2.value) do
+         {:ok, value_2, {:unit, kw_2}} <- cancelling(aligned_unit_2, numerator: kw_1),
+         {:ok, result_value} <- Arithmetic.divide(value_1, value_2) do
       # (a/b) / (c/d) = (a*d) / (b*c)
       new_num = Keyword.get(kw_1, :numerator, []) ++ Keyword.get(kw_2, :denominator, [])
       new_den = Keyword.get(kw_1, :denominator, []) ++ Keyword.get(kw_2, :numerator, [])
@@ -448,9 +471,16 @@ defmodule Localize.Unit.Math do
     {:error, invalid_unit(unit)}
   end
 
-  # Build the result of a compound unit operation. When all dimensions
-  # cancel (dimensionless), returns the bare scalar value. Otherwise
-  # constructs a Unit directly from the canonical AST without re-parsing.
+  # A unit converts to one of its reciprocal, but the two do not add: there
+  # is no sum of 30 miles per gallon and 7 liters per 100 kilometers.
+  defp same_quantity(unit_2, unit_1) do
+    if Conversion.convertible?(unit_2.parsed, unit_1.parsed) do
+      :ok
+    else
+      {:error, Conversion.not_convertible(unit_2.name, unit_1.name)}
+    end
+  end
+
   # When two operands share the same base dimension, align the second
   # operand's unit to the first's before combining. This lets the
   # canonical consolidation/cancellation correctly merge same-dimension
@@ -464,14 +494,148 @@ defmodule Localize.Unit.Math do
     end
   end
 
-  defp build_compound_result(value, numerator, denominator) do
-    case Canonical.from_components(numerator, denominator) do
-      {:dimensionless, nil} ->
-        {:ok, value}
+  # The second operand with each of its units that stands opposite one of the
+  # same kind in the first written as that one, so that the two cancel. Its
+  # numerator is set against the first's denominator in a product, and its
+  # numerator in a quotient.
+  defp cancelling(%Unit{value: value, parsed: {:unit, kw_2} = parsed}, [{against, kw_1}]) do
+    numerator = units_against(kw_2, :numerator, Keyword.get(kw_1, against, []))
+    denominator = units_against(kw_2, :denominator, Keyword.get(kw_1, opposite(against), []))
+    written = {:unit, Keyword.merge(kw_2, numerator: numerator, denominator: denominator)}
 
-      {canonical_name, canonical_ast} ->
-        {:ok, Unit.from_ast(value, canonical_name, canonical_ast)}
+    if written == parsed do
+      {:ok, value, parsed}
+    else
+      with {:ok, converted} <- Conversion.convert_parsed(value, parsed, written, :same) do
+        {:ok, converted, written}
+      end
     end
+  end
+
+  defp opposite(:numerator) do
+    :denominator
+  end
+
+  defp opposite(:denominator) do
+    :numerator
+  end
+
+  defp units_against(keyword, side, others) do
+    keyword
+    |> Keyword.get(side, [])
+    |> Enum.map(&unit_against(&1, others))
+  end
+
+  defp unit_against({:single_unit, _options} = unit, others) do
+    if Enum.any?(others, &same_unit?(unit, &1)) do
+      unit
+    else
+      Enum.find_value(others, unit, &written_as(unit, &1))
+    end
+  end
+
+  defp unit_against(constant, _others) do
+    constant
+  end
+
+  defp same_unit?({:single_unit, options_1}, {:single_unit, options_2}) do
+    options_1[:prefix] == options_2[:prefix] and options_1[:base] == options_2[:base]
+  end
+
+  defp same_unit?(_unit, _constant) do
+    false
+  end
+
+  # A `square-foot` against a `meter` is a `square-meter`, and a `liter`
+  # against a `cubic-meter` is a `cubic-meter`. A gallon against a mile is
+  # neither, though a gallon is a cubic length.
+  defp written_as({:single_unit, options} = unit, {:single_unit, _options} = other) do
+    first_powers = [first_power(unit), first_power(other)]
+
+    cond do
+      not Enum.all?(first_powers, &Conversion.factor_only?/1) -> nil
+      one_kind?(first_powers) -> with_power(other, options[:power])
+      one_kind?(Enum.map([unit, other], &Conversion.single_unit_ast/1)) -> other
+      true -> nil
+    end
+  end
+
+  defp written_as(_unit, _constant) do
+    nil
+  end
+
+  defp one_kind?([ast_1, ast_2]) do
+    Conversion.convertible?(ast_1, ast_2)
+  end
+
+  defp first_power(unit) do
+    unit
+    |> with_power(nil)
+    |> Conversion.single_unit_ast()
+  end
+
+  defp with_power({:single_unit, options}, power) do
+    {:single_unit, Keyword.put(options, :power, power)}
+  end
+
+  # The result of a compound unit operation: the bare scalar where all units
+  # cancel, and otherwise a unit built from the canonical AST.
+  #
+  # A constant such as the 100 of `liter-per-100-kilometer` counts the units
+  # below it, so it stays in the name only while they are the same ones.
+  # Otherwise it is taken into the value: 400 `kilometer` at 7
+  # `liter-per-100-kilometer` is 28 `liter`.
+  defp build_compound_result(value, numerator, denominator) do
+    {above, numerator_units} = Enum.split_with(numerator, &constant?/1)
+    {below, denominator_units} = Enum.split_with(denominator, &constant?/1)
+    result = Canonical.from_components(numerator_units, denominator_units)
+
+    if counted_units?(above, below, denominator_units, result) do
+      {:ok, compound_unit(value, Canonical.from_components(numerator, denominator))}
+    else
+      with {:ok, value} <- without_constants(value, above, below) do
+        {:ok, compound_unit(value, result)}
+      end
+    end
+  end
+
+  defp constant?({:constant, _digits}) do
+    true
+  end
+
+  defp constant?(_unit) do
+    false
+  end
+
+  # Whether the units a single constant below the "per" counts are all left.
+  defp counted_units?([], [_constant], denominator_units, {_name, {:unit, keyword}}) do
+    {_denominator_name, denominator} = Canonical.from_components(denominator_units, [])
+    match?({:unit, [_ | _]}, denominator) and units_above(denominator) == keyword[:denominator]
+  end
+
+  defp counted_units?(_above, _below, _denominator_units, _result) do
+    false
+  end
+
+  defp units_above({:unit, keyword}) do
+    keyword[:numerator]
+  end
+
+  defp without_constants(value, [], []) do
+    {:ok, value}
+  end
+
+  defp without_constants(value, above, below) do
+    counted = {:unit, type: nil, numerator: above, denominator: below}
+    Conversion.convert_parsed(value, counted, @no_units, :same)
+  end
+
+  defp compound_unit(value, {:dimensionless, nil}) do
+    value
+  end
+
+  defp compound_unit(value, {name, ast}) do
+    Unit.from_ast(value, name, ast)
   end
 
   # ── Value-preserving functions ───────────────────────────────────────

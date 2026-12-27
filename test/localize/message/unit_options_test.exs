@@ -181,7 +181,7 @@ defmodule Localize.Message.UnitOptionsTest do
       height = Localize.Unit.new!(70, "inch")
 
       assert format("{$h :unit unit=foot-and-inch}", %{"h" => height}) ==
-               "5 feet and 10 inches"
+               "5 feet, 10 inches"
     end
 
     test "a unit option the struct cannot be converted to is an error" do
@@ -260,7 +260,7 @@ defmodule Localize.Message.UnitOptionsTest do
     test "writes several units, with the sign on the first only" do
       height = Localize.Unit.new!(70, "inch")
       message = "{$h :unit usage=person-height unitDisplay=short signDisplay=always}"
-      assert format(message, %{"h" => height}) == "+5 ft and 10 in"
+      assert format(message, %{"h" => height}) == "+5 ft, 10 in"
     end
 
     test "rounds a tie by the sign of the converted value" do

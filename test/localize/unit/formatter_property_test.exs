@@ -7,7 +7,7 @@ defmodule Localize.Unit.FormatterPropertyTest do
   compound-unit issues (#42, #43) reach 1.0-rc.4. These properties assert
   invariants that hold regardless of CLDR data version, so they gate CI
   without depending on the ICU NIF. The exact-output comparison against
-  ICU lives in `nif_cross_validation_test.exs` (tagged `:nif`).
+  ICU lives in `formatter_icu_test.exs`.
 
   """
 
@@ -118,7 +118,7 @@ defmodule Localize.Unit.FormatterPropertyTest do
     #     resolves to a numberless plural form (Arabic "rod-light-year"
     #     omits it — and ICU does the same), so the invariant only holds
     #     for simple units. Compound number placement is checked exactly
-    #     against ICU in nif_cross_validation_test.exs.
+    #     against ICU in formatter_icu_test.exs.
     check all(
             unit_name <- base_unit_gen(),
             locale <- locale_gen(),

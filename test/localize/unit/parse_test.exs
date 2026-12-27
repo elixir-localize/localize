@@ -315,4 +315,31 @@ defmodule Localize.Unit.ParseTest do
       end
     end
   end
+
+  describe "the number of a unit whose name holds a number or a full stop" do
+    test "is read with Latin separators beside a name with native digits" do
+      # "1,234" was read as 1.234: the digits of the name chose the separators.
+      for {text, locale, value, name} <- [
+            {"1,234 لتر/١٠٠ كم", :ar, 1234, "liter-per-100-kilometer"},
+            {"1.5 لتر/١٠٠ كم", :ar, 1.5, "liter-per-100-kilometer"},
+            {"١٬٢٣٤ لتر/١٠٠ كم", :ar, 1234, "liter-per-100-kilometer"},
+            {"١٫٥ لتر/١٠٠ كم", :ar, 1.5, "liter-per-100-kilometer"},
+            {"1.234 ចំណុចក្នុង១អ៊ីញ", :km, 1.234, "dot-per-inch"},
+            {"1,234 ចំណុចក្នុង១អ៊ីញ", :km, 1234, "dot-per-inch"}
+          ] do
+        assert Localize.Unit.parse(text, locale: locale) == Localize.Unit.new(value, name)
+      end
+    end
+
+    test "is read whole before the full stop that ends the name" do
+      for {text, value} <- [
+            {"kimar awon ruwa 5.", 5},
+            {"kimar awon ruwa 1.5.", 1.5},
+            {"kimar awon ruwa 1,234.5.", 1234.5}
+          ] do
+        assert Localize.Unit.parse(text, locale: :ha) ==
+                 Localize.Unit.new(value, "fluid-ounce-metric")
+      end
+    end
+  end
 end

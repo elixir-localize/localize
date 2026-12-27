@@ -6,6 +6,10 @@ defmodule Localize.Unit.Conversion do
   The conversion goes through the base unit:
   `source_value → base_value → target_value`.
 
+  A unit is also converted to one that measures its reciprocal, as TR35
+  describes: `mile-per-gallon` to `liter-per-100-kilometer` takes one over
+  the base value.
+
   For simple units: `base_value = source_value * factor + offset`.
   For compound units (products and per-expressions), the total factor
   is the product of all component factors raised to their respective
@@ -62,10 +66,40 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
+  # How a quantity of one unit is one of the other: the same quantity, its
+  # reciprocal as `mile-per-gallon` is of `liter-per-100-kilometer`, or
+  # neither. Only a conversion takes a reciprocal: the two are not added or
+  # compared.
+  @doc false
+  @spec relation(tuple(), tuple()) :: :same | :reciprocal | :none
+  def relation(ast_1, ast_2) do
+    cond do
+      convertible?(ast_1, ast_2) -> :same
+      reciprocal?(ast_1, ast_2) -> :reciprocal
+      true -> :none
+    end
+  end
+
+  defp reciprocal?({:unit, _parts_1} = ast_1, {:unit, _parts_2} = ast_2) do
+    case {BaseUnit.decompose(ast_1), BaseUnit.decompose(ast_2)} do
+      {{:ok, powers_1}, {:ok, powers_2}} ->
+        inverted = Map.new(powers_2, fn {unit, power} -> {unit, -power} end)
+        BaseUnit.recompose(powers_1) == BaseUnit.recompose(inverted)
+
+      _not_resolved ->
+        false
+    end
+  end
+
+  defp reciprocal?(_ast_1, _ast_2) do
+    false
+  end
+
   @doc """
   Converts a numeric value from one unit to another.
 
-  Both units must be of the same category (convertible). Accepts
+  Both units must be of the same category, or of a category and its
+  inverse, as `mile-per-gallon` and `liter-per-100-kilometer` are. Accepts
   integers, floats, and Decimal values.
 
   ### Arguments
@@ -97,6 +131,9 @@ defmodule Localize.Unit.Conversion do
       iex> Localize.Unit.Conversion.convert(32, "fahrenheit", "celsius")
       {:ok, 0.0}
 
+      iex> Localize.Unit.Conversion.convert(50, "foot-per-minute", "hour-per-mile")
+      {:ok, 1.76}
+
   """
   @spec convert(number() | Decimal.t(), String.t(), String.t()) ::
           {:ok, float() | Decimal.t()} | {:error, Exception.t() | String.t()}
@@ -104,9 +141,11 @@ defmodule Localize.Unit.Conversion do
 
   def convert(value, from, to) when is_number(value) or is_struct(value, Decimal) do
     with {:ok, parsed_from} <- Parser.parse(from),
-         {:ok, parsed_to} <- Parser.parse(to),
-         :ok <- convertible(from, to, parsed_from, parsed_to) do
-      convert_parsed(value, parsed_from, parsed_to)
+         {:ok, parsed_to} <- Parser.parse(to) do
+      case relation(parsed_from, parsed_to) do
+        :none -> {:error, not_convertible(from, to)}
+        relation -> convert_parsed(value, parsed_from, parsed_to, relation)
+      end
     end
   end
 
@@ -115,14 +154,6 @@ defmodule Localize.Unit.Conversion do
   end
 
   # The error names the units as they were given, not as they parsed.
-  defp convertible(from, to, parsed_from, parsed_to) do
-    if convertible?(parsed_from, parsed_to) do
-      :ok
-    else
-      {:error, not_convertible(from, to)}
-    end
-  end
-
   @doc false
   @spec not_convertible(term(), term()) :: Exception.t()
   def not_convertible(from, to) do
@@ -168,13 +199,21 @@ defmodule Localize.Unit.Conversion do
 
   # ── Private ─────────────────────────────────────────────────────────
 
-  # Converts between parsed units known to be convertible. The value of a
+  # Converts between parsed units of the `relation/2` given. The value of a
   # mixed unit is a list, one number for each of its units, or a single
   # number of its first unit.
   @doc false
-  @spec convert_parsed(value() | [value()], tuple(), tuple()) ::
+  @spec convert_parsed(value() | [value()], tuple(), tuple(), :same | :reciprocal) ::
           {:ok, float() | Decimal.t()} | {:error, Exception.t()}
-  def convert_parsed(%Decimal{} = value, ast, ast) do
+  def convert_parsed(value, from_ast, to_ast, :reciprocal) do
+    with {:ok, quantity} <- quantity(value, from_ast) do
+      quantity
+      |> reciprocal()
+      |> from_quantity(to_ast, result_type(value))
+    end
+  end
+
+  def convert_parsed(%Decimal{} = value, ast, ast, :same) do
     # The same unit, so the same digits, unless its scale is clamped.
     if is_nil(special_unit(ast)) do
       {:ok, value}
@@ -183,8 +222,32 @@ defmodule Localize.Unit.Conversion do
     end
   end
 
-  def convert_parsed(value, from_ast, to_ast) do
+  def convert_parsed(value, from_ast, to_ast, :same) do
     converted(value, from_ast, to_ast)
+  end
+
+  # One over a quantity: 0 miles per gallon is an infinite consumption, and
+  # an infinite one no distance at all.
+  @doc false
+  @spec reciprocal(Exact.ratio() | Exact.non_finite()) :: Exact.ratio() | Exact.non_finite()
+  def reciprocal(:nan) do
+    :nan
+  end
+
+  def reciprocal(non_finite) when is_atom(non_finite) do
+    {0, 1}
+  end
+
+  def reciprocal({0, _denominator}) do
+    :infinity
+  end
+
+  def reciprocal({numerator, denominator}) when numerator < 0 do
+    {-denominator, -numerator}
+  end
+
+  def reciprocal({numerator, denominator}) do
+    {denominator, numerator}
   end
 
   defp converted(value, from_ast, to_ast) do
@@ -251,6 +314,15 @@ defmodule Localize.Unit.Conversion do
       nil -> :ok
       other -> {:error, not_convertible(unit_name(first), unit_name(other))}
     end
+  end
+
+  # Whether a unit converts by a factor alone, so that a rate per that unit
+  # is one per any other of its kind: not a temperature with an offset, nor
+  # the Beaufort scale.
+  @doc false
+  @spec factor_only?(tuple()) :: boolean()
+  def factor_only?(ast) do
+    is_nil(special_unit(ast)) and not offset?(ast)
   end
 
   # The name of one unit of a mixed unit, as `single_unit_ast/1` gives it.
@@ -459,7 +531,7 @@ defmodule Localize.Unit.Conversion do
   end
 
   defp on_scale(value, ast, scale_ast) do
-    with {:ok, converted} <- convert_parsed(value, ast, scale_ast) do
+    with {:ok, converted} <- convert_parsed(value, ast, scale_ast, :same) do
       Exact.from_number(converted)
     end
   end

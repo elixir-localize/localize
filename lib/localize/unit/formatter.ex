@@ -83,13 +83,34 @@ defmodule Localize.Unit.Formatter do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, locale_units} <- units_source(language_tag, format) do
-      case unit_backend(unit, language_tag, options) do
-        {:nif, digits} ->
-          format_with_nif(unit, language_tag, style: format, max_fraction_digits: digits)
-
-        :elixir ->
-          format_unit(unit, locale_units, language_tag, options, number_options)
+      case nif_string(unit, language_tag, format, options) do
+        {:ok, string} -> {:ok, string}
+        :elixir -> format_unit(unit, locale_units, language_tag, options, number_options)
       end
+    end
+  end
+
+  # The unit as ICU writes it, or `:elixir` where the Elixir formatter is to
+  # write it: ICU is not asked for, cannot format the unit, as with a currency
+  # ("curr-usd-per-gallon") or a fourth power, or has left the number out. ICU
+  # takes the pattern CLDR has for exactly one, "caballo de fuerza", for -1,
+  # and in a product loses any number ("متر مربّع⋅درجة كلفن" for 101).
+  defp nif_string(unit, language_tag, format, options) do
+    with {:nif, digits} <- unit_backend(unit, language_tag, options) do
+      icu_options = [style: format, max_fraction_digits: digits]
+
+      case format_with_nif(unit, language_tag, icu_options) do
+        {:ok, string} -> with_a_number(string)
+        {:error, _exception} -> :elixir
+      end
+    end
+  end
+
+  defp with_a_number(string) do
+    if String.match?(string, ~r/\p{Nd}/u) do
+      {:ok, string}
+    else
+      :elixir
     end
   end
 
@@ -102,14 +123,20 @@ defmodule Localize.Unit.Formatter do
   # `{:nif, digits}` with the most fraction digits ICU is to write, or
   # `:elixir`. ICU formats a number with a unit, so the display name written
   # for a unit without a value is always the Elixir formatter's, as is a
-  # number in a system with rules and no pattern.
+  # number in a system with rules and no pattern. So is a unit with a number
+  # in its name, "liter-per-100-kilometer", whose digits would pass for those
+  # of its value.
   defp unit_backend(%Localize.Unit{value: nil}, _language_tag, _options) do
     :elixir
   end
 
-  defp unit_backend(_unit, language_tag, options) do
+  defp unit_backend(%Localize.Unit{name: name}, language_tag, options) do
     with :nif <- Localize.Backend.resolve(options, &given_to_icu?/1) do
-      nif_or_elixir(Localize.Backend.max_fraction_digits(language_tag))
+      if String.match?(name, ~r/[0-9]/) do
+        :elixir
+      else
+        nif_or_elixir(Localize.Backend.max_fraction_digits(language_tag))
+      end
     end
   end
 
@@ -369,9 +396,9 @@ defmodule Localize.Unit.Formatter do
 
   # ── Grammatical gender ─────────────────────────────────────
 
-  # Resolves the grammatical gender of a simple unit: the CLDR
-  # `gender` field when present, otherwise the inflection engine
-  # (see `Localize.Unit.Inflection.gender/3`).
+  # The gender of a unit is the one CLDR's data gives it, else the one TR35
+  # derives from its parts ("Grammatical Derivations"), else the lexicon's (see
+  # `Localize.Unit.Inflection.gender/3`).
   def grammatical_gender(%Localize.Unit{name: name}, options) do
     locale = Keyword.get(options, :locale, Localize.get_locale())
 
@@ -379,18 +406,68 @@ defmodule Localize.Unit.Formatter do
          {:ok, locale_units} <- units_source(language_tag, :long) do
       unit_name = normalize_unit_name(name)
 
-      case find_unit_formats(locale_units, unit_name) do
-        nil ->
-          {:error,
-           Localize.InvalidValueError.exception(
-             value: name,
-             expected: "a unit with a direct CLDR pattern",
-             context: "Localize.Unit.grammatical_gender/2"
-           )}
+      formats =
+        for head <- head_units(name, language_tag),
+            %{} = unit_formats <- [find_unit_formats(locale_units, normalize_unit_name(head))] do
+          unit_formats
+        end
 
-        unit_formats ->
-          Localize.Unit.Inflection.gender(unit_formats, language_tag, unit_name)
-      end
+      formats_gender(formats, language_tag, unit_name)
+    end
+  end
+
+  defp formats_gender([], _language_tag, unit_name) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: unit_name,
+       expected: "a unit with a CLDR pattern",
+       context: "Localize.Unit.grammatical_gender/2"
+     )}
+  end
+
+  defp formats_gender(formats, language_tag, unit_name) do
+    Localize.Unit.Inflection.gender(formats, language_tag, unit_name)
+  end
+
+  # A unit, the unit within it that its gender derives from, the one within
+  # that, and so on: `square-kilometer-per-second`, `square-kilometer`,
+  # `kilometer`, `meter`.
+  defp head_units(name, language_tag) do
+    case Localize.Unit.Parser.parse(name) do
+      {:ok, {:unit, keyword}} ->
+        numerator = Keyword.get_values(Keyword.fetch!(keyword, :numerator), :single_unit)
+        Enum.uniq([name | part_names(gender_unit(numerator, language_tag))])
+
+      _mixed_or_custom ->
+        [name]
+    end
+  end
+
+  # A `per` unit's gender is its numerator's in every locale, and a product's
+  # that of its first or of its last unit.
+  defp gender_unit([], _language_tag) do
+    nil
+  end
+
+  defp gender_unit([single_unit], _language_tag) do
+    single_unit
+  end
+
+  defp gender_unit(single_units, language_tag) do
+    case get_in(derivation_table(language_tag), [:gender, :times]) do
+      0 -> List.first(single_units)
+      _last -> List.last(single_units)
+    end
+  end
+
+  defp part_names(nil) do
+    []
+  end
+
+  defp part_names(keyword) do
+    case outer_part(keyword) do
+      {nil, _keyword} -> [single_unit_name(keyword)]
+      {_part, base_keyword} -> [single_unit_name(keyword) | part_names(base_keyword)]
     end
   end
 
@@ -446,9 +523,10 @@ defmodule Localize.Unit.Formatter do
   # The tokens of a unit, with a place for its number unless its form says the
   # number itself. CLDR's patterns for one and two have no place for it in some
   # languages, "ثانية" and "ثانيتان" for seconds in Arabic, and are chosen for
-  # numbers they do not say: -1, and in Hebrew 0.5. TR35 and ICU write those
-  # without their number. Here they are written in the `:other` form, which
-  # has a place for it.
+  # numbers they do not say: -1, and in Hebrew 0.5. TR35 allows such a pattern
+  # only for "the corresponding exact numeric values", so these are written in
+  # the `:other` form, which has a place for the number. ICU leaves the number
+  # out.
   #
   # `written` is the number as it is displayed, with its options, or `:range`.
   defp number_tokens(unit, form, written, locale_units, language_tag, options) do
@@ -621,7 +699,22 @@ defmodule Localize.Unit.Formatter do
   end
 
   # A "per" pattern with the numerator's tokens for its 0 and the
-  # denominator's text for its 1.
+  # denominator's text for its 1. The name of a unit with nothing above the
+  # "per" has nothing for the 0, and the words on either side of it, as in
+  # "po {0} je {1}", are left a single space apart.
+  defp compound_tokens(per_tokens, [], denominator_string) do
+    name =
+      per_tokens
+      |> Enum.map_join(fn
+        0 -> ""
+        1 -> denominator_string
+        literal -> literal
+      end)
+      |> String.replace(~r/(\s)\s+/u, "\\1")
+
+    [name]
+  end
+
   defp compound_tokens(per_tokens, numerator_tokens, denominator_string) do
     Enum.flat_map(per_tokens, fn
       0 -> numerator_tokens
@@ -695,9 +788,7 @@ defmodule Localize.Unit.Formatter do
   # The noun of one unit of a denominator, or its identifier where the
   # locale cannot name it.
   defp denominator_noun({{:single_unit, keyword}, unit_case, plural}, locale_units) do
-    formats = component_formats(keyword, locale_units, {unit_case, plural}) || %{}
-
-    pattern_noun(pattern_tokens(resolve_pattern(formats, unit_case, plural))) ||
+    pattern_noun(times_component(keyword, {unit_case, plural}, locale_units)) ||
       identifier_noun(keyword)
   end
 
@@ -722,17 +813,12 @@ defmodule Localize.Unit.Formatter do
     compound_item(locale_units, :per, :compound_unit_pattern)
   end
 
+  # The words of a pattern without its number. A pattern with words on both
+  # sides of the number, "sekend {0} wo", gives both, "sekend wo".
   defp pattern_noun(pattern) when is_list(pattern) do
-    noun =
-      pattern
-      |> Enum.filter(&is_binary/1)
-      |> Enum.join()
-      |> String.trim()
-
-    if noun == "" do
-      nil
-    else
-      noun
+    case Enum.filter(pattern, &noun_token?/1) do
+      [] -> nil
+      words -> Enum.map_join(words, " ", &String.trim/1)
     end
   end
 
@@ -811,19 +897,31 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
-  # Resolves the CLDR pattern for a grammatical case and plural
-  # category, with nominative and :other fallbacks per CLDR.
+  # The pattern for a grammatical case and plural category, by TR35 "Lateral
+  # Inheritance": at each plural the case and then the nominative, and only
+  # after both the plural `:other`. Polish has no dative of "1,5 dnia" and
+  # writes the nominative's, not the dative plural.
   defp resolve_pattern(unit_formats, grammatical_case, plural) do
-    case_forms =
-      Map.get(unit_formats, grammatical_case) ||
-        Map.get(unit_formats, :nominative) ||
-        Map.get(unit_formats, :other)
+    forms = [Map.get(unit_formats, grammatical_case), Map.get(unit_formats, :nominative)]
 
-    cond do
-      is_map(case_forms) -> Map.get(case_forms, plural) || Map.get(case_forms, :other)
-      is_list(case_forms) -> case_forms
-      true -> nil
-    end
+    plural_form(forms, plural) || plural_form(forms, :other) ||
+      without_plurals(Map.get(unit_formats, :other), plural)
+  end
+
+  defp plural_form(forms, plural) do
+    Enum.find_value(forms, fn
+      %{} = plurals -> Map.get(plurals, plural)
+      _no_plurals -> nil
+    end)
+  end
+
+  # A format with no cases, whose patterns are under `:other`.
+  defp without_plurals(%{} = plurals, plural) do
+    Map.get(plurals, plural) || Map.get(plurals, :other)
+  end
+
+  defp without_plurals(pattern, _plural) do
+    pattern
   end
 
   # Normalizes any CLDR unit pattern shape to a Substitution token
@@ -1001,6 +1099,21 @@ defmodule Localize.Unit.Formatter do
 
   defp with_alias_formats(nil, target) do
     target
+  end
+
+  # The nominative of a unit the locale names itself stands for the cases it
+  # does not give: TR35 looks within the locale before it follows an alias of
+  # root's, so the accusative of `de`'s "Dot" is "Dot" and not the "Pixel" of
+  # the alias. A nominative that is the alias's is there by inheritance, and
+  # so are its cases: `day-person`'s in Ukrainian are those of `day`.
+  defp with_alias_formats(
+         %{nominative: %{other: _pattern} = own_name} = own,
+         %{nominative: alias_name} = target
+       )
+       when own_name != alias_name do
+    target
+    |> Map.reject(fn {_key, value} -> is_map(value) end)
+    |> Map.merge(own)
   end
 
   defp with_alias_formats(%{} = own, %{} = target) do
@@ -1240,7 +1353,7 @@ defmodule Localize.Unit.Formatter do
 
     plurals =
       Map.new(nominative, fn {plural, _pattern} ->
-        {plural, applied_pattern(patterns, nominative, gender, :nominative, plural, locale_units)}
+        {plural, applied_pattern(patterns, base, gender, :nominative, plural, locale_units)}
       end)
 
     base
@@ -1252,10 +1365,11 @@ defmodule Localize.Unit.Formatter do
   defp apply_part(patterns, %{nominative: %{}} = base, {grammatical_case, plural}, locale_units) do
     gender = unit_gender(base)
 
+    # Only the cases the unit has, so that `:inflect` sees which it lacks.
     for unit_case <- Enum.uniq([:nominative, grammatical_case]),
-        %{} = plurals <- [Map.get(base, unit_case)],
+        is_map_key(base, unit_case),
         into: Map.take(base, [:gender]) do
-      pattern = applied_pattern(patterns, plurals, gender, unit_case, plural, locale_units)
+      pattern = applied_pattern(patterns, base, gender, unit_case, plural, locale_units)
       {unit_case, %{plural => pattern}}
     end
   end
@@ -1264,8 +1378,8 @@ defmodule Localize.Unit.Formatter do
     nil
   end
 
-  defp applied_pattern(patterns, plurals, gender, unit_case, plural, locale_units) do
-    base_pattern = Map.get(plurals, plural) || Map.get(plurals, :other)
+  defp applied_pattern(patterns, base, gender, unit_case, plural, locale_units) do
+    base_pattern = resolve_pattern(base, unit_case, plural)
 
     patterns
     |> part_pattern(gender, plural, unit_case)
@@ -1299,8 +1413,10 @@ defmodule Localize.Unit.Formatter do
     end
   end
 
+  # Spaces and marks of direction are not words: Persian writes kelvins as
+  # "{0} K" after a left-to-right mark.
   defp noun_token?(token) do
-    is_binary(token) and String.trim(token) != ""
+    is_binary(token) and String.match?(token, ~r/[^\s\p{Z}\p{Cf}]/u)
   end
 
   # A display name is written as one of the unit's plural forms in most
@@ -1352,19 +1468,18 @@ defmodule Localize.Unit.Formatter do
   end
 
   defp part_pattern(%{} = patterns, gender, plural, unit_case) do
-    gender_patterns = Map.get(patterns, gender)
+    by_gender = [Map.get(patterns, gender), patterns]
 
-    plural_pattern(gender_patterns, plural, unit_case) ||
-      plural_pattern(patterns, plural, unit_case) ||
+    gender_pattern(by_gender, plural, unit_case) ||
+      gender_pattern(by_gender, :other, unit_case) ||
       Map.get(patterns, :nominative)
   end
 
-  defp plural_pattern(%{} = patterns, plural, unit_case) do
-    case_pattern(Map.get(patterns, plural) || Map.get(patterns, :other), unit_case)
-  end
-
-  defp plural_pattern(_no_patterns, _plural, _unit_case) do
-    nil
+  defp gender_pattern(by_gender, plural, unit_case) do
+    Enum.find_value(by_gender, fn
+      %{} = patterns -> case_pattern(Map.get(patterns, plural), unit_case)
+      _no_patterns -> nil
+    end)
   end
 
   defp case_pattern(%{} = cases, unit_case) do
@@ -1542,10 +1657,7 @@ defmodule Localize.Unit.Formatter do
   defp times_components(specs, locale_units) do
     patterns =
       Enum.map(specs, fn {{:single_unit, keyword}, grammatical_case, plural} ->
-        case component_formats(keyword, locale_units, {grammatical_case, plural}) do
-          nil -> nil
-          formats -> pattern_tokens(resolve_pattern(formats, grammatical_case, plural))
-        end
+        times_component(keyword, {grammatical_case, plural}, locale_units)
       end)
 
     if Enum.all?(patterns, &is_list/1) do
@@ -1553,6 +1665,33 @@ defmodule Localize.Unit.Formatter do
     else
       :not_composed
     end
+  end
+
+  # The locale's own pattern for a unit may have its number inside the name,
+  # as "mita {0} za mraba" does for square meters in Swahili, and has then no
+  # noun to join to another unit. The unit is composed from its parts, as one
+  # the locale has no pattern for is: "mita" and "{0} mraba".
+  defp times_component(keyword, form, locale_units) do
+    tokens =
+      keyword
+      |> component_formats(locale_units, form)
+      |> form_tokens(form)
+
+    if is_list(tokens) and is_nil(one_noun(tokens)) do
+      keyword
+      |> composed_formats(locale_units, form)
+      |> form_tokens(form) || tokens
+    else
+      tokens
+    end
+  end
+
+  defp form_tokens(nil, _form) do
+    nil
+  end
+
+  defp form_tokens(formats, {grammatical_case, plural}) do
+    pattern_tokens(resolve_pattern(formats, grammatical_case, plural))
   end
 
   # Joins component nouns left-to-right with the two-placeholder
@@ -1594,10 +1733,13 @@ defmodule Localize.Unit.Formatter do
   # `:per`, in the given locale, each a `{value0, value1}` tuple. Looks up
   # the locale's language in the CLDR derivation table, then `"root"`.
   defp derivations(locale, structure) do
-    table = Localize.SupplementalData.unit_grammatical_derivations()
-    language = Map.get(table, derivation_language(locale)) || Map.fetch!(table, "root")
-
+    language = derivation_table(locale)
     {get_in(language, [:plural, structure]), get_in(language, [:case, structure])}
+  end
+
+  defp derivation_table(locale) do
+    table = Localize.SupplementalData.unit_grammatical_derivations()
+    Map.get(table, derivation_language(locale)) || Map.fetch!(table, "root")
   end
 
   # A `:compound` derivation resolves to the compound's own category (the

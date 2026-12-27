@@ -300,6 +300,76 @@ defmodule Localize.Unit.ConversionTest do
     end
   end
 
+  # TR35 "Conversion Mechanisms": "one can convert from any unit to related
+  # reciprocals". The first two are its worked examples.
+  describe "convert/3 to a unit of the reciprocal" do
+    test "the examples of TR35" do
+      assert Conversion.convert(50, "mile-per-gallon", "liter-per-100-kilometer") ==
+               {:ok, 112_903 / 24_000}
+
+      assert Conversion.convert(50, "foot-per-minute", "hour-per-mile") == {:ok, 1.76}
+    end
+
+    test "there and back is the same value" do
+      for {name, reciprocal} <- [
+            {"mile-per-gallon", "liter-per-100-kilometer"},
+            {"meter-per-second", "minute-per-kilometer"},
+            {"kilogram-per-cubic-meter", "liter-per-pound"}
+          ] do
+        {:ok, there} = Conversion.convert(Decimal.new("7.25"), name, reciprocal)
+        {:ok, back} = Conversion.convert(there, reciprocal, name)
+
+        assert {name, Decimal.equal?(Decimal.round(back, 12), Decimal.new("7.25"))} ==
+                 {name, true}
+      end
+    end
+
+    test "a negative value stays negative" do
+      assert Conversion.convert(-50, "foot-per-minute", "hour-per-mile") == {:ok, -1.76}
+    end
+
+    test "zero, the infinities and NaN" do
+      for {value, expected} <- [
+            {0, "Infinity"},
+            {0.0, "Infinity"},
+            {Decimal.new("Infinity"), "0"},
+            {Decimal.new("-Infinity"), "0"},
+            {Decimal.new("NaN"), "NaN"}
+          ] do
+        assert {:ok, converted} =
+                 Conversion.convert(value, "mile-per-gallon", "liter-per-100-kilometer")
+
+        assert {value, to_string(decimal(converted))} == {value, expected}
+      end
+    end
+
+    test "a unit of neither the quantity nor its reciprocal is an error" do
+      assert {:error, %Localize.UnitConversionError{}} =
+               Conversion.convert(1, "mile-per-gallon", "meter")
+    end
+
+    test "is not a sum, a difference or a comparison" do
+      distance = Localize.Unit.new!(30, "mile-per-gallon")
+      consumption = Localize.Unit.new!(7, "liter-per-100-kilometer")
+
+      refute Conversion.convertible?("mile-per-gallon", "liter-per-100-kilometer")
+
+      for function <- [&Localize.Unit.add/2, &Localize.Unit.sub/2, &Localize.Unit.compare/2] do
+        assert {:error, %{__exception__: true}} = function.(distance, consumption)
+      end
+    end
+
+    defp decimal(%Decimal{} = value) do
+      Decimal.normalize(value)
+    end
+
+    defp decimal(value) when is_float(value) do
+      value
+      |> Decimal.from_float()
+      |> Decimal.normalize()
+    end
+  end
+
   describe "negative_zero?/1" do
     # `0.0 === -0.0` is true before OTP 27, where every float zero was taken
     # for a negative one and 0 feet was written "-0 feet".

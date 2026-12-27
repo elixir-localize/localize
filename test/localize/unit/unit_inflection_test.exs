@@ -95,6 +95,24 @@ defmodule Localize.Unit.InflectionTest do
     end
   end
 
+  # TR35 "Lateral Inheritance": the plural's nominative comes before the
+  # case's plural `:other`. Polish data has no dative of a fraction, and "1,5
+  # dzień" is the case's `:other`, which CLDR fills with the singular.
+  describe "a case with no form for the plural" do
+    test "takes the nominative of the plural" do
+      for {number, name, unit_case, expected} <- [
+            {"1.5", "day", :dative, "1,5 dnia"},
+            {"5", "month", :vocative, "5 miesięcy"},
+            {"1.5", "meter-per-second", :locative, "1,5 metra na sekundę"},
+            {"1.5", "megameter", :instrumental, "1,5 megametra"},
+            {"3", "day", :dative, "3 dniom"}
+          ] do
+        number = Decimal.new(number)
+        assert format!(number, name, locale: :pl, grammatical_case: unit_case) == expected
+      end
+    end
+  end
+
   describe "grammatical_gender/2" do
     test "the CLDR gender field is authoritative" do
       assert Localize.Unit.grammatical_gender(Localize.Unit.new!(1, "kilometer"), locale: :de) ==
@@ -102,6 +120,27 @@ defmodule Localize.Unit.InflectionTest do
 
       assert Localize.Unit.grammatical_gender(Localize.Unit.new!(1, "second"), locale: :ru) ==
                {:ok, :feminine}
+    end
+
+    # TR35 "Grammatical Derivations". CLDR gives none of these units a gender.
+    test "a composed unit takes the gender of the part TR35 derives it from" do
+      for {name, locale, gender} <- [
+            # A prefix or a power takes the unit's: "das Kilogramm", "der Meter".
+            {"megameter", :de, :masculine},
+            {"cubic-second", :de, :feminine},
+            # A `per` unit takes the numerator's.
+            {"kilogram-per-cubic-meter", :de, :neuter},
+            {"second-per-meter", :de, :feminine},
+            # A product takes its last unit's, and in French its first unit's.
+            {"meter-second", :de, :feminine},
+            {"meter-second", :fr, :masculine},
+            # Before the dictionary, which has the Malayalam kilometre masculine.
+            {"kilometer", :ml, :neuter}
+          ] do
+        assert {name, locale,
+                Localize.Unit.grammatical_gender(Localize.Unit.new!(1, name), locale: locale)} ==
+                 {name, locale, {:ok, gender}}
+      end
     end
 
     test "the engine derives gender when the data has none" do

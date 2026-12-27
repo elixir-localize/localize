@@ -244,6 +244,19 @@ iex> Float.round(mps.value, 2)
 26.82
 ```
 
+### Reciprocal units
+
+A unit also converts to one that measures its reciprocal, as fuel is measured by distance in some countries and by consumption in others:
+
+```elixir
+iex> {:ok, distance} = Localize.Unit.new(50, "mile-per-gallon")
+iex> {:ok, consumption} = Localize.Unit.convert(distance, "liter-per-100-kilometer")
+iex> Float.round(consumption.value, 2)
+4.7
+```
+
+The two are not added or compared.
+
 ### Incompatible units
 
 Attempting to convert between incompatible dimensions returns an error:
@@ -311,14 +324,14 @@ iex> Localize.Unit.new!(1_500, "meter") |> Localize.Unit.to_string(humanize: tru
 {:ok, "1,5 Kilometer"}
 
 iex> Localize.Unit.new!(1_500_000, "gram") |> Localize.Unit.to_string(humanize: true, locale: :en)
-{:ok, "1.653 tons"}
+{:ok, "1.7 tons"}
 ```
 
 Underneath, the option dispatches by unit kind. Bit-, byte-, hertz- and watt-based units scale through the `humanize/2` prefix ladder above — the locale-invariant quantities that CLDR's unit-preference data does not cover ("kB", "MHz" and "GW" mean the same thing in every locale). Every other unit is rendered through the usage-based preference pipeline (see [Usage preferences](#usage-preferences) below) with the struct's usage or `:default`. CLDR unit preferences pick the display unit by territory *and* magnitude, which does more than prefix scaling could: grams scale to kilograms and then to tonnes (not to the technically-correct-but-unidiomatic megagram), and a US-locale reader sees miles, tons, feet and inches rather than SI units at all:
 
 ```elixir
 iex> Localize.Unit.new!(1_500, "meter") |> Localize.Unit.to_string(humanize: true, usage: :road, locale: "en-US")
-{:ok, "0.932 miles"}
+{:ok, "0.93 miles"}
 ```
 
 An explicit `:usage` option (as above) takes precedence for preference-scaled units, and is the ICU-compatible precise control — ICU triggers the same behaviour with the `usage()` setting on `NumberFormatter`. Use `humanize/2` directly when you want the scaled `%Localize.Unit{}` itself rather than a formatted string.
@@ -410,12 +423,12 @@ This example shows both axes of preference resolution at once: territory selects
 
 #### Formatting with the resolved preference
 
-`preferred_units/2` returns just the *target* unit set; for end-to-end rendering pass `:usage` directly to `Localize.Unit.to_string/2`. The territory is derived from the `:locale` option via `Localize.Territory.territory_from_locale/1`, so a single locale-aware call resolves the preference, decomposes the value across the preferred unit list, and joins the parts with the locale's standard list pattern:
+`preferred_units/2` returns just the *target* unit set; for end-to-end rendering pass `:usage` directly to `Localize.Unit.to_string/2`. The territory is derived from the `:locale` option via `Localize.Territory.territory_from_locale/1`, so a single locale-aware call resolves the preference, decomposes the value across the preferred unit list, and joins the parts with the locale's list for units:
 
 ```elixir
 iex> distance = Localize.Unit.new!(2_000, "meter")
 iex> Localize.Unit.to_string(distance, usage: :road, locale: "en-US", format: :short)
-{:ok, "1.243 mi"}
+{:ok, "1.2 mi"}
 iex> Localize.Unit.to_string(distance, usage: :road, locale: "de-DE")
 {:ok, "2 Kilometer"}
 ```
@@ -425,21 +438,23 @@ Mixed-unit results — the case where preferred_units returns more than one unit
 ```elixir
 iex> height = Localize.Unit.new!(1.83, "meter")
 iex> Localize.Unit.to_string(height, usage: :person_height, locale: "en-US")
-{:ok, "6 feet and 0.047 inches"}
+{:ok, "6 feet, 0.047 inches"}
 iex> Localize.Unit.to_string(height, usage: :person_height, locale: "en-US", fractional_digits: 0)
 {:ok, "6 feet"}
 ```
 
-Only the last unit takes the options for digits and rounding. It is rounded once, a unit that rounds to zero is left out, and one that rounds up to the size of the next unit is carried into it, so the output is never `"5 feet and 12 inches"`. A negative value shows its minus sign on the first unit only.
+A usage is written with the rounding CLDR gives it, such as the nearest 50 feet of a road, or to a whole number of at least two significant digits where CLDR gives none. A digit count or `:round_nearest` of your own replaces that.
 
-To use CLDR's dedicated unit-list patterns instead of the standard list pattern (e.g. comma-joined `"6 feet, 0.047 inches"` instead of `"6 feet and 0.047 inches"`), pass `list_options: [list_style: :unit]` (or `:unit_short` / `:unit_narrow`).
+Only the last unit takes the options for digits and rounding. It is rounded once, a unit that rounds to zero is left out, and one that rounds up to the size of the next unit is carried into it, so the output is never `"5 feet, 12 inches"`. A negative value shows its minus sign on the first unit only.
+
+The units are joined with CLDR's list for units, in the width of `:format`. To use another list, such as the standard one that writes `"6 feet and 0.047 inches"`, pass `list_options: [list_style: :standard]`.
 
 If you need to override the territory independently of the locale (for example showing US units to a German-locale UI), call `Localize.Unit.localize/2` directly with `:territory` and pipe the result back into `to_string/2`:
 
 ```elixir
 iex> {:ok, parts} = Localize.Unit.localize(height, usage: :person_height, territory: :US)
 iex> Localize.Unit.to_string(parts, locale: "de")
-{:ok, "6 Fuß und 0,047 Zoll"}
+{:ok, "6 Fuß, 0,047 Zoll"}
 ```
 
 The `:usage` option also accepts the CLDR-style hyphenated string (`"person-height"`) for convenience, and `to_string/2` automatically uses the `:usage` field set on the struct at construction time, so `Localize.Unit.new!(1.83, "meter", usage: "person-height") |> Localize.Unit.to_string(locale: "en-US")` works too.
@@ -510,6 +525,19 @@ iex> result.value
 ```
 
 The same applies across different base units in the same category (e.g. `foot * meter` → `square-foot`).
+
+Units of one kind cancel across a rate, in a product and in a quotient:
+
+```elixir
+iex> speed = Localize.Unit.new!(60, "mile-per-hour")
+iex> {:ok, distance} = Localize.Unit.Math.mult(speed, Localize.Unit.new!(30, "minute"))
+iex> {distance.value, distance.name}
+{30.0, "mile"}
+iex> trip = Localize.Unit.new!(400, "kilometer")
+iex> {:ok, fuel} = Localize.Unit.Math.mult(trip, Localize.Unit.new!(7, "liter-per-100-kilometer"))
+iex> {fuel.value, fuel.name}
+{28.0, "liter"}
+```
 
 ### Division
 

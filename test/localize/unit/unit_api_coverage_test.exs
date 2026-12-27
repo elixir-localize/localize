@@ -153,17 +153,8 @@ defmodule Localize.UnitApiCoverageTest do
     "#{div(whole, 1_000)}," <> String.pad_leading("#{rem(whole, 1_000)}", 3, "0")
   end
 
-  defp joined([only]) do
-    only
-  end
-
-  defp joined([first, second]) do
-    first <> " and " <> second
-  end
-
   defp joined(parts) do
-    {most, [last]} = Enum.split(parts, -1)
-    Enum.join(most, ", ") <> ", and " <> last
+    Enum.join(parts, ", ")
   end
 
   defp names(ladder) do
@@ -542,7 +533,8 @@ defmodule Localize.UnitApiCoverageTest do
         options = [usage: usage, locale: locale]
 
         expected = expected_text(quantity, ladder, 3, text_sign)
-        assert written(unit, options) == without_stones(expected)
+        exact = [max_fractional_digits: 3] ++ options
+        assert written(unit, exact) == without_stones(expected)
 
         expected = expected_text(quantity, ladder, 0, text_sign)
         whole = [max_fractional_digits: 0] ++ options
@@ -554,8 +546,8 @@ defmodule Localize.UnitApiCoverageTest do
       height = [usage: :person_height, locale: "en-US"]
 
       assert Unit.to_string(unit!(60, "inch"), height) == {:ok, "5 feet"}
-      assert Unit.to_string(unit!(1.83, "meter"), height) == {:ok, "6 feet and 0.047 inches"}
-      assert Unit.to_string(unit!(-1.83, "meter"), height) == {:ok, "-6 feet and 0.047 inches"}
+      assert Unit.to_string(unit!(1.83, "meter"), height) == {:ok, "6 feet, 0.047 inches"}
+      assert Unit.to_string(unit!(-1.83, "meter"), height) == {:ok, "-6 feet, 0.047 inches"}
 
       assert Unit.to_string(unit!(3_599.9999, "second"), usage: :media, locale: :en) ==
                {:ok, "60 minutes"}
@@ -565,10 +557,10 @@ defmodule Localize.UnitApiCoverageTest do
       height = [usage: :person_height, locale: "en-US", max_fractional_digits: 0]
 
       for {mode, positive, negative} <- [
-            {:floor, "5 feet and 6 inches", "-5 feet and 7 inches"},
-            {:ceiling, "5 feet and 7 inches", "-5 feet and 6 inches"},
-            {:down, "5 feet and 6 inches", "-5 feet and 6 inches"},
-            {:up, "5 feet and 7 inches", "-5 feet and 7 inches"}
+            {:floor, "5 feet, 6 inches", "-5 feet, 7 inches"},
+            {:ceiling, "5 feet, 7 inches", "-5 feet, 6 inches"},
+            {:down, "5 feet, 6 inches", "-5 feet, 6 inches"},
+            {:up, "5 feet, 7 inches", "-5 feet, 7 inches"}
           ] do
         options = [rounding_mode: mode] ++ height
         assert Unit.to_string(unit!(66.5, "inch"), options) == {:ok, positive}
@@ -580,10 +572,10 @@ defmodule Localize.UnitApiCoverageTest do
       units = [unit!(5, "foot"), unit!(6.6, "inch")]
 
       for {options, expected} <- [
-            {[fractional_digits: 2], "5 feet and 6.60 inches"},
-            {[max_significant_digits: 1], "5 feet and 7 inches"},
-            {[round_nearest: 2], "5 feet and 6 inches"},
-            {[round_nearest: 5], "5 feet and 5 inches"},
+            {[fractional_digits: 2], "5 feet, 6.60 inches"},
+            {[max_significant_digits: 1], "5 feet, 7 inches"},
+            {[round_nearest: 2], "5 feet, 6 inches"},
+            {[round_nearest: 5], "5 feet, 5 inches"},
             {[round_nearest: 12], "6 feet"}
           ] do
         assert Unit.to_string(units, [locale: :en] ++ options) == {:ok, expected}
@@ -623,17 +615,17 @@ defmodule Localize.UnitApiCoverageTest do
       {:ok, mixed} = Unit.convert(unit!(66, "inch"), "foot-and-inch")
 
       assert Unit.to_string(mixed, usage: :person_height, locale: "en-US") ==
-               {:ok, "5 feet and 6 inches"}
+               {:ok, "5 feet, 6 inches"}
     end
 
     test "a list that is not one quantity is written unit by unit" do
       for {units, expected} <- [
-            {[{5, "foot"}, {14, "inch"}], "5 feet and 14 inches"},
-            {[{5.5, "foot"}, {0, "inch"}], "5.5 feet and 0 inches"},
-            {[{5, "foot"}, {-6, "inch"}], "5 feet and -6 inches"},
-            {[{6, "inch"}, {0, "foot"}], "6 inches and 0 feet"},
-            {[{5, "foot"}, {0, "pound"}], "5 feet and 0 pounds"},
-            {[{5, "foot"}, {0, "foot"}], "5 feet and 0 feet"}
+            {[{5, "foot"}, {14, "inch"}], "5 feet, 14 inches"},
+            {[{5.5, "foot"}, {0, "inch"}], "5.5 feet, 0 inches"},
+            {[{5, "foot"}, {-6, "inch"}], "5 feet, -6 inches"},
+            {[{6, "inch"}, {0, "foot"}], "6 inches, 0 feet"},
+            {[{5, "foot"}, {0, "pound"}], "5 feet, 0 pounds"},
+            {[{5, "foot"}, {0, "foot"}], "5 feet, 0 feet"}
           ] do
         list = Enum.map(units, fn {value, name} -> unit!(value, name) end)
         assert Unit.to_string(list, locale: :en) == {:ok, expected}

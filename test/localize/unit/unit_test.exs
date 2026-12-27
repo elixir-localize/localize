@@ -254,19 +254,19 @@ defmodule Localize.UnitTest do
                {:ok, "1,5 Kilometer"}
 
       assert Unit.new!(1_500_000, "gram") |> Unit.to_string(humanize: true, locale: :en) ==
-               {:ok, "1.653 tons"}
+               {:ok, "1.7 tons"}
     end
 
     test "an explicit :usage option wins for physical units" do
       assert Unit.new!(1_500, "meter")
              |> Unit.to_string(humanize: true, usage: :road, locale: "en-US") ==
-               {:ok, "0.932 miles"}
+               {:ok, "0.93 miles"}
     end
 
     test "the struct usage field is used when set" do
       assert Unit.new!(1.83, "meter", usage: "person-height")
              |> Unit.to_string(humanize: true, locale: "en-US") ==
-               {:ok, "6 feet and 0.047 inches"}
+               {:ok, "6 feet, 0.047 inches"}
     end
 
     test "a non-true value is ignored" do

@@ -163,17 +163,18 @@ defmodule Localize.Unit.Inflection do
   end
 
   @doc """
-  Resolves the grammatical gender of a simple unit.
+  Resolves the grammatical gender of a unit.
 
-  The CLDR `gender` field on the unit's format data is
-  authoritative when present. Otherwise the inflection engine
-  derives the gender from the nominative singular pattern text,
-  but only when that text is dictionary-known — gender metadata
-  is never guessed.
+  The CLDR `gender` field of the unit's format data is authoritative,
+  then that of the units its gender derives from. Without one the
+  inflection engine gives the gender of the nominative singular pattern
+  text, but only when that text is dictionary-known — gender metadata is
+  never guessed.
 
   ### Arguments
 
-  * `unit_formats` is the unit's format map.
+  * `formats` is the format maps of the unit and of the units its gender
+    derives from, nearest first.
 
   * `locale` is a validated `Localize.LanguageTag`, atom or binary.
 
@@ -185,17 +186,18 @@ defmodule Localize.Unit.Inflection do
     `{:error, exception}` when neither source can determine it.
 
   """
-  def gender(unit_formats, locale, unit_name) do
-    case Map.get(unit_formats, :gender) do
-      gender when is_map_key(@genders, gender) ->
-        {:ok, Map.fetch!(@genders, gender)}
-
-      _no_data_gender ->
-        engine_gender(unit_formats, locale, unit_name)
+  def gender(formats, locale, unit_name) do
+    case Enum.find_value(formats, &data_gender/1) do
+      nil -> engine_gender(formats, locale, unit_name)
+      gender -> {:ok, gender}
     end
   end
 
-  defp engine_gender(unit_formats, locale, unit_name) do
+  defp data_gender(unit_formats) do
+    Map.get(@genders, Map.get(unit_formats, :gender))
+  end
+
+  defp engine_gender(formats, locale, unit_name) do
     not_found =
       {:error,
        Localize.ItemNotFoundError.exception(
@@ -203,10 +205,12 @@ defmodule Localize.Unit.Inflection do
          keys: [:grammatical_gender, unit_name]
        )}
 
-    case lexicon_gender(unit_formats, locale) do
-      {:ok, gender} -> {:ok, gender}
-      :none -> not_found
-    end
+    Enum.find_value(formats, not_found, fn unit_formats ->
+      case lexicon_gender(unit_formats, locale) do
+        {:ok, gender} -> {:ok, gender}
+        :none -> nil
+      end
+    end)
   end
 
   # The gender the lexicon gives the nominative `:one` pattern's text, where

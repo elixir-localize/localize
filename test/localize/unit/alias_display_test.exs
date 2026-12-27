@@ -37,6 +37,21 @@ defmodule Localize.Unit.AliasDisplayTest do
       assert {:ok, "3 kcal"} = Localize.Unit.to_string(unit, locale: :es, format: :short)
     end
 
+    test "a unit the locale names keeps its name in every case" do
+      {:ok, dots} = Localize.Unit.new(3, "dot")
+
+      for {locale, unit_case, expected} <- [
+            {:de, :nominative, "3 Dots"},
+            {:de, :dative, "3 Dots"},
+            {:cs, :instrumental, "3 obrazové body"},
+            # Marathi has no name for it.
+            {:mr, :ergative, "३ पिक्सेल्सनी"}
+          ] do
+        assert Localize.Unit.to_string(dots, locale: locale, grammatical_case: unit_case) ==
+                 {:ok, expected}
+      end
+    end
+
     test "every aliased unit has a display name in every installed locale and length" do
       for locale <- Localize.Test.InstalledLocales.all(),
           style <- [:long, :short, :narrow],
