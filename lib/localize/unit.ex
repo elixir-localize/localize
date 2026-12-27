@@ -3479,7 +3479,12 @@ defmodule Localize.Unit do
   end
 
   @doc """
-  Returns whether two units are convertible (same category).
+  Returns whether `convert/2` converts one unit to the other.
+
+  Two units are compatible when they measure the same quantity, as
+  `foot` and `meter` do, or one the reciprocal of the other, as
+  `mile-per-gallon` and `liter-per-100-kilometer` do. Units that are
+  reciprocals convert, but are not added, subtracted or compared.
 
   ### Arguments
 
@@ -3497,34 +3502,80 @@ defmodule Localize.Unit do
       iex> Localize.Unit.compatible?("meter", "foot")
       true
 
+      iex> Localize.Unit.compatible?("mile-per-gallon", "liter-per-100-kilometer")
+      true
+
       iex> Localize.Unit.compatible?("meter", "kilogram")
       false
 
   """
   @spec compatible?(t() | String.t(), t() | String.t()) :: boolean()
-  def compatible?(%__MODULE__{name: name_1}, unit_2) do
-    compatible?(name_1, unit_2)
-  end
-
-  def compatible?(unit_1, %__MODULE__{name: name_2}) do
-    compatible?(unit_1, name_2)
-  end
-
-  def compatible?(name_1, name_2) when is_binary(name_1) and is_binary(name_2) do
-    case {base_unit_of(name_1), base_unit_of(name_2)} do
-      {{:ok, base}, {:ok, base}} -> true
-      _no_shared_base -> false
+  def compatible?(unit_1, unit_2) do
+    case {parsed_unit(unit_1), parsed_unit(unit_2)} do
+      {{:ok, parsed_1}, {:ok, parsed_2}} -> Conversion.relation(parsed_1, parsed_2) != :none
+      _not_units -> false
     end
   end
 
-  def compatible?(_unit_1, _unit_2) do
-    false
+  @doc """
+  Returns whether a unit has no physical dimension.
+
+  A ratio such as `percent`, an angle such as `degree`, and a unit whose
+  parts cancel, such as `meter-per-kilometer`, are dimensionless, as is
+  any product or quotient of them. These are the units the functions of
+  `Localize.Unit.Math` such as `sin/1` and `exp/1` take. A count, such as
+  `item` or `mole`, is not.
+
+  ### Arguments
+
+  * `unit` is a `%Localize.Unit{}` struct, a unit name string, or a
+    number, as `mult/2` and `div/2` return where every unit cancels.
+
+  ### Returns
+
+  * `true` or `false`. Anything other than a `%Localize.Unit{}`, a
+    unit name string or a number returns `false`.
+
+  ### Examples
+
+      iex> Localize.Unit.dimensionless?("percent")
+      true
+
+      iex> Localize.Unit.dimensionless?("meter-per-kilometer")
+      true
+
+      iex> Localize.Unit.dimensionless?("meter")
+      false
+
+  """
+  @spec dimensionless?(t() | String.t() | number() | Decimal.t()) :: boolean()
+  def dimensionless?(number) when is_number(number) or is_struct(number, Decimal) do
+    true
   end
 
-  defp base_unit_of(name) do
-    with {:ok, parsed} <- Localize.Unit.Parser.parse(name) do
-      Localize.Unit.BaseUnit.base_unit(parsed)
+  def dimensionless?(unit) do
+    case base_powers(unit) do
+      {:ok, powers} -> Localize.Unit.BaseUnit.dimensionless?(powers)
+      {:error, _exception} -> false
     end
+  end
+
+  defp base_powers(unit) do
+    with {:ok, parsed} <- parsed_unit(unit) do
+      Localize.Unit.BaseUnit.decompose(parsed)
+    end
+  end
+
+  defp parsed_unit(%__MODULE__{parsed: parsed}) do
+    {:ok, parsed}
+  end
+
+  defp parsed_unit(name) when is_binary(name) do
+    Localize.Unit.Parser.parse(name)
+  end
+
+  defp parsed_unit(unit) do
+    {:error, invalid_unit(unit)}
   end
 
   @doc """

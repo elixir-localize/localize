@@ -108,6 +108,20 @@ defmodule Localize.Unit.MathCoverageTest do
   end
 
   describe "apply_dimensionless/2" do
+    test "takes every unit that is dimensionless" do
+      for {value, name, expected} <- [
+            {1, "meter-per-kilometer", 0.001},
+            {3, "meter-per-meter", 3.0},
+            {Decimal.new("2"), "liter-per-cubic-meter", 0.002},
+            {2, "steradian", 2.0},
+            {1, "per-percent", 100.0},
+            {50, "percent-radian", 0.5}
+          ] do
+        assert {name, Math.apply_dimensionless(:log, unit!(value, name))} ==
+                 {name, {:ok, :math.log10(expected)}}
+      end
+    end
+
     test "trigonometry on a dimensionless (angle) unit" do
       {:ok, result} = Math.apply_dimensionless(:sin, unit!(0.5, "radian"))
       assert_in_delta result, 0.479425538604203, 1.0e-12

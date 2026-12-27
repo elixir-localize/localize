@@ -227,6 +227,14 @@ defmodule Localize.Unit.BaseUnit do
   end
 
   @doc false
+  # Whether base unit powers are of angles and ratios alone, or of nothing,
+  # as the powers of `meter-per-kilometer` are.
+  @spec dimensionless?(%{String.t() => integer()}) :: boolean()
+  def dimensionless?(powers) do
+    Enum.all?(powers, fn {base, _power} -> base in ["revolution", "part"] end)
+  end
+
+  @doc false
   # The base unit as CLDR's category lookup reads it first: each unit's
   # base factors stay on the side of the identifier they fall on, and
   # like units combine only within a side, so `liter-per-kilometer` is

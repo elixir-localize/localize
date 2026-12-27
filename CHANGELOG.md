@@ -12,7 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.mult/2` and `div/2`, and `*` and `/` of `Localize.Unit.Operators`, take a number on the left: 12 divided by 6 `meter` is 2 `per-meter`.
 
+* `Localize.Unit.dimensionless?/1` tells whether a unit is a ratio, an angle or a unit whose parts cancel. `sin/1`, `exp/1` and the like now take all of these: `log` of 1 `meter-per-kilometer` is -3.
+
 ### Fixed
+
+* `Localize.Unit.compatible?/2` is true wherever `convert/2` converts, so for `mile-per-gallon` and `liter-per-100-kilometer` too.
 
 * `Localize.Unit.Math.sqrt/1` and `cbrt/1` no longer raise for a unit with a constant: the root of 4 `square-meter-per-100-square-kilometer` is 0.2 `meter-per-kilometer`.
 

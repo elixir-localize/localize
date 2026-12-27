@@ -801,6 +801,38 @@ defmodule Localize.UnitApiCoverageTest do
       assert Unit.compatible?("meter", unit!(1, "foot"))
       refute Unit.compatible?(unit!(1, "meter"), unit!(1, "kilogram"))
     end
+
+    test "compatible?/2 is what convert/2 converts" do
+      names =
+        ~w(meter foot kilogram celsius beaufort meter-per-second second-per-foot percent part
+           mile-per-gallon liter-per-100-kilometer hertz second meter-per-kilometer
+           foot-and-inch curr-usd curr-eur)
+
+      for from <- names, to <- names do
+        converts? = match?({:ok, _unit}, Unit.convert(unit!(1, from), to))
+        assert {from, to, Unit.compatible?(from, to)} == {from, to, converts?}
+      end
+    end
+
+    test "dimensionless?/1 is true of ratios, angles and what they make up" do
+      for name <- ~w(percent permille part part-per-1e6 karat radian degree revolution steradian
+                     square-degree per-percent percent-radian meter-per-kilometer
+                     liter-per-cubic-meter degree-and-arc-minute) do
+        assert {name, Unit.dimensionless?(name)} == {name, true}
+        assert {name, Unit.dimensionless?(unit!(2, name))} == {name, true}
+      end
+
+      assert Unit.dimensionless?(Unit.new!("percent"))
+      assert Unit.dimensionless?(2)
+      assert Unit.dimensionless?(Decimal.new("0.5"))
+    end
+
+    test "dimensionless?/1 is false of a dimension, a count and a currency" do
+      for name <- ~w(meter radian-per-second hertz item mole pixel bit celsius curr-usd
+                     foot-and-inch bogus) do
+        assert {name, Unit.dimensionless?(name)} == {name, false}
+      end
+    end
   end
 
   describe "display_name/2" do

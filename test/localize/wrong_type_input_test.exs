@@ -344,6 +344,8 @@ defmodule Localize.WrongTypeInputTest do
       {"Localize.Unit.zero?/1", [nil, 0, "meter", %{}], &Localize.Unit.zero?(&1)},
       {"Localize.Unit.compatible?/2", [nil, 42, %{}, {1, 2}],
        &Localize.Unit.compatible?(&1, "meter")},
+      {"Localize.Unit.dimensionless?/1", [nil, "", :bogus, %{}, {1, 2}, [1]],
+       &Localize.Unit.dimensionless?(&1)},
       {"Localize.Locale.loaded?/2 options", @not_keyword_lists,
        &Localize.Locale.loaded?(:en, &1)},
       {"Localize.Locale.loaded?/2 :provider", [:bogus, "x", 42, nil],

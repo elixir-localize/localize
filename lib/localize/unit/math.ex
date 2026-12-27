@@ -21,6 +21,7 @@ defmodule Localize.Unit.Math do
 
   alias Localize.Unit
   alias Localize.Unit.Arithmetic
+  alias Localize.Unit.BaseUnit
   alias Localize.Unit.Canonical
   alias Localize.Unit.Conversion
 
@@ -1529,13 +1530,14 @@ defmodule Localize.Unit.Math do
   Applies a trigonometric, hyperbolic, or transcendental function to
   a dimensionless unit value.
 
-  The unit must be dimensionless — its base unit must reduce to an
-  angle (`revolution`) or a ratio (`part`). Units with physical
-  dimensions (length, mass, etc.) are rejected.
+  The unit must be dimensionless, as `Localize.Unit.dimensionless?/1`
+  tells: an angle, a ratio, a unit whose parts cancel, or a product or
+  quotient of these. Units with physical dimensions (length, mass, etc.)
+  are rejected.
 
   An angle is taken in radians and a ratio as the plain ratio, whatever
-  unit either is written in, so `sin` of `90 degree` is 1 and `ln` of
-  `100 percent` is 0.
+  unit either is written in, so `sin` of `90 degree` is 1, `ln` of
+  `100 percent` is 0 and `log` of `1 meter-per-kilometer` is -3.
 
   Supported function names: #{Enum.map_join(@all_dimensionless_fns, ", ", &"`:#{&1}`")}.
 
@@ -1667,18 +1669,42 @@ defmodule Localize.Unit.Math do
   # a ratio's plain value, whatever unit either is written in. A unit whose
   # base cannot be found is taken as the bare number it was given as.
   defp dimensionless_value(name, %Unit{value: value, parsed: parsed} = unit) do
-    case Localize.Unit.BaseUnit.base_unit(parsed) do
-      {:ok, "revolution"} -> converted_value(unit, "radian")
-      {:ok, "part"} -> converted_value(unit, "part")
-      {:ok, base} -> {:error, not_dimensionless(name, base)}
-      {:error, _} -> {:ok, to_float(value)}
+    case BaseUnit.decompose(parsed) do
+      {:ok, powers} -> plain_value(name, unit, powers)
+      {:error, _exception} -> {:ok, to_float(value)}
     end
   end
 
-  defp converted_value(unit, target) do
-    with {:ok, %Unit{value: value}} <- Unit.convert(unit, target) do
-      {:ok, to_float(value)}
+  defp plain_value(name, %Unit{value: value, parsed: parsed}, powers) do
+    if BaseUnit.dimensionless?(powers) do
+      with {:ok, radians_and_parts} <- radians_and_parts(powers),
+           {:ok, number} <- Conversion.convert_parsed(value, parsed, radians_and_parts, :same) do
+        {:ok, to_float(number)}
+      end
+    else
+      {:error, not_dimensionless(name, BaseUnit.recompose(powers))}
     end
+  end
+
+  # The unit of the powers with radians for revolutions. A unit whose parts
+  # cancel is a number of no unit at all, which has no name to parse.
+  defp radians_and_parts(powers) when powers == %{} do
+    {:ok, {:unit, type: nil, numerator: [], denominator: []}}
+  end
+
+  defp radians_and_parts(powers) do
+    powers
+    |> Map.new(&radians/1)
+    |> BaseUnit.recompose()
+    |> Localize.Unit.Parser.parse()
+  end
+
+  defp radians({"revolution", power}) do
+    {"radian", power}
+  end
+
+  defp radians(part) do
+    part
   end
 
   # ── Private arithmetic ──────────────────────────────────────────────
