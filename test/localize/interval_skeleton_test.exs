@@ -389,4 +389,17 @@ defmodule Localize.IntervalSkeletonTest do
       end
     end
   end
+
+  test "a date and its times are joined by the pattern for the fields asked for" do
+    # `sk` writes `yMMMd` as "d. M. y", and its medium date-time pattern has
+    # a comma where its short one has none.
+    from = ~N[2026-01-05 08:05:00]
+    to = ~N[2026-01-05 14:30:00]
+
+    assert Localize.Interval.to_string(from, to, locale: :sk, format: :yMMMdHm) ==
+             {:ok, "5. 1. 2026, 8:05\u2009–\u200914:30"}
+
+    assert Localize.Interval.to_string(from, to, locale: :sk, format: :yMdHm) ==
+             {:ok, "5. 1. 2026 8:05\u2009–\u200914:30"}
+  end
 end

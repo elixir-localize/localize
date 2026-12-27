@@ -353,6 +353,78 @@ defmodule Localize.ListTest do
     end
   end
 
+  # TR35 composes a long list from its end: the last two items take the end
+  # pattern, each before them the middle pattern, and the first the start
+  # pattern. Tatar's narrow units are the locale whose start and middle
+  # patterns differ. ICU 79.1 writes the same.
+  describe "a list of four or more" do
+    test "takes the middle pattern between the first and the last" do
+      options = [locale: :tt, list_style: :unit_narrow]
+
+      assert ListFormatter.to_string(["A", "B", "C"], options) == {:ok, "A, B C"}
+      assert ListFormatter.to_string(["A", "B", "C", "D"], options) == {:ok, "A, B C D"}
+      assert ListFormatter.to_string(["A", "B", "C", "D", "E"], options) == {:ok, "A, B C D E"}
+    end
+
+    test "takes each pattern of a list in its place" do
+      {:ok, pattern} =
+        Localize.List.Pattern.new(
+          two: "{0}+{1}",
+          start: "{0};{1}",
+          middle: "{0},{1}",
+          end: "{0}&{1}"
+        )
+
+      assert ListFormatter.to_string(~w(a b c d e), locale: :en, list_style: pattern) ==
+               {:ok, "a;b,c,d&e"}
+    end
+  end
+
+  # TR35, "List Patterns": the Spanish and Hebrew conjunctions change with the
+  # sound or script of the item after them. ICU 79.1 writes the same.
+  describe "a conjunction before the next item" do
+    @conjunctions [
+      {:es, :standard, ["fuerte", "indomable"], "fuerte e indomable"},
+      {:es, :standard, ["tos", "hipo"], "tos e hipo"},
+      {:es, :standard, ["agua", "hielo"], "agua y hielo"},
+      {:es, :standard, ["a", "Yo"], "a y Yo"},
+      {:es, :standard, ["a", "b", "Isabel"], "a, b e Isabel"},
+      {:es, :or, ["siete", "ocho"], "siete u ocho"},
+      {:es, :or, ["uno", "hombre"], "uno u hombre"},
+      {:es, :or, ["hora", "huevo"], "hora o huevo"},
+      {:es, :or, ["6", "8"], "6 u 8"},
+      {:es, :or, ["6", "-8"], "6 o -8"},
+      {:es, :or, ["10", "11"], "10 u 11"},
+      {:es, :or, ["10", "11.000"], "10 u 11.000"},
+      {:es, :or, ["10", "1100"], "10 o 1100"},
+      {:"es-MX", :standard, ["fuerte", "indomable"], "fuerte e indomable"},
+      {:he, :standard, ["שעה", "דקה"], "שעה ודקה"},
+      {:he, :standard, ["שעה", "9 דקות"], "שעה ו-9 דקות"},
+      {:pt, :standard, ["a", "i"], "a e i"},
+      {:it, :or, ["a", "o"], "a o o"}
+    ]
+
+    test "is the one the item asks for" do
+      for {locale, style, items, expected} <- @conjunctions do
+        options = [locale: locale, list_style: style]
+
+        assert {items, ListFormatter.to_string(items, options)} == {items, {:ok, expected}}
+      end
+    end
+
+    test "is the same in parts and in an interspersed list" do
+      for {locale, style, items, expected} <- @conjunctions do
+        options = [locale: locale, list_style: style]
+
+        {:ok, parts} = ListFormatter.to_parts(items, options)
+        assert Enum.map_join(parts, & &1.value) == expected
+
+        {:ok, interspersed} = ListFormatter.intersperse(items, options)
+        assert Enum.join(interspersed) == expected
+      end
+    end
+  end
+
   describe "known_list_styles/0" do
     test "returns the full sorted set of styles" do
       assert ListFormatter.known_list_styles() == [

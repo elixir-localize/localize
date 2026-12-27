@@ -95,6 +95,22 @@ defmodule Localize.DateTime.SkeletonMatchingTest do
     end
   end
 
+  # European Portuguese has `yMEd` and `yMMMEd`, each as close to `yMMMMEEEEd`
+  # as the other. ICU 79.1 and CLDR's generator take the one with a name.
+  describe "formats equally close to a skeleton that names its month" do
+    test "the one whose pattern names the month is taken" do
+      for locale <- [:"pt-PT", :"pt-AO", :"pt-MZ"] do
+        assert Localize.Date.to_string(@date, format: :yMMMMEEEEd, locale: locale) ==
+                 {:ok, "sábado, 6 de julho de 2024"}
+      end
+    end
+
+    test "a skeleton that asks for a number keeps the number" do
+      assert Localize.Date.to_string(@date, format: :yMEEEEd, locale: :"pt-PT") ==
+               {:ok, "sábado, 06/07/2024"}
+    end
+  end
+
   describe "a width the matched format already asks for stands" do
     # CLDR row `fr yyMd → dd/MM/yy`: the `yMd` id asks for `M` and `d`, so
     # its "dd/MM/y" keeps both padded. TR35 rule 2.

@@ -178,6 +178,15 @@ defmodule Localize.DateTime.Format.Match do
   # extended and the related year are not.
   @two_digit_year_distance 4
 
+  # A step between the widths of a name, `MMM` to `MMMM`, and the step between
+  # a number and a name, as CLDR's reference generator weighs them against the
+  # single letters of a number. TR35 calls the first a small distance and the
+  # second a larger one. A name's width outweighs a number's, so `yMMMMd` is
+  # nearer `yyyyMMMMd` than `yMMMd`: `eu`'s Buddhist and Japanese dates have
+  # their era in the first of those and none in the second.
+  @text_width_distance 16
+  @number_to_text_distance 128
+
   # The widths of a number and a name, the first the candidate's and the
   # second the request's. TR35 says only that the two kinds are "a larger
   # distance from each other", which left `GyMMMd` and `GyMMMMd` equally far
@@ -238,10 +247,52 @@ defmodule Localize.DateTime.Format.Match do
         [] ->
           try_date_and_time_skeletons(skeleton, original_skeleton, locale_id, calendar_type)
 
-        [{format_id, _} | _rest] ->
-          {:ok, format_id}
+        [_closest | _rest] = candidates ->
+          {:ok, closest_format(candidates, skeleton_ordered, locale_id, calendar_type)}
       end
     end
+  end
+
+  # Of formats equally close to a skeleton that names its month, one that
+  # writes the name comes before one that writes a number, since TR35 never
+  # makes a numeric field of a pattern a name. `pt-PT` has "EEEE, d/MM/y" for
+  # `yMMMEEEEd` and "E, d 'de' MMMM 'de' y" for `yMMMMEd`, each one width from
+  # `yMMMMEEEEd`, and only the second can be "5 de janeiro de 2026".
+  defp closest_format([{first, distance} | rest], skeleton, locale_id, calendar_type) do
+    as_close = Enum.take_while(rest, fn {_format_id, other} -> other == distance end)
+
+    if match?([_ | _], as_close) and Enum.any?(skeleton, &named_month?/1) do
+      ids = [first | Enum.map(as_close, &elem(&1, 0))]
+      named_month_format(ids, locale_id, calendar_type) || first
+    else
+      first
+    end
+  end
+
+  defp named_month?({symbol, count}) do
+    symbol in @month and count > 2
+  end
+
+  defp named_month_format(format_ids, locale_id, calendar_type) do
+    case Format.available_formats(locale_id, calendar_type) do
+      {:ok, formats} ->
+        Enum.find(format_ids, &writes_month_name?(Map.get(formats, &1)))
+
+      {:error, _exception} ->
+        nil
+    end
+  end
+
+  defp writes_month_name?(pattern) when is_binary(pattern) do
+    String.contains?(pattern, ["MMM", "LLL"])
+  end
+
+  defp writes_month_name?(%{} = variants) do
+    Enum.any?(variants, fn {_variant, pattern} -> writes_month_name?(pattern) end)
+  end
+
+  defp writes_month_name?(_no_pattern) do
+    false
   end
 
   # # best_interval_match/3
@@ -948,7 +999,7 @@ defmodule Localize.DateTime.Format.Match do
           if text_field?(symbol, count_a) == text_field?(symbol, count_b) do
             distance + width_distance(symbol, count_a, symbol, count_b)
           else
-            distance + mixed_width_distance(symbol, count_a, count_b) + 10
+            distance + mixed_width_distance(symbol, count_a, count_b) + @number_to_text_distance
           end
 
         # a, b and B are one field to TR35, "a small distance from each
@@ -978,7 +1029,8 @@ defmodule Localize.DateTime.Format.Match do
           if text_field?(sym_a, count_a) == text_field?(sym_b, count_b) do
             distance + width_distance(sym_a, count_a, sym_b, count_b) + 10
           else
-            distance + mixed_width_distance(sym_a, count_a, count_b) + 20
+            distance + mixed_width_distance(sym_a, count_a, count_b) + 10 +
+              @number_to_text_distance
           end
 
         _other_a, _other_b, distance ->
@@ -1012,7 +1064,7 @@ defmodule Localize.DateTime.Format.Match do
   defp width_distance(sym_a, count_a, sym_b, count_b) do
     cond do
       text_field?(sym_a, count_a) and text_field?(sym_b, count_b) ->
-        abs(text_width_rank(count_a) - text_width_rank(count_b))
+        @text_width_distance * abs(text_width_rank(count_a) - text_width_rank(count_b))
 
       two_digit_year?(sym_a, count_a) != two_digit_year?(sym_b, count_b) ->
         abs(count_a - count_b) + @two_digit_year_distance
@@ -1032,7 +1084,7 @@ defmodule Localize.DateTime.Format.Match do
 
   defp mixed_width_distance(candidate_symbol, candidate_count, requested_count) do
     if text_field?(candidate_symbol, candidate_count) do
-      abs(text_width_rank(candidate_count) - text_width_rank(@abbreviated))
+      @text_width_distance * abs(text_width_rank(candidate_count) - text_width_rank(@abbreviated))
     else
       abs(candidate_count - requested_count)
     end

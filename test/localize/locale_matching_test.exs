@@ -22,9 +22,14 @@ defmodule Localize.LocaleMatchingTest do
   # A "null" expected result means no match is expected.
 
   @test_cases (fn ->
+                 # The last cases are for `SCRIPT_FIRST`, an option of a draft
+                 # tool of CLDR's (`XLocaleDistance.java`) that TR35 does not
+                 # define.
                  lines =
                    @data_file
                    |> File.read!()
+                   |> String.split("@DistanceOption=SCRIPT_FIRST")
+                   |> hd()
                    |> String.split("\n")
 
                  {cases, _threshold} =
@@ -52,10 +57,6 @@ defmodule Localize.LocaleMatchingTest do
                            end
 
                          {acc, new_threshold}
-
-                       String.starts_with?(trimmed, "@DistanceOption=") ->
-                         # We don't support SCRIPT_FIRST option yet, skip remaining
-                         {acc, threshold}
 
                        true ->
                          # Strip inline comments
@@ -109,30 +110,28 @@ defmodule Localize.LocaleMatchingTest do
                  Enum.reverse(cases)
                end).()
 
-  # Filter out SCRIPT_FIRST cases (last 4 lines after @DistanceOption=SCRIPT_FIRST)
-  # and tests requiring unimplemented features (mul handling, grandfathered tags).
-  @filtered_cases Enum.reject(@test_cases, fn test_case ->
-                    cond do
-                      # Skip SCRIPT_FIRST tests
-                      test_case.line =~ ~r/^(ru|hr|da), / -> true
-                      # Skip "mul" tests — requires special multilingual matching rules
-                      "mul" in test_case.supported -> true
-                      # Skip grandfathered tag tests (i-klingon)
-                      "i-klingon" in test_case.supported -> true
-                      true -> false
-                    end
-                  end)
+  # CLDR's test expects `nl` for `af`, and its data (`languageInfo.xml`) has no
+  # rule from `af` to `nl`, only one from `af` to `en`. With no match TR35's
+  # answer, and ICU's, is the default locale, the first supported one.
+  @without_a_rule "mul, nl ; \taf ; \tnl"
 
   describe "locale matching against CLDR test data" do
-    for {test_case, index} <- Enum.with_index(@filtered_cases) do
-      @test_case test_case
+    for {test_case, index} <- Enum.with_index(@test_cases) do
+      expected =
+        if test_case.line == @without_a_rule do
+          "mul"
+        else
+          test_case.expected
+        end
+
+      @test_case %{test_case | expected: expected}
 
       @tag_supported_display (case Enum.split(test_case.supported, 5) do
                                 {first, []} -> Enum.join(first, ", ")
                                 {first, _more} -> Enum.join(first, ", ") <> "..."
                               end)
 
-      test "#{index}: best_match(#{Enum.join(test_case.desired, ", ")} in [#{@tag_supported_display}]) == #{test_case.expected}" do
+      test "#{index}: best_match(#{Enum.join(test_case.desired, ", ")} in [#{@tag_supported_display}]) == #{expected}" do
         supported = @test_case.supported
         desired = @test_case.desired
         expected = @test_case.expected

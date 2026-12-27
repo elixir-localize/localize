@@ -1509,6 +1509,11 @@ defmodule Localize.Interval do
     style = Keyword.get(options, :style, @interval_style)
     options_map = options |> Map.new() |> Map.put_new(:locale, locale)
 
+    # TR35 chooses the pattern by "the requested date fields", so it is read
+    # from the skeleton asked for and not from the pattern that skeleton
+    # found: `sk` answers `yMMMd` with "d. M. y", which has no month name.
+    requested = format_override(options, :date_format, nil)
+
     date_options =
       options
       |> Keyword.take([:locale, :prefer])
@@ -1516,7 +1521,7 @@ defmodule Localize.Interval do
 
     with {:ok, language_tag} <- Localize.validate_locale(locale),
          {:ok, wrapper} <-
-           Localize.DateTime.date_time_wrapper(date_format, language_tag, style, calendar),
+           Localize.DateTime.date_time_wrapper(requested, language_tag, style, calendar),
          {:ok, tokens, _end_line} <- Localize.DateTime.Formatter.tokenize_cached(wrapper),
          {:ok, date_value} <- date_half(output, from, date_options),
          {:ok, time_value} <-

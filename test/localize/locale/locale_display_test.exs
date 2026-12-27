@@ -8,28 +8,14 @@ defmodule Localize.Locale.LocaleDisplayTest do
 
   # ── ICU Data-Driven Tests ──────────────────────────────────────
   if System.otp_release() >= "28" do
-    # Lines with known data issues or unsupported features
-    @invalid_test_results [41, 2530, 2527, 2528, 2531]
-
-    # Features not yet implemented:
-    # - uu attribute display in U extension (47)
-    #
-    # The T-extension variant cases (ka, ko, kk) and the root-locale block
-    # were listed here too, and both now pass: rendering in root exercises
-    # TR35's code fallback, and fixing that also fixed the `-t-` tlang
-    # subtags, which were falling back to the raw parsed form ("latn", "1")
-    # rather than the canonical one ("Latn", "001").
-    @not_yet_implemented [47]
-
-    @except_lines @invalid_test_results ++ @not_yet_implemented
-
-    # Locales with data formatting issues
-    @except_format_for_locales ["hi-Latn", "zh-Hans", "zh-Hant", "zh-Hans-fonipa"]
+    # Line 47 names a locale with the key "uu", which is no key of CLDR's, so
+    # the identifier is refused where ICU displays the key as it stands. The
+    # test below holds that it is.
+    @unknown_key 47
 
     for [line, locale, language_display, from, to] <-
           Localize.LocaleDisplayNameGenerator.data(),
-        line not in @except_lines,
-        from not in @except_format_for_locales do
+        line != @unknown_key do
       @tag locale_display_icu: line
       test "ICU ##{line} #{inspect(from)} => #{inspect(to)} in #{inspect(locale)}" do
         result =
@@ -54,6 +40,13 @@ defmodule Localize.Locale.LocaleDisplayTest do
   end
 
   # if OTP 28+
+
+  test "a key CLDR does not have is refused" do
+    from = "fr-z-zz-zzz-v-vv-vvv-u-uu-uuu-t-ru-Cyrl-s-ss-sss-a-aa-aaa-x-u-x"
+
+    assert {:error, %Localize.InvalidLocaleError{}} =
+             Localize.Locale.LocaleDisplay.display_name(from, locale: "en")
+  end
 
   describe "display_name/2 basic formatting" do
     test "simple language" do

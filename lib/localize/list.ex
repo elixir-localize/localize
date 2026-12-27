@@ -67,6 +67,16 @@ defmodule Localize.List do
   # as the validated tag in place of the one given.
   @replaced_options [:locale, :list_style, :treat_middle_as_end]
 
+  # The first sound of the element after a Spanish or Hebrew conjunction, as
+  # TR35's List Patterns give them. An opening mark such as "¿" or "(" is not
+  # a sound, and is passed over; a minus sign is one ("menos ocho"). In Hebrew
+  # only invisible marks are passed over: a quotation mark takes the hyphen, as
+  # anything but a letter does.
+  @spanish_e ~r/^[\p{Ps}\p{Pi}"'¿¡\p{Cf}]*(i|í|h[ií](?![aeáé]))/iu
+  @spanish_u ~r/^[\p{Ps}\p{Pi}"'¿¡\p{Cf}]*(h?[oó]|8)/iu
+  @leading_eleven ~r/^11\d*/
+  @not_hebrew ~r/^\p{Cf}*[^\p{Cf}\p{Hebrew}]/u
+
   @doc """
   Formats a list into a string according to the list pattern
   rules for a locale.
@@ -94,6 +104,10 @@ defmodule Localize.List do
 
   All other options (e.g. `:format`, `:currency`, `:prefer`) are
   forwarded to the per-element formatters via `Localize.to_string/2`.
+
+  The conjunction before the last element changes with that element's text
+  in Spanish ("fuerte e indomable", "6 u 8") and in Hebrew, as TR35's List
+  Patterns describe.
 
   ### Returns
 
@@ -132,7 +146,14 @@ defmodule Localize.List do
     with :ok <- validate_proper_list(list),
          {:ok, language_tag, pattern, middle_as_end?} <- normalize_options(options),
          {:ok, strings} <- format_elements(list, language_tag, options) do
-      {:ok, strings |> do_intersperse(pattern, middle_as_end?) |> IO.iodata_to_binary()}
+      pattern = conjunction_before(pattern, List.last(strings), language_tag)
+
+      string =
+        strings
+        |> do_intersperse(pattern, middle_as_end?)
+        |> IO.iodata_to_binary()
+
+      {:ok, string}
     end
   end
 
@@ -275,6 +296,7 @@ defmodule Localize.List do
     with :ok <- validate_proper_list(list),
          {:ok, language_tag, pattern, middle_as_end?} <- normalize_options(options),
          {:ok, strings} <- format_elements(list, language_tag, options) do
+      pattern = conjunction_before(pattern, List.last(strings), language_tag)
       parts = Enum.map(strings, &[%{type: :element, value: &1}])
       {:ok, do_intersperse_parts(parts, pattern, middle_as_end?)}
     end
@@ -329,27 +351,26 @@ defmodule Localize.List do
     single
   end
 
-  defp do_intersperse_parts([first, last], pattern, false = _middle_as_end?) do
-    Substitution.substitute_parts([first, last], pattern.two)
-  end
-
-  defp do_intersperse_parts([first, last], pattern, true = _middle_as_end?) do
-    Substitution.substitute_parts([first, last], pattern.start)
-  end
-
-  defp do_intersperse_parts([first, middle, last], pattern, false = _middle_as_end?) do
-    last_pair = Substitution.substitute_parts([middle, last], pattern.end)
-    Substitution.substitute_parts([first, last_pair], pattern.start)
-  end
-
-  defp do_intersperse_parts([first, middle, last], pattern, true = _middle_as_end?) do
-    last_pair = Substitution.substitute_parts([middle, last], pattern.middle)
-    Substitution.substitute_parts([first, last_pair], pattern.start)
+  defp do_intersperse_parts([first, last], pattern, middle_as_end?) do
+    Substitution.substitute_parts([first, last], pair_pattern(pattern, middle_as_end?))
   end
 
   defp do_intersperse_parts([first | rest], pattern, middle_as_end?) do
-    remaining = do_intersperse_parts(rest, pattern, middle_as_end?)
-    Substitution.substitute_parts([first, remaining], pattern.start)
+    Substitution.substitute_parts(
+      [first, rest_parts(rest, pattern, middle_as_end?)],
+      pattern.start
+    )
+  end
+
+  defp rest_parts([next, last], pattern, middle_as_end?) do
+    Substitution.substitute_parts([next, last], last_pattern(pattern, middle_as_end?))
+  end
+
+  defp rest_parts([next | rest], pattern, middle_as_end?) do
+    Substitution.substitute_parts(
+      [next, rest_parts(rest, pattern, middle_as_end?)],
+      pattern.middle
+    )
   end
 
   @doc """
@@ -411,7 +432,9 @@ defmodule Localize.List do
 
   def intersperse(list, options) when is_list(list) and is_keyword_list(options) do
     with :ok <- validate_proper_list(list),
-         {:ok, _language_tag, pattern, middle_as_end?} <- normalize_options(options) do
+         {:ok, language_tag, pattern, middle_as_end?} <- normalize_options(options) do
+      pattern = conjunction_before(pattern, List.last(list), language_tag)
+
       result =
         list
         |> do_intersperse(pattern, middle_as_end?)
@@ -574,29 +597,130 @@ defmodule Localize.List do
   end
 
   # Two elements
-  defp do_intersperse([first, last], pattern, false = _middle_as_end?) do
-    Substitution.substitute([first, last], pattern.two)
+  defp do_intersperse([first, last], pattern, middle_as_end?) do
+    Substitution.substitute([first, last], pair_pattern(pattern, middle_as_end?))
   end
 
-  defp do_intersperse([first, last], pattern, true = _middle_as_end?) do
-    Substitution.substitute([first, last], pattern.start)
-  end
-
-  # Three elements
-  defp do_intersperse([first, middle, last], pattern, false = _middle_as_end?) do
-    last_pair = Substitution.substitute([middle, last], pattern.end)
-    Substitution.substitute([first, last_pair], pattern.start)
-  end
-
-  defp do_intersperse([first, middle, last], pattern, true = _middle_as_end?) do
-    last_pair = Substitution.substitute([middle, last], pattern.middle)
-    Substitution.substitute([first, last_pair], pattern.start)
-  end
-
-  # Four or more elements
+  # Three or more: `start(a, middle(b, middle(c, … end(m, n))))`, as TR35
+  # composes a list. The middle pattern is not always the start pattern:
+  # `tt`'s narrow units are "1, 2 3 4".
   defp do_intersperse([first | rest], pattern, middle_as_end?) do
-    remaining = do_intersperse(rest, pattern, middle_as_end?)
-    Substitution.substitute([first, remaining], pattern.start)
+    Substitution.substitute(
+      [first, intersperse_rest(rest, pattern, middle_as_end?)],
+      pattern.start
+    )
+  end
+
+  defp intersperse_rest([next, last], pattern, middle_as_end?) do
+    Substitution.substitute([next, last], last_pattern(pattern, middle_as_end?))
+  end
+
+  defp intersperse_rest([next | rest], pattern, middle_as_end?) do
+    Substitution.substitute(
+      [next, intersperse_rest(rest, pattern, middle_as_end?)],
+      pattern.middle
+    )
+  end
+
+  # The pattern for a list of two elements, and for the last two of more.
+  defp pair_pattern(pattern, false = _middle_as_end?) do
+    pattern.two
+  end
+
+  defp pair_pattern(pattern, true = _middle_as_end?) do
+    pattern.start
+  end
+
+  defp last_pattern(pattern, false = _middle_as_end?) do
+    pattern.end
+  end
+
+  defp last_pattern(pattern, true = _middle_as_end?) do
+    pattern.middle
+  end
+
+  # ── The conjunction before the last element ────────────────
+
+  # TR35's List Patterns change the conjunction by the element after it in
+  # two languages: Spanish "y" and "o" to "e" and "u" before the same vowel
+  # sound ("agua e hipo", "6 u 8"), and Hebrew "ו" to "ו-" before anything
+  # but a Hebrew letter ("שעה ו-9 דקות").
+  defp conjunction_before(pattern, last, %{language: language}) when language in [:es, :he] do
+    text = element_text(last)
+
+    %{
+      pattern
+      | two: conjunction_for(pattern.two, language, text),
+        end: conjunction_for(pattern.end, language, text)
+    }
+  end
+
+  defp conjunction_before(pattern, _last, _language_tag) do
+    pattern
+  end
+
+  defp conjunction_for([0, " y ", 1], :es, text) do
+    if Regex.match?(@spanish_e, text) do
+      [0, " e ", 1]
+    else
+      [0, " y ", 1]
+    end
+  end
+
+  defp conjunction_for([0, " o ", 1], :es, text) do
+    if Regex.match?(@spanish_u, text) or eleven?(text) do
+      [0, " u ", 1]
+    else
+      [0, " o ", 1]
+    end
+  end
+
+  defp conjunction_for([0, " ו", 1], :he, text) do
+    if Regex.match?(@not_hebrew, text) do
+      [0, " ו-", 1]
+    else
+      [0, " ו", 1]
+    end
+  end
+
+  defp conjunction_for(pattern, _language, _text) do
+    pattern
+  end
+
+  # A number read as "once": 11, 11.000 and 11,5 but not 111 or 1100. The
+  # digits before the first separator are 11 times a power of a thousand.
+  defp eleven?(text) do
+    case Regex.run(@leading_eleven, text) do
+      [digits] -> rem(byte_size(digits), 3) == 2
+      nil -> false
+    end
+  end
+
+  # The text of an element, which `intersperse/2` may be given as a number
+  # or as a list of parts. Any other term is written by the caller, in a way
+  # not known here, and changes nothing.
+  defp element_text(element) when is_binary(element) do
+    element
+  end
+
+  defp element_text(element) when is_number(element) do
+    Kernel.to_string(element)
+  end
+
+  defp element_text([%{value: _value} | _rest] = parts) do
+    Enum.map_join(parts, &part_text/1)
+  end
+
+  defp element_text(_element) do
+    ""
+  end
+
+  defp part_text(%{value: value}) when is_binary(value) do
+    value
+  end
+
+  defp part_text(_part) do
+    ""
   end
 
   # ── Options normalization ──────────────────────────────────
