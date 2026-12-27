@@ -91,6 +91,58 @@ defmodule Localize.Unit.Arithmetic do
     divide(1, number)
   end
 
+  # A whole power by repeated squaring, exact for integers and a Decimal
+  # past the float range. A number below 1 is inverted before it is raised
+  # to a negative power and any other after, so that no power on the way
+  # falls below the smallest float and becomes zero.
+  @spec pow(value(), integer()) :: {:ok, value()} | {:error, Exception.t()}
+  def pow(_number, 0) do
+    {:ok, 1}
+  end
+
+  def pow(number, exponent) when exponent > 0 do
+    raise_to(number, exponent)
+  end
+
+  def pow(number, exponent) do
+    if below_one?(number) do
+      with {:ok, inverse} <- invert(number) do
+        raise_to(inverse, -exponent)
+      end
+    else
+      with {:ok, power} <- raise_to(number, -exponent) do
+        invert(power)
+      end
+    end
+  end
+
+  defp raise_to(number, 1) do
+    {:ok, number}
+  end
+
+  defp raise_to(number, exponent) do
+    with {:ok, root} <- raise_to(number, div(exponent, 2)),
+         {:ok, square} <- mult(root, root) do
+      if rem(exponent, 2) == 0 do
+        {:ok, square}
+      else
+        mult(square, number)
+      end
+    end
+  end
+
+  defp below_one?(%Decimal{coef: coef}) when not is_integer(coef) do
+    false
+  end
+
+  defp below_one?(%Decimal{} = decimal) do
+    Decimal.compare(magnitude(decimal), 1) == :lt
+  end
+
+  defp below_one?(number) do
+    abs(number) < 1
+  end
+
   # The root of NaN is NaN and of infinity is infinity; an odd root keeps
   # the sign, and an even root of a negative number has no value. A number
   # a float holds takes its root as a float. One past the float range, or

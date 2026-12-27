@@ -574,6 +574,23 @@ iex> ratio
 5000.0
 ```
 
+### Powers and roots
+
+`Localize.Unit.Math.pow/2` raises the value and the unit to a whole power, and `sqrt/1` and `cbrt/1` take the root of both. A negative exponent gives the inverse of the power:
+
+```elixir
+iex> speed = Localize.Unit.new!(10, "meter-per-second")
+iex> {:ok, squared} = Localize.Unit.Math.pow(speed, 2)
+iex> {squared.value, squared.name}
+{100, "square-meter-per-square-second"}
+iex> {:ok, root} = Localize.Unit.Math.sqrt(squared)
+iex> {root.value, root.name}
+{10.0, "meter-per-second"}
+iex> {:ok, inverse} = Localize.Unit.Math.pow(speed, -2)
+iex> {inverse.value, inverse.name}
+{0.01, "square-second-per-square-meter"}
+```
+
 ### Negation and inversion
 
 ```elixir

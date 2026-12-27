@@ -13,6 +13,9 @@ defmodule Localize.Unit.Math do
   Units of one kind cancel across a rate: 60 `mile-per-hour` for
   30 `minute` is 30 `mile`.
 
+  `pow` raises a unit and its value to a whole power, and `sqrt` and
+  `cbrt` take the root of both.
+
   """
 
   alias Localize.Unit
@@ -22,6 +25,9 @@ defmodule Localize.Unit.Math do
 
   # What is left where every unit cancels.
   @no_units {:unit, type: nil, numerator: [], denominator: []}
+
+  # The highest power a unit identifier is read with: `pow99-meter`.
+  @max_power 99
 
   @rounding_modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
 
@@ -867,6 +873,88 @@ defmodule Localize.Unit.Math do
     {:error, invalid_unit(unit)}
   end
 
+  @doc """
+  Raises a unit to a whole power.
+
+  Both the value and the unit are raised, so 3 `meter` to the power of 2
+  is 9 `square-meter`, as multiplying the unit by itself gives. A
+  negative exponent gives the inverse of the power.
+
+  ### Arguments
+
+  * `unit` is a `%Localize.Unit{}` struct with a value.
+
+  * `exponent` is an integer.
+
+  ### Returns
+
+  * `{:ok, unit}` with the value and the unit raised to `exponent`, the
+    value a `Decimal` when it lies past the float range, or
+
+  * `{:ok, number}` when no unit is left, as where `exponent` is 0, or
+
+  * `{:error, reason}` if `exponent` is not an integer or gives a unit
+    a power above #{@max_power}, the value is zero and `exponent` is
+    negative, or the result lies past Decimal's exponent range.
+
+  ### Examples
+
+      iex> {:ok, u} = Localize.Unit.new(3, "meter")
+      iex> {:ok, area} = Localize.Unit.Math.pow(u, 2)
+      iex> {area.value, area.name}
+      {9, "square-meter"}
+
+      iex> {:ok, u} = Localize.Unit.new(10, "meter-per-second")
+      iex> {:ok, result} = Localize.Unit.Math.pow(u, -2)
+      iex> {result.value, result.name}
+      {0.01, "square-second-per-square-meter"}
+
+  """
+  @spec pow(Unit.t(), integer()) :: {:ok, Unit.t() | number()} | {:error, Exception.t()}
+
+  def pow(%Unit{parsed: {:mixed_unit, _units}} = unit, _exponent) do
+    {:error, mixed_unit_error(unit)}
+  end
+
+  def pow(%Unit{value: nil}, _exponent) do
+    {:error, no_value_error(:pow)}
+  end
+
+  def pow(%Unit{}, exponent) when not is_integer(exponent) do
+    {:error, Localize.Utils.Helpers.invalid_value(exponent, "an integer")}
+  end
+
+  def pow(%Unit{}, 0) do
+    {:ok, 1}
+  end
+
+  def pow(%Unit{} = unit, 1) do
+    {:ok, unit}
+  end
+
+  def pow(%Unit{} = unit, -1) do
+    invert(unit)
+  end
+
+  def pow(%Unit{value: value, parsed: {:unit, keyword}}, exponent) do
+    degree = Kernel.abs(exponent)
+    numerator = Keyword.get(keyword, :numerator, [])
+    denominator = Keyword.get(keyword, :denominator, [])
+
+    with :ok <- power_in_range(numerator ++ denominator, degree, exponent),
+         {:ok, raised_value} <- Arithmetic.pow(value, exponent),
+         above = raise_components(numerator, degree),
+         below = raise_components(denominator, degree),
+         {:ok, result} <- raised_unit(raised_value, above, below, exponent),
+         :ok <- power_in_range(components(result), 1, exponent) do
+      {:ok, result}
+    end
+  end
+
+  def pow(unit, _exponent) do
+    {:error, invalid_unit(unit)}
+  end
+
   # ── Root functions ─────────────────────────────────────────────────
   #
   # sqrt and cbrt reduce the powers of each dimension component.
@@ -1655,17 +1743,80 @@ defmodule Localize.Unit.Math do
     value
   end
 
+  # ── Power helpers ──────────────────────────────────────────────────
+
+  defp raised_unit(value, above, below, exponent) do
+    if exponent > 0 do
+      build_compound_result(value, above, below)
+    else
+      build_compound_result(value, below, above)
+    end
+  end
+
+  defp components(%Unit{parsed: {:unit, keyword}}) do
+    Keyword.get(keyword, :numerator, []) ++ Keyword.get(keyword, :denominator, [])
+  end
+
+  defp components(_number) do
+    []
+  end
+
+  # Checked before anything is raised, so the exponent is small by the time
+  # the value is raised to it, and on the result, where a unit written twice,
+  # as in `meter-meter`, has become one of a higher power.
+  defp power_in_range(components, degree, exponent) do
+    highest =
+      components
+      |> Enum.map(&component_power/1)
+      |> Enum.max(fn -> 1 end)
+
+    if highest * degree <= @max_power do
+      :ok
+    else
+      {:error,
+       Localize.Utils.Helpers.invalid_value(
+         exponent,
+         "an exponent that gives no unit a power above #{@max_power}"
+       )}
+    end
+  end
+
+  defp component_power({:single_unit, options}) do
+    power_to_integer(options[:power])
+  end
+
+  defp component_power(_constant) do
+    1
+  end
+
+  # A constant has no power to multiply, so it is written as often as the
+  # exponent says.
+  defp raise_components(components, degree) do
+    Enum.flat_map(components, &raise_component(&1, degree))
+  end
+
+  defp raise_component({:single_unit, options} = unit, degree) do
+    [with_power(unit, integer_to_power(power_to_integer(options[:power]) * degree))]
+  end
+
+  defp raise_component(constant, degree) do
+    List.duplicate(constant, degree)
+  end
+
   # ── Root helpers ───────────────────────────────────────────────────
 
   # Takes the nth root of a unit by dividing all dimension powers by n.
   # Returns {:ok, result} where result is a Unit or bare number (if
   # all dimensions cancel), or {:error, reason}.
   defp root_unit(value, kw, degree, label) do
-    numerator = Keyword.get(kw, :numerator, [])
-    denominator = Keyword.get(kw, :denominator, [])
+    {above, numerator} = Enum.split_with(Keyword.get(kw, :numerator, []), &constant?/1)
+    {below, denominator} = Enum.split_with(Keyword.get(kw, :denominator, []), &constant?/1)
 
+    # A constant, the 100 of `square-meter-per-100-square-kilometer`, is
+    # part of the number the root is taken of.
     with {:ok, rooted_num} <- root_components(numerator, degree, label),
          {:ok, rooted_den} <- root_components(denominator, degree, label),
+         {:ok, value} <- without_constants(value, above, below),
          {:ok, rooted_value} <- Arithmetic.root(value, degree) do
       build_compound_result(rooted_value, rooted_num, rooted_den)
     end

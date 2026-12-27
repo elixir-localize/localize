@@ -580,6 +580,150 @@ defmodule Localize.Unit.MathTest do
     end
   end
 
+  describe "pow/2" do
+    test "raises the value and every part of the unit" do
+      for {value, name, exponent, expected_value, expected_name} <- [
+            {3, "meter", 2, 9, "square-meter"},
+            {2, "meter", 3, 8, "cubic-meter"},
+            {2, "meter", 5, 32, "pow5-meter"},
+            {3, "square-meter", 2, 9, "pow4-meter"},
+            {2, "cubic-meter", 3, 8, "pow9-meter"},
+            {-2, "meter", 3, -8, "cubic-meter"},
+            {10, "meter-per-second", 2, 100, "square-meter-per-square-second"},
+            {3, "curr-usd-per-meter", 2, 9, "square-curr-USD-per-square-meter"},
+            {2, "meter-square-meter", 2, 4, "pow6-meter"},
+            {0, "meter", 2, 0, "square-meter"}
+          ] do
+        assert {:ok, %Unit{value: ^expected_value, name: ^expected_name}} =
+                 Math.pow(unit!(value, name), exponent)
+      end
+    end
+
+    test "inverts the power for a negative exponent" do
+      for {value, name, exponent, expected_value, expected_name} <- [
+            {4, "meter", -1, 0.25, "per-meter"},
+            {2, "meter", -2, 0.25, "per-square-meter"},
+            {-2, "meter", -3, -0.125, "per-cubic-meter"},
+            {0.1, "meter", -2, 100.0, "per-square-meter"},
+            {4, "per-second", -2, 0.0625, "square-second"},
+            {10, "meter-per-second", -2, 0.01, "square-second-per-square-meter"}
+          ] do
+        assert {:ok, %Unit{value: ^expected_value, name: ^expected_name}} =
+                 Math.pow(unit!(value, name), exponent)
+      end
+
+      speed = unit!(7, "liter-per-100-kilometer")
+      assert Math.pow(speed, -1) == Math.invert(speed)
+      assert {:error, %Localize.InvalidValueError{}} = Math.pow(unit!(0, "meter"), -2)
+    end
+
+    test "is what multiplying the unit by itself gives" do
+      for name <- ["meter", "mile-per-hour", "joule", "liter-per-100-kilometer", "celsius"] do
+        unit = unit!(2.5, name)
+        {:ok, square} = Math.mult(unit, unit)
+        {:ok, cube} = Math.mult(square, unit)
+
+        assert {:ok, %Unit{} = raised} = Math.pow(unit, 2)
+        assert raised.name == square.name
+        assert_in_delta raised.value, square.value, 1.0e-12
+
+        # The product may keep the 100 of `liter-per-100-kilometer` in its
+        # name, where the power takes it into the value.
+        assert {:ok, %Unit{} = raised} = Math.pow(unit, 3)
+        assert {:ok, %Unit{value: value}} = Unit.convert(cube, raised.name)
+        assert_in_delta raised.value, value, 1.0e-12
+      end
+    end
+
+    test "is undone by the root" do
+      speed = unit!(3.0, "meter-per-second")
+      {:ok, square} = Math.pow(speed, 2)
+      {:ok, cube} = Math.pow(speed, 3)
+
+      assert {:ok, %Unit{value: 3.0, name: "meter-per-second"}} = Math.sqrt(square)
+      assert {:ok, %Unit{value: root, name: "meter-per-second"}} = Math.cbrt(cube)
+      assert_in_delta root, 3.0, 1.0e-12
+    end
+
+    test "an exponent of 1 is the unit and of 0 the number 1" do
+      unit = unit!(3, "meter")
+      assert Math.pow(unit, 1) == {:ok, unit}
+      assert Math.pow(unit, 0) == {:ok, 1}
+      assert Math.pow(unit!(2, "meter-per-meter"), 2) == {:ok, 4}
+    end
+
+    test "takes a value past the float range as a Decimal" do
+      for {value, exponent, expected} <- [
+            {1.0e200, 2, "1E+400"},
+            {1.0e200, -2, "1E-400"},
+            {1.0e-200, -2, "1E+400"},
+            {Decimal.new("1.1"), 2, "1.21"},
+            {Decimal.new("0.5"), -2, "4"},
+            {Decimal.new("Infinity"), 2, "Infinity"}
+          ] do
+        assert {:ok, %Unit{value: %Decimal{} = raised}} =
+                 Math.pow(unit!(value, "meter"), exponent)
+
+        assert Decimal.equal?(raised, Decimal.new(expected))
+      end
+
+      assert {:ok, %Unit{value: %Decimal{coef: :NaN}}} =
+               Math.pow(unit!(Decimal.new("NaN"), "meter"), -2)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Math.pow(unit!(Decimal.new("1E+4000"), "meter"), 2)
+    end
+
+    test "gives no power above the highest a unit name is read with" do
+      assert {:ok, %Unit{name: "pow99-meter"} = raised} = Math.pow(unit!(1, "meter"), 99)
+      assert {:ok, %Unit{}} = Unit.new(raised.name)
+
+      for {name, exponent} <- [
+            {"meter", 100},
+            {"meter", -100},
+            {"square-meter", 50},
+            {"meter-meter", 60},
+            {"meter", 1_000_000_000_000}
+          ] do
+        assert {:error, %Localize.InvalidValueError{value: ^exponent}} =
+                 Math.pow(unit!(2, name), exponent)
+      end
+    end
+
+    test "returns an error for what it cannot raise" do
+      for exponent <- [2.0, 0.5, nil, "2", Decimal.new(2)] do
+        assert {:error, %Localize.InvalidValueError{value: ^exponent}} =
+                 Math.pow(unit!(2, "meter"), exponent)
+      end
+
+      {:ok, no_value} = Unit.new("meter")
+      assert {:error, %Localize.UnitNoValueError{operation: :pow}} = Math.pow(no_value, 2)
+
+      for not_a_unit <- [12, nil, "", %{}] do
+        assert {:error, %Localize.InvalidValueError{}} = Math.pow(not_a_unit, 2)
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} = Math.pow(unit!(1.5, "foot-and-inch"), 2)
+    end
+  end
+
+  describe "roots of a unit with a constant" do
+    test "take the constant into the value" do
+      assert {:ok, %Unit{value: value, name: "meter-per-kilometer"}} =
+               Math.sqrt(unit!(4, "square-meter-per-100-square-kilometer"))
+
+      assert_in_delta value, 0.2, 1.0e-12
+
+      assert {:ok, %Unit{value: value, name: "meter-per-kilometer"}} =
+               Math.cbrt(unit!(8, "cubic-meter-per-1000-cubic-kilometer"))
+
+      assert_in_delta value, 0.2, 1.0e-12
+
+      assert {:error, %Localize.InvalidValueError{value: "liter"}} =
+               Math.sqrt(unit!(4, "liter-per-100-kilometer"))
+    end
+  end
+
   describe "round-trip consistency" do
     test "add then sub returns original value" do
       a = unit!(10, "meter")

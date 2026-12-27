@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.0] — Unreleased
+
+### Added
+
+* `Localize.Unit.Math.pow/2` raises a unit and its value to a whole power: 10 `meter-per-second` squared is 100 `square-meter-per-square-second`. A negative exponent gives the inverse.
+
+### Fixed
+
+* `Localize.Unit.Math.sqrt/1` and `cbrt/1` no longer raise for a unit with a constant: the root of 4 `square-meter-per-100-square-kilometer` is 0.2 `meter-per-kilometer`.
+
 ## [1.17.0] — December 27th, 2026
 
 ### Added
