@@ -26,7 +26,12 @@ defmodule Localize.LocaleIntegrityError do
 
   @impl true
   def exception(bindings) when is_list(bindings) do
-    struct!(__MODULE__, Localize.Exception.normalize_locale_bindings(bindings))
+    bindings =
+      bindings
+      |> Localize.Exception.normalize_locale_bindings()
+      |> Localize.Exception.redact_url_bindings()
+
+    struct!(__MODULE__, bindings)
   end
 
   @impl true

@@ -57,6 +57,9 @@ defmodule Localize.Unit.Math do
   # No `Decimal` above it is a float.
   @max_float Decimal.from_float(1.797_693_134_862_315_7e308)
 
+  # The digits a root is found to where the result is a float.
+  @root_digits 34
+
   # The highest power a unit identifier is read with: `pow99-meter`.
   @max_power 99
 
@@ -735,9 +738,10 @@ defmodule Localize.Unit.Math do
 
   A unit is returned as it is where the result would have as many parts,
   as for `kilometer-per-minute`, and where it is a single unit, a mixed
-  unit, a rate of consumption, or a compound CLDR lists as a unit, such as
-  `kilowatt-hour`. The exception is `newton-meter`, which is a `joule`.
-  A torque, which is not an energy, should not be simplified.
+  unit, a rate of consumption, a product or quotient of `lumen` or `lux`,
+  or a compound CLDR lists as a unit, such as `kilowatt-hour`. The exception
+  is `newton-meter`, which is a `joule`. A torque, which is not an energy,
+  should not be simplified.
 
   ### Arguments
 
@@ -841,9 +845,30 @@ defmodule Localize.Unit.Math do
 
     cond do
       is_binary(name) -> rewrite(unit, name)
+      luminous_flux?(powers, unit.parsed) -> {:ok, unit}
       map_size(powers) < count_parts(unit.parsed) -> rewrite(unit, BaseUnit.recompose(powers))
       true -> {:ok, unit}
     end
+  end
+
+  # CLDR reduces a lumen to a candela, as the steradian between them has no
+  # dimension, so a flux of 5 `lux-square-meter` would be written as an
+  # intensity of 5 `candela`.
+  defp luminous_flux?(%{"candela" => _power}, {:unit, keyword}) do
+    parts = Keyword.get(keyword, :numerator, []) ++ Keyword.get(keyword, :denominator, [])
+    Enum.any?(parts, &flux_unit?/1)
+  end
+
+  defp luminous_flux?(_powers, _parsed) do
+    false
+  end
+
+  defp flux_unit?({:single_unit, single_unit}) do
+    single_unit[:base] in ["lumen", "lux"]
+  end
+
+  defp flux_unit?(_constant) do
+    false
   end
 
   defp rewrite(%Unit{value: value, parsed: parsed}, name) do
@@ -1119,7 +1144,8 @@ defmodule Localize.Unit.Math do
       {0.01, "square-second-per-square-meter"}
 
   """
-  @spec pow(Unit.t(), integer()) :: {:ok, Unit.t() | number()} | {:error, Exception.t()}
+  @spec pow(Unit.t(), integer()) ::
+          {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t()}
 
   def pow(%Unit{parsed: {:mixed_unit, _units}} = unit, _exponent) do
     {:error, mixed_unit_error(unit)}
@@ -1356,6 +1382,10 @@ defmodule Localize.Unit.Math do
   """
   @spec atan2(Unit.t() | number() | Decimal.t(), Unit.t() | number() | Decimal.t()) ::
           {:ok, float()} | {:error, Exception.t()}
+  def atan2(y, x) when is_float(y) and is_float(x) and y != 0 and x != 0 do
+    {:ok, :math.atan2(y, x)}
+  end
+
   def atan2(y, x)
       when (is_number(y) or is_struct(y, Decimal)) and (is_number(x) or is_struct(x, Decimal)) do
     with {:ok, numbers} <- Conversion.exact_numbers(y, @no_units, x, @no_units) do
@@ -1392,6 +1422,9 @@ defmodule Localize.Unit.Math do
     powers. The root of a `Decimal` is a `Decimal`, and that of any
     other number a float where one holds it, or
 
+  * `{:ok, number}` when no unit is left, as for
+    `square-meter-per-square-meter`, or
+
   * `{:error, reason}` if any dimension has an odd power, or the value
     is negative.
 
@@ -1405,7 +1438,7 @@ defmodule Localize.Unit.Math do
       "meter"
 
   """
-  @spec sqrt(Unit.t()) :: {:ok, Unit.t() | number()} | {:error, Exception.t()}
+  @spec sqrt(Unit.t()) :: {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t()}
 
   def sqrt(%Unit{value: value, parsed: {:unit, kw}} = _unit) when not is_nil(value) do
     root_unit(value, kw, 2, "square root")
@@ -1440,6 +1473,9 @@ defmodule Localize.Unit.Math do
     a `Decimal`, and that of any other number a float where one holds
     it, or
 
+  * `{:ok, number}` when no unit is left, as for
+    `cubic-meter-per-cubic-meter`, or
+
   * `{:error, reason}` if any dimension has a power not divisible by 3.
 
   ### Examples
@@ -1452,7 +1488,7 @@ defmodule Localize.Unit.Math do
       "meter"
 
   """
-  @spec cbrt(Unit.t()) :: {:ok, Unit.t() | number()} | {:error, Exception.t()}
+  @spec cbrt(Unit.t()) :: {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t()}
 
   def cbrt(%Unit{value: value, parsed: {:unit, kw}} = _unit) when not is_nil(value) do
     root_unit(value, kw, 3, "cube root")
@@ -1963,6 +1999,11 @@ defmodule Localize.Unit.Math do
           {:ok, number()} | {:error, Exception.t()}
 
   def apply_dimensionless(name, number)
+      when name in @all_dimensionless_fns and is_float(number) do
+    apply_math_fn(name, number)
+  end
+
+  def apply_dimensionless(name, number)
       when name in @all_dimensionless_fns and (is_number(number) or is_struct(number, Decimal)) do
     with {:ok, float} <- plain_float(name, number, @no_units, @no_units) do
       apply_math_fn(name, float)
@@ -2306,10 +2347,23 @@ defmodule Localize.Unit.Math do
   defp hypotenuse({number_1, number_2}, type) do
     sum = Exact.add(Exact.multiply(number_1, number_1), Exact.multiply(number_2, number_2))
 
-    with {:ok, root} <- Arithmetic.root(Exact.rounded_decimal(sum), 2),
-         {:ok, exact_root} <- Exact.from_number(root) do
+    with {:ok, exact_root} <- Exact.from_number(square_root(Exact.rounded_decimal(sum), type)) do
       Conversion.to_number(exact_root, type)
     end
+  end
+
+  # A `Decimal` has the precision of the context, as every `Decimal` result
+  # has. A float is found from more digits than it has, whatever the context.
+  defp square_root(%Decimal{coef: 0} = zero, _type) do
+    zero
+  end
+
+  defp square_root(number, :decimal) do
+    Localize.Utils.Math.root(number, 2)
+  end
+
+  defp square_root(number, :float) do
+    Localize.Utils.Math.root_to_precision(number, 2, @root_digits)
   end
 
   defp angle({number_y, _number_x}, y, _x) when is_atom(number_y) do

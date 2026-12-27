@@ -160,6 +160,25 @@ defmodule Localize.Utils.HttpTest do
       assert request =~ "app_id=s3cret"
     end
 
+    test "is not logged when the server repeats it in its answer" do
+      server = Server.start([{"401 Invalid app_id s3cret", [], ""}], @secret_path)
+      assert log_of(server.url, []) =~ "HTTP Error: (401)"
+    end
+
+    test "is not shown in a term that repeats a part of it" do
+      url = "https://user:pa%24%24word@example.com/latest?app_id=s3cret&page=1&bad=%zz-bad"
+
+      for secret <- ["s3cret", "pa%24%24word", "pa$$word", "%zz-bad", "app_id=s3cret&page=1"] do
+        text = Localize.Utils.Http.loggable_term({:failed, 1, secret}, url)
+        assert text =~ "[redacted]"
+        refute text =~ secret
+        assert text =~ "{:failed, 1, "
+      end
+
+      assert Localize.Utils.Http.loggable_term({:error, 1}, url) == "{:error, 1}"
+      assert Localize.Utils.Http.loggable_url(url) == "https://example.com/latest"
+    end
+
     test "is not logged for an oversized body" do
       server = Server.start([{200, [], String.duplicate("x", 100)}], @secret_path)
       assert log_of(server.url, max_body_bytes: 10) =~ "Refusing oversized HTTP response"
@@ -190,7 +209,13 @@ defmodule Localize.Utils.HttpTest do
     end
 
     test "is not logged for an invalid proxy" do
-      for proxy <- ["user:s3cret@proxy:8080", "http://user:s3cret@", "://user:s3c@s3cret@proxy"] do
+      for proxy <- [
+            "user:s3cret@proxy:8080",
+            "http://user:s3cret@",
+            "://user:s3c@s3cret@proxy",
+            "127.0.0.1:8080:user:s3cret",
+            "proxy.local:8080 user:s3cret"
+          ] do
         {_result, log} =
           with_log(fn ->
             Localize.Utils.Http.get("https://127.0.0.1:9/x", https_proxy: proxy, retries: 0)

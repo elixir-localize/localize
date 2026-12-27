@@ -334,6 +334,62 @@ defmodule Localize.Unit.MathCoverageTest do
     end
   end
 
+  describe "simplify/1 of a luminous flux" do
+    test "does not write a flux as an intensity" do
+      for name <- ["lux-square-meter", "lumen-per-square-meter"] do
+        unit = Localize.Unit.new!(5, name)
+        assert Localize.Unit.Math.simplify(unit) == {:ok, unit}
+      end
+
+      intensity = Localize.Unit.new!(60, "candela-second-per-minute")
+      assert {:ok, %{name: "candela", value: 1.0}} = Localize.Unit.Math.simplify(intensity)
+    end
+  end
+
+  describe "a float result" do
+    test "does not depend on the precision of the Decimal context" do
+      sides = {Localize.Unit.new!(1.1, "meter"), Localize.Unit.new!(2.2, "meter")}
+      area = Localize.Unit.new!(2 * Integer.pow(10, 400), "square-meter")
+
+      results = fn ->
+        {:ok, side} = Localize.Unit.Math.hypot(elem(sides, 0), elem(sides, 1))
+        {:ok, root} = Localize.Unit.Math.sqrt(area)
+        {side.value, root.value}
+      end
+
+      context = %{Decimal.Context.get() | precision: 5}
+      assert Decimal.Context.with(context, results) == results.()
+      assert results.() == {2.459_674_775_249_768_5, 1.414_213_562_373_095e200}
+    end
+
+    test "of a number below the smallest normal float is not taken as zero" do
+      assert Localize.Unit.Math.ln(1.0e-310) == {:ok, :math.log(1.0e-310)}
+      assert Localize.Unit.Math.sin(1.0e-310) == {:ok, 1.0e-310}
+      assert Localize.Unit.Math.atan2(1.0e-310, 1.0) == {:ok, 1.0e-310}
+    end
+
+    test "of the root of negative zero is negative zero" do
+      for {name, root} <- [
+            {"square-meter", &Localize.Unit.Math.sqrt/1},
+            {"cubic-meter", &Localize.Unit.Math.cbrt/1}
+          ] do
+        assert {:ok, %{value: value}} = root.(Localize.Unit.new!(-0.0, name))
+        assert Float.to_string(value) == "-0.0"
+      end
+    end
+  end
+
+  describe "a power or root that leaves no unit" do
+    test "is a number of the value's type" do
+      two = Localize.Unit.new!(Decimal.new(4), "square-meter-per-square-meter")
+      assert Localize.Unit.Math.sqrt(two) == {:ok, Decimal.new(2)}
+      assert Localize.Unit.Math.pow(two, 2) == {:ok, Decimal.new(16)}
+
+      eight = Localize.Unit.new!(8, "cubic-meter-per-cubic-meter")
+      assert Localize.Unit.Math.cbrt(eight) == {:ok, 2.0}
+    end
+  end
+
   describe "min/2 and max/2" do
     test "the quantities are compared and a unit is returned as it was given" do
       mile = unit!(1, "mile")

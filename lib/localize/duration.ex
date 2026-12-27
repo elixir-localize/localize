@@ -39,6 +39,8 @@ defmodule Localize.Duration do
 
   @struct_list [year: 0, month: 0, day: 0, hour: 0, minute: 0, second: 0, microsecond: {0, 6}]
   @keys Keyword.keys(@struct_list)
+  # The parts a time string can show.
+  @time_keys [:hour, :minute, :second]
   defstruct @struct_list
 
   @display_values [:auto, :always]
@@ -356,7 +358,8 @@ defmodule Localize.Duration do
   Non-zero duration parts are formatted as units and joined
   with the locale's unit list pattern for the requested width,
   per ECMA-402 `Intl.DurationFormat` (e.g., "11 months,
-  30 days").
+  30 days"). The sign of a negative duration is written once,
+  on the first part ("-1 hour, 44 minutes").
 
   ### Arguments
 
@@ -417,6 +420,10 @@ defmodule Localize.Duration do
       iex> Localize.Duration.to_string(duration, locale: :en, formats: [hour: :narrow])
       {:ok, "2h, 30 minutes"}
 
+      iex> duration = Localize.Duration.new_from_seconds(-6240)
+      iex> Localize.Duration.to_string(duration, locale: :en)
+      {:ok, "-1 hour, 44 minutes"}
+
   """
   @spec to_string(t(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_string(duration, options \\ [])
@@ -468,11 +475,42 @@ defmodule Localize.Duration do
   end
 
   defp duration_units(duration, display, except) do
-    for key <- @keys,
-        value = extract_microseconds(key, Map.get(duration, key)),
-        include_unit?(key, value, display, except) do
+    units =
+      for key <- @keys,
+          value = extract_microseconds(key, Map.get(duration, key)),
+          include_unit?(key, value, display, except) do
+        {key, value}
+      end
+
+    for {key, value} <- sign_first(units, negative?(duration, @keys)) do
       {key, Localize.Unit.new!(value, Atom.to_string(key))}
     end
+  end
+
+  # ECMA-402 writes the sign of a negative duration once, on the first unit it
+  # shows, and on a zero there as negative zero: "-1 hour, 44 minutes" and
+  # "-0 hours, 30 minutes".
+  defp sign_first([{key, value} | units], true) do
+    [{key, negative_value(value)} | Enum.map(units, fn {key, value} -> {key, abs(value)} end)]
+  end
+
+  defp sign_first(units, _negative?) do
+    units
+  end
+
+  defp negative_value(0) do
+    Decimal.new("-0")
+  end
+
+  defp negative_value(value) do
+    value
+  end
+
+  # A duration whose parts have different signs has none of its own, and each
+  # of its parts keeps its sign.
+  defp negative?(duration, keys) do
+    values = Enum.map(keys, &extract_microseconds(&1, Map.get(duration, &1)))
+    Enum.any?(values, &(&1 < 0)) and not Enum.any?(values, &(&1 > 0))
   end
 
   # All parts are zero — format as "0 seconds"
@@ -748,7 +786,8 @@ defmodule Localize.Duration do
   pattern like `"hh:mm:ss"`.
 
   Hours are unbounded — a duration of 37 hours, 48 minutes,
-  and 12 seconds formats as `"37:48:12"`.
+  and 12 seconds formats as `"37:48:12"`. The sign of a
+  negative duration is written once, before the first field.
 
   ### Arguments
 
@@ -780,6 +819,10 @@ defmodule Localize.Duration do
       iex> d = Localize.Duration.new_from_seconds(65)
       iex> Localize.Duration.to_time_string(d, format: "m:ss")
       {:ok, "1:05"}
+
+      iex> d = Localize.Duration.new_from_seconds(-6240)
+      iex> Localize.Duration.to_time_string(d)
+      {:ok, "-01:44:00"}
 
   """
   @spec to_time_string(t(), Keyword.t()) :: {:ok, String.t()} | {:error, Exception.t()}
@@ -844,23 +887,81 @@ defmodule Localize.Duration do
   end
 
   defp format_time_pattern(duration, format) do
-    format
-    |> String.graphemes()
-    |> chunk_pattern()
-    |> Enum.map(fn
-      {:field, "hh"} -> pad(duration.hour, 2)
-      {:field, "h"} -> Integer.to_string(duration.hour)
-      {:field, "mm"} -> pad(duration.minute, 2)
-      {:field, "m"} -> Integer.to_string(duration.minute)
-      {:field, "ss"} -> pad(duration.second, 2)
-      {:field, "s"} -> Integer.to_string(duration.second)
-      # TR35's duration patterns use the date symbols `h`, `m` and `s`, which
-      # take one or two letters. A longer field is invalid and formats as
-      # U+FFFD, as it does in a date pattern.
-      {:field, _invalid} -> "�"
-      {:literal, text} -> text
-    end)
+    chunks =
+      format
+      |> String.graphemes()
+      |> chunk_pattern()
+
+    if negative?(duration, @time_keys) do
+      write_chunks(sign_first_field(chunks), positive_time(duration))
+    else
+      write_chunks(chunks, duration)
+    end
+  end
+
+  # The sign of a negative duration is written once, before its first field, as
+  # `to_string/2` writes it.
+  defp sign_first_field(chunks) do
+    {before, fields} = Enum.split_while(chunks, &match?({:literal, _text}, &1))
+    before ++ sign_field(fields)
+  end
+
+  defp sign_field([]) do
+    []
+  end
+
+  defp sign_field(fields) do
+    [{:literal, "-"} | fields]
+  end
+
+  defp positive_time(duration) do
+    %{
+      duration
+      | hour: abs(duration.hour),
+        minute: abs(duration.minute),
+        second: abs(duration.second)
+    }
+  end
+
+  defp write_chunks(chunks, duration) do
+    chunks
+    |> Enum.map(&write_chunk(&1, duration))
     |> IO.iodata_to_binary()
+  end
+
+  defp write_chunk({:field, "hh"}, duration) do
+    pad(duration.hour, 2)
+  end
+
+  defp write_chunk({:field, "h"}, duration) do
+    Integer.to_string(duration.hour)
+  end
+
+  defp write_chunk({:field, "mm"}, duration) do
+    pad(duration.minute, 2)
+  end
+
+  defp write_chunk({:field, "m"}, duration) do
+    Integer.to_string(duration.minute)
+  end
+
+  defp write_chunk({:field, "ss"}, duration) do
+    pad(duration.second, 2)
+  end
+
+  defp write_chunk({:field, "s"}, duration) do
+    Integer.to_string(duration.second)
+  end
+
+  # TR35's duration patterns use the date symbols `h`, `m` and `s`, which take
+  # one or two letters. A longer field is invalid and formats as U+FFFD, as it
+  # does in a date pattern.
+  defp write_chunk({:field, _invalid}, _duration) do
+    "�"
+  end
+
+  defp write_chunk({:literal, text}, _duration) do
+    text
   end
 
   # TR35 pattern quoting: text between single quotes is literal, and

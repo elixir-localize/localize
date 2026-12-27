@@ -136,12 +136,14 @@ Localize.Unit.to_string(parts)
 #=> {:ok, "6 feet, 0.047 inches"}
 ```
 
-Converting to an `-and-` identifier also works — the value becomes a list — but a list-valued unit cannot be passed to `to_string/2` (it returns `InvalidValueError`). For rendering, prefer `decompose/2`, `usage:`, or `localize/2`:
+Converting to an `-and-` identifier also works: the value becomes a list, which `to_string/2` writes as the mixed unit:
 
 ```elixir
 {:ok, mixed} = Localize.Unit.new!(180, "centimeter") |> Localize.Unit.convert("foot-and-inch")
 mixed.value
 #=> [5, 10.866141732283465]
+Localize.Unit.to_string(mixed)
+#=> {:ok, "5 feet, 10.866 inches"}
 ```
 
 ## Arithmetic
@@ -171,7 +173,16 @@ Physics.speed(Localize.Unit.new!(100, "meter"), Localize.Unit.new!(10, "second")
 #=> "meter-per-second"
 ```
 
-Also available: `Math.negate/1`, `Math.invert/1` (4 m/s → 0.25 s/m), `Math.round/2`.
+`Math.simplify/1` writes a product or quotient as a single unit where one names it, since `div/2` and `mult/2` do not reduce units of different quantities:
+
+```elixir
+{:ok, quotient} = Localize.Unit.Math.div(Localize.Unit.new!(6, "joule"), Localize.Unit.new!(2, "newton"))
+{:ok, distance} = Localize.Unit.Math.simplify(quotient)
+{quotient.name, distance.name, distance.value}
+#=> {"joule-per-newton", "meter", 3.0}
+```
+
+Also available: `Math.negate/1`, `Math.invert/1` (4 m/s → 0.25 s/m), `Math.round/2`, `Math.pow/2`, `Math.sqrt/1`, `Math.cbrt/1`; `Math.min/2`, `Math.max/2`, `Math.mod/2`, `Math.hypot/2` and `Math.atan2/2` for two units of one quantity; and `Math.sin/1` to `Math.log2/1` for a number or a unit `Localize.Unit.dimensionless?/1` is true for.
 
 ## Display names
 

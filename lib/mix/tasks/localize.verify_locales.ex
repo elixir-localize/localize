@@ -78,6 +78,7 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
   use Mix.Task
 
   alias Localize.Locale.Provider
+  alias Localize.Utils.Http
 
   @requirements ["compile", "loadconfig"]
 
@@ -132,7 +133,7 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
     Localize version:  #{package_version()}
     CLDR version:      #{Localize.version()}
     CLDR repo tag:     #{Localize.cldr_repo_ref() || "not recorded"}
-    Reference CDN:     #{Provider.base_url()}/#{Provider.version_segment()}
+    Reference CDN:     #{Http.loggable_url(Provider.base_url())}/#{Provider.version_segment()}
     """)
   end
 
@@ -256,7 +257,7 @@ defmodule Mix.Tasks.Localize.VerifyLocales do
 
         CLDR repo tag:  #{Localize.cldr_repo_ref() || "(not recorded)"}
         Localize:       #{package_version()}
-        Published at:   #{Provider.base_url()}/#{Provider.version_segment()}
+        Published at:   #{Http.loggable_url(Provider.base_url())}/#{Provider.version_segment()}
 
     Replace them with the published files:
 

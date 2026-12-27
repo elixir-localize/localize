@@ -205,6 +205,37 @@ inverse.name   #=> "per-meter"
 inverse.value  #=> 2.0
 ```
 
+### Powers and roots
+
+```elixir
+speed = Localize.Unit.new!(10, "meter-per-second")
+{:ok, squared} = Localize.Unit.Math.pow(speed, 2)
+{squared.name, squared.value}  #=> {"square-meter-per-square-second", 100}
+
+{:ok, root} = Localize.Unit.Math.sqrt(squared)
+{root.name, root.value}  #=> {"meter-per-second", 10.0}
+```
+
+### Simplifying
+
+```elixir
+{:ok, quotient} = Localize.Unit.Math.div(Localize.Unit.new!(6, "joule"), Localize.Unit.new!(2, "newton"))
+quotient.name  #=> "joule-per-newton"
+
+{:ok, distance} = Localize.Unit.Math.simplify(quotient)
+{distance.name, distance.value}  #=> {"meter", 3.0}
+```
+
+### Two units of one quantity
+
+```elixir
+{:ok, left} = Localize.Unit.Math.mod(Localize.Unit.new!(135, "minute"), Localize.Unit.new!(1, "hour"))
+{left.name, left.value}  #=> {"minute", 15.0}
+
+{:ok, side} = Localize.Unit.Math.hypot(Localize.Unit.new!(3, "kilometer"), Localize.Unit.new!(4000, "meter"))
+{side.name, side.value}  #=> {"kilometer", 5.0}
+```
+
 ### Negation and inversion
 
 ```elixir

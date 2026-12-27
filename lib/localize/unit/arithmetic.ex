@@ -25,6 +25,10 @@ defmodule Localize.Unit.Arithmetic do
   @max_float_integer trunc(@max_float)
   @max_float_decimal Decimal.from_float(@max_float)
 
+  # The digits a root is found to where the result is a float, whose 17 the
+  # caller's `Decimal.Context` does not change.
+  @root_digits 34
+
   @type value :: integer() | float() | Decimal.t()
 
   @spec add(value(), value()) :: {:ok, value()} | {:error, Exception.t()}
@@ -185,7 +189,7 @@ defmodule Localize.Unit.Arithmetic do
     else
       number
       |> to_decimal()
-      |> Localize.Utils.Math.root(degree)
+      |> Localize.Utils.Math.root_to_precision(degree, @root_digits)
       |> float_if_in_range()
     end
   end

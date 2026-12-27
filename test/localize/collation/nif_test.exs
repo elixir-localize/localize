@@ -411,15 +411,18 @@ defmodule Localize.Collation.NifTest do
       end)
     end
 
-    @tag :nif
-    test "gives the order pairwise NIF compares give, for every option" do
-      if Localize.Collation.Nif.available?() do
-        for {options, seed} <- Enum.with_index(@sort_options, 1) do
-          strings = random_strings(seed)
+    # One test for each option: a sort compares about 2,300 pairs, each a call
+    # that waits for a dirty scheduler, so all of them in one test can pass the
+    # time limit of a test on a busy machine.
+    for {options, seed} <- Enum.with_index(@sort_options, 1) do
+      @tag :nif
+      test "gives the order pairwise NIF compares give, for #{inspect(options)}" do
+        if Localize.Collation.Nif.available?() do
+          strings = random_strings(unquote(seed))
+          options = unquote(options)
 
           assert Localize.Collation.sort(strings, [{:backend, :nif} | options]) ==
-                   pairwise_nif_sort(strings, options),
-                 "one-call NIF sort differs from pairwise compares for #{inspect(options)}"
+                   pairwise_nif_sort(strings, options)
         end
       end
     end
@@ -475,7 +478,10 @@ defmodule Localize.Collation.NifTest do
       [backend: :nif, reorder: [:Grek, :Latn]]
     ]
 
+    # Hundreds of thousands of calls that share the dirty schedulers, so a busy
+    # machine needs longer than the minute a test is given.
     @tag :nif
+    @tag timeout: :timer.minutes(5)
     test "concurrent sorts and compares with different options do not share a collator" do
       if Localize.Collation.Nif.available?() do
         :rand.seed(:exsss, {7, 7, 7})

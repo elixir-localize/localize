@@ -342,4 +342,24 @@ defmodule Localize.Unit.ParseTest do
       end
     end
   end
+
+  describe "parse/2 of two numbers side by side" do
+    test "is an error, not a raise" do
+      for text <- [
+            "1+1m",
+            "1-1 m",
+            "-1-1m",
+            "m 1+2",
+            "m 3-2",
+            "12-1.",
+            "1+1'",
+            "٣+1\"",
+            "1-1\u0301"
+          ],
+          locale <- [:en, :de, :ar, :es] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Unit.parse(text, locale: locale)
+      end
+    end
+  end
 end

@@ -1367,9 +1367,8 @@ defmodule Localize.Utils.Math do
     number
   end
 
-  def root(%Decimal{sign: sign, coef: coef, exp: exp}, nth) when is_integer(nth) and nth > 0 do
-    {root_coef, root_exp} = decimal_root(coef, exp, nth, Decimal.Context.get().precision)
-    Decimal.new(sign, root_coef, root_exp)
+  def root(%Decimal{} = number, nth) when is_integer(nth) and nth > 0 do
+    root_to_precision(number, nth, Decimal.Context.get().precision)
   end
 
   def root(number, 2) when is_number(number) do
@@ -1381,10 +1380,24 @@ defmodule Localize.Utils.Math do
     -root(-number, nth)
   end
 
+  # The root of zero is zero with its sign, as `:math.sqrt/1` has it.
+  def root(number, nth) when is_float(number) and number == 0 and is_integer(nth) and nth > 0 do
+    number
+  end
+
   def root(number, nth) when is_number(number) and is_integer(nth) and nth > 0 do
     number
     |> :math.pow(1 / nth)
     |> refine_root(number, nth)
+  end
+
+  # The root of a finite `Decimal` that is not zero, and is positive where
+  # `nth` is even, to a precision that is not the caller's `Decimal.Context`.
+  @doc false
+  @spec root_to_precision(Decimal.t(), pos_integer(), pos_integer()) :: Decimal.t()
+  def root_to_precision(%Decimal{sign: sign, coef: coef, exp: exp}, nth, precision) do
+    {root_coef, root_exp} = decimal_root(coef, exp, nth, precision)
+    Decimal.new(sign, root_coef, root_exp)
   end
 
   # `1 / nth` is not a float, so the power gives 3.9999999999999996 for the

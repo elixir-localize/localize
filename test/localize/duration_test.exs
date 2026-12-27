@@ -218,6 +218,62 @@ defmodule Localize.DurationTest do
 
   # ── to_time_string!/2 ─────────────────────────────────────────
 
+  describe "a negative duration" do
+    test "has its sign once, on the first part written" do
+      duration = Localize.Duration.new_from_seconds(-6240)
+
+      for {locale, format, text} <- [
+            {:en, :long, "-1 hour, 44 minutes"},
+            {:en, :narrow, "-1h 44m"},
+            {:de, :long, "-1 Stunde, 44 Minuten"},
+            {:fr, :long, "-1\u00A0heure et 44 minutes"}
+          ] do
+        options = [locale: locale, format: format]
+        assert Localize.Duration.to_string(duration, options) == {:ok, text}
+
+        assert {:ok, parts} = Localize.Duration.to_parts(duration, options)
+        assert Enum.map_join(parts, & &1.value) == text
+        assert Enum.count(parts, &(&1.type == :minus_sign)) == 1
+      end
+    end
+
+    test "has the sign of negative zero where its first part is zero" do
+      duration = struct!(Localize.Duration, minute: -30)
+
+      assert Localize.Duration.to_string(duration, locale: :en) == {:ok, "-30 minutes"}
+
+      assert Localize.Duration.to_string(duration, locale: :en, display: [hour: :always]) ==
+               {:ok, "-0 hours, 30 minutes"}
+    end
+
+    test "has its sign once in a time string, before the first field" do
+      for {seconds, format, text} <- [
+            {-6240, "hh:mm:ss", "-01:44:00"},
+            {-6240, "h:mm", "-1:44"},
+            {-30, "hh:mm:ss", "-00:00:30"},
+            {-30, "'T' m:ss", "T -0:30"},
+            {-30, "'none'", "none"},
+            {6240, "hh:mm:ss", "01:44:00"}
+          ] do
+        duration = Localize.Duration.new_from_seconds(seconds)
+        assert Localize.Duration.to_time_string(duration, format: format) == {:ok, text}
+      end
+    end
+
+    test "has no sign in a time string when only its days are negative" do
+      assert Localize.Duration.to_time_string(struct!(Localize.Duration, day: -3)) ==
+               {:ok, "00:00:00"}
+
+      assert Localize.Duration.to_time_string(Localize.Duration.new_from_seconds(-0.5)) ==
+               {:ok, "00:00:00"}
+    end
+
+    test "keeps the sign of each part where they differ" do
+      duration = struct!(Localize.Duration, hour: 1, minute: -30)
+      assert Localize.Duration.to_string(duration, locale: :en) == {:ok, "1 hour, -30 minutes"}
+    end
+  end
+
   describe "to_time_string!/2" do
     test "returns string directly" do
       d = Localize.Duration.new_from_seconds(136_092)

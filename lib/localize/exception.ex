@@ -168,6 +168,34 @@ defmodule Localize.Exception do
     bindings
   end
 
+  @doc false
+  # The bindings with a `:url` and a `:cause` fit to be shown. The URL of a
+  # mirror can hold a password or a key, and an exception is logged, inspected
+  # and reported, so the struct itself never holds one.
+  @spec redact_url_bindings(keyword()) :: keyword()
+  def redact_url_bindings(bindings) do
+    url = Keyword.get(bindings, :url)
+
+    if is_binary(url) do
+      bindings
+      |> Keyword.put(:url, Localize.Utils.Http.loggable_url(url))
+      |> redact_cause(url)
+    else
+      bindings
+    end
+  end
+
+  defp redact_cause(bindings, url) do
+    cause = Keyword.get(bindings, :cause)
+    text = Localize.Utils.Http.loggable_term(cause, url)
+
+    if text == inspect(cause) do
+      bindings
+    else
+      Keyword.put(bindings, :cause, text)
+    end
+  end
+
   @doc """
   Renders a locale as a name fit for an exception message.
 

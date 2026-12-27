@@ -604,6 +604,33 @@ defmodule Localize.ExceptionRenderingTest do
     end
   end
 
+  # The URL is of a mirror the application configures, which can need a
+  # password or a key.
+  describe "a secret in the URL of a download" do
+    @secret_url "https://user:s3cret@example.com/v1/fr.etf?key=s3cret"
+
+    test "is in neither the exception nor its message" do
+      for exception <- [
+            Localize.LocaleDownloadError.exception(locale_id: :fr, url: @secret_url, cause: 503),
+            Localize.LocaleDownloadError.exception(
+              locale_id: :fr,
+              url: @secret_url,
+              cause: {:unexpected, @secret_url}
+            ),
+            Localize.LocaleIntegrityError.exception(
+              locale_id: :fr,
+              url: @secret_url,
+              reason: :hash_mismatch
+            )
+          ] do
+        assert exception.url == "https://example.com/v1/fr.etf"
+        assert Exception.message(exception) =~ "https://example.com/v1/fr.etf"
+        refute Exception.message(exception) =~ "s3cret"
+        refute inspect(exception) =~ "s3cret"
+      end
+    end
+  end
+
   describe "Localize.LocaleIntegrityError" do
     test "no_manifest_entry reason includes locale and url" do
       exception =

@@ -80,6 +80,10 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **The secrets of a URL were logged when its download failed** — the query and user info are left out of every message. 2026-12-28, v1.18.0.
+
+* [x] **Unit math as Unity needs it** — `pow/2`, `simplify/1`, `min/2`, `max/2`, `mod/2`, `hypot/2`, `atan2/2`, `dimensionless?/1` and plain numbers in the dimensionless functions. 2026-12-28, v1.18.0.
+
 * [x] **The Japanese length units and the Japanese cup reported to CLDR** — filed as CLDR-19991 and CLDR-19992. 2026-12-28.
 
 * [x] **A full format cache kept evicting the same formats** — it evicts its oldest entry, so a format is compiled once and kept. 2026-12-27, v1.17.0.

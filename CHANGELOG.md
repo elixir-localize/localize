@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.18.0] — Unreleased
+## [1.18.0] — December 28th, 2026
 
 ### Added
 
@@ -28,6 +28,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * A failed download no longer logs the query or the user info of its URL, which can hold an API key: Money's exchange rate retrieval logged the Open Exchange Rates app id.
 
+* The server's reason phrase and an invalid `:https_proxy` are no longer logged, and `Localize.LocaleDownloadError` and `Localize.LocaleIntegrityError` hold the URL without its query or user info.
+
+* `Localize.Unit.parse/2` returns an error for text with two numbers side by side: "1+1 m" raised, and "m 1+2" was read as 1 `meter`.
+
 * `Localize.Unit.Math.cbrt/1` of 64 `cubic-meter` is 4.0 `meter`, where it was 3.9999999999999996, and so for most whole cubes.
 
 * `sin/1`, `exp/1` and the like return an error for NaN, an infinity or a number beyond the float range, where `exp` of NaN was 1.0 and `ln` of 1E+400 was 709.78.
@@ -36,7 +40,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.Math.sqrt/1` and `cbrt/1` no longer raise for a unit with a constant: the root of 4 `square-meter-per-100-square-kilometer` is 0.2 `meter-per-kilometer`.
 
-* The specs of `Localize.Unit.mult/2` and `div/2` include the number they return where every unit cancels, so Dialyzer accepts code that matches one.
+* A negative duration has its sign once, as ECMA-402 writes it: "-1 hour, 44 minutes" and "-01:44:00", not "-1 hour, -44 minutes" and "-1:-44:00".
+
+* `Localize.Number.Rbnf.rule_names_for_locale/1` lists the rules a locale inherits: `:"en-GB"` has those of `:en`, where it had none.
+
+* The specs of `mult/2`, `div/2`, `sqrt/1` and `cbrt/1` for units include the number or `Decimal` they return where every unit cancels, so Dialyzer accepts code that matches one.
 
 ## [1.17.0] — December 27th, 2026
 

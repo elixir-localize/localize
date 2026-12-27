@@ -670,6 +670,13 @@ defmodule Localize.Unit do
     end
   end
 
+  # Two numbers with no text between them, as in "1+2 m", are no value and
+  # name, wherever the name stands.
+  defp token_texts([number, next | _tokens], _rest, _pairs)
+       when is_number(number) and is_number(next) do
+    :error
+  end
+
   defp token_texts([number | tokens], rest, pairs) when is_number(number) do
     {number_text, remainder} = number_text(tokens, rest)
     token_texts(tokens, remainder, [{number, number_text} | pairs])
@@ -682,8 +689,11 @@ defmodule Localize.Unit do
   # The last text ends the string, so a full stop after "1.5" is not taken for
   # the one inside it.
   defp number_text([last], rest) when is_binary(last) do
-    size = byte_size(rest) - byte_size(last)
-    {binary_part(rest, 0, size), last}
+    if String.ends_with?(rest, last) do
+      {binary_part(rest, 0, byte_size(rest) - byte_size(last)), last}
+    else
+      {rest, ""}
+    end
   end
 
   defp number_text([next | _tokens], rest) when is_binary(next) and next != "" do

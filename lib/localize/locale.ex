@@ -1073,7 +1073,9 @@ defmodule Localize.Locale do
 
   * `:fallback` is a boolean. When `true`, if the requested key path
     is not found in the given locale, parent locales are searched
-    according to the CLDR locale inheritance chain. The default is
+    according to the CLDR locale inheritance chain. The value of the
+    first locale that has the key is returned as it is, even when it is
+    an empty map: maps are not merged with a parent's. The default is
     `false`.
 
   * `:fallback_to_default` controls a final-step fallback after any

@@ -447,6 +447,11 @@ defmodule Localize.Number.Rbnf do
   @doc """
   Returns the available RBNF rule names for a locale.
 
+  The names are those of the locale's own rules and of the parents it
+  inherits from, as `to_string/3` finds them: `:"en-GB"` has the rules of
+  `:en`. The rules of the root, such as `"roman_upper"`, serve every locale
+  and are listed for `:und` only.
+
   ### Arguments
 
   * `locale` is a locale identifier atom or string.
@@ -473,20 +478,34 @@ defmodule Localize.Number.Rbnf do
           {:ok, [String.t()]} | {:error, Exception.t()}
   def rule_names_for_locale(locale) do
     with {:ok, language_tag} <- Localize.validate_locale(locale),
-         {:ok, rbnf_data} <- load_rbnf_data(language_tag),
-         {:ok, groups} <- rule_groups(rbnf_data) do
+         {:ok, own_names} <- names_in(language_tag) do
+      inherited_names =
+        language_tag
+        |> Localize.Locale.data_parents()
+        |> Enum.reject(&und?/1)
+        |> Enum.flat_map(&inherited_names/1)
+
       # A map's atom keys come back in the order the atoms were created,
       # which varies from one VM to the next.
-      names =
-        groups
-        |> public_names()
-        |> Enum.sort()
-
-      {:ok, names}
+      {:ok, Enum.uniq(Enum.sort(own_names ++ inherited_names))}
     end
   end
 
   # ── Private helpers ──────────────────────────────────────────
+
+  defp names_in(locale) do
+    with {:ok, rbnf_data} <- load_rbnf_data(locale),
+         {:ok, groups} <- rule_groups(rbnf_data) do
+      {:ok, public_names(groups)}
+    end
+  end
+
+  defp inherited_names(parent) do
+    case names_in(parent) do
+      {:ok, names} -> names
+      {:error, _no_rules} -> []
+    end
+  end
 
   defp load_rbnf_data(locale_id) do
     Localize.Locale.get(locale_id, [:rbnf])

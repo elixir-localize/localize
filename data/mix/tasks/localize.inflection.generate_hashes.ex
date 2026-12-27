@@ -61,14 +61,16 @@ defmodule Mix.Tasks.Localize.Inflection.GenerateHashes do
 
   defp from_cdn do
     for file_name <- file_names(), into: %{} do
-      Mix.shell().info("Hashing #{Provider.file_url(file_name)}")
+      url = Provider.file_url(file_name)
+      Mix.shell().info("Hashing #{Localize.Utils.Http.loggable_url(url)}")
 
-      case Localize.Utils.Http.get(Provider.file_url(file_name)) do
+      case Localize.Utils.Http.get(url) do
         {:ok, body} when is_binary(body) ->
           {file_name, :crypto.hash(:sha256, body)}
 
         other ->
-          Mix.raise("Download failed for #{file_name}: #{inspect(other)}")
+          reason = Localize.Utils.Http.loggable_term(other, url)
+          Mix.raise("Download failed for #{file_name}: #{reason}")
       end
     end
   end

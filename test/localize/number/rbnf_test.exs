@@ -113,6 +113,28 @@ defmodule Localize.Number.RbnfTest do
       assert is_list(names)
       assert "spellout_cardinal" in names or :spellout_cardinal in names
     end
+
+    test "returns the names of the rules a locale inherits, each of which formats" do
+      # These have few rules of their own or none.
+      for {locale, parent} <- [{:"en-GB", :en}, {:"de-AT", :de}, {:"pt-PT", :pt}] do
+        {:ok, names} = Rbnf.rule_names_for_locale(locale)
+        {:ok, parent_names} = Rbnf.rule_names_for_locale(parent)
+
+        assert parent_names -- names == []
+        assert names == Enum.uniq(Enum.sort(names))
+
+        for name <- names do
+          assert {:ok, _text} = Rbnf.to_string(5, name, locale: locale)
+        end
+      end
+    end
+
+    test "lists the rules of the root for the root alone" do
+      assert {:ok, root_names} = Rbnf.rule_names_for_locale(:und)
+      assert "roman_upper" in root_names
+      assert {:ok, names} = Rbnf.rule_names_for_locale(:"en-GB")
+      refute "roman_upper" in names
+    end
   end
 
   # The parser must distinguish `>>` from `>>>` per TR35 §RBNF_Syntax.

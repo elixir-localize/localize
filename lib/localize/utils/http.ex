@@ -57,7 +57,12 @@ defmodule Localize.Utils.Http do
 
   # What the log shows in place of a query or a password.
   @redacted "[redacted]"
-  @proxy_credentials ~r{^([a-z][a-z0-9+.-]*://)?.*@}is
+
+  # The shortest value of a query taken for a secret. Replacing a shorter one,
+  # as the "1" of "page=1", would only garble the text it is found in.
+  @min_secret_bytes 4
+
+  @malformed_escape ~r/%(?![0-9a-fA-F]{2})/
 
   # `:inet6fb4` tries IPv6 and falls back to IPv4, but a host that
   # advertises IPv6 without a working route only falls back after the
@@ -314,10 +319,12 @@ defmodule Localize.Utils.Http do
     ip_family = ip_family(options)
 
     case proxy_configuration(https_proxy(options)) do
-      {:invalid, invalid_proxy} ->
+      {:invalid, _invalid_proxy} ->
+        # The value may hold a password, and one that is not a URL does not
+        # say where, so none of it is logged.
         Logger.warning(
-          "https_proxy was set to an invalid value. " <>
-            "Found #{inspect(without_credentials(invalid_proxy))}."
+          "https_proxy was set to an invalid value, which is not shown since it can " <>
+            "hold a password. Expected a URL such as \"http://proxy.example.com:8080\"."
         )
 
         :ok = configure_proxy(:no_proxy, ip_family)
@@ -378,9 +385,10 @@ defmodule Localize.Utils.Http do
       {:ok, {{_version, 304, _}, headers, _body}} ->
         {:not_modified, headers}
 
-      {_, {{_version, code, message}, _headers, _body}} ->
-        {:failed, code,
-         "Failed to download #{log_url}. HTTP Error: (#{code}) #{inspect(message)}"}
+      # The reason phrase is the server's own text, which can repeat a key it
+      # refused, so the status alone is logged.
+      {_, {{_version, code, _reason_phrase}, _headers, _body}} ->
+        {:failed, code, "Failed to download #{log_url}. HTTP Error: (#{code})"}
 
       {:error, {:failed_connect, [{:to_address, {host, _port}} | attempts]} = reason} ->
         failed_connect(reason, host, List.last(attempts), log_url, http_options)
@@ -392,36 +400,67 @@ defmodule Localize.Utils.Http do
 
       {:error, other} ->
         {:failed, other,
-         "Failed to download #{inspect(log_url)}. Error #{loggable_reason(other, url)}"}
+         "Failed to download #{inspect(log_url)}. Error #{loggable_term(other, url)}"}
     end
   end
 
-  # A URL as the log may show it. A query can hold an API key, as the app
-  # id of Open Exchange Rates does, and the user info a password.
-  defp loggable_url(url) do
+  @doc false
+  # A URL as a log or an error may show it. A query can hold an API key, as
+  # the app id of Open Exchange Rates does, and the user info a password.
+  @spec loggable_url(String.t() | charlist()) :: String.t()
+  def loggable_url(url) do
     uri = parse_url(url)
     URI.to_string(%{uri | userinfo: nil, authority: nil, query: nil, fragment: nil})
   end
 
-  # `:httpc` can put the URL, or a part of it, in the reason of an
-  # unexpected failure.
-  defp loggable_reason(reason, url) do
-    %URI{query: query, userinfo: userinfo} = parse_url(url)
-    secrets = Enum.reject([query, userinfo], &(&1 in [nil, ""]))
+  @doc false
+  # A term as a log or an error may show it. `:httpc` can put the URL, or a
+  # part of it, in the reason of an unexpected failure, and a proxy can put it
+  # in its answer.
+  @spec loggable_term(term(), String.t() | charlist()) :: String.t()
+  def loggable_term(term, url) do
+    url
+    |> secrets()
+    |> Enum.reduce(inspect(term), &String.replace(&2, &1, @redacted))
+  end
 
-    Enum.reduce(secrets, inspect(reason), &String.replace(&2, &1, @redacted))
+  # The longest first, so that a part is not replaced inside the whole.
+  defp secrets(url) do
+    %URI{query: query, userinfo: userinfo} = parse_url(url)
+
+    values =
+      query
+      |> split("&", :infinity)
+      |> Enum.flat_map(&split(&1, "=", 2))
+      |> Enum.concat(split(userinfo, ":", 2))
+
+    [query, userinfo | values ++ Enum.map(values, &unescaped/1)]
+    |> Enum.reject(&(is_nil(&1) or byte_size(&1) < @min_secret_bytes))
+    |> Enum.uniq()
+    |> Enum.sort_by(&byte_size/1, :desc)
+  end
+
+  defp split(nil, _separator, _parts) do
+    []
+  end
+
+  defp split(text, separator, parts) do
+    String.split(text, separator, parts: parts)
+  end
+
+  # `URI.decode_www_form/1` raises for an escape that is not one.
+  defp unescaped(value) do
+    if String.match?(value, @malformed_escape) do
+      value
+    else
+      URI.decode_www_form(value)
+    end
   end
 
   defp parse_url(url) do
     url
-    |> List.to_string()
+    |> Kernel.to_string()
     |> URI.parse()
-  end
-
-  # An invalid proxy may not parse as a URL, so what comes before the host
-  # is found by the "@" that ends it.
-  defp without_credentials(proxy) do
-    String.replace(proxy, @proxy_credentials, "\\1#{@redacted}@")
   end
 
   # `:httpc` lists the address and then each attempt: one under `:inet` or

@@ -1056,7 +1056,7 @@ defmodule Localize.Data do
   def generate_locale_hashes_from_cdn do
     locale_ids = Localize.SupplementalData.all_locale_ids()
     total = length(locale_ids)
-    IO.puts("Hashing #{total} locales from #{Localize.Locale.Provider.base_url()}...")
+    IO.puts("Hashing #{total} locales from #{loggable_base_url()}...")
 
     hashes =
       locale_ids
@@ -1069,7 +1069,9 @@ defmodule Localize.Data do
               {locale_id, :crypto.hash(:sha256, body)}
 
             other ->
-              raise "download failed for #{inspect(locale_id)} from #{url}: #{inspect(other)}"
+              raise "download failed for #{inspect(locale_id)} from " <>
+                      "#{Localize.Utils.Http.loggable_url(url)}: " <>
+                      Localize.Utils.Http.loggable_term(other, url)
           end
         end,
         max_concurrency: 8,
@@ -1079,7 +1081,11 @@ defmodule Localize.Data do
       |> Enum.map(fn {:ok, pair} -> pair end)
       |> Map.new()
 
-    write_locale_hashes(hashes, "the CDN at #{Localize.Locale.Provider.base_url()}")
+    write_locale_hashes(hashes, "the CDN at #{loggable_base_url()}")
+  end
+
+  defp loggable_base_url do
+    Localize.Utils.Http.loggable_url(Localize.Locale.Provider.base_url())
   end
 
   @doc """
