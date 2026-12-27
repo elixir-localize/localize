@@ -923,6 +923,45 @@ defmodule Localize.Date.Parser do
     Regex.replace(regex, input, "\\1")
   end
 
+  # The input without the ordinal endings that are also a weekday's name:
+  # `en`'s "th" is its short Thursday, so "15th" was the 15th, a Thursday,
+  # and "Friday 15th" was refused. Straight after a digit it is an ordinal;
+  # "15 Th" keeps its weekday, as does a format given with one ("dEEEEEE").
+  defp without_weekday_ordinals(input, locale, calendar_module) do
+    endings =
+      locale_cached(:weekday_ordinals, locale, calendar_module, fn ->
+        weekday_ordinals(locale, calendar_module)
+      end)
+
+    if endings == :none do
+      input
+    else
+      Regex.replace(endings, input, "\\1")
+    end
+  end
+
+  defp weekday_ordinals(locale, calendar_module) do
+    {suffixes, _prefixes} = ordinal_affixes(locale)
+
+    case leading_weekday_names(locale, calendar_module) do
+      {names, _regex} ->
+        suffixes
+        |> Enum.reject(&Enum.empty?(weekdays_named(names, &1)))
+        |> ordinal_endings()
+
+      :none ->
+        :none
+    end
+  end
+
+  defp ordinal_endings([]) do
+    :none
+  end
+
+  defp ordinal_endings(suffixes) do
+    Regex.compile!("(\\d)(?:" <> Enum.map_join(suffixes, "|", &Regex.escape/1) <> ")\\b", "iu")
+  end
+
   # Locales known to render `digits-ordinal` as just digit + `.`
   # (de) collide with the period as a date-field separator —
   # stripping the period after every digit would mangle
@@ -1097,12 +1136,11 @@ defmodule Localize.Date.Parser do
     # Range inputs are pre-split internally by interval-pattern
     # matching, and each endpoint goes through `parse/2` for the
     # split-and-parse fallback — so endpoint-level ordinal and
-    # weekday stripping is handled by `parse/2`. Range-level interval
-    # patterns don't bake ordinals into their literals (CLDR's
-    # interval patterns share the field set with regular date
-    # patterns). As in `parse/2`, the interval patterns see the input
-    # as given before the input with a leading weekday stripped, and
-    # the first date read from the second must fall on that weekday.
+    # weekday stripping is handled by `parse/2`. As in `parse/2`, the
+    # interval patterns see the input as given before the input with a
+    # leading weekday stripped, and the first date read from the second
+    # must fall on that weekday; without a `:format` they then see both
+    # without their ordinal endings ("June 4th – 6th, 2026").
     normalised = normalise_input(input)
     candidates = range_spellings(leading_weekday(normalised, locale, calendar_module), normalised)
 
@@ -1127,8 +1165,9 @@ defmodule Localize.Date.Parser do
     matched =
       case Keyword.get(options, :format) do
         nil ->
-          match_interval_candidates(
-            candidates,
+          candidates
+          |> with_plain_days(locale, calendar_module)
+          |> match_interval_candidates(
             locale,
             calendar_module,
             own_calendar,
@@ -1160,6 +1199,19 @@ defmodule Localize.Date.Parser do
 
   defp range_spellings({rest, weekdays}, normalised) do
     [{normalised, nil}, {rest, weekdays}]
+  end
+
+  # The spellings, then each again with its ordinals as plain numbers.
+  defp with_plain_days(spellings, locale, calendar_module) do
+    given =
+      Enum.map(spellings, fn {text, weekdays} ->
+        {without_weekday_ordinals(text, locale, calendar_module), weekdays}
+      end)
+
+    plain =
+      Enum.map(given, fn {text, weekdays} -> {strip_ordinal_affixes(text, locale), weekdays} end)
+
+    Enum.uniq(given ++ plain)
   end
 
   # The interval patterns of a format: those the formatter writes two
@@ -3476,7 +3528,11 @@ defmodule Localize.Date.Parser do
   # preferred to a lax one.
   defp try_locale_patterns(inputs, locale, calendar_module, own_calendar, reference, as) do
     with {:ok, patterns, ctx} <- locale_patterns(locale, calendar_module, own_calendar, reference) do
-      transliterated = inputs |> Enum.map(&transliterate_digits(&1, locale)) |> Enum.uniq()
+      transliterated =
+        inputs
+        |> Enum.map(&without_weekday_ordinals(&1, locale, calendar_module))
+        |> Enum.map(&transliterate_digits(&1, locale))
+        |> Enum.uniq()
 
       read_patterns(patterns, transliterated, ctx, as) ||
         read_by_narrow_era(patterns, transliterated, ctx, as) ||

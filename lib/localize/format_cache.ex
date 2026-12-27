@@ -5,9 +5,13 @@ defmodule Localize.FormatCache do
   # here after first compilation, as are the currency strings a
   # parser reads under a filter that names currency codes, whose
   # every subset is another key. The cache is hard-bounded: when
-  # inserting an entry would exceed the configured maximum, an
-  # existing entry is evicted synchronously, keeping the cache at
-  # or below the cap at all times.
+  # inserting an entry would exceed the configured maximum, the
+  # entry stored first is evicted synchronously, keeping the cache at
+  # or below the cap at all times. An entry so stays for as many new
+  # entries as the cache holds. `:ets.first/1`, which chose the entry
+  # before, always gives the lowest slot of the table: once the cache was
+  # full, a key that hashes there went with the next entry stored, and
+  # its format was compiled again on every call.
   #
   # The maximum number of entries defaults to 10,000, about 3 MB, and
   # can be overridden with:
@@ -153,33 +157,28 @@ defmodule Localize.FormatCache do
   @impl true
   def init(_options) do
     ensure_table()
-    {:ok, []}
+
+    # The keys in the order they were stored, each by its number.
+    {:ok, {:ets.new(:localize_format_cache_order, [:ordered_set, :private]), 0}}
   end
 
   @impl true
-  def handle_call({:store, key, value}, _from, state) do
-    cap = max_entries()
-    size = :ets.info(@table, :size)
-
-    # If the key already exists, this is an update — no growth.
-    # Otherwise, evict to stay at or below the cap before insert.
-    cond do
-      :ets.member(@table, key) ->
-        :ets.insert(@table, {key, value})
-
-      size >= cap ->
-        evict(size - cap + 1)
-        :ets.insert(@table, {key, value})
-
-      true ->
-        :ets.insert(@table, {key, value})
+  def handle_call({:store, key, value}, _from, {order, count} = state) do
+    if :ets.member(@table, key) do
+      :ets.insert(@table, {key, value})
+      {:reply, :ok, state}
+    else
+      evict(order, :ets.info(@table, :size) - max_entries() + 1)
+      :ets.insert(@table, {key, value})
+      :ets.insert(order, {count, key})
+      {:reply, :ok, {order, count + 1}}
     end
-
-    {:reply, :ok, state}
   end
 
   @impl true
-  def handle_call(:clear, _from, state) do
+  def handle_call(:clear, _from, {order, _count} = state) do
+    :ets.delete_all_objects(order)
+
     if :ets.whereis(@table) != :undefined do
       :ets.delete_all_objects(@table)
     end
@@ -198,24 +197,22 @@ defmodule Localize.FormatCache do
     end
   end
 
-  # Synchronous bounded eviction. Removes `count` entries by
-  # walking the table; ETS `:set` doesn't preserve insertion order,
-  # but the deterministic `:ets.first/1` traversal gives us a
-  # bounded eviction strategy without per-entry bookkeeping.
-  # True LRU would require an access-order index whose write cost
-  # exceeds the cache's protection benefit.
-  defp evict(count) when count <= 0 do
+  # Removes the `count` entries stored first. The order entries were last
+  # read in would keep the busiest ones, but every read would then be a
+  # write.
+  defp evict(_order, count) when count <= 0 do
     :ok
   end
 
-  defp evict(count) do
-    case :ets.first(@table) do
+  defp evict(order, count) do
+    case :ets.first(order) do
       :"$end_of_table" ->
         :ok
 
-      key ->
+      number ->
+        [{_number, key}] = :ets.take(order, number)
         :ets.delete(@table, key)
-        evict(count - 1)
+        evict(order, count - 1)
     end
   end
 end

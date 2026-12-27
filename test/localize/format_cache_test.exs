@@ -67,6 +67,27 @@ defmodule Localize.FormatCacheTest do
       assert FormatCache.size() == 5
     end
 
+    test "keeps an entry until as many others as the cache holds are stored" do
+      Application.put_env(:localize, :format_cache_max_entries, 10)
+
+      for i <- 1..10 do
+        :ok = FormatCache.store({:filler, i}, :compiled)
+      end
+
+      for i <- 1..50 do
+        :ok = FormatCache.store({:kept, i}, :compiled)
+
+        for j <- 1..9 do
+          :ok = FormatCache.store({:other, i, j}, :compiled)
+        end
+
+        assert {i, FormatCache.lookup({:kept, i})} == {i, {:ok, :compiled}}
+
+        :ok = FormatCache.store({:other, i, 10}, :compiled)
+        assert {i, FormatCache.lookup({:kept, i})} == {i, :miss}
+      end
+    end
+
     test "updating an existing key does not grow the cache" do
       Application.put_env(:localize, :format_cache_max_entries, 3)
 
