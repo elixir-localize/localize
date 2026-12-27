@@ -602,6 +602,28 @@ iex> {inverse.value, inverse.name}
 {0.01, "square-second-per-square-meter"}
 ```
 
+### Trigonometry, exponentials and logarithms
+
+`Localize.Unit.Math` has `sin/1`, `cos/1`, `tan/1` and their inverses, the hyperbolic functions, `exp/1`, `ln/1`, `log/1` and `log2/1`. Each takes a unit without a physical dimension, or a number, and returns a number. An angle is taken in radians whatever unit it is in, and a ratio as the plain ratio:
+
+```elixir
+iex> Localize.Unit.Math.sin(Localize.Unit.new!(90, "degree"))
+{:ok, 1.0}
+iex> Localize.Unit.Math.log(Localize.Unit.new!(1, "meter-per-kilometer"))
+{:ok, -3.0}
+iex> Localize.Unit.Math.log(1000)
+{:ok, 3.0}
+```
+
+`Localize.Unit.dimensionless?/1` tells whether a unit is one these functions take:
+
+```elixir
+iex> Localize.Unit.dimensionless?("percent")
+true
+iex> Localize.Unit.dimensionless?("meter")
+false
+```
+
 ### Negation and inversion
 
 ```elixir

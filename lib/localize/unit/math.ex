@@ -28,6 +28,9 @@ defmodule Localize.Unit.Math do
   # What is left where every unit cancels.
   @no_units {:unit, type: nil, numerator: [], denominator: []}
 
+  # No `Decimal` above it is a float.
+  @max_float Decimal.from_float(1.797_693_134_862_315_7e308)
+
   # The highest power a unit identifier is read with: `pow99-meter`.
   @max_power 99
 
@@ -1116,7 +1119,8 @@ defmodule Localize.Unit.Math do
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1136,17 +1140,18 @@ defmodule Localize.Unit.Math do
       {:ok, 1.0}
 
   """
-  @spec sin(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def sin(unit) do
-    apply_dimensionless(:sin, unit)
+  @spec sin(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def sin(unit_or_number) do
+    apply_dimensionless(:sin, unit_or_number)
   end
 
   @doc """
-  Computes the cosine of a dimensionless unit value.
+  Computes the cosine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1165,17 +1170,18 @@ defmodule Localize.Unit.Math do
       {:ok, -1.0}
 
   """
-  @spec cos(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def cos(unit) do
-    apply_dimensionless(:cos, unit)
+  @spec cos(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def cos(unit_or_number) do
+    apply_dimensionless(:cos, unit_or_number)
   end
 
   @doc """
-  Computes the tangent of a dimensionless unit value.
+  Computes the tangent of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1190,17 +1196,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec tan(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def tan(unit) do
-    apply_dimensionless(:tan, unit)
+  @spec tan(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def tan(unit_or_number) do
+    apply_dimensionless(:tan, unit_or_number)
   end
 
   @doc """
-  Computes the arc sine of a dimensionless unit value.
+  Computes the arc sine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1215,17 +1222,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec asin(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def asin(unit) do
-    apply_dimensionless(:asin, unit)
+  @spec asin(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def asin(unit_or_number) do
+    apply_dimensionless(:asin, unit_or_number)
   end
 
   @doc """
-  Computes the arc cosine of a dimensionless unit value.
+  Computes the arc cosine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1240,17 +1248,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec acos(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def acos(unit) do
-    apply_dimensionless(:acos, unit)
+  @spec acos(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def acos(unit_or_number) do
+    apply_dimensionless(:acos, unit_or_number)
   end
 
   @doc """
-  Computes the arc tangent of a dimensionless unit value.
+  Computes the arc tangent of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1265,17 +1274,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec atan(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def atan(unit) do
-    apply_dimensionless(:atan, unit)
+  @spec atan(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def atan(unit_or_number) do
+    apply_dimensionless(:atan, unit_or_number)
   end
 
   @doc """
-  Computes the hyperbolic sine of a dimensionless unit value.
+  Computes the hyperbolic sine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1290,17 +1300,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec sinh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def sinh(unit) do
-    apply_dimensionless(:sinh, unit)
+  @spec sinh(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def sinh(unit_or_number) do
+    apply_dimensionless(:sinh, unit_or_number)
   end
 
   @doc """
-  Computes the hyperbolic cosine of a dimensionless unit value.
+  Computes the hyperbolic cosine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1315,17 +1326,18 @@ defmodule Localize.Unit.Math do
       {:ok, 1.0}
 
   """
-  @spec cosh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def cosh(unit) do
-    apply_dimensionless(:cosh, unit)
+  @spec cosh(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def cosh(unit_or_number) do
+    apply_dimensionless(:cosh, unit_or_number)
   end
 
   @doc """
-  Computes the hyperbolic tangent of a dimensionless unit value.
+  Computes the hyperbolic tangent of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1340,17 +1352,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec tanh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def tanh(unit) do
-    apply_dimensionless(:tanh, unit)
+  @spec tanh(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def tanh(unit_or_number) do
+    apply_dimensionless(:tanh, unit_or_number)
   end
 
   @doc """
-  Computes the inverse hyperbolic sine of a dimensionless unit value.
+  Computes the inverse hyperbolic sine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1365,17 +1378,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec asinh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def asinh(unit) do
-    apply_dimensionless(:asinh, unit)
+  @spec asinh(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def asinh(unit_or_number) do
+    apply_dimensionless(:asinh, unit_or_number)
   end
 
   @doc """
-  Computes the inverse hyperbolic cosine of a dimensionless unit value.
+  Computes the inverse hyperbolic cosine of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1390,17 +1404,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec acosh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def acosh(unit) do
-    apply_dimensionless(:acosh, unit)
+  @spec acosh(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def acosh(unit_or_number) do
+    apply_dimensionless(:acosh, unit_or_number)
   end
 
   @doc """
-  Computes the inverse hyperbolic tangent of a dimensionless unit value.
+  Computes the inverse hyperbolic tangent of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1415,9 +1430,9 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec atanh(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def atanh(unit) do
-    apply_dimensionless(:atanh, unit)
+  @spec atanh(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def atanh(unit_or_number) do
+    apply_dimensionless(:atanh, unit_or_number)
   end
 
   @doc """
@@ -1425,7 +1440,8 @@ defmodule Localize.Unit.Math do
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1440,17 +1456,18 @@ defmodule Localize.Unit.Math do
       {:ok, 1.0}
 
   """
-  @spec exp(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def exp(unit) do
-    apply_dimensionless(:exp, unit)
+  @spec exp(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def exp(unit_or_number) do
+    apply_dimensionless(:exp, unit_or_number)
   end
 
   @doc """
-  Computes the natural logarithm of a dimensionless unit value.
+  Computes the natural logarithm of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1469,17 +1486,18 @@ defmodule Localize.Unit.Math do
       {:ok, 0.0}
 
   """
-  @spec ln(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def ln(unit) do
-    apply_dimensionless(:ln, unit)
+  @spec ln(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def ln(unit_or_number) do
+    apply_dimensionless(:ln, unit_or_number)
   end
 
   @doc """
-  Computes the base-10 logarithm of a dimensionless unit value.
+  Computes the base-10 logarithm of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1494,17 +1512,18 @@ defmodule Localize.Unit.Math do
       {:ok, 2.0}
 
   """
-  @spec log(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def log(unit) do
-    apply_dimensionless(:log, unit)
+  @spec log(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def log(unit_or_number) do
+    apply_dimensionless(:log, unit_or_number)
   end
 
   @doc """
-  Computes the base-2 logarithm of a dimensionless unit value.
+  Computes the base-2 logarithm of a dimensionless unit or a number.
 
   ### Arguments
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1519,25 +1538,28 @@ defmodule Localize.Unit.Math do
       {:ok, 3.0}
 
   """
-  @spec log2(Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
-  def log2(unit) do
-    apply_dimensionless(:log2, unit)
+  @spec log2(Unit.t() | number() | Decimal.t()) :: {:ok, number()} | {:error, Exception.t()}
+  def log2(unit_or_number) do
+    apply_dimensionless(:log2, unit_or_number)
   end
 
   # ── apply_dimensionless/2 ──
 
   @doc """
   Applies a trigonometric, hyperbolic, or transcendental function to
-  a dimensionless unit value.
+  a dimensionless unit or a number.
 
-  The unit must be dimensionless, as `Localize.Unit.dimensionless?/1`
+  A unit must be dimensionless, as `Localize.Unit.dimensionless?/1`
   tells: an angle, a ratio, a unit whose parts cancel, or a product or
   quotient of these. Units with physical dimensions (length, mass, etc.)
   are rejected.
 
   An angle is taken in radians and a ratio as the plain ratio, whatever
   unit either is written in, so `sin` of `90 degree` is 1, `ln` of
-  `100 percent` is 0 and `log` of `1 meter-per-kilometer` is -3.
+  `100 percent` is 0 and `log` of `1 meter-per-kilometer` is -3. A
+  number is taken as it is, so an angle given as one is in radians. The
+  functions are of floats, so NaN, an infinity and a number beyond the
+  range of a float are outside the domain of each.
 
   Supported function names: #{Enum.map_join(@all_dimensionless_fns, ", ", &"`:#{&1}`")}.
 
@@ -1545,7 +1567,8 @@ defmodule Localize.Unit.Math do
 
   * `name` is an atom naming the function.
 
-  * `unit` is a `%Localize.Unit{}` struct with a value.
+  * `unit_or_number` is a `%Localize.Unit{}` struct with a value, or a
+    number.
 
   ### Returns
 
@@ -1568,8 +1591,19 @@ defmodule Localize.Unit.Math do
       iex> Localize.Unit.Math.apply_dimensionless(:ln, u)
       {:ok, 0.0}
 
+      iex> Localize.Unit.Math.apply_dimensionless(:exp, 0)
+      {:ok, 1.0}
+
   """
-  @spec apply_dimensionless(atom(), Unit.t()) :: {:ok, number()} | {:error, Exception.t()}
+  @spec apply_dimensionless(atom(), Unit.t() | number() | Decimal.t()) ::
+          {:ok, number()} | {:error, Exception.t()}
+
+  def apply_dimensionless(name, number)
+      when name in @all_dimensionless_fns and (is_number(number) or is_struct(number, Decimal)) do
+    with {:ok, float} <- plain_float(name, number, @no_units, @no_units) do
+      apply_math_fn(name, float)
+    end
+  end
 
   def apply_dimensionless(name, %Unit{value: value} = unit)
       when name in @all_dimensionless_fns and not is_nil(value) do
@@ -1677,19 +1711,41 @@ defmodule Localize.Unit.Math do
 
   defp plain_value(name, %Unit{value: value, parsed: parsed}, powers) do
     if BaseUnit.dimensionless?(powers) do
-      with {:ok, radians_and_parts} <- radians_and_parts(powers),
-           {:ok, number} <- Conversion.convert_parsed(value, parsed, radians_and_parts, :same) do
-        {:ok, to_float(number)}
+      with {:ok, radians_and_parts} <- radians_and_parts(powers) do
+        plain_float(name, value, parsed, radians_and_parts)
       end
     else
       {:error, not_dimensionless(name, BaseUnit.recompose(powers))}
     end
   end
 
+  defp plain_float(name, value, from, to) do
+    with {:ok, number} <- Conversion.convert_parsed(value, from, to, :same) do
+      if float_range?(number) do
+        {:ok, to_float(number)}
+      else
+        {:error, outside_domain(name, number)}
+      end
+    end
+  end
+
+  defp float_range?(%Decimal{coef: coef}) when coef in [:NaN, :inf] do
+    false
+  end
+
+  defp float_range?(%Decimal{} = number) do
+    magnitude = Decimal.abs(number)
+    Decimal.compare(magnitude, @max_float) != :gt
+  end
+
+  defp float_range?(_float) do
+    true
+  end
+
   # The unit of the powers with radians for revolutions. A unit whose parts
   # cancel is a number of no unit at all, which has no name to parse.
   defp radians_and_parts(powers) when powers == %{} do
-    {:ok, {:unit, type: nil, numerator: [], denominator: []}}
+    {:ok, @no_units}
   end
 
   defp radians_and_parts(powers) do

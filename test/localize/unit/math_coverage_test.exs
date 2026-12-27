@@ -108,6 +108,42 @@ defmodule Localize.Unit.MathCoverageTest do
   end
 
   describe "apply_dimensionless/2" do
+    test "every function takes a number as it takes the ratio" do
+      for name <- ~w(sin cos tan asin acos atan exp sinh cosh tanh asinh acosh atanh ln log log2)a,
+          number <- [0, 1, -1, 0.5, 2, Decimal.new("0.5"), Decimal.new("1E-400")] do
+        result = apply(Math, name, [number])
+
+        assert {name, number, result} ==
+                 {name, number, Math.apply_dimensionless(name, unit!(number, "part"))}
+
+        assert Math.apply_dimensionless(name, number) == result
+      end
+
+      assert Math.sin(:math.pi() / 2) == {:ok, 1.0}
+      assert Math.log(1000) == {:ok, 3.0}
+      assert Math.exp(Decimal.new("0")) == {:ok, 1.0}
+    end
+
+    test "takes the number a quotient leaves where every unit cancels" do
+      {:ok, ratio} = Unit.div(unit!(1, "kilometer"), unit!(1, "meter"))
+      assert Math.log(ratio) == {:ok, 3.0}
+    end
+
+    test "NaN, an infinity and a number no float holds are errors" do
+      for value <- [
+            Decimal.new("NaN"),
+            Decimal.new("Infinity"),
+            Decimal.new("-Infinity"),
+            Decimal.new("1E+400"),
+            Integer.pow(10, 400)
+          ],
+          name <- [:sin, :exp, :tanh, :ln],
+          argument <- [value, unit!(value, "part"), unit!(value, "radian")] do
+        assert {:error, %Localize.InvalidValueError{context: ^name}} =
+                 Math.apply_dimensionless(name, argument)
+      end
+    end
+
     test "takes every unit that is dimensionless" do
       for {value, name, expected} <- [
             {1, "meter-per-kilometer", 0.001},

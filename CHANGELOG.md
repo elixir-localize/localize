@@ -14,7 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.dimensionless?/1` tells whether a unit is a ratio, an angle or a unit whose parts cancel. `sin/1`, `exp/1` and the like now take all of these: `log` of 1 `meter-per-kilometer` is -3.
 
+* `sin/1`, `exp/1`, `log/1` and the other functions of `Localize.Unit.Math` for dimensionless units take a plain number: `log` of 1000 is 3.0.
+
 ### Fixed
+
+* `sin/1`, `exp/1` and the like return an error for NaN, an infinity or a number beyond the float range, where `exp` of NaN was 1.0 and `ln` of 1E+400 was 709.78.
 
 * `Localize.Unit.compatible?/2` is true wherever `convert/2` converts, so for `mile-per-gallon` and `liter-per-100-kilometer` too.
 
