@@ -116,11 +116,12 @@ defmodule Localize.Collation.OptionsTest do
     end
 
     # Only an absent or `nil` type falls back to `-u-co`: `false` is a type
-    # that names no tailoring, as any unknown atom is.
+    # that names no tailoring, as any unknown atom is, and collates by the
+    # locale's default.
     test "an explicit false type does not fall back to -u-co" do
       {:ok, tag} = Localize.validate_locale("de-u-co-phonebk")
 
-      assert {:ok, %Options{type: false}} = Options.from_language_tag(tag, type: false)
+      assert {:ok, %Options{type: :standard}} = Options.from_language_tag(tag, type: false)
       assert {:ok, %Options{type: :phonebook}} = Options.from_language_tag(tag, type: nil)
     end
 

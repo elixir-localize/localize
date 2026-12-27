@@ -33,6 +33,7 @@ test_locales = [
   "ar",
   "ar-EG",
   "ar-SA",
+  "as",
   "bal",
   "be",
   "bg",
@@ -54,6 +55,7 @@ test_locales = [
   "en-IE",
   "en-JM",
   "en-ZA",
+  "eo",
   "es",
   "es-AR",
   "es-MX",
@@ -75,6 +77,7 @@ test_locales = [
   "it-CH",
   "ja",
   "kek",
+  "km",
   "ko",
   "ku",
   "ky",
@@ -95,12 +98,14 @@ test_locales = [
   "raj",
   "ru",
   "sd-Deva",
+  "sk",
   "su",
   "sv",
   "sv-AX",
   "sw",
   "th",
   "uk",
+  "vec",
   "vi",
   "yue-Hans",
   "zh",
@@ -142,11 +147,14 @@ Mix.Tasks.Localize.DownloadLocales.run(test_locales)
 # failed download makes the tests that need it fail with the reason.
 Mix.Tasks.Localize.DownloadInflection.download_for(Localize.Inflection.Locale.supported())
 
+# The tests that compare with ICU ask it through a program of their own.
+if Localize.Test.Icu.available?() do
+  Localize.Test.Icu.build()
+end
+
 # Integration tests (slow — spawn mix subprocesses, compile deps) are
 # excluded by default. Run them with `mix test --include integration`.
 #
-# The `:nif_differential` unit-formatting property compares against the
-# system ICU with a version-calibrated skew quarantine, so it is opt-in
-# rather than a portable gate. Run it in a known-ICU environment with
-# `mix test --include nif_differential`.
-ExUnit.start(exclude: [:integration, :nif_differential])
+# The `:conformance` tests run over the test locales here, and over every
+# locale with `LOCALIZE_CONFORMANCE=all` (`Localize.Test.ConformanceLocales`).
+ExUnit.start(exclude: [:integration])

@@ -205,7 +205,7 @@ All functions accept the following keyword options:
 | Option | Values | Default | Description |
 |--------|--------|---------|-------------|
 | `:locale` | locale atom or string | `Localize.get_locale()` | Locale for tailoring and defaults. |
-| `:type` | `:standard`, `:search`, `:phonebook`, `:pinyin`, `:stroke`, `:traditional`, etc. | The locale's CLDR default | Collation type. The default is the locale's `defaultCollation`, such as `:pinyin` for `zh` and `:stroke` for `zh-Hant`, and `:standard` for a locale that declares none. |
+| `:type` | `:standard`, `:search`, `:phonebook`, `:pinyin`, `:stroke`, `:traditional`, etc. | The locale's CLDR default | Collation type. The default is the locale's `defaultCollation`, such as `:pinyin` for `zh` and `:stroke` for `zh-Hant`, and `:standard` for a locale that declares none. A type the locale does not have falls back to that default, and `:searchjl` to `:search` first. |
 | `:prefer` | `:standard`, `:short` | `:standard` | The form of the type's tailoring when CLDR has alternatives. CLDR gives `zh` a short form of its pinyin, stroke and zhuyin collations, which orders fewer characters; a type with no short form uses its standard form. |
 | `:strength` | `:primary`, `:secondary`, `:tertiary`, `:quaternary`, `:identical` | `:tertiary` | Comparison depth. |
 | `:alternate` | `:non_ignorable`, `:shifted` | `:non_ignorable` | How to handle variable-weight characters (whitespace, punctuation). |
@@ -361,14 +361,14 @@ The following table lists all locales with CLDR collation tailoring. Locales not
 | `hy` | standard | Armenian script ordering. |
 | `ig` | standard | Igbo — additional letters ị, ọ, ụ, ñ, gb, gw, kp, kw, nw, ny, sh. |
 | `is` | standard, search | Icelandic — Nordic letter ordering with ð, þ. |
-| `ja` | standard, unihan, private-kana | Japanese — kana ordering with Kanji by radical/stroke. Unihan uses Han reading order. |
+| `ja` | standard, unihan, private-kana | Japanese — kana ordering with Kanji by radical/stroke. Unihan is radical-stroke order. |
 | `ka` | standard | Georgian script ordering. |
 | `kk` | standard | Kazakh — Cyrillic ordering. |
 | `kk-Arab` | standard | Kazakh (Arabic script). |
 | `kl` | standard, search | Kalaallisut — Nordic letter ordering. |
 | `km` | standard | Khmer script ordering. |
 | `kn` | standard, traditional | Kannada script ordering. |
-| `ko` | standard, search, unihan | Korean — Hangul jamo decomposition; unihan uses Han reading order. |
+| `ko` | standard, search, searchjl, unihan | Korean — Hangul jamo decomposition; searchjl searches by initial consonant; unihan is radical-stroke order. |
 | `kok` | standard | Konkani — Devanagari ordering. |
 | `ku` | standard | Kurdish. |
 | `ky` | standard | Kyrgyz — Cyrillic ordering. |
@@ -413,7 +413,7 @@ The following table lists all locales with CLDR collation tailoring. Locales not
 | `tr` | standard, search | Turkish — dotted/dotless i distinction; ç, ğ, ı, ö, ş, ü. |
 | `ug` | standard | Uyghur — Arabic script ordering. |
 | `uk` | standard | Ukrainian — Cyrillic ordering. |
-| `und` | search | Root search rules — Arabic form equivalences, Korean jamo decomposition, Thai/Lao contraction suppression. |
+| `und` | search, emoji, eor, private-unihan | The root's, which every locale has — search with Arabic form equivalences, Korean jamo decomposition and Thai/Lao contraction suppression; emoji in CLDR's emoji order; eor, the European Ordering Rules. |
 | `ur` | standard | Urdu — Arabic script ordering. |
 | `uz` | standard | Uzbek. |
 | `vi` | standard, traditional | Vietnamese — extensive accent and tone ordering. |

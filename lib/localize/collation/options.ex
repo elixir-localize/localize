@@ -202,8 +202,8 @@ defmodule Localize.Collation.Options do
     end
   end
 
-  # A type is an atom. One no tailoring has, such as `:searchjl`, collates
-  # as the standard order, so only the kind of value is checked here.
+  # A type is an atom. One the locale does not have falls back to another
+  # (`Tailoring.available_type/2`), so only the kind of value is checked here.
   defp validate_values([{:type, type} | rest]) when is_atom(type) do
     validate_values(rest)
   end
@@ -371,12 +371,14 @@ defmodule Localize.Collation.Options do
       explicit_type = Keyword.get(explicit, :type)
       u_type = Keyword.get(u_options, :type)
 
-      type =
+      requested_type =
         cond do
           not is_nil(explicit_type) -> explicit_type
           not is_nil(u_type) -> u_type
           true -> Tailoring.LocaleDefaults.default_type(language_tag)
         end
+
+      type = Tailoring.available_type(language_tag, requested_type)
 
       prefer = Keyword.get(explicit, :prefer, defaults.prefer)
 
@@ -405,7 +407,7 @@ defmodule Localize.Collation.Options do
         |> Map.put(:tailoring, tailoring_overlay)
         |> Map.put(:contractions, Tailoring.contraction_lengths(language_tag, type, prefer))
         |> Map.put(:contexts, Tailoring.contexts(language_tag, type, prefer))
-        |> Map.put(:han_ordering, han_ordering_for(type))
+        |> Map.put(:han_ordering, Tailoring.han_ordering(type))
 
       reorder_mapping =
         resolve_reorder_mapping(options.reorder, tailoring_option_overrides, fn ->
@@ -414,17 +416,6 @@ defmodule Localize.Collation.Options do
 
       {:ok, Map.put(options, :reorder_mapping, reorder_mapping)}
     end
-  end
-
-  # Radical-stroke ordering for Han characters applies only when the
-  # collation type asks for it; the root and every other tailoring use
-  # the UCA implicit weights (code point order) for Han.
-  defp han_ordering_for(:unihan) do
-    :radical_stroke
-  end
-
-  defp han_ordering_for(_type) do
-    :implicit
   end
 
   @doc false

@@ -11,8 +11,8 @@ defmodule Localize.Data.Collation do
 
   import SweetXml
 
-  # Types to skip — private and searchjl are internal only
-  @skip_types MapSet.new(["private", "searchjl"])
+  # A type to skip, internal to CLDR.
+  @skip_types MapSet.new(["private"])
 
   # The draft statuses left out, as the JSON build leaves them out of the
   # locale data (`Localize.Data.CldrJson` keeps `contributed` and above).
@@ -78,7 +78,7 @@ defmodule Localize.Data.Collation do
         entries = parse_collation_file(collation_dir, filename)
 
         if filename == "root.xml" do
-          root_search_entries(entries)
+          root_entries(entries)
         else
           entries
         end
@@ -323,10 +323,8 @@ defmodule Localize.Data.Collation do
     Enum.map(chain, &Atom.to_string/1) ++ ["und"]
   end
 
-  defp root_search_entries(entries) do
-    entries
-    |> Enum.filter(fn {_lang, type, _alt, _rules} -> type == :search end)
-    |> Enum.map(fn {"root", type, alt, rules} -> {"und", type, alt, rules} end)
+  defp root_entries(entries) do
+    Enum.map(entries, fn {"root", type, alt, rules} -> {"und", type, alt, rules} end)
   end
 
   @doc """
@@ -348,9 +346,8 @@ defmodule Localize.Data.Collation do
 
   * `:script_ranges` — script-to-lead-byte-range mapping (for script reordering).
 
-  * `:han_radicals` — map of CJK codepoint to
-    `{radical, residual_strokes, simplification}` for UAX #38
-    radical-stroke ordering.
+  * `:han_ranks` — map of a CJK code point to its place in the
+    radical-stroke order of UAX #38.
 
   * `:unicode_version` — the UCA version from the `[UCA version = …]`
     line of `FractionalUCA.txt`, such as `"18.0.0"`.
@@ -385,7 +382,7 @@ defmodule Localize.Data.Collation do
     script_ranges = Localize.Collation.Reorder.parse_top_bytes(source_path)
 
     IO.puts("Parsing Han radical data...")
-    han_radicals = parse_han_radicals(source_path)
+    han_ranks = parse_han_ranks(source_path)
 
     data = %{
       entries: entries,
@@ -394,7 +391,7 @@ defmodule Localize.Data.Collation do
       fast_latin: fast_latin,
       primary_to_frac: primary_to_frac,
       script_ranges: script_ranges,
-      han_radicals: han_radicals,
+      han_ranks: han_ranks,
       unicode_version: unicode_version
     }
 
@@ -463,28 +460,20 @@ defmodule Localize.Data.Collation do
     Localize.Collation.Unicode.combining_class(cp) > 0
   end
 
-  # Parse `[radical N=...:members]` lines from FractionalUCA.txt into a
-  # %{codepoint => {radical_number, residual_strokes, simplification}}
-  # map. Uses Localize.Collation.Han.parse_radical_line/1 which is
-  # already a pure parser (no I/O, no state).
-  defp parse_han_radicals(path) do
+  # Every Han character's place in the radical-stroke order, which the
+  # `[radical N=...:members]` lines of FractionalUCA.txt list from first to
+  # last.
+  defp parse_han_ranks(path) do
     path
     |> File.stream!()
-    |> Enum.reduce(%{}, fn line, acc ->
+    |> Enum.flat_map(fn line ->
       case Localize.Collation.Han.parse_radical_line(String.trim(line)) do
-        {:ok, radical_num, members} ->
-          add_radical_members(members, radical_num, acc)
-
-        :skip ->
-          acc
+        {:ok, _radical, codepoints} -> codepoints
+        :skip -> []
       end
     end)
-  end
-
-  defp add_radical_members(members, radical_num, acc) do
-    Enum.reduce(members, acc, fn {cp, simplification, strokes}, acc ->
-      Map.put(acc, cp, {radical_num, strokes, simplification})
-    end)
+    |> Enum.with_index()
+    |> Map.new()
   end
 
   # ── Private helpers ─────────────────────────────────────────────
@@ -624,38 +613,25 @@ defmodule Localize.Data.Collation do
     |> String.trim()
   end
 
+  # The rules an import names, with what they import in turn: `bs`'s search
+  # rules are `hr`'s, which import the root's search rules and `hr`'s own.
+  # An import that names no rules stops generation, since the collation would
+  # be missing them with nothing to show for it.
   defp resolve_import_tag({lang, type}, raw_map) do
-    imported_rule_lines(Map.get(raw_map, {lang, type, :standard}))
-  end
-
-  defp resolve_import_tag(nil, _raw_map) do
-    []
-  end
-
-  defp imported_rule_lines(nil) do
-    []
-  end
-
-  defp imported_rule_lines(imported_rules) do
-    imported_rules
+    raw_map
+    |> Map.fetch!({lang, type, :standard})
+    |> resolve_all_imports(raw_map)
     |> String.split("\n")
-    |> Enum.reject(&String.starts_with?(&1, "[import"))
   end
 
   defp parse_import_tag(tag) do
-    case Regex.run(~r/^([a-zA-Z_-]+)-u-co-(.+)$/, tag) do
-      [_, lang, type] ->
-        lang = String.replace(lang, "_", "-")
+    case String.split(tag, "-u-co-") do
+      [lang, type] ->
         type = Map.get(@bcp47_to_cldr_type, type, type)
-        {lang, String.to_atom(type)}
+        {String.replace(lang, "_", "-"), String.to_atom(type)}
 
-      nil ->
-        if Regex.match?(~r/^[a-zA-Z_-]+$/, tag) do
-          lang = String.replace(tag, "_", "-")
-          {lang, :standard}
-        else
-          nil
-        end
+      [lang] ->
+        {String.replace(lang, "_", "-"), :standard}
     end
   end
 end

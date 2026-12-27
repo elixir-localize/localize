@@ -21,7 +21,7 @@ defmodule Localize.Collation.Tailoring do
   #
   @moduledoc false
 
-  alias Localize.Collation.{Element, Table}
+  alias Localize.Collation.{Element, Table, Variable}
   alias Localize.Collation.Table.Parser
   alias Localize.Collation.Tailoring.Rules
 
@@ -64,6 +64,8 @@ defmodule Localize.Collation.Tailoring do
   @tailored_trail_span 0x8000
 
   @synthetic_first_regular 0x0300
+
+  @first_currency [0xFDD1, 0x20AC]
 
   # The logical reset positions a reset may name.
   @logical_positions [
@@ -156,6 +158,51 @@ defmodule Localize.Collation.Tailoring do
       {:variant, key} -> Map.get(inheritance.variant_default_types, key, :standard)
       {:language, key} -> Map.get(inheritance.language_default_types, key, :standard)
       {:locale, locale_id} -> Map.get(inheritance.default_types, locale_id, :standard)
+    end
+  end
+
+  @doc false
+  # The order of the Han characters a collation type does not list. CLDR's
+  # `unihan` types are written for the radical-stroke order (TR35 "Root Data
+  # Files"); the root and every other type have UCA's implicit weights.
+  @spec han_ordering(atom()) :: :implicit | :radical_stroke
+  def han_ordering(:unihan) do
+    :radical_stroke
+  end
+
+  def han_ordering(_type) do
+    :implicit
+  end
+
+  @doc false
+  # The collation type a request for `type` is answered with, by TR35's
+  # "Collation Type Fallback": the type itself where a locale on the tag's
+  # collation chain has it, then `:search` for one that starts with "search",
+  # then the locale's default type, then `:standard`, which is the root's own
+  # order where no locale tailors it. So `da-u-co-phonebk` collates as `da`.
+  @spec available_type(Localize.LanguageTag.t(), atom()) :: atom()
+  def available_type(%Localize.LanguageTag{}, :standard) do
+    :standard
+  end
+
+  def available_type(%Localize.LanguageTag{} = language_tag, type) do
+    tailorings = tailorings()
+    chain = collation_chain(language_tag)
+
+    [type | fallback_types(language_tag, type)]
+    |> Enum.take_while(&(&1 != :standard))
+    |> Enum.find(:standard, fn type ->
+      Enum.any?(chain, &Map.has_key?(tailorings, {&1, type}))
+    end)
+  end
+
+  defp fallback_types(language_tag, type) do
+    default_type = default_type(language_tag)
+
+    if String.starts_with?(Atom.to_string(type), "search") do
+      [:search, default_type]
+    else
+      [default_type]
     end
   end
 
@@ -317,15 +364,15 @@ defmodule Localize.Collation.Tailoring do
     cache_key = {:localize, :collation_tailoring, locale_id, type, form}
 
     case :persistent_term.get(cache_key, :unset) do
-      :unset -> cache_tailoring(cache_key, rules)
+      :unset -> cache_tailoring(cache_key, rules, type)
       cached -> cached
     end
   end
 
-  defp cache_tailoring(cache_key, rules) do
+  defp cache_tailoring(cache_key, rules, type) do
     result =
       rules
-      |> build_tailoring()
+      |> build_tailoring(type)
       |> with_contraction_index()
 
     Localize.LiteralMemory.cache(cache_key, result)
@@ -489,7 +536,7 @@ defmodule Localize.Collation.Tailoring do
     |> String.replace(@bidi_rlm, "")
   end
 
-  defp build_tailoring(rules_str) do
+  defp build_tailoring(rules_str, type) do
     ops = parse_rules(rules_str)
 
     {option_ops, ordering_ops} =
@@ -503,7 +550,7 @@ defmodule Localize.Collation.Tailoring do
 
     {contexts, overlay} =
       ordering_ops
-      |> apply_operations()
+      |> apply_operations(han_ordering(type))
       |> encode_positions()
       |> Map.split_with(&context_entry?/1)
 
@@ -642,14 +689,14 @@ defmodule Localize.Collation.Tailoring do
     end
   end
 
-  defp apply_operations(ops) do
+  defp apply_operations(ops, han_ordering) do
     Table.ensure_loaded()
 
     {overlay, _state} =
       ops
       |> Enum.with_index()
       |> Enum.reduce({%{}, nil}, fn {op, index}, {overlay, state} ->
-        apply_operation(op, index, overlay, state)
+        apply_operation(op, index, overlay, state, han_ordering)
       end)
 
     overlay
@@ -661,19 +708,19 @@ defmodule Localize.Collation.Tailoring do
   # `@last_regular_position`), or `nil` after a relation. A reset is
   # mapped according to the rules applied so far, as TR35 has it, so
   # `&cs<<<ccs/cs` resets to the Hungarian letter cs.
-  defp apply_operation({:reset, cps}, index, overlay, _state) do
-    {overlay, {:after, current_elements(cps, overlay), -index}}
+  defp apply_operation({:reset, cps}, index, overlay, _state, han_ordering) do
+    {overlay, {:after, current_elements(cps, overlay, han_ordering), -index}}
   end
 
-  defp apply_operation({:reset_before, level, cps}, index, overlay, _state) do
-    adjusted = adjust_before(current_elements(cps, overlay), level)
+  defp apply_operation({:reset_before, level, cps}, index, overlay, _state, han_ordering) do
+    adjusted = adjust_before(current_elements(cps, overlay, han_ordering), level)
     {overlay, {:after, adjusted, -index}}
   end
 
   # Positional anchors like `&[last regular]` or `&[first primary
   # ignorable]` insert the rules that follow at a boundary of the primary
   # weights; see `synthetic_anchor_elements/1`.
-  defp apply_operation({:reset_special, anchor_str}, index, overlay, _state) do
+  defp apply_operation({:reset_special, anchor_str}, index, overlay, _state, _han_ordering) do
     {overlay, {:after, synthetic_anchor_elements(anchor_str), -index}}
   end
 
@@ -688,10 +735,14 @@ defmodule Localize.Collation.Tailoring do
          {:identical, target_cps, extension_cps},
          _index,
          overlay,
-         {:after, anchor_elements, _insertion} = state
+         {:after, anchor_elements, _insertion} = state,
+         han_ordering
        ) do
     key = Parser.codepoints_to_key(target_cps)
-    elements = cased(anchor_elements, target_cps) ++ extension_elements(extension_cps, overlay)
+
+    elements =
+      cased(anchor_elements, target_cps) ++
+        extension_elements(extension_cps, overlay, han_ordering)
 
     {Map.put(overlay, key, elements), state}
   end
@@ -700,40 +751,56 @@ defmodule Localize.Collation.Tailoring do
          {level, target_cps, extension_cps},
          index,
          overlay,
-         {:after, anchor_elements, insertion}
+         {:after, anchor_elements, insertion},
+         han_ordering
        )
        when level in [:primary, :secondary, :tertiary, :quaternary] do
     regular_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     key = Parser.codepoints_to_key(target_cps)
-    elements = cased(regular_elements, target_cps) ++ extension_elements(extension_cps, overlay)
+
+    elements =
+      cased(regular_elements, target_cps) ++
+        extension_elements(extension_cps, overlay, han_ordering)
 
     {Map.put(overlay, key, elements), {:after, regular_elements, nil}}
   end
 
-  defp apply_operation({level, _target_cps, _extension_cps}, _index, overlay, nil)
+  defp apply_operation({level, _target_cps, _extension_cps}, _index, overlay, nil, _han_ordering)
        when level in [:primary, :secondary, :tertiary, :quaternary, :identical] do
     {overlay, nil}
   end
 
   # Identical (=): the target takes the position's elements, and the
   # position is unchanged for the next relation.
-  defp apply_operation({:identical, cps}, _index, overlay, {:after, anchor_elements, _} = state) do
+  defp apply_operation(
+         {:identical, cps},
+         _index,
+         overlay,
+         {:after, anchor_elements, _} = state,
+         _han_ordering
+       ) do
     key = Parser.codepoints_to_key(cps)
     {Map.put(overlay, key, cased(anchor_elements, cps)), state}
   end
 
-  defp apply_operation({:identical, _cps}, _index, overlay, nil) do
+  defp apply_operation({:identical, _cps}, _index, overlay, nil, _han_ordering) do
     {overlay, nil}
   end
 
-  defp apply_operation({level, cps}, index, overlay, {:after, anchor_elements, insertion})
+  defp apply_operation(
+         {level, cps},
+         index,
+         overlay,
+         {:after, anchor_elements, insertion},
+         _han_ordering
+       )
        when level in [:primary, :secondary, :tertiary, :quaternary] do
     new_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
     key = Parser.codepoints_to_key(cps)
     {Map.put(overlay, key, cased(new_elements, cps)), {:after, new_elements, nil}}
   end
 
-  defp apply_operation({level, _cps}, _index, overlay, nil)
+  defp apply_operation({level, _cps}, _index, overlay, nil, _han_ordering)
        when level in [:primary, :secondary, :tertiary, :quaternary] do
     {overlay, nil}
   end
@@ -747,10 +814,12 @@ defmodule Localize.Collation.Tailoring do
          {:prefix, prefix_cps, :identical, target_cps, extension_cps},
          _index,
          overlay,
-         {:after, anchor_elements, _insertion} = state
+         {:after, anchor_elements, _insertion} = state,
+         han_ordering
        ) do
     elements =
-      cased(anchor_elements, target_cps) ++ optional_extension_elements(extension_cps, overlay)
+      cased(anchor_elements, target_cps) ++
+        optional_extension_elements(extension_cps, overlay, han_ordering)
 
     {Map.put(overlay, {:context, prefix_cps, target_cps}, elements), state}
   end
@@ -759,12 +828,14 @@ defmodule Localize.Collation.Tailoring do
          {:prefix, prefix_cps, level, target_cps, extension_cps},
          index,
          overlay,
-         {:after, anchor_elements, insertion}
+         {:after, anchor_elements, insertion},
+         han_ordering
        ) do
     regular_elements = compute_tailored_elements(anchor_elements, level, insertion, index)
 
     elements =
-      cased(regular_elements, target_cps) ++ optional_extension_elements(extension_cps, overlay)
+      cased(regular_elements, target_cps) ++
+        optional_extension_elements(extension_cps, overlay, han_ordering)
 
     {Map.put(overlay, {:context, prefix_cps, target_cps}, elements),
      {:after, regular_elements, nil}}
@@ -774,12 +845,13 @@ defmodule Localize.Collation.Tailoring do
          {:prefix, _prefix_cps, _level, _target_cps, _extension_cps},
          _index,
          overlay,
-         nil
+         nil,
+         _han_ordering
        ) do
     {overlay, nil}
   end
 
-  defp apply_operation(other, _index, overlay, state) do
+  defp apply_operation(other, _index, overlay, state, _han_ordering) do
     require Logger
 
     Logger.debug(
@@ -793,10 +865,10 @@ defmodule Localize.Collation.Tailoring do
   # A reset's elements as the rules applied so far map it (TR35 Orderings),
   # read in NFD, the form of the overlay's keys. A relation recomputes the
   # case values of the elements it takes, so they are left off.
-  defp current_elements(cps, overlay) do
+  defp current_elements(cps, overlay, han_ordering) do
     cps
     |> nfd_codepoints()
-    |> mapped_elements(overlay)
+    |> mapped_elements(overlay, han_ordering)
     |> Enum.map(&uncased/1)
   end
 
@@ -817,7 +889,7 @@ defmodule Localize.Collation.Tailoring do
   # ignorable one take none.
   defp cased(regular_elements, target_cps) do
     root_cases =
-      for element <- mapped_elements(nfd_codepoints(target_cps), %{}),
+      for element <- mapped_elements(nfd_codepoints(target_cps), %{}, :implicit),
           element_kind(element) == :primary do
         Element.case_value(element)
       end
@@ -892,48 +964,88 @@ defmodule Localize.Collation.Tailoring do
     element
   end
 
-  defp extension_elements(cps, overlay) do
-    mapped_elements(cps, overlay)
+  defp extension_elements(cps, overlay, han_ordering) do
+    mapped_elements(cps, overlay, han_ordering)
   end
 
   # A string's elements as the rules applied so far map it: at each
   # position the longest string the tailoring or the base table maps, so
   # `&ক্অ=ক` finds the tailored ক্ before অ.
-  defp mapped_elements(cps, overlay) do
-    mapped_elements(cps, overlay, [])
+  defp mapped_elements(cps, overlay, han_ordering) do
+    mapped_elements(cps, overlay, han_ordering, [])
   end
 
-  # A root prefix mapping applies before the longest mapping, as it does in
+  # A prefix mapping applies before the longest mapping, as it does in
   # element production: in `L·L` the middle dot after `L` is a secondary
-  # difference. The history holds the consumed code points most recent
-  # first.
-  defp mapped_elements([], _overlay, _history) do
+  # difference, and in `ko`'s `searchjl` the second ᄀ of `&ᄀᄀ=ᄁ` is by the
+  # rule `ᄀ|ᄀ` before it. The history holds the consumed code points most
+  # recent first.
+  defp mapped_elements([], _overlay, _han_ordering, _history) do
     []
   end
 
-  defp mapped_elements(cps, overlay, history) do
+  defp mapped_elements(cps, overlay, han_ordering, history) do
     {length, elements} =
-      case Table.context_match(cps, Table.contexts(), history) do
-        {string, elements, _remaining} -> {length(string), elements}
-        nil -> longest_mapping(cps, length(cps), overlay)
-      end
+      context_mapping(cps, overlay, history) ||
+        longest_mapping(cps, length(cps), overlay, han_ordering)
 
     {consumed, remaining} = Enum.split(cps, length)
-    elements ++ mapped_elements(remaining, overlay, Enum.reverse(consumed, history))
+    history = Enum.reverse(consumed, history)
+    elements ++ mapped_elements(remaining, overlay, han_ordering, history)
   end
 
-  defp longest_mapping([cp | _rest], 1, overlay) do
+  defp context_mapping(_cps, _overlay, []) do
+    nil
+  end
+
+  defp context_mapping(cps, overlay, history) do
+    tailored_context(cps, overlay, history) || root_context(cps, history)
+  end
+
+  defp tailored_context(cps, overlay, history) do
+    keys =
+      for prefix_length <- length(history)..1//-1, string_length <- length(cps)..1//-1 do
+        prefix =
+          history
+          |> Enum.take(prefix_length)
+          |> Enum.reverse()
+
+        {:context, prefix, Enum.take(cps, string_length)}
+      end
+
+    case Enum.find(keys, &is_map_key(overlay, &1)) do
+      {:context, _prefix, string} = key -> {length(string), Map.fetch!(overlay, key)}
+      nil -> nil
+    end
+  end
+
+  defp root_context(cps, history) do
+    case Table.context_match(cps, Table.contexts(), history) do
+      {string, elements, _remaining} -> {length(string), elements}
+      nil -> nil
+    end
+  end
+
+  defp longest_mapping([cp | _rest], 1, overlay, han_ordering) do
     case mapping([cp], overlay) do
       {:ok, elements} -> {1, elements}
-      :unmapped -> {1, lookup_single_codepoint(cp)}
+      :unmapped -> {1, unlisted_elements(cp, han_ordering)}
     end
   end
 
-  defp longest_mapping(cps, length, overlay) do
+  defp longest_mapping(cps, length, overlay, han_ordering) do
     case mapping(Enum.take(cps, length), overlay) do
       {:ok, elements} -> {length, elements}
-      :unmapped -> longest_mapping(cps, length - 1, overlay)
+      :unmapped -> longest_mapping(cps, length - 1, overlay, han_ordering)
     end
+  end
+
+  # U+FDD1 before the euro sign names the start of the currency symbols
+  # (`FractionalUCA.txt`, "CURRENCY first primary"), where CLDR's emoji
+  # collation puts the emoji.
+  defp mapping(@first_currency, _overlay) do
+    {_first_symbol, last_symbol} = Variable.primary_range(:symbol)
+    {:ok, [Element.new(last_symbol + 1, 0x0020, 0x0002)]}
   end
 
   defp mapping(cps, overlay) do
@@ -943,18 +1055,18 @@ defmodule Localize.Collation.Tailoring do
     end
   end
 
-  defp optional_extension_elements(nil, _overlay) do
+  defp optional_extension_elements(nil, _overlay, _han_ordering) do
     []
   end
 
-  defp optional_extension_elements(cps, overlay) do
-    extension_elements(cps, overlay)
+  defp optional_extension_elements(cps, overlay, han_ordering) do
+    extension_elements(cps, overlay, han_ordering)
   end
 
-  defp lookup_single_codepoint(cp) do
-    case Table.lookup(cp) do
+  defp unlisted_elements(codepoint, han_ordering) do
+    case Table.lookup(codepoint) do
       {:ok, elements} -> elements
-      :unmapped -> [Element.new(0, 0x0020, 0x0002)]
+      :unmapped -> Table.unmapped_elements(codepoint, han_ordering)
     end
   end
 

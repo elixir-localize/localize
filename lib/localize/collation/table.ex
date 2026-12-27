@@ -16,6 +16,8 @@ defmodule Localize.Collation.Table do
   use GenServer
 
   alias Localize.Collation.Element
+  alias Localize.Collation.Han
+  alias Localize.Collation.ImplicitWeights
   alias Localize.Collation.Table.Parser
 
   @table_name {:localize, :collation_table}
@@ -119,6 +121,36 @@ defmodule Localize.Collation.Table do
   def contraction_starters(codepoint) do
     contractions = :persistent_term.get(@contractions_table)
     Map.get(contractions, codepoint, [])
+  end
+
+  @doc false
+  # The elements of a code point the table does not map: its implicit
+  # weights, a Hangul syllable being its jamo. For CJK unified ideographs
+  # `:radical_stroke` is the order of UAX #38, which the `-u-co-unihan`
+  # collation types have. All others, the root included, have the order of
+  # UCA's implicit weights, which TR35 allows as well and CLDR's conformance
+  # data is written for.
+  @spec unmapped_elements(non_neg_integer(), :implicit | :radical_stroke) :: [Element.t()]
+  def unmapped_elements(codepoint, :radical_stroke) do
+    if ImplicitWeights.unified_ideograph?(codepoint) do
+      Han.collation_elements(codepoint) || ImplicitWeights.compute(codepoint)
+    else
+      unmapped_elements(codepoint, :implicit)
+    end
+  end
+
+  def unmapped_elements(codepoint, _han_ordering) do
+    case ImplicitWeights.compute(codepoint) do
+      {:hangul_decompose, jamo} -> Enum.flat_map(jamo, &jamo_elements/1)
+      elements -> elements
+    end
+  end
+
+  defp jamo_elements(jamo) do
+    case lookup(jamo) do
+      {:ok, elements} -> elements
+      :unmapped -> ImplicitWeights.compute(jamo)
+    end
   end
 
   @doc """
@@ -587,7 +619,7 @@ defmodule Localize.Collation.Table do
         :persistent_term.put({:localize, :collation_script_ranges}, data.script_ranges)
 
         # Store Han radical data for Localize.Collation.Han
-        :persistent_term.put({:localize, :collation_han_radicals}, data.han_radicals)
+        :persistent_term.put({:localize, :collation_han_ranks}, data.han_ranks)
 
         # The Unicode version the table was generated from, for
         # Localize.Collation.unicode_version/0.

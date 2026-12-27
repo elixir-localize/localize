@@ -30,7 +30,7 @@ defmodule Localize.Collation.Variable do
     "SPACE" => {0x03, 0x02},
     "PUNCTUATION" => {0x05, 0x06},
     "SYMBOL" => {0x0C, 0x02},
-    "CURRENCY" => {0x0D, 0xA3},
+    "CURRENCY" => {0x0D, 0xA9},
     "DIGIT" => {0x0F, 0x02}
   }
 

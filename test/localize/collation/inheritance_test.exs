@@ -50,6 +50,64 @@ defmodule Localize.Collation.InheritanceTest do
     end
   end
 
+  # TR35 "Collation Type Fallback" and its table of examples.
+  describe "a collation type the locale does not have" do
+    for {requested, actual_locale, actual_type} <- [
+          {"da-u-co-phonebk", "da", :standard},
+          {"zh", "zh", :pinyin},
+          {"zh-u-co-standard", "und", :standard},
+          {"zh-u-co-phonebk", "zh", :pinyin},
+          {"zh-Hant-u-co-phonebk", "zh", :stroke},
+          {"da-u-co-searchjl", "da", :search},
+          {"el-u-co-search", "und", :search},
+          {"el-u-co-searchjl", "und", :search},
+          {"ko-u-co-searchjl", "ko", :searchjl}
+        ] do
+      test "#{requested} collates by #{actual_locale}/#{actual_type}" do
+        options = Localize.Collation.Options.from_locale(unquote(requested))
+
+        expected =
+          case Tailoring.get_tailoring(unquote(actual_locale), unquote(actual_type)) do
+            {overlay, _options} -> overlay
+            nil -> nil
+          end
+
+        assert options.type == unquote(actual_type)
+        assert options.tailoring == expected
+      end
+    end
+
+    test "sorts by the locale's own order, whichever way the type is asked for" do
+      words = ~w(aa zebra)
+
+      assert Collation.sort(words, locale: "da-u-co-phonebk") == ~w(zebra aa)
+      assert Collation.sort(words, locale: "da", type: :phonebook) == ~w(zebra aa)
+      assert Collation.sort(@cities, locale: "zh-u-co-phonebk") == @by_pinyin
+    end
+  end
+
+  # The rules a collation imports, with what they import in turn.
+  describe "imported rules" do
+    test "hold what they import themselves" do
+      for locale <- ["bs", "sr-Latn"] do
+        assert Collation.sort(~w(ćuk čas cvet), locale: locale, type: :search) == ~w(cvet čas ćuk)
+        assert Collation.compare("dž", "dz", locale: locale, type: :search) == :gt
+      end
+
+      assert Collation.sort(~w(ñu nz), locale: "gl", type: :search) == ~w(nz ñu)
+    end
+  end
+
+  describe "the root's own collations" do
+    test "emoji puts the emoji before the currency symbols, in CLDR's order" do
+      assert Collation.sort(~w($ 😂 a 😀), locale: "und-u-co-emoji") == ~w(😀 😂 $ a)
+    end
+
+    test "eor makes þ a letter after z" do
+      assert Collation.sort(~w(þ tz z), locale: "en-u-co-eor") == ~w(tz z þ)
+    end
+  end
+
   describe "the collation chain" do
     test "takes zh-Hant to zh, though its main parent is the root" do
       assert chain("zh-Hant") == [:"zh-Hant", :zh, :und]

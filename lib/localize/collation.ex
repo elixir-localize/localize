@@ -82,8 +82,6 @@ defmodule Localize.Collation do
   alias Localize.Collation.{
     Element,
     FastLatin,
-    Han,
-    ImplicitWeights,
     Nif,
     Normalizer,
     Options,
@@ -251,13 +249,15 @@ defmodule Localize.Collation do
     `:symbol`, or `:currency`.
 
   * `:type` - collation type: `:standard` (default), `:search`, `:phonebook`,
-    `:pinyin`, `:stroke`, `:unihan`, `:zhuyin`, `:searchjl`, `:eor`, or `:traditional`.
+    `:pinyin`, `:stroke`, `:unihan`, `:zhuyin`, `:searchjl`, `:emoji`, `:eor`, or
+    `:traditional`. A type the locale does not have falls back as TR35 states, to
+    the locale's default type and then to the root collation.
 
   * `:prefer` - the form of the type's tailoring when CLDR has alternatives:
     `:standard` (the default) or `:short`. CLDR gives `zh` a short form of its
     pinyin, stroke and zhuyin collations, which orders fewer characters. A type
     with no short form uses its standard form. The NIF backend uses ICU's
-    collation data, which has the standard form only.
+    collation data, which has the short form alone.
 
   * `:ignore_accents` - `true` to ignore accent differences.
 
@@ -453,13 +453,15 @@ defmodule Localize.Collation do
     `:symbol`, or `:currency`.
 
   * `:type` - collation type: `:standard` (default), `:search`, `:phonebook`,
-    `:pinyin`, `:stroke`, `:unihan`, `:zhuyin`, `:searchjl`, `:eor`, or `:traditional`.
+    `:pinyin`, `:stroke`, `:unihan`, `:zhuyin`, `:searchjl`, `:emoji`, `:eor`, or
+    `:traditional`. A type the locale does not have falls back as TR35 states, to
+    the locale's default type and then to the root collation.
 
   * `:prefer` - the form of the type's tailoring when CLDR has alternatives:
     `:standard` (the default) or `:short`. CLDR gives `zh` a short form of its
     pinyin, stroke and zhuyin collations, which orders fewer characters. A type
     with no short form uses its standard form. The NIF backend uses ICU's
-    collation data, which has the standard form only.
+    collation data, which has the short form alone.
 
   * `:ignore_accents` - `true` to ignore accent differences.
 
@@ -562,7 +564,7 @@ defmodule Localize.Collation do
   @doc """
   Returns the CLDR collation identifiers.
 
-  These are the BCP 47 `-u-co-` values from the CLDR inventory, the same identifiers accepted by the `-u-co-` locale keyword. The full inventory is returned, including `"standard"` and `"search"` — callers implementing ECMA-402's `Intl.supportedValuesOf("collation")` should exclude those two per that specification. Note that not every identifier has tailoring data in every locale; identifiers without a tailoring for a locale fall back to the root collation.
+  These are the BCP 47 `-u-co-` values from the CLDR inventory, the same identifiers accepted by the `-u-co-` locale keyword. The full inventory is returned, including `"standard"` and `"search"` — callers implementing ECMA-402's `Intl.supportedValuesOf("collation")` should exclude those two per that specification. Note that not every identifier has tailoring data in every locale; a type a locale does not have falls back as TR35 states, to the locale's default type and then to the root collation.
 
   ### Returns
 
@@ -760,7 +762,7 @@ defmodule Localize.Collation do
           )
 
         {:unmapped, cp, remaining} ->
-          elements = resolve_unmapped(cp, han_ordering)
+          elements = Table.unmapped_elements(cp, han_ordering)
 
           {final_elements, final_remaining, consumed} =
             try_discontiguous_match([cp], elements, remaining)
@@ -787,7 +789,7 @@ defmodule Localize.Collation do
   defp suppressed_elements(cp, han_ordering) do
     case Table.lookup(cp) do
       {:ok, elements} -> elements
-      :unmapped -> resolve_unmapped(cp, han_ordering)
+      :unmapped -> Table.unmapped_elements(cp, han_ordering)
     end
   end
 
@@ -885,43 +887,12 @@ defmodule Localize.Collation do
         collect_ce_pairs(remaining, [{matched, elements} | acc], tailoring, han_ordering, history)
 
       {:unmapped, cp, remaining} ->
-        elements = resolve_unmapped(cp, han_ordering)
+        elements = Table.unmapped_elements(cp, han_ordering)
         history = remember(history, [cp], tailoring)
         collect_ce_pairs(remaining, [{[cp], elements} | acc], tailoring, han_ordering, history)
 
       :done ->
         Enum.reverse(acc)
-    end
-  end
-
-  defp resolve_unmapped(cp, han_ordering) do
-    # For CJK Unified Ideographs, use radical-stroke ordering (UAX #38)
-    # when the locale has requested it via the `:han_ordering` option
-    # (set for the `-u-co-unihan` collation type). All other locales —
-    # including root — use UCA implicit weights, matching the CLDR
-    # root collation and the conformance test data.
-    if han_ordering == :radical_stroke and ImplicitWeights.unified_ideograph?(cp) do
-      case Han.collation_elements(cp) do
-        nil -> ImplicitWeights.compute(cp)
-        elements -> elements
-      end
-    else
-      resolve_implicit_weights(ImplicitWeights.compute(cp))
-    end
-  end
-
-  defp resolve_implicit_weights({:hangul_decompose, jamo}) do
-    Enum.flat_map(jamo, &jamo_collation_elements/1)
-  end
-
-  defp resolve_implicit_weights(elements) when is_list(elements) do
-    elements
-  end
-
-  defp jamo_collation_elements(jamo) do
-    case Table.lookup(jamo) do
-      {:ok, elements} -> elements
-      :unmapped -> ImplicitWeights.compute(jamo)
     end
   end
 

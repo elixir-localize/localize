@@ -65,6 +65,8 @@ defmodule Localize.Data do
      "locale_matching_test_data.txt"},
     {"common/testData/datetime/datetime.json", "date_time_formatting.json"},
     {"common/testData/datetime/skeletons.tsv", "skeleton_test_data.tsv"},
+    {"common/testData/datetime/skeletons_all_calendars.tsv",
+     "skeleton_all_calendars_test_data.tsv"},
     {"common/testData/datetime/skeletons_all_locales.tsv", "skeleton_all_locales_test_data.tsv"},
     {"common/testData/datetime/skeletons_all_skeletons.tsv",
      "skeleton_all_skeletons_test_data.tsv"},
