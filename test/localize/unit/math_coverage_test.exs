@@ -243,6 +243,97 @@ defmodule Localize.Unit.MathCoverageTest do
     end
   end
 
+  describe "simplify/1" do
+    defp simplified(value, name) do
+      with {:ok, %Unit{value: value, name: name}} <- Math.simplify(unit!(value, name)) do
+        {value, name}
+      end
+    end
+
+    test "a quotient whose parts cancel is a single unit" do
+      {:ok, quotient} = Math.div(unit!(6, "joule"), unit!(2, "newton"))
+
+      assert {:ok, %Unit{value: 3.0, name: "meter"}} = Math.simplify(quotient)
+      assert simplified(3, "kilojoule-per-newton") == {3000.0, "meter"}
+      assert simplified(5, "joule-per-100-newton") == {0.05, "meter"}
+      assert simplified(36, "kilometer-per-hour-second") == {10.0, "meter-per-square-second"}
+    end
+
+    test "a quantity with an SI unit of its own is written in it" do
+      for {name, simplified_name} <- [
+            {"kilogram-meter-per-square-second", "newton"},
+            {"newton-per-square-meter", "pascal"},
+            {"newton-meter", "joule"},
+            {"watt-second", "joule"},
+            {"joule-per-second", "watt"},
+            {"ampere-second", "coulomb"},
+            {"watt-per-ampere", "volt"},
+            {"volt-per-ampere", "ohm"},
+            {"ampere-per-volt", "siemens"},
+            {"coulomb-per-volt", "farad"},
+            {"volt-second", "weber"},
+            {"weber-per-ampere", "henry"},
+            {"weber-per-square-meter", "tesla"}
+          ] do
+        assert simplified(4, name) == {4.0, simplified_name}
+      end
+    end
+
+    test "a unit that would not have fewer parts stays as it is" do
+      for name <- [
+            "mile",
+            "square-foot",
+            "per-second",
+            "kilometer-per-minute",
+            "watt-per-square-meter",
+            "newton-per-meter",
+            "joule-per-kilogram",
+            "candela-per-square-meter",
+            "radian-per-second"
+          ] do
+        assert simplified(4, name) == {4, name}
+      end
+    end
+
+    test "a compound CLDR lists, and a rate of consumption, stay as they are" do
+      for name <- [
+            "kilowatt-hour",
+            "acre-foot",
+            "pound-force-foot",
+            "pound-force-per-square-inch",
+            "mile-per-gallon",
+            "liter-per-100-kilometer",
+            "liter-per-mile",
+            "kilometer-per-liter"
+          ] do
+        assert simplified(4, name) == {4, name}
+      end
+    end
+
+    test "a ratio is taken as its number" do
+      assert simplified(50, "percent-meter") == {0.5, "meter"}
+      assert Math.simplify(unit!(5, "meter-per-kilometer")) == {:ok, 0.005}
+    end
+
+    test "a number and a mixed unit have nothing to simplify" do
+      {:ok, mixed} = Unit.convert(unit!(70, "inch"), "foot-and-inch")
+
+      assert Math.simplify(5) == {:ok, 5}
+      assert Math.simplify(Decimal.new("0.5")) == {:ok, Decimal.new("0.5")}
+      assert Math.simplify(mixed) == {:ok, mixed}
+    end
+
+    test "a Decimal stays a Decimal" do
+      assert simplified(Decimal.new("0.1"), "kilojoule-per-newton") == {Decimal.new(100), "meter"}
+      assert {%Decimal{coef: :NaN}, "meter"} = simplified(Decimal.new("NaN"), "joule-per-newton")
+    end
+
+    test "a part on a scale without a factor is an error" do
+      assert {:error, %Localize.UnitConversionError{}} =
+               Math.simplify(unit!(5, "beaufort-second"))
+    end
+  end
+
   describe "min/2 and max/2" do
     test "the quantities are compared and a unit is returned as it was given" do
       mile = unit!(1, "mile")

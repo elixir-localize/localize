@@ -585,6 +585,23 @@ iex> ratio
 5000.0
 ```
 
+### Simplifying a product or quotient
+
+Units of different quantities do not cancel when they are multiplied or divided, even where their parts would. `Localize.Unit.Math.simplify/1` reduces them to SI base units, and to `newton`, `joule`, `watt` and the like for a quantity that has such a unit:
+
+```elixir
+iex> energy = Localize.Unit.new!(6, "joule")
+iex> force = Localize.Unit.new!(2, "newton")
+iex> {:ok, quotient} = Localize.Unit.Math.div(energy, force)
+iex> quotient.name
+"joule-per-newton"
+iex> {:ok, distance} = Localize.Unit.Math.simplify(quotient)
+iex> {distance.value, distance.name}
+{3.0, "meter"}
+```
+
+A unit stays as it is where the result would not have fewer parts, as for `kilometer-per-minute`, and where CLDR lists it as a unit, such as `kilowatt-hour` or `mile-per-gallon`. The exception is `newton-meter`, which becomes `joule`, so do not simplify a torque.
+
 ### Powers and roots
 
 `Localize.Unit.Math.pow/2` raises the value and the unit to a whole power, and `sqrt/1` and `cbrt/1` take the root of both. A negative exponent gives the inverse of the power:

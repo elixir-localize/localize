@@ -17,6 +17,9 @@ defmodule Localize.Unit.Math do
   `pow` raises a unit and its value to a whole power, and `sqrt` and
   `cbrt` take the root of both.
 
+  `simplify` writes a product or quotient of units as a single unit where
+  one names it: 3 `joule-per-newton` is 3 `meter`.
+
   `min`, `max`, `mod`, `hypot` and `atan2` take two units of one
   quantity, which need not be the same unit.
 
@@ -31,6 +34,25 @@ defmodule Localize.Unit.Math do
 
   # What is left where every unit cancels.
   @no_units {:unit, type: nil, numerator: [], denominator: []}
+
+  # The SI units a product or quotient of base units is written as, each of
+  # them exactly one of its base unit. Those that share one with another
+  # quantity are left out: `gray` and `sievert`, `lux` and a luminance,
+  # `becquerel` and `hertz` and any other rate.
+  @named_units %{
+    %{"kilogram" => 1, "meter" => 1, "second" => -2} => "newton",
+    %{"kilogram" => 1, "meter" => -1, "second" => -2} => "pascal",
+    %{"kilogram" => 1, "meter" => 2, "second" => -2} => "joule",
+    %{"kilogram" => 1, "meter" => 2, "second" => -3} => "watt",
+    %{"ampere" => 1, "second" => 1} => "coulomb",
+    %{"kilogram" => 1, "meter" => 2, "second" => -3, "ampere" => -1} => "volt",
+    %{"kilogram" => 1, "meter" => 2, "second" => -3, "ampere" => -2} => "ohm",
+    %{"kilogram" => -1, "meter" => -2, "second" => 3, "ampere" => 2} => "siemens",
+    %{"kilogram" => -1, "meter" => -2, "second" => 4, "ampere" => 2} => "farad",
+    %{"kilogram" => 1, "meter" => 2, "second" => -2, "ampere" => -1} => "weber",
+    %{"kilogram" => 1, "meter" => 2, "second" => -2, "ampere" => -2} => "henry",
+    %{"kilogram" => 1, "second" => -2, "ampere" => -1} => "tesla"
+  }
 
   # No `Decimal` above it is a float.
   @max_float Decimal.from_float(1.797_693_134_862_315_7e308)
@@ -699,6 +721,136 @@ defmodule Localize.Unit.Math do
 
   defp compound_unit(value, {name, ast}) do
     Unit.from_ast(value, name, ast)
+  end
+
+  @doc """
+  Simplifies a product or quotient of units to a unit of fewer parts.
+
+  `mult/2` and `div/2` cancel only units that are written alike or
+  measure the same quantity, so 6 `joule` divided by 2 `newton` is 3
+  `joule-per-newton`. This function reduces the parts to SI base units,
+  which gives 3 `meter`, and writes a quantity that has an SI unit of its
+  own in that unit: `newton`, `pascal`, `joule`, `watt`, `coulomb`,
+  `volt`, `ohm`, `siemens`, `farad`, `weber`, `henry` or `tesla`.
+
+  A unit is returned as it is where the result would have as many parts,
+  as for `kilometer-per-minute`, and where it is a single unit, a mixed
+  unit, a rate of consumption, or a compound CLDR lists as a unit, such as
+  `kilowatt-hour`. The exception is `newton-meter`, which is a `joule`.
+  A torque, which is not an energy, should not be simplified.
+
+  ### Arguments
+
+  * `unit` is a `%Localize.Unit{}` struct with a value, or a number, as
+    `div/2` returns where every unit cancels.
+
+  ### Returns
+
+  * `{:ok, unit}` with the simplified unit, or `unit` where there is none,
+    or
+
+  * `{:ok, number}` if every unit cancels or `unit` is a number, or
+
+  * `{:error, reason}` if the unit has no value, or a part of it cannot be
+    converted.
+
+  ### Examples
+
+      iex> energy = Localize.Unit.new!(6, "joule")
+      iex> force = Localize.Unit.new!(2, "newton")
+      iex> {:ok, quotient} = Localize.Unit.Math.div(energy, force)
+      iex> {:ok, distance} = Localize.Unit.Math.simplify(quotient)
+      iex> {distance.value, distance.name}
+      {3.0, "meter"}
+
+      iex> force = Localize.Unit.new!(5, "kilogram-meter-per-square-second")
+      iex> {:ok, force} = Localize.Unit.Math.simplify(force)
+      iex> {force.value, force.name}
+      {5.0, "newton"}
+
+  """
+  @spec simplify(Unit.t() | number() | Decimal.t()) ::
+          {:ok, Unit.t() | number() | Decimal.t()} | {:error, Exception.t()}
+  def simplify(%Unit{value: nil}) do
+    {:error, no_value_error("simplify")}
+  end
+
+  def simplify(%Unit{parsed: {:mixed_unit, _units}} = unit) do
+    {:ok, unit}
+  end
+
+  def simplify(%Unit{parsed: parsed} = unit) do
+    if simplifiable?(unit) do
+      with {:ok, powers} <- BaseUnit.decompose(parsed) do
+        simplify_to(unit, dimensions(powers))
+      end
+    else
+      {:ok, unit}
+    end
+  end
+
+  def simplify(number) when is_number(number) or is_struct(number, Decimal) do
+    {:ok, number}
+  end
+
+  def simplify(unit) do
+    {:error, invalid_unit(unit)}
+  end
+
+  defp simplifiable?(%Unit{name: "newton-meter"}) do
+    true
+  end
+
+  defp simplifiable?(%Unit{name: name, parsed: parsed}) do
+    count_parts(parsed) > 1 and not listed?(name) and not consumption?(name)
+  end
+
+  # Whether CLDR lists the compound as a unit, which it does by the name the
+  # unit formatter reads, `kilowatt_hour`.
+  defp listed?(name) do
+    key = String.replace(name, "-", "_")
+    not is_nil(Localize.Unit.Data.unit_category(key))
+  end
+
+  # CLDR keeps `liter-per-kilometer` apart from the area it reduces to.
+  defp consumption?(name) do
+    case Unit.unit_category(name) do
+      {:ok, category} -> category in ["consumption", "consumption-inverse"]
+      {:error, _no_category} -> false
+    end
+  end
+
+  defp count_parts({:unit, keyword}) do
+    parts = Keyword.get(keyword, :numerator, []) ++ Keyword.get(keyword, :denominator, [])
+    Enum.count(parts, &(not constant?(&1)))
+  end
+
+  # The base unit of a ratio is one part, which is the number 1.
+  defp dimensions(powers) do
+    powers
+    |> Enum.reject(fn {base, power} -> base == "part" or power == 0 end)
+    |> Map.new()
+  end
+
+  defp simplify_to(%Unit{value: value, parsed: parsed}, powers) when powers == %{} do
+    Conversion.convert_parsed(value, parsed, @no_units, :same)
+  end
+
+  defp simplify_to(%Unit{} = unit, powers) do
+    name = Map.get(@named_units, powers)
+
+    cond do
+      is_binary(name) -> rewrite(unit, name)
+      map_size(powers) < count_parts(unit.parsed) -> rewrite(unit, BaseUnit.recompose(powers))
+      true -> {:ok, unit}
+    end
+  end
+
+  defp rewrite(%Unit{value: value, parsed: parsed}, name) do
+    with {:ok, target} <- Localize.Unit.Parser.parse(name),
+         {:ok, value} <- Conversion.convert_parsed(value, parsed, target, :same) do
+      Unit.new(value, name)
+    end
   end
 
   # ── Value-preserving functions ───────────────────────────────────────

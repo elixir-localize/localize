@@ -116,6 +116,8 @@ defmodule Localize.WrongTypeFallbackTest do
            &localize_error?/1},
           {"Localize.Unit.Math.sub/2", [nil, 42, "meter"], &Localize.Unit.Math.sub(unit, &1),
            &localize_error?/1},
+          {"Localize.Unit.Math.simplify/1", [nil, :bogus, "meter", no_value],
+           &Localize.Unit.Math.simplify/1, &localize_error?/1},
           {"Localize.Unit.Math.min/2 first unit", [nil, 42, "meter", no_value],
            &Localize.Unit.Math.min(&1, unit), &localize_error?/1},
           {"Localize.Unit.Math.min/2 second unit", [nil, 42, "meter", no_value],

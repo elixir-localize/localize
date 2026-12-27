@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * `Localize.Unit.Math.min/2`, `max/2`, `mod/2`, `hypot/2` and `atan2/2` take two units of one quantity: `mod` of 135 `minute` and 1 `hour` is 15 `minute`. `mod/2` is exact and has the sign of the divisor.
 
+* `Localize.Unit.Math.simplify/1` writes a product or quotient as a single unit where one names it: 6 `joule` divided by 2 `newton` is 3 `meter`, and 5 `kilogram-meter-per-square-second` is 5 `newton`.
+
 ### Changed
 
 * `Localize.Unit.Math.sqrt/1` and `cbrt/1` of a `Decimal` give a `Decimal` with the precision of its context, where they gave a float.
