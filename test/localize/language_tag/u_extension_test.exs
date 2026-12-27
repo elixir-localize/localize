@@ -111,6 +111,14 @@ defmodule Localize.LanguageTag.UExtensionTest do
       assert {:ok, %U{kv: :space}} = U.parse("kv-space")
     end
 
+    test "decodes others in a kr reorder list, as TR35 writes it" do
+      assert {:ok, %U{kr: [:Arab, :Cyrl, :others, :symbol]}} =
+               U.parse("kr-arab-cyrl-others-symbol")
+
+      assert {:ok, language_tag} = Localize.validate_locale("en-u-kr-others-digit")
+      assert to_string(language_tag) =~ "u-kr-others-digit"
+    end
+
     test "decodes a kr reorder list" do
       assert {:ok, %U{kr: [:Latn, :digit]}} = U.parse("kr-latn-digit")
     end

@@ -24,7 +24,11 @@ defmodule Localize.Validity.U do
   # canonical version. For example, camtr becomes cator
   @tz_values @validity_data["tz"]
 
-  @kr_valid_values @validity_data["kr"] |> Map.delete("REORDER_CODE")
+  # CLDR's data names a script or `others` as "REORDER_CODE" alone (TR35 Key
+  # And Type Definitions).
+  @kr_valid_values @validity_data["kr"]
+                   |> Map.delete("REORDER_CODE")
+                   |> Map.put("others", "others")
 
   # The atom of every string the validity data holds for a key whose value
   # decodes to an atom, made here at compile time, so a decoded value is

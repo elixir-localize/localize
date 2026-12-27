@@ -36,13 +36,13 @@ defmodule Localize.Collation.JaTailoringsTest do
     end
 
     test "produces Ext-A / core inversion under radical-stroke" do
-      # Ext-A (U+3400) codepoint is BEFORE core CJK (U+4E00) numerically,
-      # but radical-stroke ordering puts core first (block 0 < block 1).
-      core = <<0x4E00::utf8>>
+      # The root puts the core block before Ext-A, and radical-stroke order
+      # U+3400, of radical 1, before U+9FFF, of a later one.
+      core = <<0x9FFF::utf8>>
       ext_a = <<0x3400::utf8>>
 
-      assert Collation.compare(ext_a, core, locale: "ja-u-co-unihan") == :gt
-      assert Collation.compare(ext_a, core, locale: :root) == :lt
+      assert Collation.compare(ext_a, core, locale: "ja-u-co-unihan") == :lt
+      assert Collation.compare(ext_a, core, locale: :root) == :gt
     end
   end
 

@@ -25,6 +25,8 @@ if Localize.Nif.available?() do
     @numbers [0, 0.003, 0.7, 1, 2.5, 40, 1234, 2_500_000, -40]
     @few_numbers [0.7, 1234, -40]
 
+    @max_int64 0x7FFFFFFFFFFFFFFF
+
     # The system, the unit and the region a locale can ask for.
     @keyed ~w(en-US-u-ms-metric en-DE-u-ms-ussystem en-US-u-ms-uksystem en-GB-u-ms-metric
               en-GB-u-ms-ussystem en-SE-u-ms-metric en-JP-u-ms-uksystem en-BR-u-ms-metric
@@ -173,7 +175,8 @@ if Localize.Nif.available?() do
     end
 
     defp written_otherwise?(found) do
-      zero_left_out?(found) or past_a_double?(found) or tie?(found) or between_forces?(found)
+      zero_left_out?(found) or past_a_double?(found) or past_an_integer?(found) or
+        tie?(found) or between_forces?(found)
     end
 
     # TR35 leaves the units of zero in a mixed unit to the implementation. The
@@ -197,13 +200,45 @@ if Localize.Nif.available?() do
       String.starts_with?(part, "0 ")
     end
 
-    # Localize converts exactly, and ICU in a double, which holds 15 digits. The
-    # first of two units it takes as a 64-bit integer, which one past that
-    # leaves with the wrong sign.
-    defp past_a_double?(%{label: {_unit, _usage, number}, ours: ours, icu: icu}) do
-      String.length(digits(ours)) > 15 and
-        (String.starts_with?(icu, "-") != number < 0 or
-           abs(leading(ours) - leading(icu)) < 100_000)
+    # Localize converts exactly, and ICU in a double, which holds 15 digits.
+    defp past_a_double?(%{ours: ours, icu: icu}) do
+      String.length(digits(ours)) > 15 and abs(leading(ours) - leading(icu)) < 100_000
+    end
+
+    # ICU takes the first of two units as a 64-bit integer. What it writes for
+    # one past that depends on the processor ("2 pounds" on ARM and
+    # "-9,223,372,036,854,775,808 pounds" on x86, for the same mass), and it
+    # leaves to the second unit all but the one or two times 2^63 it took for
+    # the first, as far as a double holds it.
+    defp past_an_integer?(%{locale: language_tag, label: label, ours: ours, icu: icu}) do
+      {:ok, preferred} = preferred_unit(label, language_tag)
+
+      case String.split(preferred, "-and-") do
+        [first, second] ->
+          whole = whole(hd(String.split(ours, ", ")))
+          in_second = whole * per(first, second)
+          left = whole(List.last(String.split(icu, ", ")))
+
+          taken = 2 * (@max_int64 + 1) * per(first, second)
+
+          whole > @max_int64 and abs(in_second - left) <= taken + div(in_second, 1_000_000)
+
+        _one_unit ->
+          false
+      end
+    end
+
+    defp whole(part) do
+      case digits(part) do
+        "" -> 0
+        digits -> String.to_integer(digits)
+      end
+    end
+
+    # How many of the second unit one of the first is: 16 ounces to a pound.
+    defp per(first, second) do
+      {:ok, %{value: value}} = Unit.convert(Unit.new!(1, first), second)
+      round(value)
     end
 
     # The first 17 digits of a string's numbers, as an integer.

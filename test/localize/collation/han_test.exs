@@ -73,14 +73,14 @@ defmodule Localize.Collation.HanTest do
     # versions of the Han module were trivially satisfied by codepoint
     # ordering and the feature was broken without any test failing.
 
-    test "Ext-A character sorts AFTER core CJK under radical-stroke ordering" do
-      # U+3400 has a lower code point than U+4E00, which has fewer strokes.
-      core = <<0x4E00::utf8>>
+    test "an Ext-A character sorts by its radical, and in the root after the core block" do
+      # U+3400 is of radical 1 and U+9FFF of a later one.
+      core = <<0x9FFF::utf8>>
       ext_a = <<0x3400::utf8>>
 
-      assert Collation.compare(ext_a, core, locale: :root) == :lt
-      assert Collation.compare(ext_a, core, locale: "zh-u-co-unihan") == :gt
-      assert Collation.sort([ext_a, core], locale: "zh-u-co-unihan") == [core, ext_a]
+      assert Collation.compare(ext_a, core, locale: :root) == :gt
+      assert Collation.compare(ext_a, core, locale: "zh-u-co-unihan") == :lt
+      assert Collation.sort([core, ext_a], locale: "zh-u-co-unihan") == [ext_a, core]
     end
 
     test "root collation of Han characters is unchanged (UCA implicit weights)" do
@@ -135,7 +135,7 @@ defmodule Localize.Collation.HanTest do
     end
 
     test "unihan and root produce different output for block-inverted pairs" do
-      pair = [<<0x3400::utf8>>, <<0x4E00::utf8>>]
+      pair = [<<0x3400::utf8>>, <<0x9FFF::utf8>>]
       refute Collation.sort(pair, locale: "zh-u-co-unihan") == Collation.sort(pair, locale: :root)
     end
   end

@@ -302,6 +302,7 @@ jobs:
     if: ${{ !cancelled() && (needs.check-locales.result == 'success' || needs.check-locales.result == 'skipped') }}
 
     strategy:
+      fail-fast: false
       matrix:
         include:
           - tests: suite

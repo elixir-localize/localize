@@ -240,6 +240,35 @@ defmodule Localize.Collation.ReorderTest do
     end
   end
 
+  # Greek shares its lead byte with Coptic, and the symbols with the currencies.
+  describe "a group named after :others" do
+    test "sorts after every other script" do
+      assert Localize.Collation.sort(["α", "я", "a"], reorder: [:Zzzz, :Grek], backend: :elixir) ==
+               ["a", "я", "α"]
+
+      # An example of TR35's: "put symbols at the end".
+      options = [locale: "en-u-ka-noignore-kr-arab-cyrl-others-symbol", backend: :elixir]
+
+      assert Localize.Collation.sort(["`", "a", "я", "ب", "1"], options) ==
+               ["1", "ب", "я", "a", "`"]
+    end
+  end
+
+  # TR35 Collation Reordering: "`Hani Zzzz Grek` sorts Hani, Latin, Cyrillic,
+  # ... (all other scripts) ..., unassigned, Greek".
+  describe "unassigned code points" do
+    test "are the last of the scripts not named" do
+      unassigned = "\u{0378}"
+      strings = [unassigned, "α", "a", "一", "я"]
+
+      assert Localize.Collation.sort(strings, reorder: [:Hani], backend: :elixir) ==
+               ["一", "a", "α", "я", unassigned]
+
+      assert Localize.Collation.sort(strings, reorder: [:Hani, :Zzzz, :Grek], backend: :elixir) ==
+               ["一", "a", "я", unassigned, "α"]
+    end
+  end
+
   describe "Elixir/NIF parity with reorder" do
     @tag :nif
     test "reorder: [:Grek] matches NIF" do
@@ -282,6 +311,15 @@ defmodule Localize.Collation.ReorderTest do
     end
 
     @tag :nif
+    test "a reorder with :others matches NIF" do
+      strings = ["a", "α", "я", "1"]
+
+      for reorder <- [[:Zzzz, :Latn], [:others, :digit], [:Grek, :others, :Latn]] do
+        assert Localize.Collation.sort(strings, reorder: reorder, backend: :nif) ==
+                 Localize.Collation.sort(strings, reorder: reorder, backend: :elixir)
+      end
+    end
+
     test "compare with reorder: [:Grek] matches NIF" do
       if Localize.Collation.Nif.available?() do
         for {a, b} <- [{"α", "a"}, {"б", "a"}, {"α", "б"}] do

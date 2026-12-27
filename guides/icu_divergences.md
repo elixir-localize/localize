@@ -104,7 +104,11 @@ The units a region prefers, with `:usage`, are compared by `test/localize/unit/p
 
 ### Collation
 
-Every tailoring agrees with ICU on the strings its rules name (`test/localize/collation/tailoring_icu_test.exs`), and all 210,155 pairs in both CLDR conformance files pass under both strengths. Two choices are not ICU's:
+Every tailoring agrees with ICU on the strings its rules name (`test/localize/collation/tailoring_icu_test.exs`), and all 210,155 pairs in both CLDR conformance files pass under both strengths. Four choices are not ICU's:
+
+* **`others` in a locale.** TR35 has `en-u-kr-others-digit` among its examples. ICU reads `zzzz` there, its synonym, and refuses `others`; Localize reads both.
+
+* **Scripts that share a lead byte.** Localize reorders a script with those whose weights begin with the same byte in CLDR's root, such as Khmer with Myanmar, Hebrew with Samaritan, and the symbols with the currencies. ICU moves each alone, as TR35 describes, so this is a limit of Localize's. Every other script agrees with ICU (`test/localize/collation/reorder_icu_test.exs`).
 
 * **Han characters no rule lists.** TR35 allows their root order to be UCA's implicit one, by block and code point, or the radical-stroke order. Localize has the first and ICU the second. The `unihan` collations are in radical-stroke order in both.
 

@@ -309,23 +309,32 @@ static UnicodeString joined(const UnicodeString *names, int32_t from, int32_t co
   return out;
 }
 
-static UnicodeString calendar(const Fields &f, UErrorCode &e) {
-  SimpleDateFormat d(text("y"), locale(f[1], e), e);
-  if (U_FAILURE(e)) return UnicodeString();
-  const DateFormatSymbols *names = d.getDateFormatSymbols();
+// The names a request asks for, and how many. The count is an argument of the
+// calls that set it, so it is read only once they have returned: C++ leaves
+// the order of a call's own arguments open.
+static const UnicodeString *names_of(const DateFormatSymbols *names, const Fields &f,
+                                     int32_t &count) {
   auto context = f[3] == "format" ? DateFormatSymbols::FORMAT : DateFormatSymbols::STANDALONE;
   auto width = f[4] == "wide"     ? DateFormatSymbols::WIDE
                : f[4] == "narrow" ? DateFormatSymbols::NARROW
                : f[4] == "short"  ? DateFormatSymbols::SHORT
                                   : DateFormatSymbols::ABBREVIATED;
+  if (f[2] == "months") return names->getMonths(count, context, width);
+  if (f[2] == "days") return names->getWeekdays(count, context, width);
+  if (f[2] == "quarters") return names->getQuarters(count, context, width);
+  if (f[2] == "ampm") return names->getAmPmStrings(count);
+  if (f[4] == "wide") return names->getEraNames(count);
+  if (f[4] == "narrow") return names->getNarrowEras(count);
+  return names->getEras(count);
+}
+
+static UnicodeString calendar(const Fields &f, UErrorCode &e) {
+  SimpleDateFormat d(text("y"), locale(f[1], e), e);
+  if (U_FAILURE(e)) return UnicodeString();
   int32_t count = 0;
-  if (f[2] == "months") return joined(names->getMonths(count, context, width), 0, count);
-  if (f[2] == "days") return joined(names->getWeekdays(count, context, width), 1, count);
-  if (f[2] == "quarters") return joined(names->getQuarters(count, context, width), 0, count);
-  if (f[2] == "ampm") return joined(names->getAmPmStrings(count), 0, count);
-  if (f[4] == "wide") return joined(names->getEraNames(count), 0, count);
-  if (f[4] == "narrow") return joined(names->getNarrowEras(count), 0, count);
-  return joined(names->getEras(count), 0, count);
+  const UnicodeString *names = names_of(d.getDateFormatSymbols(), f, count);
+  // The weekdays are numbered from one.
+  return joined(names, f[2] == "days" ? 1 : 0, count);
 }
 
 static UnicodeString display(const Fields &f, UErrorCode &e) {

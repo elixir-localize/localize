@@ -132,10 +132,9 @@ defmodule Localize.Collation.Table do
   # data is written for.
   @spec unmapped_elements(non_neg_integer(), :implicit | :radical_stroke) :: [Element.t()]
   def unmapped_elements(codepoint, :radical_stroke) do
-    if ImplicitWeights.unified_ideograph?(codepoint) do
-      Han.collation_elements(codepoint) || ImplicitWeights.compute(codepoint)
-    else
-      unmapped_elements(codepoint, :implicit)
+    case Han.collation_elements(codepoint) do
+      [_ | _] = elements -> elements
+      nil -> unmapped_elements(codepoint, :implicit)
     end
   end
 

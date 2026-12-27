@@ -320,7 +320,7 @@ defmodule Localize.Unit.Conversion do
   # is one per any other of its kind: not a temperature with an offset, nor
   # the Beaufort scale.
   @doc false
-  @spec factor_only?(tuple()) :: boolean()
+  @spec factor_only?({:unit, keyword()} | {:mixed_unit, list()}) :: boolean()
   def factor_only?(ast) do
     is_nil(special_unit(ast)) and not offset?(ast)
   end

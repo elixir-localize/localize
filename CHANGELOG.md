@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.17.0] — December 27th, 2026
 
 ### Added
 
@@ -57,6 +57,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * Collation tailorings that import others, and the search collations of Bosnian, Serbian in Latin script, Galician and Korean, sort as CLDR's rules have them.
 
 * The `unihan` collations sort Han characters by radical and strokes; characters sixteen radicals apart were mixed. Stored sort keys of these collations have to be made again.
+
+* Han characters outside the main block sort after it in the root, as UCA has them, and U+2B81E, new in Unicode 18, among them. Stored sort keys of these characters have to be made again.
+
+* A collation's reorder codes follow TR35: a script named after `others` moves there, unassigned characters are the last of `others`, and a locale can name it: `en-u-kr-others-digit`.
+
+* `others` and `Zzzz` in a collation's reorder codes are passed to ICU with `backend: :nif`, which ignored the whole reordering.
 
 * Amounts with the Romanian "de" are read: "20 de lei românești".
 

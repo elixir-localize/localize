@@ -274,7 +274,7 @@ The BCP 47 keys and their mappings:
 | `kc` | `:case_level` | `true`, `false` |
 | `kf` | `:case_first` | `upper`, `lower`, `false` |
 | `kn` | `:numeric` | `true`, `false` |
-| `kr` | `:reorder` | Script codes (e.g., `latn-arab`) |
+| `kr` | `:reorder` | Script codes, and `others` for every script not named (e.g., `latn-arab`, `others-digit`) |
 | `kv` | `:max_variable` | `space`, `punct`, `symbol`, `currency` |
 
 Keyword options and locale-encoded options can be combined. When both are present, keyword options take precedence.
@@ -445,7 +445,7 @@ iex> Localize.Collation.unicode_version()
 "18.0.0"
 ```
 
-A sort key is also Localize's own format, which a release can change with no change of Unicode version: 1.12.0 changed the keys of numeric, reordered and tailored collations. Store the Localize version with persisted keys too, and regenerate them when the CHANGELOG says sort keys changed.
+A sort key is also Localize's own format, which a release can change with no change of Unicode version: 1.12.0 changed the keys of numeric, reordered and tailored collations, and 1.17.0 those of the `unihan` collations and of Han characters outside the main block. Store the Localize version with persisted keys too, and regenerate them when the CHANGELOG says sort keys changed.
 
 ## Performance notes
 

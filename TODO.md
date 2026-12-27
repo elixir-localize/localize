@@ -6,6 +6,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Two gaps in the locale data** — a currency's own pattern and separators (the euro in `en-150`), and the names of old language codes (`sh`, `tw`), which are kept under the code that replaced them. Each needs the locale data generated and published again. [plans/conformance-testing.md](plans/conformance-testing.md).
 
+* [ ] **Reorder each script alone** — `kr` moves scripts that share a lead byte together, such as Khmer with Myanmar and symbols with currencies, where TR35 and ICU move each alone. It needs the first weight of each script in the collation table. Found 2026-12-27.
+
 * [ ] **Compare parsing with ICU** — reading is held to reading back what Localize writes; other text ICU reads is not compared. [plans/conformance-testing.md](plans/conformance-testing.md).
 
 * [ ] **`Localize.Interval.parse/2` reads no interval of times or of dates and times** (found 2026-12-07) — `Localize.Interval.to_string/3` writes "Dec 7, 2026, 2:30 PM – Dec 8, 2026, 9:00 AM" and "10:00 AM – 2:30 PM", and `parse/2` returns a `Date.Range` only, so neither reads back, with a format or without. Needs a return shape for two times or two date-times, and the shared-field interval formats of a time.
@@ -78,13 +80,13 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
-* [x] **A full format cache kept evicting the same formats** — it evicts its oldest entry, so a format is compiled once and kept. 2026-12-27.
+* [x] **A full format cache kept evicting the same formats** — it evicts its oldest entry, so a format is compiled once and kept. 2026-12-27, v1.17.0.
 
-* [x] **"15th" was read as a Thursday** — an ordinal ending is no weekday name, and ranges are read with ordinals. 2026-12-27.
+* [x] **"15th" was read as a Thursday** — an ordinal ending is no weekday name, and ranges are read with ordinals. 2026-12-27, v1.17.0.
 
-* [x] **Mixed units joined with the list for units** — "5 feet, 10 inches", as TR35 and ICU write it, in the width of the units. 2026-12-27.
+* [x] **Mixed units joined with the list for units** — "5 feet, 10 inches", as TR35 and ICU write it, in the width of the units. 2026-12-27, v1.17.0.
 
-* [x] **Units cancel across a rate** — 60 miles per hour for 30 minutes is 30 miles, and a constant such as the 100 of `liter-per-100-kilometer` goes into the value. 2026-12-27.
+* [x] **Units cancel across a rate** — 60 miles per hour for 30 minutes is 30 miles, and a constant such as the 100 of `liter-per-100-kilometer` goes into the value. 2026-12-27, v1.17.0.
 
 * [x] **Times written with a word were read only on the hour** — "18 Uhr 30", "18時半" and "18h30" are read, and the words of dates and times in any case. 2026-12-27, v1.16.4.
 

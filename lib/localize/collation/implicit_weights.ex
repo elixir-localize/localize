@@ -16,26 +16,33 @@ defmodule Localize.Collation.ImplicitWeights do
   import Bitwise
   alias Localize.Collation.Element
 
-  @cjk_unified_start 0x4E00
-  @cjk_unified_end 0x9FFF
-  @cjk_compat_start 0xF900
-  @cjk_compat_end 0xFAFF
-  @cjk_ext_a_start 0x3400
-  @cjk_ext_a_end 0x4DBF
-  @cjk_ext_b_start 0x20000
-  @cjk_ext_b_end 0x2A6DF
-  @cjk_ext_c_start 0x2A700
-  @cjk_ext_c_end 0x2B81D
-  @cjk_ext_d_start 0x2B820
-  @cjk_ext_d_end 0x2CEAD
-  @cjk_ext_e_start 0x2CEB0
-  @cjk_ext_e_end 0x2EBE0
-  @cjk_ext_f_start 0x2EBF0
-  @cjk_ext_f_end 0x2EE5D
-  @cjk_ext_g_start 0x30000
-  @cjk_ext_g_end 0x3134A
-  @cjk_ext_h_start 0x31350
-  @cjk_ext_h_end 0x33479
+  # Unicode's Unified_Ideograph characters, as UTS #10 Implicit Weights has
+  # them: those of the CJK Unified Ideographs block and the twelve of the CJK
+  # Compatibility Ideographs block, which come first, and the extensions. A
+  # range ends with the last character of a block that is assigned, so a new
+  # version of Unicode can move one: `implicit_weights_test.exs` compares them
+  # with the property.
+  @core_han [
+    0x4E00..0x9FFF,
+    0xFA0E..0xFA0F,
+    0xFA11..0xFA11,
+    0xFA13..0xFA14,
+    0xFA1F..0xFA1F,
+    0xFA21..0xFA21,
+    0xFA23..0xFA24,
+    0xFA27..0xFA29
+  ]
+
+  @other_han [
+    0x3400..0x4DBF,
+    0x20000..0x2A6DF,
+    0x2A700..0x2B81E,
+    0x2B820..0x2CEAD,
+    0x2CEB0..0x2EBE0,
+    0x2EBF0..0x2EE5D,
+    0x30000..0x3134A,
+    0x31350..0x33479
+  ]
 
   @hangul_start 0xAC00
   @hangul_end 0xD7A3
@@ -49,7 +56,7 @@ defmodule Localize.Collation.ImplicitWeights do
   @ncount @vcount * @tcount
 
   @han_base 0xFB40
-  @han_ext_base 0xFB80
+  @other_han_base 0xFB80
   @unassigned_base 0xFBC0
 
   @doc """
@@ -75,33 +82,8 @@ defmodule Localize.Collation.ImplicitWeights do
 
   """
   @spec unified_ideograph?(non_neg_integer()) :: boolean()
-  # One range test per CJK block assigned implicit weights by UTS #10.
-  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   def unified_ideograph?(cp) do
-    (cp >= @cjk_unified_start and cp <= @cjk_unified_end) or
-      (cp >= @cjk_ext_a_start and cp <= @cjk_ext_a_end) or
-      (cp >= @cjk_ext_b_start and cp <= @cjk_ext_b_end) or
-      (cp >= @cjk_ext_c_start and cp <= @cjk_ext_c_end) or
-      (cp >= @cjk_ext_d_start and cp <= @cjk_ext_d_end) or
-      (cp >= @cjk_ext_e_start and cp <= @cjk_ext_e_end) or
-      (cp >= @cjk_ext_f_start and cp <= @cjk_ext_f_end) or
-      (cp >= @cjk_ext_g_start and cp <= @cjk_ext_g_end) or
-      (cp >= @cjk_ext_h_start and cp <= @cjk_ext_h_end) or
-      (cp >= @cjk_compat_start and cp <= @cjk_compat_end) or
-      cp in [
-        0xFA0E,
-        0xFA0F,
-        0xFA11,
-        0xFA13,
-        0xFA14,
-        0xFA1F,
-        0xFA21,
-        0xFA23,
-        0xFA24,
-        0xFA27,
-        0xFA28,
-        0xFA29
-      ]
+    not is_nil(han_base(cp))
   end
 
   @doc """
@@ -155,15 +137,10 @@ defmodule Localize.Collation.ImplicitWeights do
   """
   @spec compute(non_neg_integer()) :: {:hangul_decompose, [non_neg_integer()]} | [Element.t()]
   def compute(cp) do
-    cond do
-      hangul_syllable?(cp) ->
-        decompose_hangul(cp)
-
-      unified_ideograph?(cp) ->
-        compute_han_implicit(cp)
-
-      true ->
-        compute_unassigned(cp)
+    if hangul_syllable?(cp) do
+      decompose_hangul(cp)
+    else
+      compute_implicit_pair(cp, han_base(cp) || @unassigned_base)
     end
   end
 
@@ -210,20 +187,21 @@ defmodule Localize.Collation.ImplicitWeights do
     {:hangul_decompose, jamo}
   end
 
-  defp compute_han_implicit(cp) do
-    base =
-      if (cp >= @cjk_unified_start and cp <= @cjk_unified_end) or
-           (cp >= @cjk_ext_a_start and cp <= @cjk_ext_a_end) do
-        @han_base
-      else
-        @han_ext_base
-      end
-
-    compute_implicit_pair(cp, base)
+  # The base weight of a Han character, or nil for any other.
+  for first..last//1 <- @core_han do
+    defp han_base(cp) when cp in unquote(first)..unquote(last) do
+      @han_base
+    end
   end
 
-  defp compute_unassigned(cp) do
-    compute_implicit_pair(cp, @unassigned_base)
+  for first..last//1 <- @other_han do
+    defp han_base(cp) when cp in unquote(first)..unquote(last) do
+      @other_han_base
+    end
+  end
+
+  defp han_base(_cp) do
+    nil
   end
 
   defp compute_implicit_pair(cp, base) do

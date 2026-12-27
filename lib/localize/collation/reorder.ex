@@ -15,7 +15,14 @@ defmodule Localize.Collation.Reorder do
 
   @first_tailored_lead 0xFB21
 
+  # The leads of unassigned code points, which follow Han's.
+  @first_unassigned_lead 0xFBC0
+
   @last_implicit_lead 0xFBFF
+
+  # Unassigned code points have no lead byte in `FractionalUCA.txt`, so they
+  # are given one past every byte.
+  @unassigned_lead_byte 0x100
 
   @non_reorderable_groups MapSet.new([
                             "terminator",
@@ -102,8 +109,8 @@ defmodule Localize.Collation.Reorder do
 
   # The regular blocks from the root's primaries, each up to the next lead
   # byte's first primary, then the implicit blocks: Tangut's group, whose
-  # lead byte the root gives the leads 0xFB00.., and Han's, by the first
-  # lead byte of its script range.
+  # lead byte the root gives the leads 0xFB00.., Han's, by the first lead
+  # byte of its script range, and that of the unassigned code points.
   # The blocks depend only on the root, so they are built once and kept by
   # `Localize.DataLoader`; a mapping is built for every call that names its
   # own `:reorder` codes.
@@ -157,11 +164,14 @@ defmodule Localize.Collation.Reorder do
 
     han =
       case Map.get(script_ranges, "hani") do
-        {first_lead, _last_lead} -> [{first_lead, @first_tailored_lead, @last_implicit_lead}]
-        nil -> []
+        {first_lead, _last_lead} ->
+          [{first_lead, @first_tailored_lead, @first_unassigned_lead - 1}]
+
+        nil ->
+          []
       end
 
-    tangut ++ han
+    tangut ++ han ++ [{@unassigned_lead_byte, @first_unassigned_lead, @last_implicit_lead}]
   end
 
   defp remap_primary(0, _blocks) do
@@ -197,6 +207,10 @@ defmodule Localize.Collation.Reorder do
 
     ordered_ranges = Enum.reverse(ordered_ranges)
 
+    # Scripts that share a lead byte move together, and where one of them is
+    # named: Greek takes Coptic with it, wherever `:others` stands.
+    named = for {_code, range} <- ordered_ranges, into: MapSet.new(), do: range
+
     core_codes = ["space", "punctuation", "symbol", "currency", "digit"]
 
     missing_core =
@@ -212,14 +226,18 @@ defmodule Localize.Collation.Reorder do
           range -> [{c, range}]
         end
       end)
+      |> Enum.reject(fn {_code, range} -> MapSet.member?(named, range) end)
       |> dedup_by_range()
 
     # All scripts not explicitly mentioned, in their default order.
     # Per TR35 these splice in at the position of the :others code,
-    # or append after the mentioned scripts when :others is absent.
+    # or append after the mentioned scripts when :others is absent, and
+    # unassigned code points are the last of them.
     others_entries =
       remaining
       |> Map.drop(core_codes)
+      |> Map.put("unassigned", {@unassigned_lead_byte, @unassigned_lead_byte})
+      |> Enum.reject(fn {_code, range} -> MapSet.member?(named, range) end)
       |> Enum.sort_by(fn {_k, {start, _end}} -> start end)
       |> dedup_by_range()
 
