@@ -36,9 +36,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Interval patterns inherited from a different locale level than the single date** — plan item 35: whether to glue or keep the inherited pattern. Blocked on CLDR-14207.
 
-* [ ] **Report 12-hour patterns without a day period to CLDR** — `fr-CM`'s `h`, `hm` and `hms`, `bal-Latn`'s `hm` and `es-AR`'s `hms` are 12-hour patterns with no day period, which TR35 forbids, so the "12:30" and "1:45" they write each name two times. Blocked on the user filing `cldr_issues/twelve-hour-patterns-without-a-day-period.md`.
-
-* [ ] **Report `en_CA`'s month-first numeric intervals to CLDR** — its Gregorian `Md`, `MEd`, `yM`, `yMd` and `yMEd` interval items are "M/d/y–M/d/y" where its dates are "y-MM-dd" with a day-first variant, so 16 to 20 June 2026 is "6/16/2026–6/20/2026" beside "2026-06-16". Blocked on the user filing `cldr_issues/en-ca-numeric-intervals-month-first.md`.
+* [ ] **Report 12-hour patterns without a day period to CLDR** — twenty-eight patterns in `fr_CM`, `ru`, `hu`, `es_AR`, `ia`, `af`, `bal_Latn` and `co` are 12-hour with no day period, which TR35 forbids, so the "12:30" they write names two times. Blocked on the user filing `cldr_issues/twelve-hour-patterns-without-a-day-period.md`.
 
 * [ ] **Report interval patterns that write their differing field once to CLDR** — twenty-two patterns in eighteen locales: `sw` and `rw` write 16 June to 20 August 2026 as "16 – 20 Ago 2026", which no reader can take for that range, `ru`'s `hm` writes 10:30 to 14:30 as "10:30 — 02:30", and fourteen name one era for two. Blocked on the user filing `cldr_issues/interval-patterns-with-the-differing-field-once.md`.
 
@@ -58,7 +56,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Settle TR35's `Auto` zone style with CLDR** — TR35 makes it the default but its mapping table gives it no row, so Localize defaults to `:specific`; ICU4X offers no automatic style at all. Blocked on the user filing `cldr_issues/auto-time-zone-style.md`.
 
-* [ ] **Report `hy`'s day-first intervals beside its year-first dates to CLDR** — CLDR 49's Survey Tool import made Armenian's Gregorian dates year-first, "2026 թ. հնս 16", and left its `yMMMd` and `yMMMEd` interval formats day-first, "16–20 հնս, 2026 թ."; three interval patterns write the year's abbreviation with a one-dot leader after one year and a full stop after the other. Blocked on the user filing `cldr_issues/hy-intervals-day-first-beside-year-first-dates.md`.
+* [ ] **Report `hy`'s day-first intervals beside its year-first dates to CLDR** — CLDR 49's Survey Tool import made Armenian's long and medium Gregorian dates year-first, "2026 թ. հնս 16", and left its `yMMMd` and `yMMMEd` interval formats day-first, "16–20 հնս, 2026 թ."; three interval patterns write the year's abbreviation with a one-dot leader after one year and a full stop after the other. Blocked on the user filing `cldr_issues/hy-intervals-day-first-beside-year-first-dates.md`.
 
 * [ ] **Report the Chinese and Dangi interval formats that name no cycle to CLDR** — their interval formats write the cyclic year's name or its place in the cycle and never the related year their date formats write, so `en`'s medium interval is "Mo5 2 – 6, bing-wu" beside the date "Mo5 2, 2026" (TR35 keeps a name a name; ICU4C writes both dates in full), in 488 locales. A name says no cycle: of the standard-format intervals swept at dates thirty years and more from the reference date, 5,567 in 329 locales that read back with the related year in the name's place no longer do. Blocked on the user filing `cldr_issues/chinese-intervals-name-no-cycle.md`.
 
@@ -83,6 +81,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [x] **The secrets of a URL were logged when its download failed** — the query and user info are left out of every message. 2026-12-28, v1.18.0.
 
 * [x] **Unit math as Unity needs it** — `pow/2`, `simplify/1`, `min/2`, `max/2`, `mod/2`, `hypot/2`, `atan2/2`, `dimensionless?/1` and plain numbers in the dimensionless functions. 2026-12-28, v1.18.0.
+
+* [x] **`en_CA`'s month-first numeric intervals reported to CLDR** — filed as CLDR-19993. 2026-12-27.
 
 * [x] **The Japanese length units and the Japanese cup reported to CLDR** — filed as CLDR-19991 and CLDR-19992. 2026-12-28.
 

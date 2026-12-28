@@ -1,5 +1,7 @@
 # en_CA's numeric interval formats are month-first
 
+**Status:** filed as [CLDR-19993](https://unicode-org.atlassian.net/browse/CLDR-19993), 2026-12-27
+
 `en_CA`'s Gregorian numeric dates are year-month-day, with a day-month-year variant, but its numeric interval formats write the month before the day, an order neither its default nor its variant has. A date range is then written in another order than either of its dates is written alone.
 
 ## Data
