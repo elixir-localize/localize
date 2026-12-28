@@ -1,5 +1,7 @@
 # Date ranges put the day and month in the opposite order to single dates (26 locales)
 
+**Status:** filed as [CLDR-19995](https://unicode-org.atlassian.net/browse/CLDR-19995), 2026-12-29
+
 In 26 locales a numeric date is day-month and a numeric date range is month-day, or the reverse. Whenever both days are 12 or less the range reads as two other valid dates, and nothing in the text shows it. In Kannada 5 June 2026 is "5/6/2026", and 5 June to 7 August 2026 is "6/5/2026 – 8/7/2026", which a Kannada reader takes for 6 May to 8 July.
 
 The Survey Tool has a check for this, `DateOrder`, but it has been switched off since [CLDR-18718](https://unicode-org.atlassian.net/browse/CLDR-18718) (June 2025). [CLDR-18944](https://unicode-org.atlassian.net/browse/CLDR-18944) is the open ticket to turn it on again.
