@@ -36,7 +36,7 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Interval patterns inherited from a different locale level than the single date** — plan item 35: whether to glue or keep the inherited pattern. Blocked on CLDR-14207.
 
-* [ ] **Report 12-hour patterns without a day period to CLDR** — twenty-eight patterns in `fr_CM`, `ru`, `hu`, `es_AR`, `ia`, `af`, `bal_Latn` and `co` are 12-hour with no day period, which TR35 forbids, so the "12:30" they write names two times. Blocked on the user filing `cldr_issues/twelve-hour-patterns-without-a-day-period.md`.
+* [ ] **Report date ranges with the day and month exchanged to CLDR** — in 26 locales, `kn`, `ig`, `so`, `en_ZA` and `es_PR` among them, a numeric range has the day and month in the opposite order to a date, so `kn` writes 5 June to 7 August 2026 as "6/5/2026 – 8/7/2026" beside "5/6/2026"; the Survey Tool's `DateOrder` check is switched off (CLDR-18944). Blocked on the user filing `cldr_issues/ranges-with-the-day-and-month-exchanged.md`.
 
 * [ ] **Report interval patterns that write their differing field once to CLDR** — twenty-two patterns in eighteen locales: `sw` and `rw` write 16 June to 20 August 2026 as "16 – 20 Ago 2026", which no reader can take for that range, `ru`'s `hm` writes 10:30 to 14:30 as "10:30 — 02:30", and fourteen name one era for two. Blocked on the user filing `cldr_issues/interval-patterns-with-the-differing-field-once.md`.
 
@@ -81,6 +81,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [x] **The secrets of a URL were logged when its download failed** — the query and user info are left out of every message. 2026-12-28, v1.18.0.
 
 * [x] **Unit math as Unity needs it** — `pow/2`, `simplify/1`, `min/2`, `max/2`, `mod/2`, `hypot/2`, `atan2/2`, `dimensionless?/1` and plain numbers in the dimensionless functions. 2026-12-28, v1.18.0.
+
+* [x] **12-hour patterns without a day period reported to CLDR** — filed as CLDR-19994. 2026-12-29.
 
 * [x] **`en_CA`'s month-first numeric intervals reported to CLDR** — filed as CLDR-19993. 2026-12-27.
 

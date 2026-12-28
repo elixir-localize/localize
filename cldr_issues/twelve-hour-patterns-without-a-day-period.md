@@ -1,5 +1,7 @@
 # Twelve-hour patterns without a day period (fr_CM, ru, hu, es_AR, ia, af, bal_Latn, co)
 
+**Status:** filed as [CLDR-19994](https://unicode-org.atlassian.net/browse/CLDR-19994), 2026-12-29
+
 TR35 (tr35-dates.md, "Time Data") says that a format with `h` or `K` must also have a day period field, `a`, `b` or `B`. Twenty-eight patterns in eight locales have an `h` and none, so each time they write names two: "12:30" is half past midnight or half past noon.
 
 ## Data
