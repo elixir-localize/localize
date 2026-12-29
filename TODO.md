@@ -36,6 +36,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Interval patterns inherited from a different locale level than the single date** — plan item 35: whether to glue or keep the inherited pattern. Blocked on CLDR-14207.
 
+* [ ] **Report English month-first patterns in day-first locales to CLDR** — 37 locales, `ki`, `lg`, `luo` and `ha` among them, have `M/d`, `E, M/d` and `E, M/d/y` beside day-first dates, so 5 June 2026 is "05/06/2026" and "6/5". Blocked on the user filing `cldr_issues/english-month-first-patterns-in-day-first-locales.md`.
+
 * [ ] **Report interval patterns that write their differing field once to CLDR** — twenty-two patterns in eighteen locales: `sw` and `rw` write 16 June to 20 August 2026 as "16 – 20 Ago 2026", which no reader can take for that range, `ru`'s `hm` writes 10:30 to 14:30 as "10:30 — 02:30", and fourteen name one era for two. Blocked on the user filing `cldr_issues/interval-patterns-with-the-differing-field-once.md`.
 
 * [ ] **Report `kek`'s latest-first interval fallback pattern to CLDR** — its Gregorian `intervalFormatFallback` is "{1} – {0}", the only one in any locale, which TR35 makes the order of all its interval patterns, so Localize and ICU write 16 to 20 June 2026 as "20 – 16 Xwaq Po, 2026". Blocked on the user filing `cldr_issues/kek-interval-fallback-latest-first.md`.
