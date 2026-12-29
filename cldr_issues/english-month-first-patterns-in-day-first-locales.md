@@ -1,5 +1,7 @@
 # English month-first patterns (M/d) in 37 day-first locales
 
+**Status:** filed as [CLDR-19997](https://unicode-org.atlassian.net/browse/CLDR-19997), 2026-12-30
+
 Thirty-seven locales write their numeric dates day first and have the same English month-first patterns for a date without a year or with a weekday: `Md` is `M/d`, `MEd` is `E, M/d` and `yMEd` is `E, M/d/y`. So in Bemba 5 June 2026 is "05/06/2026", and the same day without its year is "6/5", which a reader of the first takes for 6 May. Whenever the day is 12 or less nothing in the text shows it.
 
 Most are languages of East Africa: Kikuyu, Ganda, Luo, Maasai, Meru, Kalenjin and Luyia among them. Swahili, and English in Kenya, Tanzania and Uganda, are day first in all of these patterns.
