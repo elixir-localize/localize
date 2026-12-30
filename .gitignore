@@ -71,4 +71,7 @@ CLAUDE.local.md
 # private
 r2_setup.md
 
+# Scripts of the release checks, comparisons and timings, kept on this machine
+/scratch/
+
 .DS_Store
