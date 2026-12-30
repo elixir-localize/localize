@@ -62,8 +62,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Report TR35's compact-number steps against CLDR's test data to CLDR** — the steps choose a compact number's pattern before it is rounded and give one whose pattern is "0" the locale's normal grouping, where CLDR's own test data has "1M" for 999999.9 and "5000" for German's compact 5000; Localize follows the test data. Blocked on the user filing `cldr_issues/compact-number-steps-against-the-test-data.md`.
 
-* [ ] **Report the stray "nul" of Afrikaans years to CLDR** — `%%2d-year`'s rule for 0 spells 1100 "elf honderd nul" in ICU and CLDR's test data, and TR35 does not say what brackets do in a rule whose base value is 0; Localize omits the text, by TR35. Blocked on the user filing `cldr_issues/rbnf-optional-text-against-the-test-data.md`.
-
 * [ ] **Report interval patterns that write a field three times to CLDR** — ten patterns in eight locales (`sv`, `qu`, `pap`, `tr`, `frr`, `yo`, `yo_BJ`, `en_JP`) write a field a third time, so `sv`'s Buddhist medium interval across a year is "28 dec. 2569 BE – 3 jan. 3 2570", which no reader can take for two dates, and four more in `syr`, `hi_Latn` and `tk` write their second date's day and month in the other order than their first's (`syr`'s generic `MEd` is "E، d/M – E، M/d"); found by batch 18's sweep. Blocked on the user filing `cldr_issues/interval-patterns-with-a-field-three-times.md`.
 
 ## Deferred
@@ -77,6 +75,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **The stray "nul" of Afrikaans years reported to CLDR** — filed as CLDR-19999. 2026-12-31.
 
 * [x] **RBNF's optional text follows TR35 in a rule whose base value is 0** — Afrikaans 1100 as a year is "elf honderd", where ICU and CLDR's test data have "elf honderd nul". 2026-12-31.
 

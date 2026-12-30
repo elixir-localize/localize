@@ -1,5 +1,7 @@
 # Afrikaans years ending in 00 are spelled out with a stray "nul"
 
+**Status:** filed as [CLDR-19999](https://unicode-org.atlassian.net/browse/CLDR-19999), 2026-12-31
+
 The Afrikaans rule set for years, `%spellout-numbering-year`, spells every year from 1100 to 9900 that ends in 00 with "nul" (zero) after it: 1100 is "elf honderd nul", as if it were "eleven hundred zero" in English. The Dutch rule set for years has "elfhonderd".
 
 All references are to CLDR `main` at `10396d06bab94d47ec94e06c95cc5d8f7d38ec24` (2026-12-28).
