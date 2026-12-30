@@ -60,8 +60,6 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 * [ ] **Report the generic calendar's formats that do not inherit the Gregorian calendar's to CLDR** — TR35 says the generic calendar's date format data "in turn inherits from Gregorian", and `root.xml` has no alias that makes it so, so a Hebrew date's `yw` is the Gregorian "week 39 of 5786" by the specification, which Localize follows, and "5786 (week: 39)" by the data, as ICU4C writes it. Blocked on the user filing `cldr_issues/generic-formats-and-the-gregorian-calendar.md`.
 
-* [ ] **Report TR35's compact-number steps against CLDR's test data to CLDR** — the steps choose a compact number's pattern before it is rounded and give one whose pattern is "0" the locale's normal grouping, where CLDR's own test data has "1M" for 999999.9 and "5000" for German's compact 5000; Localize follows the test data. Blocked on the user filing `cldr_issues/compact-number-steps-against-the-test-data.md`.
-
 * [ ] **Report interval patterns that write a field three times to CLDR** — ten patterns in eight locales (`sv`, `qu`, `pap`, `tr`, `frr`, `yo`, `yo_BJ`, `en_JP`) write a field a third time, so `sv`'s Buddhist medium interval across a year is "28 dec. 2569 BE – 3 jan. 3 2570", which no reader can take for two dates, and four more in `syr`, `hi_Latn` and `tk` write their second date's day and month in the other order than their first's (`syr`'s generic `MEd` is "E، d/M – E، M/d"); found by batch 18's sweep. Blocked on the user filing `cldr_issues/interval-patterns-with-a-field-three-times.md`.
 
 ## Deferred
@@ -75,6 +73,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 * [ ] **`localize_emoji` sibling library** — plan item 11, a separate package on its own schedule. A Phoenix LiveView picker (`localize_emoji_live`) is out of scope for its 0.1.0.
 
 ## Done
+
+* [x] **TR35's compact-number steps against CLDR's test data reported to CLDR** — filed as CLDR-20000. 2026-12-31.
 
 * [x] **The stray "nul" of Afrikaans years reported to CLDR** — filed as CLDR-19999. 2026-12-31.
 

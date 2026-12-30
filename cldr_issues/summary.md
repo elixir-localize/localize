@@ -36,13 +36,11 @@ File two or three at a time, and wait for the maintainers to respond before fili
 
 15. **[person-name-locale-with-a-han-only-name.md](person-name-locale-with-a-han-only-name.md)** — a name written only in Han characters gets the name locale `ja_Hani` or `zh_Hani`, which `nonlikelyScript` parents to root, so Chinese and Japanese names format with root's data. Specification.
 
-16. **[compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md)** — TR35's compact-number steps give other results than CLDR's test data (generated from ICU): "1000K" where it has "1M". Specification.
+16. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
 
-17. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
+17. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
 
-18. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
-
-19. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
+18. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
 
 ## Filed
 
@@ -65,3 +63,5 @@ File two or three at a time, and wait for the maintainers to respond before fili
 * **[CLDR-19997](https://unicode-org.atlassian.net/browse/CLDR-19997)** — [english-month-first-patterns-in-day-first-locales.md](english-month-first-patterns-in-day-first-locales.md): thirty-seven day-first locales have English's `M/d`, `E, M/d` and `E, M/d/y`. Filed 2026-12-30.
 
 * **[CLDR-19999](https://unicode-org.atlassian.net/browse/CLDR-19999)** — [rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md): Afrikaans years ending in 00 are spelled with a stray "nul", and TR35 does not say what brackets do in an RBNF rule for 0. Filed 2026-12-31.
+
+* **[CLDR-20000](https://unicode-org.atlassian.net/browse/CLDR-20000)** — [compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md): TR35's compact-number steps give other results than CLDR's test data, ICU and ECMA-402. Filed 2026-12-31.
