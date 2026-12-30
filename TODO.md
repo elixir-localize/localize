@@ -74,6 +74,8 @@ Outstanding work on Localize. The design detail behind these items lives under [
 
 ## Done
 
+* [x] **The order of Chinese, Japanese and Korean names with no locale reported to CLDR** — filed as CLDR-20001. 2026-12-31.
+
 * [x] **TR35's compact-number steps against CLDR's test data reported to CLDR** — filed as CLDR-20000. 2026-12-31.
 
 * [x] **The stray "nul" of Afrikaans years reported to CLDR** — filed as CLDR-19999. 2026-12-31.
