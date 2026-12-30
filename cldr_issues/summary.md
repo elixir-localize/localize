@@ -2,7 +2,7 @@
 
 Drafts for the CLDR issue tracker ([unicode-org.atlassian.net, project CLDR](https://unicode-org.atlassian.net/jira/software/c/projects/CLDR/issues)), one issue per file, found in Localize's work on CLDR 49. They are in priority order: wrong output a reader sees, across many locales, first, since a report of one locale gets little attention; then regressions CLDR 49 made; then clear data fixes; then questions about the specification, which need discussion and are best raised one at a time.
 
-File two or three at a time, and wait for the maintainers to respond before filing more. When one is filed, move it to `## Filed` with its ticket number and the date, and remove the "Blocked on the user filing" line from the `TODO.md` item it unblocks.
+File two or three at a time, and wait for the maintainers to respond before filing more. When one is filed, move its file to `posted/` and its entry to `## Filed` with its ticket number and the date, and remove the "Blocked on the user filing" line from the `TODO.md` item it unblocks.
 
 ## To file
 
@@ -44,24 +44,24 @@ File two or three at a time, and wait for the maintainers to respond before fili
 
 ## Filed
 
-* **[CLDR-19933](https://unicode-org.atlassian.net/browse/CLDR-19933)** — [rbnf-ru-digits-ordinal-no-suffix.md](rbnf-ru-digits-ordinal-no-suffix.md): Russian `%digits-ordinal` writes 3 as "3". Filed 2026-11-28.
+* **[CLDR-19933](https://unicode-org.atlassian.net/browse/CLDR-19933)** — [rbnf-ru-digits-ordinal-no-suffix.md](posted/rbnf-ru-digits-ordinal-no-suffix.md): Russian `%digits-ordinal` writes 3 as "3". Filed 2026-11-28.
 
-* **[CLDR-19934](https://unicode-org.atlassian.net/browse/CLDR-19934)** — [rbnf-ru-plural-ordinal-latin-e.md](rbnf-ru-plural-ordinal-latin-e.md): Latin letters in two Russian digits ordinals and Belarusian 1. Filed 2026-11-28.
+* **[CLDR-19934](https://unicode-org.atlassian.net/browse/CLDR-19934)** — [rbnf-ru-plural-ordinal-latin-e.md](posted/rbnf-ru-plural-ordinal-latin-e.md): Latin letters in two Russian digits ordinals and Belarusian 1. Filed 2026-11-28.
 
-* **[CLDR-19935](https://unicode-org.atlassian.net/browse/CLDR-19935)** — [collation-parents-nb-nn.md](collation-parents-nb-nn.md): `nb` and `nn` missing from the `collations` component of `parentLocales`, and TR35's contradictory wording. Filed 2026-11-28.
+* **[CLDR-19935](https://unicode-org.atlassian.net/browse/CLDR-19935)** — [collation-parents-nb-nn.md](posted/collation-parents-nb-nn.md): `nb` and `nn` missing from the `collations` component of `parentLocales`, and TR35's contradictory wording. Filed 2026-11-28.
 
-* **[CLDR-19991](https://unicode-org.atlassian.net/browse/CLDR-19991)** — [japanese-length-units-from-an-area-constant.md](japanese-length-units-from-an-area-constant.md): seven Japanese lengths computed from the area 勺. Filed 2026-12-27.
+* **[CLDR-19991](https://unicode-org.atlassian.net/browse/CLDR-19991)** — [japanese-length-units-from-an-area-constant.md](posted/japanese-length-units-from-an-area-constant.md): seven Japanese lengths computed from the area 勺. Filed 2026-12-27.
 
-* **[CLDR-19992](https://unicode-org.atlassian.net/browse/CLDR-19992)** — [japanese-cup-is-half-its-size.md](japanese-cup-is-half-its-size.md): `cup-jp` is 100 mL, not 200. Filed 2026-12-27.
+* **[CLDR-19992](https://unicode-org.atlassian.net/browse/CLDR-19992)** — [japanese-cup-is-half-its-size.md](posted/japanese-cup-is-half-its-size.md): `cup-jp` is 100 mL, not 200. Filed 2026-12-27.
 
-* **[CLDR-19993](https://unicode-org.atlassian.net/browse/CLDR-19993)** — [en-ca-numeric-intervals-month-first.md](en-ca-numeric-intervals-month-first.md): `en_CA`'s numeric intervals are month-first beside year-first dates. Filed 2026-12-27.
+* **[CLDR-19993](https://unicode-org.atlassian.net/browse/CLDR-19993)** — [en-ca-numeric-intervals-month-first.md](posted/en-ca-numeric-intervals-month-first.md): `en_CA`'s numeric intervals are month-first beside year-first dates. Filed 2026-12-27.
 
-* **[CLDR-19994](https://unicode-org.atlassian.net/browse/CLDR-19994)** — [twelve-hour-patterns-without-a-day-period.md](twelve-hour-patterns-without-a-day-period.md): twenty-eight 12-hour patterns in eight locales have no day period. Filed 2026-12-29.
+* **[CLDR-19994](https://unicode-org.atlassian.net/browse/CLDR-19994)** — [twelve-hour-patterns-without-a-day-period.md](posted/twelve-hour-patterns-without-a-day-period.md): twenty-eight 12-hour patterns in eight locales have no day period. Filed 2026-12-29.
 
-* **[CLDR-19995](https://unicode-org.atlassian.net/browse/CLDR-19995)** — [ranges-with-the-day-and-month-exchanged.md](ranges-with-the-day-and-month-exchanged.md): in 26 locales a numeric range has the day and month in the opposite order to a date. Filed 2026-12-29.
+* **[CLDR-19995](https://unicode-org.atlassian.net/browse/CLDR-19995)** — [ranges-with-the-day-and-month-exchanged.md](posted/ranges-with-the-day-and-month-exchanged.md): in 26 locales a numeric range has the day and month in the opposite order to a date. Filed 2026-12-29.
 
-* **[CLDR-19997](https://unicode-org.atlassian.net/browse/CLDR-19997)** — [english-month-first-patterns-in-day-first-locales.md](english-month-first-patterns-in-day-first-locales.md): thirty-seven day-first locales have English's `M/d`, `E, M/d` and `E, M/d/y`. Filed 2026-12-30.
+* **[CLDR-19997](https://unicode-org.atlassian.net/browse/CLDR-19997)** — [english-month-first-patterns-in-day-first-locales.md](posted/english-month-first-patterns-in-day-first-locales.md): thirty-seven day-first locales have English's `M/d`, `E, M/d` and `E, M/d/y`. Filed 2026-12-30.
 
-* **[CLDR-19999](https://unicode-org.atlassian.net/browse/CLDR-19999)** — [rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md): Afrikaans years ending in 00 are spelled with a stray "nul", and TR35 does not say what brackets do in an RBNF rule for 0. Filed 2026-12-31.
+* **[CLDR-19999](https://unicode-org.atlassian.net/browse/CLDR-19999)** — [rbnf-optional-text-against-the-test-data.md](posted/rbnf-optional-text-against-the-test-data.md): Afrikaans years ending in 00 are spelled with a stray "nul", and TR35 does not say what brackets do in an RBNF rule for 0. Filed 2026-12-31.
 
-* **[CLDR-20000](https://unicode-org.atlassian.net/browse/CLDR-20000)** — [compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md): TR35's compact-number steps give other results than CLDR's test data, ICU and ECMA-402. Filed 2026-12-31.
+* **[CLDR-20000](https://unicode-org.atlassian.net/browse/CLDR-20000)** — [compact-number-steps-against-the-test-data.md](posted/compact-number-steps-against-the-test-data.md): TR35's compact-number steps give other results than CLDR's test data, ICU and ECMA-402. Filed 2026-12-31.

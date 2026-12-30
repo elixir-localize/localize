@@ -24,7 +24,7 @@ defmodule Localize.Number.RbnfConformanceTest do
   # text, and TR35 is followed: `%%2d-year`'s `0: honderd[ >%spellout-numbering>]`
   # omits its optional text for 0, an even multiple of the rule's divisor, where
   # ICU always writes the text of a rule whose base value is 0. The report to
-  # CLDR is `cldr_issues/rbnf-optional-text-against-the-test-data.md`.
+  # CLDR is `cldr_issues/posted/rbnf-optional-text-against-the-test-data.md`.
   @tr35_results %{
     {"af", "%spellout-numbering-year", "1100"} => {"elf honderd nul", "elf honderd"},
     {"af", "%spellout-numbering-year", "2000"} => {"twintig honderd nul", "twintig honderd"}
