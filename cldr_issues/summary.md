@@ -24,21 +24,23 @@ File two or three at a time, and wait for the maintainers to respond before fili
 
 9. **[hy-intervals-day-first-beside-year-first-dates.md](hy-intervals-day-first-beside-year-first-dates.md)** — CLDR 49 made Armenian's long and medium dates year-first and left its intervals day-first: "16–20 հնս, 2026 թ." beside "2026 թ. հնս 16". A CLDR 49 regression. Data. Checked against `main` and the tracker on 2026-12-29.
 
-10. **[kek-interval-fallback-latest-first.md](kek-interval-fallback-latest-first.md)** — `kek`'s interval fallback pattern is "{1} – {0}", the later date first, the only one in any locale. Data.
+10. **[rbnf-lb-years-ending-in-00.md](rbnf-lb-years-ending-in-00.md)** — Luxembourgish spells 1901 in hundreds and 1900 as an ordinary number, as it does 81 years ending in 00. Data. Checked against `main`, ICU 79.1 and the tracker on 2026-12-31.
 
-11. **[twenty-four-hour-pattern-with-a-day-period.md](twenty-four-hour-pattern-with-a-day-period.md)** — `ksh`'s `Hmsv` is a 24-hour pattern with a day period, the only one in any locale. Data.
+11. **[kek-interval-fallback-latest-first.md](kek-interval-fallback-latest-first.md)** — `kek`'s interval fallback pattern is "{1} – {0}", the later date first, the only one in any locale. Data.
 
-12. **[chinese-intervals-name-no-cycle.md](chinese-intervals-name-no-cycle.md)** — the Chinese and Dangi interval formats write a year that names no sixty-year cycle, so two dates sixty years apart are written alike. Data, with a question for the specification.
+12. **[twenty-four-hour-pattern-with-a-day-period.md](twenty-four-hour-pattern-with-a-day-period.md)** — `ksh`'s `Hmsv` is a 24-hour pattern with a day period, the only one in any locale. Data.
 
-13. **[generic-formats-and-the-gregorian-calendar.md](generic-formats-and-the-gregorian-calendar.md)** — TR35 says the generic calendar's formats inherit the Gregorian calendar's, and `root.xml` does not make it so. Data or specification.
+13. **[chinese-intervals-name-no-cycle.md](chinese-intervals-name-no-cycle.md)** — the Chinese and Dangi interval formats write a year that names no sixty-year cycle, so two dates sixty years apart are written alike. Data, with a question for the specification.
 
-14. **[subdivision-alias-replacements-not-valid.md](subdivision-alias-replacements-not-valid.md)** — `cn15` and `cz611` are replaced by `cnmn` and `cz663`, which are not subdivisions; `cnnm` and `cz631` are meant. Data.
+14. **[generic-formats-and-the-gregorian-calendar.md](generic-formats-and-the-gregorian-calendar.md)** — TR35 says the generic calendar's formats inherit the Gregorian calendar's, and `root.xml` does not make it so. Data or specification.
 
-15. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
+15. **[subdivision-alias-replacements-not-valid.md](subdivision-alias-replacements-not-valid.md)** — `cn15` and `cz611` are replaced by `cnmn` and `cz663`, which are not subdivisions; `cnnm` and `cz631` are meant. Data.
 
-16. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
+16. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
 
-17. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 rolls back from an RBNF rule with two substitutions, ICU from one with one; no CLDR 49 data tells them apart. Specification, for the record.
+17. **[auto-time-zone-style.md](auto-time-zone-style.md)** — TR35's default zone style, Auto, has no row in its mapping table. Specification.
+
+18. **[rbnf-roll-back-with-one-substitution.md](rbnf-roll-back-with-one-substitution.md)** — TR35 goes back from an RBNF rule with two substitutions, ICU from one that writes a remainder. No number formatted with CLDR's rules changes. Specification; could be part of [CLDR-18421](https://unicode-org.atlassian.net/browse/CLDR-18421). Checked against `main`, ICU 79.1 and the tracker on 2026-12-31.
 
 ## Filed
 
