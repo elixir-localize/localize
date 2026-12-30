@@ -61,6 +61,17 @@ The rest are each proved, case by case, by `test/localize/number/formatter_icu_t
 
 * **CLDR's data as it is.** Burmese puts a currency's name before its number, `sr-Cyrl-ME` has its own names in Cyrillic, and `ast` inherits a short pattern in its long compact format. ICU writes each otherwise.
 
+### Spelled-out numbers
+
+CLDR's RBNF test data is generated from ICU. Localize gives its result in every case but these, which `test/localize/number/rbnf_conformance_test.exs` names:
+
+| Year in `af` | TR35, and Localize | ICU4C 79.1 renders |
+|---|---|---|
+| 1100 | "elf honderd" | "elf honderd nul" |
+| 2000 | "twintig honderd" | "twintig honderd nul" |
+
+* **Optional text in a rule for 0.** TR35 omits a rule's bracketed text "when the number is an even multiple of the rule's divisor". ICU always writes it where the rule's base value is 0.
+
 ### Units
 
 Compared in every locale ICU has unit data for by `test/localize/unit/formatter_icu_test.exs` and `test/localize/unit/grammar_icu_test.exs`.

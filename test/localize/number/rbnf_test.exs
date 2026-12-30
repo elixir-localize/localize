@@ -1002,6 +1002,16 @@ defmodule Localize.Number.RbnfTest do
                Rbnf.to_string(1985, "spellout-numbering-year", locale: :en)
     end
 
+    # `%%2d-year`'s `0: honderd[ >%spellout-numbering>]`, whose text TR35 omits
+    # for 0.
+    test "the optional text of a rule for 0 is omitted (af `honderd[ →%spellout-numbering→]`)" do
+      assert {:ok, "elf honderd"} = Rbnf.to_string(1100, "spellout-numbering-year", locale: :af)
+      assert {:ok, "elf nul een"} = Rbnf.to_string(1101, "spellout-numbering-year", locale: :af)
+
+      assert {:ok, "twintig honderd"} =
+               Rbnf.to_string(2000, "spellout-numbering-year", locale: :af)
+    end
+
     test "[...] optional sub-expression (en `twenty[-→→]`)" do
       assert {:ok, "twenty"} = Rbnf.to_string(20, "spellout-cardinal", locale: :en)
       assert {:ok, "twenty-one"} = Rbnf.to_string(21, "spellout-cardinal", locale: :en)

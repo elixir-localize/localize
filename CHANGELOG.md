@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.1] — Unreleased
+
+### Fixed
+
+* Afrikaans years ending in "00" are spelled without a stray zero: 1100 as a year is "elf honderd", where it was "elf honderd nul". RBNF's optional text now follows TR35 in a rule for 0, where ICU always writes it.
+
 ## [1.18.0] — December 28th, 2026
 
 ### Added

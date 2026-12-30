@@ -304,9 +304,9 @@ defmodule Localize.Number.Rbnf.Processor do
 
   # True when the rule has its two substitutions: a quotient, `<<` or
   # `<%name<`, and a remainder, `>>`, `>%name>` or `>>>`. One in optional
-  # text counts: a rule whose base value is not an even multiple of its
-  # divisor is never split, so its brackets always render and the
-  # substitution inside them always runs.
+  # text counts: TR35 has a rule's body "include zero, one, or two
+  # substitution tokens, and a range of text in brackets", which "may also
+  # include one or both substitutions".
   defp two_substitutions?(rule) do
     case Rule.parsed(get_definition(rule) || "") do
       {:ok, parsed} ->
@@ -628,22 +628,23 @@ defmodule Localize.Number.Rbnf.Processor do
     Map.get(plurals, plural) || Map.get(plurals, :other, "")
   end
 
-  # Optional text renders when the remainder is non-zero — but only for a rule
-  # whose base value is positive and an even multiple of its divisor. TR35
-  # has the text of every normal rule omitted "when the number is an even
-  # multiple of the rule's divisor". ICU, which TR35 names as the reference
-  # for RBNF, implements `[…]` by expanding such a rule into one that omits
-  # the text and one, numbered a step higher, that keeps it
-  # (`NFRule.makeRules`), and any other rule keeps a single form with the text
-  # always present. CLDR's own test data (`common/testData/rbnf`) is made so:
+  # `[A]`: A when the remainder is non-zero, nothing when it is zero. TR35 has
+  # the text of every normal rule omitted "when the number is an even multiple
+  # of the rule's divisor", whatever the rule's base value. The divisor of a
+  # rule whose base value is 0 is 1, as ICU has it (TR35 gives none, no power
+  # of 10 being 0 or less), so its text is never written.
+  #
+  # ICU asks the base value and not the number: it makes a rule that omits the
+  # text only for a base value that is positive and an even multiple of the
+  # divisor (`NFRule.makeRules`). CLDR's test data is generated from ICU, so
   # Afrikaans `%%2d-year`'s `0: honderd[ >%spellout-numbering>]` spells 1100
-  # "elf honderd nul" there, where TR35's sentence gives "elf honderd". The
-  # test data is followed (user, 2026-10-06, `plans/tr35-audit.md`).
+  # "elf honderd nul" there and "elf honderd" here (user, 2026-12-31,
+  # `plans/tr35-audit.md`).
   defp do_operation(:conditional, number, rule_set, rule, argument, all_sets, context)
        when is_integer(number) do
     mod = number - div(number, rule.divisor) * rule.divisor
 
-    if mod > 0 or not splits_on_optional_text?(rule) do
+    if mod > 0 do
       do_rule(mod, rule_set, rule, argument, all_sets, context)
     else
       ""
@@ -717,19 +718,6 @@ defmodule Localize.Number.Rbnf.Processor do
   end
 
   # ── Helpers ────────────────────────────────────────────────
-
-  # A bracketed rule has an omitting and an including form only when its
-  # base value is positive and an even multiple of the divisor; any other
-  # rule keeps its optional text unconditionally, as CLDR's test data has it
-  # (`do_operation/7` for `:conditional`).
-  defp splits_on_optional_text?(%{base_value: base, divisor: divisor})
-       when is_integer(base) and is_integer(divisor) and divisor > 0 do
-    base > 0 and rem(base, divisor) == 0
-  end
-
-  defp splits_on_optional_text?(_rule) do
-    false
-  end
 
   # The value on which `$(cardinal,…)$` / `$(ordinal,…)$` selects
   # its plural category: the number divided by the rule's divisor

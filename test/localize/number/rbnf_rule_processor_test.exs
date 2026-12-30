@@ -319,6 +319,33 @@ defmodule Localize.Number.RbnfRuleProcessorTest do
       assert Processor.process(21, "units", units(), all_rule_sets) == {:ok, "twenty-one"}
     end
 
+    # TR35: "When the number is an even multiple of the rule's divisor, and no
+    # | symbol is used, omit the text", or with one "use the text and rules
+    # between the | symbol, and the end square bracket". The divisor of a rule
+    # whose base value is 0 is 1, which divides every whole number. ICU writes
+    # the text before the | for all of them.
+    test "omits the optional text of a rule whose base value is 0" do
+      rules = [
+        %{base_value: 0, radix: 10, definition: "=0=[ more]", range: "undefined", divisor: 1}
+      ]
+
+      for number <- [0, 1, 5, 10, 205] do
+        assert Processor.process(number, "optional", rules, %{"optional" => %{rules: rules}}) ==
+                 {:ok, Integer.to_string(number)}
+      end
+    end
+
+    test "writes the alternative text of a rule whose base value is 0" do
+      rules = [
+        %{base_value: 0, radix: 10, definition: "[ | is ]=0=", range: "undefined", divisor: 1}
+      ]
+
+      for number <- [0, 1, 5, 10, 205] do
+        assert Processor.process(number, "optional", rules, %{"optional" => %{rules: rules}}) ==
+                 {:ok, " is #{number}"}
+      end
+    end
+
     # TR35: "Binary-search the rule list for the rule with the highest base
     # value less than or equal to the number. If that rule has two
     # substitutions, its base value is not an even multiple of its divisor,

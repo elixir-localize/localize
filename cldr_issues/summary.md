@@ -38,7 +38,7 @@ File two or three at a time, and wait for the maintainers to respond before fili
 
 16. **[compact-number-steps-against-the-test-data.md](compact-number-steps-against-the-test-data.md)** — TR35's compact-number steps give other results than CLDR's test data (generated from ICU): "1000K" where it has "1M". Specification.
 
-17. **[rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md)** — TR35's rule for RBNF's optional text omits it where CLDR's test data writes it: Afrikaans 1100 is "elf honderd nul". Specification.
+17. **[rbnf-optional-text-against-the-test-data.md](rbnf-optional-text-against-the-test-data.md)** — Afrikaans years ending in 00 are spelled with a stray "nul": 1100 is "elf honderd nul". A one-line fix to the data, and TR35 does not say what brackets do in an RBNF rule whose base value is 0. Data and specification.
 
 18. **[location-format-of-a-non-location-zone.md](location-format-of-a-non-location-zone.md)** — TR35 gives two answers for the location format of a zone with no region, such as `PST8PDT`. Specification.
 
