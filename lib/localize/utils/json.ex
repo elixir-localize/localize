@@ -2,8 +2,7 @@ defmodule Localize.Utils.Json do
   # JSON decoding utilities wrapping the OTP `:json` module.
   #
   # Provides a `Jason`-compatible `decode!/1,2` interface suitable
-  # for decoding JSON data in Localize. Uses the built-in `:json`
-  # module available in OTP 27+.
+  # for decoding JSON data in Localize.
   #
   @moduledoc false
 

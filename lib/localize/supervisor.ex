@@ -26,7 +26,7 @@ defmodule Localize.Supervisor do
       # mix.exs
       def deps do
         [
-          {:localize, "~> 1.12", runtime: false}
+          {:localize, "~> 1.19", runtime: false}
         ]
       end
 
@@ -207,19 +207,13 @@ defmodule Localize.Supervisor do
     :ok = Localize.SupplementalData.warm_day_period_rules()
   end
 
-  # Localize decodes JSON with the OTP 27+ `:json` module. On OTP 26
-  # the `json_polyfill` package provides it, but the dependency is
-  # optional so OTP 27+ consumers carry no extra dependency. Failing
-  # here with instructions beats a mystifying UndefinedFunctionError
-  # on first JSON use deep inside a formatting call.
+  # A Hex package cannot declare the OTP release it needs, so an older one is
+  # refused here, by the `:json` module OTP 27 introduced and Localize decodes
+  # JSON with, and not by an UndefinedFunctionError at the first use of it.
   defp ensure_json_module! do
     unless Code.ensure_loaded?(:json) do
-      raise """
-      The :json module is not available. Localize requires the OTP 27+ \
-      :json module. On OTP 26, add the polyfill to your dependencies:
-
-          {:json_polyfill, "~> 0.2 or ~> 1.0"}
-      """
+      raise "Localize requires Erlang/OTP 27 or later, and this is Erlang/OTP " <>
+              System.otp_release()
     end
 
     :ok

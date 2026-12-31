@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.18.1] — Unreleased
+## [1.19.0] — January 1st, 2027
+
+### Removed
+
+* Support for Erlang/OTP 26: Localize now requires OTP 27 or later, on Elixir 1.17 or later. An application that added the `json_polyfill` package for Localize can remove it.
 
 ### Fixed
 

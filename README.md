@@ -60,9 +60,7 @@ Try it without installing anything at the [Localize playground](https://playgrou
 
 ## Supported Elixir and OTP versions
 
-Localize requires **Elixir 1.17+** and **Erlang/OTP 26+**.
-
-On OTP 26, also add the [json_polyfill](https://hex.pm/packages/json_polyfill) package — it provides the OTP 27+ `:json` module that Localize uses for JSON decoding. OTP 27 and later need no extra dependency.
+Localize requires **Elixir 1.17+** and **Erlang/OTP 27+**.
 
 ## Installation
 
@@ -71,18 +69,7 @@ Add `localize` to your dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:localize, "~> 1.18"}
-  ]
-end
-```
-
-On OTP 26 only:
-
-```elixir
-def deps do
-  [
-    {:localize, "~> 1.18"},
-    {:json_polyfill, "~> 0.2 or ~> 1.0"}
+    {:localize, "~> 1.19"}
   ]
 end
 ```
@@ -333,7 +320,7 @@ Localize ships a [Claude Code](https://claude.com/claude-code) skill that teache
 /plugin install localize@localize
 ```
 
-The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.18.0/skills/localize/SKILL.md).
+The skill source lives in [skills/localize](https://github.com/elixir-localize/localize/blob/v1.19.0/skills/localize/SKILL.md).
 
 ## MCP server
 
@@ -399,4 +386,4 @@ If you are migrating from the `ex_cldr` family of libraries, see the [Migration 
 
 ## License
 
-Apache License 2.0, together with the Unicode License v3 for the CLDR and UCD data embedded in the package. See the [LICENSE](https://github.com/elixir-localize/localize/blob/v1.18.0/LICENSE.md) file for details, including which Unicode data is used and what it becomes.
+Apache License 2.0, together with the Unicode License v3 for the CLDR and UCD data embedded in the package. See the [LICENSE](https://github.com/elixir-localize/localize/blob/v1.19.0/LICENSE.md) file for details, including which Unicode data is used and what it becomes.

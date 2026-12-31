@@ -34,9 +34,9 @@ defmodule Localize.Inflection.DataGen.Features do
       common: nil
     }
 
-    # grammar.xml declares a DOCTYPE referencing grammar.dtd; OTP 26
-    # fatals when the external DTD cannot be opened, so skip it —
-    # the grammemes are read from the elements, not validated.
+    # grammar.xml declares a DOCTYPE referencing grammar.dtd, which may not
+    # be there to open, so skip it: the grammemes are read from the
+    # elements, not validated.
     {:ok, state, _rest} =
       :xmerl_sax_parser.file(String.to_charlist(path), [
         :skip_external_dtd,

@@ -675,7 +675,7 @@ defmodule Localize.Unit.Conversion do
 
   @doc false
   @spec negative_zero?(term()) :: boolean()
-  # The sign bit is read because `0.0 === -0.0` is true before OTP 27.
+  # The sign bit is read because `==` and the guards take 0.0 and -0.0 as equal.
   def negative_zero?(value) when is_float(value) do
     match?(<<1::1, 0::63>>, <<value::float>>)
   end

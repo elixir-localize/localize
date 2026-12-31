@@ -145,7 +145,7 @@ defp deps do
     # {:ex_cldr_collation, "~> 2.0"},
 
     # Add this:
-    {:localize, "~> 1.12"}
+    {:localize, "~> 1.19"}
   ]
 end
 ```

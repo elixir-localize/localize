@@ -1,7 +1,7 @@
 defmodule Localize.MixProject do
   use Mix.Project
 
-  @version "1.18.0"
+  @version "1.19.0"
   @cldr_version_path "priv/localize/version"
   @localize_patch_version_path "priv/localize/localize_patch_version"
 
@@ -387,24 +387,7 @@ defmodule Localize.MixProject do
       # It is here so the suite exercises that path; `runtime: false`
       # keeps it unstarted, and its functions need no application.
       {:unicode_string, "~> 2.4", only: [:dev, :test], runtime: false}
-    ] ++ maybe_json_polyfill() ++ maybe_cldr() ++ maybe_lynx()
-  end
-
-  # json_polyfill (the EEP 68 :json module for OTP 26) is provided for
-  # THIS project's own dev/test/CI only — `only:` dependencies never
-  # enter the hex package requirements, so which machine publishes is
-  # irrelevant. It is deliberately NOT a package dependency: OTP 26
-  # consumers add {:json_polyfill, "~> 0.2 or ~> 1.0"} to their own
-  # deps (see README) and the supervisor raises with instructions at
-  # application start when :json is missing. The conditional avoids
-  # fetching it on OTP >= 27, where :json is built in and the
-  # polyfill's own build fails.
-  defp maybe_json_polyfill do
-    if Code.ensure_loaded?(:json) do
-      []
-    else
-      [{:json_polyfill, "~> 0.2 or ~> 1.0", only: [:dev, :test]}]
-    end
+    ] ++ maybe_cldr() ++ maybe_lynx()
   end
 
   # Lynx proves the laws in `laws/` with Lean (see

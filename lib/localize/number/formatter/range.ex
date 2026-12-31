@@ -102,9 +102,9 @@ defmodule Localize.Number.Formatter.Range do
     end
   end
 
-  # The same number is written the same, so it is formatted once. Not so a
-  # float: before OTP 27, 0.0 matches -0.0, which is written "-0".
-  defp end_string(number, number, string, _options) when not is_float(number) do
+  # The same number is written the same, so it is formatted once. 0.0 does not
+  # match -0.0, which is written "-0".
+  defp end_string(number, number, string, _options) do
     {:ok, string}
   end
 
