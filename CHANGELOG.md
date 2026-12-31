@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 * Afrikaans years ending in "00" are spelled without a stray zero: 1100 as a year is "elf honderd", where it was "elf honderd nul". RBNF's optional text now follows TR35 in a rule for 0, where ICU always writes it.
 
+* `Localize.Utils.Math.power/2` accepts any integer, float or `Decimal` exponent: a `Decimal` to -1.0 raised, to `1E+1` gave the wrong power and to 0.5 as a `Decimal` never returned.
+
 ## [1.18.0] — December 28th, 2026
 
 ### Added

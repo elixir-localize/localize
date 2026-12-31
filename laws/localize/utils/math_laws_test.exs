@@ -202,6 +202,10 @@ defmodule Localize.Utils.MathLawsTest do
     cutoff Decimal
     cutoff Localize.Utils.Decimal
     cutoff Float
+    # An infinite `Decimal` exponent raises.
+    cutoff ArgumentError
+    # A `Decimal` base no float holds is split at its exponent.
+    cutoff &Math.coef_exponent/1
 
     termination_suffix &Math.power_of_10/1, ~LEAN"partial_fixpoint"
     termination_suffix &Math.power/2, ~LEAN"partial_fixpoint"

@@ -33,6 +33,7 @@ defmodule Localize.Utils.Math do
   @zero Decimal.new(0)
   @one Decimal.new(1)
   @two Decimal.new(2)
+  @ten Decimal.new(10)
 
   # The largest float, as a Decimal, exactly.
   @max_float_decimal Decimal.from_float(1.797_693_134_862_315_7e308)
@@ -977,21 +978,30 @@ defmodule Localize.Utils.Math do
   end
 
   @doc """
-  Raises a number to an integer power.
+  Raises a number to a power.
 
-  Uses the binary exponentiation method. An integer raised to a
+  A whole power uses the binary exponentiation method, whether it is
+  given as an integer, a float or a Decimal. An integer raised to a
   non-negative integer power is the exact integer; to a negative
   integer power it is the float reciprocal.
+
+  The fraction of a power is computed as a float, so a Decimal raised
+  to a power that is not whole has the precision of a float.
 
   ### Arguments
 
   * `number` is an integer, float, or Decimal.
 
-  * `n` is an integer exponent (or Decimal integer).
+  * `n` is an integer, float, or Decimal exponent.
 
   ### Returns
 
-  * The number raised to the given power.
+  * The number raised to the given power, a Decimal when `number` is a
+    Decimal. A NaN exponent gives NaN.
+
+  A power with no real value raises an exception: zero to a negative
+  power, a negative number to a power that is not whole, and any number
+  to an infinite power.
 
   ### Examples
 
@@ -1007,26 +1017,38 @@ defmodule Localize.Utils.Math do
       iex> Localize.Utils.Math.power(10, -2)
       0.01
 
+      iex> Localize.Utils.Math.power(Decimal.new("1.05"), Decimal.new(2))
+      Decimal.new("1.1025")
+
+      iex> Localize.Utils.Math.power(4, Decimal.new("0.5"))
+      2.0
+
   """
-  # Decimal number and decimal n
+  # A Decimal exponent is taken as the integer it equals, whatever its
+  # coefficient and exponent (`1E+1` is 10), or as a float when it has a
+  # fraction.
   @spec power(number_or_decimal, number_or_decimal) :: number_or_decimal
-  def power(%Decimal{} = _number, %Decimal{coef: n}) when n == 0 do
-    @one
+  def power(_number, %Decimal{coef: :NaN} = n) do
+    n
   end
 
-  def power(%Decimal{} = number, %Decimal{sign: sign} = n) when sign < 1 do
-    Decimal.div(@one, do_power(number, Decimal.abs(n), mod(Decimal.abs(n), @two)))
+  def power(_number, %Decimal{coef: :inf}) do
+    raise ArgumentError, "the exponent of a power must be finite"
   end
 
-  def power(%Decimal{} = number, %Decimal{coef: n}) when n == 1 do
-    number
-  end
-
-  def power(%Decimal{} = number, %Decimal{} = n) do
-    do_power(number, n, mod(n, @two))
+  def power(number, %Decimal{} = n) do
+    if Decimal.integer?(n) do
+      power(number, Decimal.to_integer(n))
+    else
+      power(number, Localize.Utils.Decimal.to_float(n))
+    end
   end
 
   # Decimal number and integer/float n
+  def power(%Decimal{} = number, n) when is_float(n) and trunc(n) == n do
+    power(number, trunc(n))
+  end
+
   def power(%Decimal{} = _number, n) when n == 0 do
     @one
   end
@@ -1035,17 +1057,22 @@ defmodule Localize.Utils.Math do
     number
   end
 
-  def power(%Decimal{} = number, n) when n > 1 do
-    do_power(number, n, mod(n, 2))
+  def power(%Decimal{} = number, n) when n < 0 do
+    Decimal.div(@one, power(number, abs(n)))
   end
 
-  def power(%Decimal{} = number, n) when n < 0 do
-    Decimal.div(@one, do_power(number, abs(n), mod(abs(n), 2)))
+  def power(%Decimal{} = number, n) when is_integer(n) do
+    do_power(number, n, mod(n, 2))
   end
 
   # n is between 0 and 1
+  def power(%Decimal{} = number, n) when n < 1 do
+    fractional_power(number, n)
+  end
+
   def power(%Decimal{} = number, n) do
-    do_power(number, n, mod(n, 2))
+    whole = trunc(n)
+    Decimal.mult(power(number, whole), fractional_power(number, n - whole))
   end
 
   # An integer to an integer power is exact. A negative power is the
@@ -1084,49 +1111,17 @@ defmodule Localize.Utils.Math do
     :math.pow(number, n)
   end
 
-  # Decimal number and decimal n
-  defp do_power(%Decimal{} = number, %Decimal{coef: coef}, %Decimal{coef: modulo})
-       when modulo == 0 and coef == 2 do
+  # Decimal number and integer n
+  defp do_power(%Decimal{} = number, 2, _modulo) do
     Decimal.mult(number, number)
   end
 
-  defp do_power(%Decimal{} = number, %Decimal{coef: coef} = n, %Decimal{coef: modulo})
-       when modulo == 0 and coef != 2 do
-    power(power(number, Decimal.div(n, @two)), @two)
+  defp do_power(%Decimal{} = number, n, 0) do
+    power(power(number, div(n, 2)), 2)
   end
 
-  defp do_power(%Decimal{} = number, %Decimal{} = n, _mod) do
-    Decimal.mult(number, power(number, Decimal.sub(n, @one)))
-  end
-
-  # Decimal number but integer n
-  defp do_power(%Decimal{} = number, 1, 1) do
-    number
-  end
-
-  defp do_power(%Decimal{} = number, n, modulo)
-       when is_number(n) and modulo == 0 and n == 2 do
-    Decimal.mult(number, number)
-  end
-
-  defp do_power(%Decimal{} = number, n, modulo)
-       when is_number(n) and modulo == 0 and n != 2 do
-    power(power(number, n / 2), 2)
-  end
-
-  defp do_power(%Decimal{} = number, n, _mod)
-       when is_number(n) and n > 1 do
+  defp do_power(%Decimal{} = number, n, _modulo) do
     Decimal.mult(number, power(number, n - 1))
-  end
-
-  # Escape hatch for when the exponent < 1. Computed via float
-  # exponentiation, then converted back so that a Decimal base
-  # always returns a Decimal result.
-  defp do_power(%Decimal{} = number, n, _mod) when n < 1 do
-    number
-    |> Localize.Utils.Decimal.to_float()
-    |> :math.pow(n)
-    |> Localize.Utils.Float.to_decimal()
   end
 
   # integer/float number and integer/float n
@@ -1146,6 +1141,59 @@ defmodule Localize.Utils.Math do
     else
       number * power(number, n - 1)
     end
+  end
+
+  # A Decimal to a power between 0 and 1, computed as a float and
+  # converted back so that a Decimal base always returns a Decimal.
+  defp fractional_power(%Decimal{coef: :NaN} = number, _n) do
+    number
+  end
+
+  defp fractional_power(%Decimal{sign: 1, coef: :inf} = number, _n) do
+    number
+  end
+
+  # Raises, as any negative number does.
+  defp fractional_power(%Decimal{coef: :inf} = number, n) do
+    float_power(number, n)
+  end
+
+  defp fractional_power(%Decimal{} = number, n) do
+    magnitude = Decimal.abs(number)
+
+    if Decimal.positive?(magnitude) and
+         (Decimal.compare(magnitude, @max_float_decimal) == :gt or
+            Decimal.compare(magnitude, @min_float_decimal) == :lt) do
+      scaled_power(number, n)
+    else
+      float_power(number, n)
+    end
+  end
+
+  # A number no float holds is `mantissa * 10^exponent`, so its power is
+  # `mantissa^n * 10^(exponent * n)`. The whole part of `exponent * n`
+  # goes into the exponent of the result.
+  defp scaled_power(number, n) do
+    {mantissa, exponent} = coef_exponent(number)
+    shift = Decimal.mult(exponent, Localize.Utils.Float.to_decimal(n))
+    whole = Localize.Utils.Decimal.round(shift, 0, :floor)
+
+    fraction =
+      shift
+      |> Decimal.sub(whole)
+      |> Localize.Utils.Decimal.to_float()
+
+    mantissa
+    |> float_power(n)
+    |> Decimal.mult(float_power(@ten, fraction))
+    |> Decimal.mult(Decimal.new(1, 1, Decimal.to_integer(whole)))
+  end
+
+  defp float_power(%Decimal{} = number, n) do
+    number
+    |> Localize.Utils.Decimal.to_float()
+    |> :math.pow(n)
+    |> Localize.Utils.Float.to_decimal()
   end
 
   @doc """
